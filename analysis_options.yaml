@@ -1,0 +1,41 @@
+# Static analysis configuration. Run with `flutter analyze`.
+#
+# The rules below are the ones this codebase relies on to stay consistent;
+# they are expected to pass with zero issues, so treat a new warning as
+# something to fix rather than to ignore.
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  language:
+    # No implicit downcasts from dynamic — database rows and decoded JSON must
+    # be cast deliberately.
+    strict-casts: true
+  errors:
+    # An unused import or variable is dead code; fail the build on it rather
+    # than letting it accumulate.
+    unused_import: warning
+    unused_local_variable: warning
+    unused_element: warning
+    unused_field: warning
+    dead_code: warning
+
+linter:
+  rules:
+    # --- consistency -------------------------------------------------------
+    - prefer_single_quotes
+    - directives_ordering
+    - always_declare_return_types
+    - use_super_parameters
+    - unnecessary_library_name
+
+    # --- intent ------------------------------------------------------------
+    # Fire-and-forget async work must say so with `unawaited(...)`, so a
+    # missing await reads as a bug rather than a style choice.
+    - unawaited_futures
+    - prefer_final_locals
+    - avoid_positional_boolean_parameters
+
+    # --- dead weight -------------------------------------------------------
+    - avoid_redundant_argument_values
+    - avoid_unused_constructor_parameters
+    - unnecessary_parenthesis
