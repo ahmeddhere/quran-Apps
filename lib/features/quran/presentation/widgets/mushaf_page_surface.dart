@@ -34,6 +34,27 @@ class MushafPagePosition extends ChangeNotifier {
   double _progress;
   double _cross;
 
+  /// A pending "scroll this page so a particular verse shows near the top",
+  /// as a 0 → 1 fraction of the *page* (not of the travel) — set by the
+  /// reader when the recited ayah moves (a rotation, or an ordinary ayah
+  /// change while reading landscape) and resolved into [progress] by
+  /// [MushafPageSurface] on its next layout, once it knows its own metrics.
+  /// Null the rest of the time. Held as a page fraction rather than a travel
+  /// fraction so it means the same thing in the window the reader rotated
+  /// *from* and the one they rotated *to*.
+  double? _pendingRevealFraction;
+
+  /// Whether the pending reveal should glide there or land there at once —
+  /// see [requestReveal]. A rotation jumps (the relayout is already a jump);
+  /// following the reciter from verse to verse glides.
+  bool _pendingRevealAnimate = false;
+
+  /// See [_pendingRevealFraction]. Read by [MushafPageSurface] during layout.
+  double? get pendingRevealFraction => _pendingRevealFraction;
+
+  /// See [_pendingRevealAnimate].
+  bool get pendingRevealAnimate => _pendingRevealAnimate;
+
   /// 0 → 1 down the page, over whatever vertical travel the window leaves.
   ///
   /// Meaningless but harmless while the whole page fits — the portrait case,
@@ -44,9 +65,52 @@ class MushafPagePosition extends ChangeNotifier {
 
   set progress(double value) {
     final next = value.clamp(0.0, 1.0);
+    // Any deliberate move supersedes a reveal that has not been resolved yet.
+    _pendingRevealFraction = null;
+    _pendingRevealAnimate = false;
     if (next == _progress) return;
     _progress = next;
     notifyListeners();
+  }
+
+  /// Ask [MushafPageSurface] to scroll this page, on its next layout, so the
+  /// point [contentFraction] (0 → 1 down the *page*) sits near the top of the
+  /// window — landing there at once, or gliding when [animate] is true (the
+  /// reciter moving from one verse to the next; a rotation leaves it false and
+  /// jumps, the relayout being a jump already).
+  ///
+  /// Harmless when the page has no vertical travel (portrait — it all fits):
+  /// the request is simply dropped the next time the surface lays out and
+  /// finds nothing to scroll. It does not linger for a later landscape layout,
+  /// so it can never fire stale.
+  void requestReveal(double contentFraction, {bool animate = false}) {
+    final next = contentFraction.clamp(0.0, 1.0);
+    if (next == _pendingRevealFraction && animate == _pendingRevealAnimate) {
+      return;
+    }
+    _pendingRevealFraction = next;
+    _pendingRevealAnimate = animate;
+    notifyListeners();
+  }
+
+  /// [MushafPageSurface]'s hook for turning a [requestReveal] into a concrete
+  /// [progress] once it knows its metrics — or for dropping it when there is
+  /// no travel to resolve it against. Deliberately does *not* notify: it runs
+  /// inside the surface's own build, whose position-driven child rebuilds with
+  /// the new value in the same pass.
+  void resolvePendingReveal(double? resolvedProgress) {
+    _pendingRevealFraction = null;
+    _pendingRevealAnimate = false;
+    if (resolvedProgress == null) return;
+    _progress = resolvedProgress.clamp(0.0, 1.0);
+  }
+
+  /// Clears a pending reveal without moving — [MushafPageSurface] calls this
+  /// for an animated reveal, which it then drives itself frame by frame
+  /// rather than snapping [progress] the way [resolvePendingReveal] does.
+  void consumePendingReveal() {
+    _pendingRevealFraction = null;
+    _pendingRevealAnimate = false;
   }
 
   /// 0 → 1 across the page, and only meaningful while it is zoomed in past the
@@ -66,6 +130,8 @@ class MushafPagePosition extends ChangeNotifier {
   /// separately would rebuild the page twice per frame and, worse, paint it once
   /// in a state it was never actually in.
   void moveTo({double? progress, double? cross}) {
+    _pendingRevealFraction = null;
+    _pendingRevealAnimate = false;
     final nextProgress = (progress ?? _progress).clamp(0.0, 1.0);
     final nextCross = (cross ?? _cross).clamp(0.0, 1.0);
     if (nextProgress == _progress && nextCross == _cross) return;
@@ -135,16 +201,14 @@ class MushafPageSurface extends StatefulWidget {
   /// without it costs nothing extra in the gesture arena.
   final ValueChanged<Offset>? onLongPressAt;
 
-  /// The reader tapped the page — a genuine tap, not a long press — reported
-  /// in the same 0..1 content fraction as [onLongPressAt]. Null by default
-  /// and registered only when given, for the same reason [onLongPressAt] is.
-  final ValueChanged<Offset>? onTapAt;
-
-  /// Width, in logical pixels from either edge of the *window*, that
-  /// [onTapAt] ignores — the strip a caller's own edge-tap zone (turning
-  /// pages) already owns. See [_AyahTapGestureRecognizer] for why this is
-  /// an exclusion rather than a second recognizer racing that zone's own.
-  final double tapExclusionWidth;
+  /// The reader tapped the page — a plain tap, not the long press that
+  /// selects an ayah. A short tap that doesn't move enough to count as a
+  /// drag and isn't held long enough to count as a long press resolves here,
+  /// which is what lets a tap dismiss a selection the long press made.
+  ///
+  /// Null by default and registered only when given, the same as
+  /// [onLongPressAt].
+  final VoidCallback? onTap;
 
   /// The scan, laid out at the page's full size — which is generally larger
   /// than the window it is seen through.
@@ -159,8 +223,7 @@ class MushafPageSurface extends StatefulWidget {
     this.onInteractionStart,
     this.onInteractionEnd,
     this.onLongPressAt,
-    this.onTapAt,
-    this.tapExclusionWidth = 0,
+    this.onTap,
   });
 
   @override
@@ -175,6 +238,11 @@ class _MushafPageSurfaceState extends State<MushafPageSurface>
   /// and the script only gets softer, so the ceiling is where the picture stops
   /// improving rather than an arbitrary round number.
   static const double _maxZoom = 3;
+
+  /// How far below the top of the window a [MushafPagePosition.requestReveal]
+  /// lands the verse — a small margin so the line is not flush to the edge and
+  /// a word or two of the previous ayah stays in view for context.
+  static const double _revealTopInset = 0.08;
 
   /// Below this the flick was a drag that happened to end while moving, and
   /// carrying it on would read as the page slipping out of the reader's hand.
@@ -328,6 +396,29 @@ class _MushafPageSurfaceState extends State<MushafPageSurface>
     if (pixels != held) _fling.stop();
   }
 
+  /// How long the page takes to glide onto a newly recited verse — brief
+  /// enough to feel like keeping pace with the reciter, not a page turn.
+  static const Duration _revealGlide = Duration(milliseconds: 320);
+
+  /// Glides [progress] to [targetProgress] over [_revealGlide] — the animated
+  /// counterpart of [MushafPagePosition.resolvePendingReveal]'s jump, for
+  /// following the reciter verse to verse in landscape. Drives the same
+  /// [_fling] controller [_onFlingTick] already mirrors onto [progress]; not
+  /// reported as a reader interaction (a real drag's [_beginInteraction]
+  /// stops it on its own).
+  void _glideRevealTo(double targetProgress) {
+    final extent = _metrics.verticalExtent;
+    if (extent <= 0) return;
+    _flingAxis = Axis.vertical;
+    _flingExtent = extent;
+    _fling
+      ..stop()
+      ..value = widget.position.progress * extent;
+    final target = (targetProgress.clamp(0.0, 1.0) * extent).clamp(0.0, extent);
+    if ((target - _fling.value).abs() < 0.5) return;
+    _fling.animateTo(target, duration: _revealGlide, curve: Curves.easeInOut);
+  }
+
   // ---- pinching -----------------------------------------------------------
 
   void _onPinchStart(ScaleStartDetails details) {
@@ -382,14 +473,6 @@ class _MushafPageSurfaceState extends State<MushafPageSurface>
 
   void _onLongPressStart(LongPressStartDetails details) {
     widget.onLongPressAt?.call(
-      _metrics.contentPointAt(details.localPosition, widget.position),
-    );
-  }
-
-  // ---- tap ------------------------------------------------------------
-
-  void _onTapUp(TapUpDetails details) {
-    widget.onTapAt?.call(
       _metrics.contentPointAt(details.localPosition, widget.position),
     );
   }
@@ -467,19 +550,15 @@ class _MushafPageSurfaceState extends State<MushafPageSurface>
               () => LongPressGestureRecognizer(debugOwner: this),
               (instance) => instance.onLongPressStart = _onLongPressStart,
             ),
-      // Registered only when there is somewhere for it to report to, same as
-      // onLongPressAt above. windowWidth/exclusion are refreshed here on
-      // every build rather than baked in at construction, since the
-      // recognizer instance itself is reused across rebuilds by
-      // RawGestureDetector — a rotation must not leave them stale.
-      if (widget.onTapAt != null)
-        _AyahTapGestureRecognizer:
-            GestureRecognizerFactoryWithHandlers<_AyahTapGestureRecognizer>(
-              () => _AyahTapGestureRecognizer(debugOwner: this),
-              (instance) => instance
-                ..windowWidth = metrics.window.width
-                ..exclusion = widget.tapExclusionWidth
-                ..onTapUp = _onTapUp,
+      // A tap and a long press compete for the same pointer without
+      // conflicting: a quick release resolves as this, a held one as that.
+      // Registered only when there is somewhere for it to report to, the
+      // same reasoning as [onLongPressAt] above.
+      if (widget.onTap != null)
+        TapGestureRecognizer:
+            GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
+              () => TapGestureRecognizer(debugOwner: this),
+              (instance) => instance.onTap = widget.onTap,
             ),
     };
   }
@@ -522,10 +601,39 @@ class _MushafPageSurfaceState extends State<MushafPageSurface>
                     maxHeight: metrics.contentHeight,
                     child: ListenableBuilder(
                       listenable: widget.position,
-                      builder: (context, child) => Transform.translate(
-                        offset: metrics.offsetFor(widget.position),
-                        child: child,
-                      ),
+                      builder: (context, child) {
+                        // The recited ayah moved — a rotation, or an ordinary
+                        // ayah change while reading landscape — and asked this
+                        // page to land on it. Resolve that page fraction into
+                        // a concrete scroll offset now that the window is
+                        // known (or drop it, when the page fits whole with
+                        // nothing to scroll).
+                        if (widget.position.pendingRevealFraction
+                            case final reveal?) {
+                          final target = metrics.progressForReveal(reveal);
+                          if (widget.position.pendingRevealAnimate) {
+                            // A verse-to-verse follow glides. It cannot start
+                            // mid-build, so clear the request now (no move)
+                            // and drive the glide from the next frame.
+                            widget.position.consumePendingReveal();
+                            if (target != null) {
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                if (mounted) _glideRevealTo(target);
+                              });
+                            }
+                          } else {
+                            // A rotation lands at once — the relayout is
+                            // already a jump. Written straight through without
+                            // notifying: this builder paints the result on the
+                            // next line, and a notify mid-build is forbidden.
+                            widget.position.resolvePendingReveal(target);
+                          }
+                        }
+                        return Transform.translate(
+                          offset: metrics.offsetFor(widget.position),
+                          child: child,
+                        );
+                      },
                       child: scan,
                     ),
                   ),
@@ -632,6 +740,20 @@ class _PageMetrics {
         : (window.height - contentHeight) / 2,
   );
 
+  /// The [MushafPagePosition.progress] that scrolls the page so the point at
+  /// [contentFraction] (0 → 1 down the page) sits [_revealTopInset] of the
+  /// window's height below its top — or null when there is no vertical travel
+  /// to resolve it against (the page fits whole). Used to turn a
+  /// [MushafPagePosition.requestReveal] into a concrete offset once the window
+  /// is known.
+  double? progressForReveal(double contentFraction) {
+    if (verticalExtent <= 0) return null;
+    final wanted =
+        contentFraction * contentHeight -
+        _MushafPageSurfaceState._revealTopInset * window.height;
+    return (wanted / verticalExtent).clamp(0.0, 1.0);
+  }
+
   /// The point of the *page*, as a 0..1 fraction of it in each direction, that
   /// is currently under [local] in the window.
   Offset contentPointAt(Offset local, MushafPagePosition position) {
@@ -671,32 +793,5 @@ class _PinchGestureRecognizer extends ScaleGestureRecognizer {
   void resolve(GestureDisposition disposition) {
     if (disposition == GestureDisposition.accepted && pointerCount < 2) return;
     super.resolve(disposition);
-  }
-}
-
-/// A tap recognizer that ignores any pointer whose down event lands within
-/// [exclusion] of either edge of [windowWidth] — the strip a caller's own
-/// edge-tap zone (turning pages) already owns.
-///
-/// Registering an ordinary [TapGestureRecognizer] over that same strip would
-/// put two same-*type* recognizers in one gesture arena for the same
-/// pointer — unlike tap-vs-long-press, which Flutter's arena tells apart by
-/// duration, a tap-vs-tap race resolves by pointer-router dispatch order, not
-/// anything a caller controls, and the loser simply never fires. Declining to
-/// track the pointer at all — before the arena is ever entered — removes the
-/// ambiguity outright instead of trying to win it.
-class _AyahTapGestureRecognizer extends TapGestureRecognizer {
-  _AyahTapGestureRecognizer({super.debugOwner});
-
-  double windowWidth = 0;
-  double exclusion = 0;
-
-  @override
-  void addAllowedPointer(PointerDownEvent event) {
-    final dx = event.localPosition.dx;
-    if (exclusion > 0 && (dx < exclusion || dx > windowWidth - exclusion)) {
-      return;
-    }
-    super.addAllowedPointer(event);
   }
 }

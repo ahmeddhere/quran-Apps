@@ -7,6 +7,7 @@
 // from two places.
 
 import 'package:flutter/material.dart';
+import 'package:flutter_remix/flutter_remix.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:quran_app/core/theme/app_theme.dart';
@@ -48,7 +49,7 @@ void main() {
   }
 
   Future<void> openMenu(WidgetTester tester) async {
-    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.tap(find.byIcon(FlutterRemix.more_2_fill));
     await tester.pumpAndSettle();
   }
 
@@ -76,15 +77,15 @@ void main() {
       ),
       findsNWidgets(4),
     );
-    expect(find.byIcon(Icons.search), findsOneWidget);
-    expect(find.byIcon(Icons.menu_book_outlined), findsOneWidget);
-    expect(find.byIcon(Icons.light_mode_outlined), findsOneWidget);
-    expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
+    expect(find.byIcon(FlutterRemix.search_line), findsOneWidget);
+    expect(find.byIcon(FlutterRemix.book_2_line), findsOneWidget);
+    expect(find.byIcon(FlutterRemix.sun_line), findsOneWidget);
+    expect(find.byIcon(FlutterRemix.settings_3_line), findsOneWidget);
 
     expect(find.text('Find a surah by name or number'), findsOneWidget);
     expect(find.text('Jump to a page, surah or verse'), findsOneWidget);
     expect(find.text('Invert the page for low light'), findsOneWidget);
-    expect(find.text('All display and audio preferences'), findsOneWidget);
+    expect(find.text('All display preferences'), findsOneWidget);
   });
 
   testWidgets('groups the actions under the reader’s own headings', (
@@ -138,7 +139,7 @@ void main() {
     await openMenu(tester);
 
     expect(tester.widget<Switch>(find.byType(Switch).first).value, isTrue);
-    expect(find.byIcon(Icons.dark_mode_outlined), findsOneWidget);
+    expect(find.byIcon(FlutterRemix.moon_line), findsOneWidget);
   });
 
   testWidgets('the switch takes the same path as the row', (tester) async {

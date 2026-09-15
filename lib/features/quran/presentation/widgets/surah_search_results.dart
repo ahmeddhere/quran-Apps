@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_remix/flutter_remix.dart';
 
 import '../../../../core/constants/mushaf.dart';
 import '../../../../core/theme/app_tokens.dart';
@@ -15,13 +16,20 @@ import 'surah_row.dart';
 class SurahSearchResults extends StatelessWidget {
   final String query;
   final List<Surah> surahs;
+
+  /// A direct "go to page N" jump — plain page navigation.
   final ValueChanged<int> onSelectPage;
+
+  /// A matched Surah row — a whole-Surah selection, the same as tapping it in
+  /// the Surahs tab, so Subac begins at its ayah 1.
+  final ValueChanged<Surah> onSelectSurah;
 
   const SurahSearchResults({
     super.key,
     required this.query,
     required this.surahs,
     required this.onSelectPage,
+    required this.onSelectSurah,
   });
 
   /// Arabic is compared through [ArabicText.normalize], the same folding
@@ -68,7 +76,7 @@ class SurahSearchResults extends StatelessWidget {
             ListTile(
               // The same glyph the reader's "Go To Page" carries, so the
               // direct jump is recognisable wherever it is offered.
-              leading: const Icon(Icons.menu_book_outlined),
+              leading: const Icon(FlutterRemix.book_2_line),
               title: Text('Go to page $pageNumber'),
               onTap: () => onSelectPage(pageNumber),
             ),
@@ -76,7 +84,7 @@ class SurahSearchResults extends StatelessWidget {
           ],
           if (matches.isEmpty && pageNumber == null) const _NoMatches(),
           for (final surah in matches) ...[
-            SurahRow(surah: surah, onTap: () => onSelectPage(surah.startPage)),
+            SurahRow(surah: surah, onTap: () => onSelectSurah(surah)),
             if (surah != matches.last) const Divider(height: 1),
           ],
         ],
@@ -100,7 +108,7 @@ class _NoMatches extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(Icons.search_off, color: muted),
+          Icon(FlutterRemix.search_eye_line, color: muted),
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Text(

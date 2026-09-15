@@ -13,7 +13,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:quran_app/core/constants/mushaf.dart';
 import 'package:quran_app/core/theme/app_theme.dart';
+import 'package:quran_app/features/audio/data/audio_download_controller.dart';
+import 'package:quran_app/features/audio/data/playback_state_repository.dart';
 import 'package:quran_app/features/bookmarks/presentation/bookmark_provider.dart';
+import 'package:quran_app/features/notes/domain/word_note_repository.dart';
 import 'package:quran_app/features/quran/data/mushaf_page_store.dart';
 import 'package:quran_app/features/quran/data/quran_database_data_source.dart';
 import 'package:quran_app/features/quran/data/quran_metadata_repository_impl.dart';
@@ -24,15 +27,26 @@ import 'package:quran_app/features/quran/presentation/widgets/quran_page_image.d
 import 'package:quran_app/features/quran/presentation/widgets/quran_page_metadata.dart';
 import 'package:quran_app/features/reading_progress/data/reading_progress_repository_impl.dart';
 import 'package:quran_app/features/reading_progress/presentation/reading_progress_provider.dart';
+import 'package:quran_app/features/settings/data/app_settings.dart';
+import 'package:quran_app/features/settings/data/reading_preferences_repository_impl.dart';
 import 'package:quran_app/features/settings/data/settings_repository_impl.dart';
 import 'package:quran_app/features/settings/domain/settings_repository.dart';
+import 'package:quran_app/features/settings/presentation/reading_preferences_provider.dart';
 import 'package:quran_app/features/settings/presentation/theme_provider.dart';
+import 'package:quran_app/features/tags/domain/tag_repository.dart';
+import 'package:quran_app/features/translation/presentation/translation_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
 
+import 'support/build_test_audio_download_controller.dart';
+import 'support/build_test_playback_state_repository.dart';
 import 'support/fake_bookmark_repository.dart';
+import 'support/fake_tag_repository.dart';
+import 'support/fake_translation_repository.dart';
+import 'support/fake_word_note_repository.dart';
+import 'support/reader_screen_providers.dart';
 
 /// Stands in for the platform's wakelock, which is a method channel with
 /// nothing behind it in a widget test. See keep_screen_awake_test.dart for the
@@ -95,17 +109,39 @@ void main() {
 
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
+    final playback = buildTestAudioPlaybackService(repository);
+    final playbackState = PlaybackStateRepository(playback);
 
     await tester.pumpWidget(
       MultiProvider(
         providers: [
+          ChangeNotifierProvider<TranslationProvider>(
+            create: (_) => TranslationProvider(
+              SettingsRepositoryImpl(prefs),
+              repository: FakeTranslationRepository(),
+            ),
+          ),
           Provider<QuranMetadataRepository>.value(value: repository),
+          ...readerScreenProviders(AppSettings(prefs)),
+          Provider<TagRepository>.value(value: FakeTagRepository()),
+          Provider<WordNoteRepository>.value(value: FakeWordNoteRepository()),
           // The reader asks this for the shape of every page it lays out.
           // Rendering one needs an app support directory to cache into, which
           // `flutter test` has no platform channel behind — so the store here
           // renders nothing and every page reports the Mushaf's natural shape.
           ChangeNotifierProvider<MushafPageStore>.value(
             value: MushafPageStore.unavailable(),
+          ),
+          ChangeNotifierProvider<PlaybackStateRepository>.value(
+            value: playbackState,
+          ),
+          ChangeNotifierProvider<AudioDownloadController>.value(
+            value: buildTestAudioDownloadController(
+              quranMetadata: repository,
+              playback: playback,
+              playbackState: playbackState,
+              appSettings: AppSettings(prefs),
+            ),
           ),
           ChangeNotifierProvider(
             create: (_) => ReadingProgressProvider(
@@ -121,6 +157,20 @@ void main() {
               SettingsRepositoryImpl(prefs),
               initialMode: AppThemeMode.system,
             ),
+          ),
+          ChangeNotifierProvider(
+            create: (_) {
+              final repository = ReadingPreferencesRepositoryImpl(prefs);
+              return ReadingPreferencesProvider(
+                repository,
+                initialPageType: repository.getPageType(),
+                initialShowPageInfo: repository.getShowPageInfo(),
+                initialDisplayMarkerPopups: repository.getDisplayMarkerPopups(),
+                initialHighlightBookmarks: repository.getHighlightBookmarks(),
+                initialVolumeKeyNavigation: repository.getVolumeKeyNavigation(),
+                initialScrollingMode: repository.getScrollingMode(),
+              );
+            },
           ),
         ],
         child: MaterialApp(

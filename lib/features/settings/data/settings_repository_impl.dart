@@ -1,5 +1,6 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../translation/domain/reader_content_mode.dart';
 import '../domain/settings_repository.dart';
 
 /// Stores preferences in [SharedPreferences].
@@ -38,42 +39,33 @@ class SettingsRepositoryImpl implements SettingsRepository {
       _prefs.setString(themeModeKey, mode.name);
 
   /// Storage key. Public so tests can assert on what was persisted.
-  static const String selectedReciterKey = 'selected_reciter';
-
-  @override
-  Future<String?> getSelectedReciter() async =>
-      _prefs.getString(selectedReciterKey);
-
-  @override
-  Future<void> saveSelectedReciter(String reciterKey) =>
-      _prefs.setString(selectedReciterKey, reciterKey);
-
-  /// Storage key. Public so tests can assert on what was persisted.
   static const String selectedTranslationKey = 'selected_translation';
 
   @override
-  Future<String?> getSelectedTranslation() async =>
-      _prefs.getString(selectedTranslationKey);
+  Future<String?> getSelectedTranslation() async {
+    final stored = _prefs.getString(selectedTranslationKey);
+    // The old QuranEnc Somali edition was replaced by the bundled Abduh
+    // translation; carry an existing choice over to the new key.
+    return stored == 'somali_yacob' ? 'somali_abduh' : stored;
+  }
 
   @override
   Future<void> saveSelectedTranslation(String translationKey) =>
       _prefs.setString(selectedTranslationKey, translationKey);
 
-  /// Storage keys. Public so tests can assert on what was persisted.
-  static const String playbackSurahKey = 'playback_surah';
-  static const String playbackAyahKey = 'playback_ayah';
+  /// Storage key. Public so tests can assert on what was persisted.
+  static const String readerModeKey = 'reader_content_mode';
 
   @override
-  Future<(int surahNumber, int ayahNumber)?> getPlaybackPosition() async {
-    final surah = _prefs.getInt(playbackSurahKey);
-    final ayah = _prefs.getInt(playbackAyahKey);
-    if (surah == null || ayah == null) return null;
-    return (surah, ayah);
+  Future<ReaderContentMode> getReaderMode() async {
+    final stored = _prefs.getString(readerModeKey);
+    return ReaderContentMode.values.firstWhere(
+      (mode) => mode.name == stored,
+      orElse: () => ReaderContentMode.mushaf,
+    );
   }
 
   @override
-  Future<void> savePlaybackPosition(int surahNumber, int ayahNumber) async {
-    await _prefs.setInt(playbackSurahKey, surahNumber);
-    await _prefs.setInt(playbackAyahKey, ayahNumber);
-  }
+  Future<void> saveReaderMode(ReaderContentMode mode) =>
+      _prefs.setString(readerModeKey, mode.name);
 }

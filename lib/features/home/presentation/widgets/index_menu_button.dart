@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_remix/flutter_remix.dart';
 
 import '../../../../core/widgets/app_menu_sheet.dart';
 
@@ -34,7 +35,7 @@ class IndexMenuButton extends StatelessWidget {
         title: 'Navigate',
         entries: [
           AppMenuEntry(
-            icon: Icons.search,
+            icon: FlutterRemix.search_line,
             label: 'Search',
             // The index searches its own contents — Surah names and page
             // numbers — where the reader's search runs over the verses
@@ -43,7 +44,7 @@ class IndexMenuButton extends StatelessWidget {
             onSelected: () => onSelected(IndexMenuAction.search),
           ),
           AppMenuEntry(
-            icon: Icons.menu_book_outlined,
+            icon: FlutterRemix.book_2_line,
             label: 'Go to page…',
             description: 'Jump to a page, surah or verse',
             onSelected: () => onSelected(IndexMenuAction.goToPage),
@@ -57,7 +58,7 @@ class IndexMenuButton extends StatelessWidget {
             // The glyph tracks the state alongside the switch, so the row
             // reads correctly at a glance and for anyone who cannot separate
             // the switch's two positions by colour alone.
-            icon: isDark ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
+            icon: isDark ? FlutterRemix.moon_line : FlutterRemix.sun_line,
             label: 'Dark Mode',
             description: 'Invert the page for low light',
             toggled: isDark,
@@ -68,9 +69,9 @@ class IndexMenuButton extends StatelessWidget {
       AppMenuSection(
         entries: [
           AppMenuEntry(
-            icon: Icons.settings_outlined,
+            icon: FlutterRemix.settings_3_line,
             label: 'Settings',
-            description: 'All display and audio preferences',
+            description: 'All display preferences',
             onSelected: () => onSelected(IndexMenuAction.settings),
           ),
         ],
@@ -82,7 +83,7 @@ class IndexMenuButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return IconButton(
       tooltip: 'More',
-      icon: const Icon(Icons.more_vert),
+      icon: const Icon(FlutterRemix.more_2_fill),
       onPressed: () => showAppMenu(context, sectionsBuilder: _sections),
     );
   }

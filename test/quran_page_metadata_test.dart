@@ -10,24 +10,37 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:quran_app/core/constants/mushaf.dart';
 import 'package:quran_app/core/theme/app_theme.dart';
+import 'package:quran_app/features/audio/data/audio_download_controller.dart';
+import 'package:quran_app/features/audio/data/playback_state_repository.dart';
 import 'package:quran_app/features/bookmarks/presentation/bookmark_provider.dart';
+import 'package:quran_app/features/notes/domain/word_note_repository.dart';
 import 'package:quran_app/features/quran/data/mushaf_page_store.dart';
 import 'package:quran_app/features/quran/data/quran_database_data_source.dart';
 import 'package:quran_app/features/quran/data/quran_metadata_repository_impl.dart';
 import 'package:quran_app/features/quran/domain/quran_metadata_repository.dart';
 import 'package:quran_app/features/quran/presentation/quran_reader_screen.dart';
-import 'package:quran_app/features/quran/presentation/widgets/mushaf_binding_rules.dart';
 import 'package:quran_app/features/quran/presentation/widgets/mushaf_page_surface.dart';
 import 'package:quran_app/features/quran/presentation/widgets/quran_page_metadata.dart';
 import 'package:quran_app/features/reading_progress/data/reading_progress_repository_impl.dart';
 import 'package:quran_app/features/reading_progress/presentation/reading_progress_provider.dart';
+import 'package:quran_app/features/settings/data/app_settings.dart';
+import 'package:quran_app/features/settings/data/reading_preferences_repository_impl.dart';
 import 'package:quran_app/features/settings/data/settings_repository_impl.dart';
 import 'package:quran_app/features/settings/domain/settings_repository.dart';
+import 'package:quran_app/features/settings/presentation/reading_preferences_provider.dart';
 import 'package:quran_app/features/settings/presentation/theme_provider.dart';
+import 'package:quran_app/features/tags/domain/tag_repository.dart';
+import 'package:quran_app/features/translation/presentation/translation_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/build_test_audio_download_controller.dart';
+import 'support/build_test_playback_state_repository.dart';
 import 'support/fake_bookmark_repository.dart';
+import 'support/fake_tag_repository.dart';
+import 'support/fake_translation_repository.dart';
+import 'support/fake_word_note_repository.dart';
+import 'support/reader_screen_providers.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -51,20 +64,43 @@ void main() {
   Future<void> pumpReader(
     WidgetTester tester, {
     required int initialPage,
+    Map<String, Object> preferences = const {},
   }) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues(preferences);
     final prefs = await SharedPreferences.getInstance();
+    final playback = buildTestAudioPlaybackService(repository);
+    final playbackState = PlaybackStateRepository(playback);
 
     await tester.pumpWidget(
       MultiProvider(
         providers: [
+          ChangeNotifierProvider<TranslationProvider>(
+            create: (_) => TranslationProvider(
+              SettingsRepositoryImpl(prefs),
+              repository: FakeTranslationRepository(),
+            ),
+          ),
           Provider<QuranMetadataRepository>.value(value: repository),
+          ...readerScreenProviders(AppSettings(prefs)),
+          Provider<TagRepository>.value(value: FakeTagRepository()),
+          Provider<WordNoteRepository>.value(value: FakeWordNoteRepository()),
           // The reader asks this for the shape of every page it lays out.
           // Rendering one needs an app support directory to cache into, which
           // `flutter test` has no platform channel behind — so the store here
           // renders nothing and every page reports the Mushaf's natural shape.
           ChangeNotifierProvider<MushafPageStore>.value(
             value: MushafPageStore.unavailable(),
+          ),
+          ChangeNotifierProvider<PlaybackStateRepository>.value(
+            value: playbackState,
+          ),
+          ChangeNotifierProvider<AudioDownloadController>.value(
+            value: buildTestAudioDownloadController(
+              quranMetadata: repository,
+              playback: playback,
+              playbackState: playbackState,
+              appSettings: AppSettings(prefs),
+            ),
           ),
           ChangeNotifierProvider(
             create: (_) => ReadingProgressProvider(
@@ -80,6 +116,20 @@ void main() {
               SettingsRepositoryImpl(prefs),
               initialMode: AppThemeMode.system,
             ),
+          ),
+          ChangeNotifierProvider(
+            create: (_) {
+              final repository = ReadingPreferencesRepositoryImpl(prefs);
+              return ReadingPreferencesProvider(
+                repository,
+                initialPageType: repository.getPageType(),
+                initialShowPageInfo: repository.getShowPageInfo(),
+                initialDisplayMarkerPopups: repository.getDisplayMarkerPopups(),
+                initialHighlightBookmarks: repository.getHighlightBookmarks(),
+                initialVolumeKeyNavigation: repository.getVolumeKeyNavigation(),
+                initialScrollingMode: repository.getScrollingMode(),
+              );
+            },
           ),
         ],
         child: MaterialApp(
@@ -114,7 +164,7 @@ void main() {
       tester.getRect(frame(page));
 
   Finder surahNameOn(int page) =>
-      within(page, find.text(repository.getSurahForPage(page).arabicName));
+      within(page, find.text(repository.getSurahForPage(page).transliteration));
 
   Finder juzLabelOn(int page) =>
       within(page, find.text("Juz' ${repository.getPage(page).juzNumber}"));
@@ -145,15 +195,38 @@ void main() {
     tester,
   ) async {
     // Page 293 opens Al-Kahf in Juz' 15 — neither derivable from the number.
+    // 'Al-Kahf' is hardcoded rather than read back through [repository], the
+    // same source the widget itself is fed from: that keeps this a check
+    // against a known real-world fact, not just the widget echoing whatever
+    // the repository happens to say.
     await pumpReader(tester, initialPage: 293);
     expect(
-      find.descendant(of: frame(293), matching: find.text('الكهف')),
+      find.descendant(of: frame(293), matching: find.text('Al-Kahf')),
       findsOneWidget,
     );
     expect(
       find.descendant(of: frame(293), matching: find.text("Juz' 15")),
       findsOneWidget,
     );
+  });
+
+  testWidgets('the "Show page info" preference hides the whole overlay', (
+    tester,
+  ) async {
+    const page = 50;
+    await pumpReader(
+      tester,
+      initialPage: page,
+      preferences: {'reading_show_page_info': false},
+    );
+
+    expect(surahNameOn(page), findsNothing);
+    expect(juzLabelOn(page), findsNothing);
+    expect(pageNumberOn(page), findsNothing);
+    // The page itself still fills exactly the space it always did — the
+    // bands are reserved, only their labels are withheld — so turning the
+    // preference off never reflows the Mushaf underneath it.
+    expect(find.byType(MushafPageSurface), findsOneWidget);
   });
 
   testWidgets('the metadata follows the reader onto the next page', (
@@ -241,35 +314,6 @@ void main() {
     final number = rectOf(tester, 101, pageNumberOn(101));
     expect(number.top, firstNumber.top);
     expect(number.height, firstNumber.height);
-  });
-
-  // ---- binding rules ------------------------------------------------------
-
-  testWidgets('the binding rules span the leaf and travel with it', (
-    tester,
-  ) async {
-    Finder rulesOn(int page) => within(page, find.byType(MushafBindingRules));
-
-    await pumpReader(tester, initialPage: 100);
-    expect(rulesOn(100), findsOneWidget);
-    // The leaf is ruled edge to edge, bands included — the rules are the sheet
-    // itself, not decoration on the scan in the middle of it.
-    expect(tester.getRect(rulesOn(100)), frameRectOf(tester, 100));
-    expect(
-      tester.widget<MushafBindingRules>(rulesOn(100)).pageNumber,
-      100,
-      reason: 'the ruling reads the page it is printed on',
-    );
-
-    await tester.drag(find.byType(PageView), const Offset(600, 0));
-    await tester.pumpAndSettle();
-
-    // The turn hands the ruling over with the leaf, so the divider swaps to
-    // the other edge without the reader doing anything else.
-    expect(rulesOn(101), findsOneWidget);
-    expect(tester.widget<MushafBindingRules>(rulesOn(101)).pageNumber, 101);
-    expect(MushafBindingRules.isRightPageFor(100), isFalse);
-    expect(MushafBindingRules.isRightPageFor(101), isTrue);
   });
 
   // ---- responsiveness -----------------------------------------------------

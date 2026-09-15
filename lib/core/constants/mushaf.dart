@@ -16,16 +16,14 @@ class Mushaf {
   /// Last page number, derived so [pageCount] stays the single source of truth.
   static const int lastPage = firstPage + pageCount - 1;
 
-  /// The shape of a page whose content fits the canvas the layout engine
-  /// first reserves for it — `width * phi`, the golden ratio the Mushaf's own
-  /// proportions are cut to.
+  /// Width ÷ height of every Mushaf page — `1 / phi`, the golden ratio the
+  /// Mushaf's own proportions are cut to.
   ///
-  /// Only a *fallback*. A page's real shape is whatever `mushaf_render` lays
-  /// it out to, which is this or taller — a page carrying Surah headers needs
-  /// more height than the initial canvas — and the reader asks
-  /// `MushafPageStore.aspectRatioOf` for it page by page. This is the answer
-  /// used before that index has been built, or for a page missing from it: a
-  /// page-shaped box rather than no box at all.
+  /// The `quran-image` server renders every page as this same rectangle
+  /// (`height == (width * phi).floor()`, Surah headers included), so it is
+  /// effectively constant. The reader still reads it back per page from the
+  /// fetched `PageLayout` so a page image and the box drawn over it always
+  /// agree; this is the value used before a page's layout has arrived.
   static const double naturalPageAspectRatio = 1 / 1.6180339887498949;
 
   /// Lines per page in the standard Madani Mushaf. Used to state the gap

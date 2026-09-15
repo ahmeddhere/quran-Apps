@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_tokens.dart';
 import '../../quran/domain/quran_metadata_repository.dart';
+import '../../quran/domain/surah.dart';
 import '../../quran/presentation/quran_reader_screen.dart';
 import '../../quran/presentation/widgets/go_to_page_dialog.dart';
 import '../../quran/presentation/widgets/surah_search_results.dart';
@@ -47,6 +49,8 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _openSurah(Surah surah) => _openReader(surah.startPage);
+
   void _openSearch() {
     setState(() => _isSearchOpen = true);
     // Focus after the field exists so the soft keyboard opens immediately.
@@ -71,6 +75,11 @@ class _HomeScreenState extends State<HomeScreen> {
   void _onSelectPage(int page) {
     _closeSearch();
     _openReader(page);
+  }
+
+  void _onSelectSurah(Surah surah) {
+    _closeSearch();
+    _openSurah(surah);
   }
 
   void _continueReading(BuildContext context) {
@@ -121,7 +130,7 @@ class _HomeScreenState extends State<HomeScreen> {
             // the slot falls back to the Scaffold's own (absent) back button.
             leading: _isSearchOpen
                 ? IconButton(
-                    icon: const Icon(Icons.arrow_back),
+                    icon: const Icon(FlutterRemix.arrow_left_line),
                     tooltip: 'Close search',
                     onPressed: _closeSearch,
                   )
@@ -138,19 +147,19 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: _searchField.text.isEmpty
                       ? null
                       : IconButton(
-                          icon: const Icon(Icons.clear),
+                          icon: const Icon(FlutterRemix.close_line),
                           tooltip: 'Clear',
                           onPressed: _clearSearch,
                         ),
                 ),
               if (!_isSearchOpen) ...[
                 IconButton(
-                  icon: const Icon(Icons.auto_stories_outlined),
+                  icon: const Icon(FlutterRemix.book_open_line),
                   tooltip: 'Continue reading',
                   onPressed: () => _continueReading(context),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.search),
+                  icon: const Icon(FlutterRemix.search_line),
                   tooltip: 'Search',
                   onPressed: _openSearch,
                 ),
@@ -175,8 +184,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     Positioned.fill(
                       child: TabBarView(
                         children: [
-                          SurahsTab(onOpenPage: _openReader),
-                          JuzTab(onOpenPage: _openReader),
+                          SurahsTab(onOpenSurah: _openSurah),
+                          JuzTab(
+                            onOpenPage: _openReader,
+                            onOpenJuz: (juz) => _openReader(juz.startPage),
+                          ),
                           BookmarksTab(onOpenPage: _openReader),
                         ],
                       ),
@@ -252,6 +264,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 query: _searchField.text,
                 surahs: context.read<QuranMetadataRepository>().getSurahs(),
                 onSelectPage: _onSelectPage,
+                onSelectSurah: _onSelectSurah,
               ),
             ),
     );

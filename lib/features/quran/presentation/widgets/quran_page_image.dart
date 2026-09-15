@@ -3,65 +3,50 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/mushaf_colors.dart';
 import '../../data/mushaf_page_store.dart';
 
 /// Renders a single Mushaf page, at whatever size it is given.
 ///
-/// The page is not a picture that ships with the app — there are none. It is
-/// laid out and rasterized on this device by `mushaf_render`, at the
-/// resolution this screen actually draws at, and kept by [MushafPageStore] so
-/// a page read twice is only ever drawn once. A page that cannot be produced
-/// degrades to a placeholder rather than breaking the surrounding [PageView].
+/// The page is not a picture that ships with the app — there are none. Every
+/// page is fetched from the `quran-image` server and cached on disk; by the
+/// time the reader can open, the first-run download has put all 604 pages
+/// there (see `MushafDownloadController`), so [MushafPageStore.render] is a
+/// disk read and a decode — fast, and effectively never a failure.
 ///
 /// It fills its box exactly: the box is the *page*, sized to that page's own
 /// shape by [MushafPageSurface], which is generally larger than the window the
 /// reader sees it through.
 ///
-/// The glyphs come off the renderer black on a transparent ground, so the
+/// The glyphs come off the server black on a transparent ground, so the
 /// page's colour is decided here rather than baked in: light mode paints the
 /// ink as it is over pale paper, dark mode recolours it to a soft off-white
 /// over dark paper. Nothing is inverted — there is no white sheet in the
 /// image to invert.
 ///
-/// ### While a page is being made
+/// ### While a page is being decoded
 /// Either the page is already in memory — in which case it is taken
-/// synchronously and painted on this very frame, with no loading state at
-/// all — or the leaf shows blank paper until the page replaces it. There is
-/// no loading indicator; a page coming back off the disk cache or a fresh
-/// render is expected to be quick enough that a blank leaf reads as a normal
-/// part of turning to it rather than as something stuck.
+/// synchronously and painted on this very frame — or the leaf shows blank
+/// paper until the decoded page replaces it. A disk read + PNG decode lands
+/// in a few milliseconds, so there is nothing here to narrate, and no error
+/// state: a page that genuinely cannot be produced shows blank paper rather
+/// than a message the reader can do nothing useful about.
 ///
-/// No grace period, no fade-in, and deliberately no [AnimatedSwitcher]: a
-/// cross-fade between states was tried and rejected because it would fade
-/// the *paper* along with the ink switching from the blank leaf's fixed
-/// light sheet (see below) to the theme's real page colour — a shift a
-/// reader should never see happen. [build] just swaps the child outright, on
-/// the same frame the state changes.
-///
-/// Laying the page out never runs on this isolate at all: [MushafPageStore]
-/// hands that to a background one (see `PageRenderWorker`) precisely so that
-/// heavy, synchronous, unyielding computation cannot itself be the reason a
-/// frame is late or dropped. Rasterizing the laid-out page still happens
-/// here, since it needs a working font loader that only this isolate has,
-/// but its own synchronous stretch — painting each glyph in a plain loop —
-/// now yields back to the event loop periodically instead of running
-/// straight through (see `mushaf_render`'s `PageRenderer`), so it cannot
-/// hold this isolate for the render's whole duration either.
-///
-/// Only the leaf waiting on its own page is affected. The reader, its chrome
-/// and every other leaf carry on.
+/// No fade-in, and deliberately no [AnimatedSwitcher]: a cross-fade between
+/// states was tried and rejected because it would fade the *paper* along
+/// with the ink switching from the blank state's fixed light sheet (see
+/// below) to the theme's real page colour — a shift a reader should never
+/// see happen. [build] just swaps the child outright, on the same frame the
+/// state changes.
 ///
 /// ### While there is nothing real to show
-/// The sheet behind the blank leaf — and behind the "page unavailable"
-/// message — is always [MushafColors.light]'s paper, never the ambient
-/// theme's: dark mode's own page colour is a deliberately near-black ground
-/// meant for ink once it exists (see [MushafColors.dark]'s own doc), and
-/// painting a leaf that colour before there is anything to paint on it reads
-/// as a hole in the screen rather than blank paper. Once the real page
-/// lands, the sheet switches to the theme's own [MushafColors.pageBackground]
-/// along with it.
+/// The sheet behind the blank leaf is always [MushafColors.light]'s paper,
+/// never the ambient theme's: dark mode's own page colour is a deliberately
+/// near-black ground meant for ink once it exists (see [MushafColors.dark]'s
+/// own doc), and painting a leaf that colour before there is anything to
+/// paint on it reads as a hole in the screen rather than blank paper. Once
+/// the real page lands, the sheet switches to the theme's own
+/// [MushafColors.pageBackground] along with it.
 class QuranPageImage extends StatefulWidget {
   final int pageNumber;
 
@@ -73,9 +58,8 @@ class QuranPageImage extends StatefulWidget {
 
 class _QuranPageImageState extends State<QuranPageImage> {
   RenderedMushafPage? _page;
-  Object? _error;
 
-  /// Bumped every time a new page is asked for, so a render that completes
+  /// Bumped every time a new page is asked for, so a decode that completes
   /// after the reader has already swiped on cannot paint itself over the page
   /// that replaced it.
   int _request = 0;
@@ -99,8 +83,6 @@ class _QuranPageImageState extends State<QuranPageImage> {
     final request = ++_request;
     final pageNumber = widget.pageNumber;
 
-    _error = null;
-
     // A page still in memory is taken synchronously and painted on this very
     // frame: swiping back to the page just left would otherwise blank while a
     // Future that was always going to complete immediately resolved.
@@ -113,17 +95,16 @@ class _QuranPageImageState extends State<QuranPageImage> {
         .render(pageNumber)
         .then((rendered) {
           if (!mounted || request != _request) return;
-          setState(() {
-            _page = rendered;
-            _error = null;
-          });
+          setState(() => _page = rendered);
         })
         .onError((error, stackTrace) {
+          // Pages are on disk after the first-run download; a failure here is
+          // a corrupt cache entry with the server also unreachable. Nothing
+          // the reader can act on — leave the blank sheet rather than a
+          // message. `render` will try again the next time this leaf mounts.
+          debugPrint('QuranPageImage: page $pageNumber unavailable ($error)');
           if (!mounted || request != _request) return;
-          setState(() {
-            _page = null;
-            _error = error;
-          });
+          setState(() => _page = null);
         });
   }
 
@@ -131,7 +112,6 @@ class _QuranPageImageState extends State<QuranPageImage> {
   Widget build(BuildContext context) {
     final colors = MushafColors.of(context);
     final page = _page;
-    final error = _error;
 
     // A plain, instant swap — no AnimatedSwitcher, no fade, no keyed cross-
     // dissolve — so whichever state applies is on screen at full opacity on
@@ -140,14 +120,24 @@ class _QuranPageImageState extends State<QuranPageImage> {
     final Widget content;
     final Color background;
     if (page != null) {
-      content = CustomPaint(
-        painter: _PagePainter(image: page.image, ink: colors.pageInk),
-        child: const SizedBox.expand(),
+      // The page raster is its own compositor layer, kept apart from the ayah
+      // highlight, the Subac curtain and the selection toolbar that
+      // [AyahHighlightLayer] stacks over it. Those repaint several times a
+      // second while audio is playing (the highlight tracks the recited ayah,
+      // its download ring animates); without this boundary each of those
+      // repaints would re-run [_PagePainter] — a full `drawImageRect` of a
+      // multi-megabyte bitmap through a colour filter — on the same layer,
+      // which shows up as a flicker the moment recitation starts. `isComplex`
+      // also lets the raster cache hold the drawn page between frames instead
+      // of re-painting it each time.
+      content = RepaintBoundary(
+        child: CustomPaint(
+          painter: _PagePainter(image: page.image, ink: colors.pageInk),
+          isComplex: true,
+          child: const SizedBox.expand(),
+        ),
       );
       background = colors.pageBackground;
-    } else if (error != null) {
-      content = _PageRenderError(pageNumber: widget.pageNumber);
-      background = MushafColors.light.pageBackground;
     } else {
       content = const SizedBox.shrink();
       background = MushafColors.light.pageBackground;
@@ -164,11 +154,9 @@ class _QuranPageImageState extends State<QuranPageImage> {
 ///
 /// Stretched to fill rather than fitted inside: the box is already this page's
 /// own shape, taken from the same layout that produced the image, so the two
-/// agree to within the rounding of a page-shape index built at a slightly
-/// different width. Filling keeps the page and the ayah highlight drawn over
-/// it in one coordinate space — see [AyahHighlightLayer], which scales its
-/// word boxes against this same box — where fitting would letterbox one and
-/// not the other.
+/// agree. Filling keeps the page and the ayah highlight drawn over it in one
+/// coordinate space — see [AyahHighlightLayer], which scales its word boxes
+/// against this same box — where fitting would letterbox one and not the other.
 class _PagePainter extends CustomPainter {
   final ui.Image image;
 
@@ -195,47 +183,4 @@ class _PagePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _PagePainter oldDelegate) =>
       oldDelegate.image != image || oldDelegate.ink != ink;
-}
-
-/// A page taller than the window would otherwise report its own failure out
-/// of sight, so this sits a fixed fraction down the page rather than centred:
-/// on the Mushaf's tallest page in landscape, that keeps it inside the first
-/// window-ful in either orientation.
-class _PageRenderError extends StatelessWidget {
-  final int pageNumber;
-
-  const _PageRenderError({required this.pageNumber});
-
-  /// How far down the page the message sits, as a fraction of the page's
-  /// height. See the class doc.
-  static const double _depth = 0.15;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Align(
-      alignment: const Alignment(0, _depth * 2 - 1),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.xxl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.broken_image_outlined,
-              size: AppSizes.minTapTarget,
-              color: theme.colorScheme.error,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              'Page $pageNumber is unavailable',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }

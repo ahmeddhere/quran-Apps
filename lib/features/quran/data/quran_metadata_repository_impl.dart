@@ -171,6 +171,100 @@ class QuranMetadataRepositoryImpl implements QuranMetadataRepository {
     return results;
   }
 
+  @override
+  Future<Ayah> getAyah(int surahId, int ayahNumber) async {
+    final index = _searchIndex ??= await _buildSearchIndex();
+    for (final entry in index) {
+      if (entry.ayah.surahId == surahId &&
+          entry.ayah.ayahNumber == ayahNumber) {
+        return entry.ayah;
+      }
+    }
+    return Ayah(surahId: surahId, ayahNumber: ayahNumber, text: '');
+  }
+
+  @override
+  Future<List<Ayah>> getSurahAyahs(int surahId) async {
+    final index = _searchIndex ??= await _buildSearchIndex();
+    return [
+      for (final entry in index)
+        if (entry.ayah.surahId == surahId) entry.ayah,
+    ]..sort((a, b) => a.ayahNumber.compareTo(b.ayahNumber));
+  }
+
+  /// Standalone Quranic pause marks (waqf signs) and the sajdah marker: stored
+  /// as their own whitespace-separated tokens in `quran_text`, but drawn as
+  /// annotations rather than counted among a word's box in the server layout.
+  static final RegExp _letter = RegExp('[ؠ-ي]');
+
+  /// Short particles `quran_text` stores as their own token, but which the
+  /// Mushaf rasm draws fused onto the *following* word as a single glyph/word
+  /// box — with or without a leading وَ/فَ — see `getAyahWords`.
+  /// The vocative "يَا" ("O ...") and the demonstrative "هَا" ("here — ", as
+  /// in "هَا أَنتُمْ") are the two the Mushaf rasm connects this way.
+  static const Set<String> _fusesWithNextWord = {
+    'يَا',
+    'وَيَا',
+    'فَيَا',
+    'هَا',
+    'وَهَا',
+    'فَهَا',
+  };
+
+  /// "بَعْدَ مَا" ("after ... [that]") — another Mushaf rasm word-pair drawn
+  /// joined as one box, but unlike [_fusesWithNextWord] "بَعْدَ" only fuses
+  /// with a directly-following "مَا", not with whatever word happens to
+  /// follow it.
+  static const String _bada = 'بَعْدَ';
+  static const String _maa = 'مَا';
+
+  // Two ayahs (72:16, 20:94) still land one word box short after all of the
+  // above — each has its own single-occurrence classical rasm ligature (a
+  // "mawsul" word not covered by the general rules here) that
+  // `test/get_ayah_words_test.dart` pins down and tolerates rather than
+  // guessing at a rule from just one example each.
+
+  @override
+  Future<List<String>> getAyahWords(int surahId, int ayahNumber) async {
+    final ayah = await getAyah(surahId, ayahNumber);
+    var words = ayah.text
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+
+    // Every Surah's first ayah is stored with the Basmalah prepended (Surah 9
+    // alone has none) — a typesetting convention the Mushaf does not follow:
+    // the Basmalah is drawn as its own decorative header line, not as part of
+    // ayah 1's word boxes. Strip its 4 words so positions line up.
+    // Surah 1's own first ayah *is* the Basmalah, so it is left untouched.
+    // (The prefix is always exactly 4 tokens, though a couple of Surahs — 95,
+    // 97 — store it with a different diacritic on the first letter than Surah
+    // 1's own copy does, so this strips by count rather than exact text.)
+    if (ayahNumber == 1 && surahId != 1 && surahId != 9 && words.length > 4) {
+      words = words.sublist(4);
+    }
+
+    words = words.where((w) => _letter.hasMatch(w)).toList();
+
+    // A short particle the real Mushaf rasm draws fused onto the *following*
+    // word as one glyph/word box — concatenate it onto that word (no gap,
+    // matching the rasm) rather than leaving it a position of its own with
+    // nothing rendered for it.
+    final fused = <String>[];
+    for (var i = 0; i < words.length; i++) {
+      if (i + 1 < words.length &&
+          (_fusesWithNextWord.contains(words[i]) ||
+              (words[i] == _bada && words[i + 1] == _maa))) {
+        fused.add('${words[i]}${words[i + 1]}');
+        i++;
+      } else {
+        fused.add(words[i]);
+      }
+    }
+
+    return List.unmodifiable(fused);
+  }
+
   /// Every verse paired with its diacritic-stripped form. The whole Quran is
   /// small enough to hold, and this avoids re-normalising it on every
   /// keystroke.

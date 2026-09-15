@@ -1,0 +1,107 @@
+import 'package:flutter/foundation.dart';
+
+import '../domain/tag.dart';
+import '../domain/tag_repository.dart';
+
+/// Exposes the set of tags to the UI and keeps it in sync with storage.
+///
+/// Seeded with [initialTags] read during startup, matching `BookmarkProvider`.
+/// Unlike bookmarks, ayah-to-tag membership is *not* held here: "is this page
+/// bookmarked" is asked on every page turn and has to answer synchronously,
+/// where "which tags does this ayah have" is only asked once, when a picker
+/// sheet opens — a cold path the sheet queries [TagRepository] for directly.
+/// This provider owns only the flat list of tags themselves.
+class TagProvider extends ChangeNotifier {
+  final TagRepository _repository;
+
+  TagProvider(this._repository, {List<Tag> initialTags = const []})
+    : _tags = _sorted(initialTags);
+
+  List<Tag> _tags;
+
+  String? _errorMessage;
+
+  /// All tags, alphabetical by name.
+  List<Tag> get tags => List.unmodifiable(_tags);
+
+  bool get isEmpty => _tags.isEmpty;
+
+  /// Set when a write failed and the change was rolled back. The UI shows it
+  /// once and calls [clearError].
+  String? get errorMessage => _errorMessage;
+
+  /// Creates [name], or returns the tag that name already belongs to.
+  Future<Tag> createTag(String name) async {
+    final trimmed = name.trim();
+    final existing = _tags.where(
+      (tag) => tag.name.toLowerCase() == trimmed.toLowerCase(),
+    );
+    if (existing.isNotEmpty) return existing.first;
+
+    final optimistic = Tag(name: trimmed, createdAt: DateTime.now());
+    final previous = _snapshot();
+    _apply([..._tags, optimistic]);
+
+    Tag stored = optimistic;
+    await _persist(
+      () async {
+        stored = await _repository.getOrCreateTag(trimmed);
+        _apply([..._tags.where((tag) => tag != optimistic), stored]);
+      },
+      onFailure: previous,
+      what: 'save this tag',
+    );
+    return stored;
+  }
+
+  Future<void> deleteTag(int tagId) async {
+    final previous = _snapshot();
+    _apply(_tags.where((tag) => tag.id != tagId));
+
+    await _persist(
+      () => _repository.deleteTag(tagId),
+      onFailure: previous,
+      what: 'delete this tag',
+    );
+  }
+
+  void clearError() {
+    if (_errorMessage == null) return;
+    _errorMessage = null;
+    notifyListeners();
+  }
+
+  // ---- internals ----------------------------------------------------------
+
+  List<Tag> _snapshot() => List.of(_tags);
+
+  void _apply(Iterable<Tag> tags) {
+    _tags = _sorted(tags);
+    notifyListeners();
+  }
+
+  Future<void> _persist(
+    Future<void> Function() write, {
+    required List<Tag> onFailure,
+    required String what,
+  }) async {
+    try {
+      await write();
+      if (_errorMessage != null) clearError();
+    } catch (error) {
+      _apply(onFailure);
+      _fail(what, error);
+    }
+  }
+
+  void _fail(String what, Object error) {
+    debugPrint('TagProvider: failed to $what — $error');
+    _errorMessage = "Couldn't $what. Please try again.";
+    notifyListeners();
+  }
+
+  static List<Tag> _sorted(Iterable<Tag> tags) {
+    return [...tags]
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  }
+}

@@ -1,6 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
-import 'mushaf_binding_rules.dart';
+import '../../../../core/constants/mushaf.dart';
+import '../../data/mushaf_page_store.dart';
+import '../../domain/page_layout.dart';
 
 /// Fixed margin metadata framing a Mushaf page: the Surah name at the
 /// top-left, the Juz' at the top-right, and the page number in the bottom
@@ -12,28 +16,45 @@ import 'mushaf_binding_rules.dart';
 /// simply scales down to fit. Nothing can therefore be printed underneath the
 /// metadata, whatever the page's aspect ratio.
 ///
-/// [MushafBindingRules] is the one thing that *is* stacked over the page: the
-/// leaf's own printed edges, which have to cross the bands and the scan alike
-/// to run the height of the page. It reads the same [pageNumber] the folio
-/// does, so the ruling and the folio always agree about which side of the
-/// spread this page is.
-///
 /// Every measurement is derived from the space the widget is given, so the
 /// margins stay proportional from a small handset to a tablet while the
 /// metadata keeps the same place on every page.
-class QuranPageMetadata extends StatelessWidget {
+class QuranPageMetadata extends StatefulWidget {
   /// 1-based Mushaf page number; its parity decides the footer's side.
   final int pageNumber;
 
-  /// Arabic name of the Surah this page belongs to, as recorded in the
-  /// database.
+  /// Latin transliteration of the Surah this page belongs to (e.g.
+  /// "Al-Faatiha"), as recorded in the database.
   final String surahName;
 
   /// Juz' this page belongs to, as recorded in the database.
   final int juzNumber;
 
+  /// Whether the Surah name, Juz' number and page number are actually drawn
+  /// — the reader's "Show page info" preference.
+  ///
+  /// The two bands are always reserved at their usual height even when this
+  /// is false, rather than collapsed to zero: the page itself, the binding
+  /// rules and every geometry calculation derived from this widget's total
+  /// height (see [totalHeightFor], used by Auto Scroll's fixed-extent list)
+  /// stay exactly as they are whether or not the labels inside the bands are
+  /// drawn, so toggling this never reflows the page underneath it.
+  final bool showInfo;
+
   /// The page itself, given whatever height the two bands leave over.
   final Widget child;
+
+  /// Where this page's script is, so the header and folio can be set against
+  /// the first and last *line* rather than against the page box.
+  ///
+  /// Optional, and the widget is correct without it: given null — a caller
+  /// that has no store, or a page whose layout has not landed yet — the labels
+  /// sit centred in their bands, which is where they always used to sit. The
+  /// store is asked rather than passed a layout because the layout arrives
+  /// asynchronously and this widget has to rebuild when it does; the request
+  /// is the same coalesced one `QuranPageImage` makes for the same page, so it
+  /// costs no extra fetch.
+  final MushafPageStore? pageStore;
 
   const QuranPageMetadata({
     super.key,
@@ -41,7 +62,23 @@ class QuranPageMetadata extends StatelessWidget {
     required this.surahName,
     required this.juzNumber,
     required this.child,
+    this.showInfo = true,
+    this.pageStore,
   });
+
+  /// How far the running header's baseline sits above the first line, and the
+  /// folio below the last, as a multiple of the page's own line height.
+  ///
+  /// A multiple of the *drawn* leading rather than a fixed dp figure, so the
+  /// header keeps the same optical distance from the script whether the page
+  /// was cut to a tall handset window (wide leading) or left at the Mushaf's
+  /// natural shape on a tablet (tight leading).
+  ///
+  /// **These are the two numbers to tune.** Lower is tighter: 1.0 sets the
+  /// header exactly one line off the block, as if it were a line of the page
+  /// itself. See the class doc for what the figures work out to on a handset.
+  static const double headerGapLines = 1.2;
+  static const double footerGapLines = 1.2;
 
   /// Height of one band as a fraction of the page, then clamped so the margin
   /// is neither cramped on a short screen nor wasteful on a tall one.
@@ -81,6 +118,174 @@ class QuranPageMetadata extends StatelessWidget {
     return contentHeight + 2 * band;
   }
 
+  /// The height left for [child] inside a box of [totalHeight] — the same
+  /// `maxHeight -> band` calculation [build] performs, exposed so a caller
+  /// that has to know the reading window *before* laying it out agrees with
+  /// what [build] will actually do.
+  ///
+  /// [bottomInset] must be the same `MediaQuery.viewPaddingOf(context).bottom`
+  /// [build] reads: the *bottom* band is a band plus that inset, so a caller
+  /// that left it out would think the page had more height than it gets — by
+  /// as much as the whole gesture strip on a 3-button device.
+  static double contentHeightFor(double totalHeight, {double bottomInset = 0}) =>
+      totalHeight -
+      2 * (totalHeight * _bandFraction).clamp(_minBand, _maxBand) -
+      bottomInset;
+
+  /// The reader's top bar, as tall as it is where it crosses the page.
+  ///
+  /// `ReaderTopBar` floats a glass capsule rather than filling a full-width
+  /// toolbar: [ReaderChromeSizes.capsuleHeight], not [kToolbarHeight]. The
+  /// gap above and below the capsule is not added — the page is fully
+  /// visible there, nothing floats over it — and the status-bar inset the
+  /// bar's own [SafeArea] sits in is not added either, for the reason it
+  /// never was: the reader wraps the page in a `SafeArea(bottom: false)` of
+  /// its own, so the page's box already starts below the status bar and only
+  /// the capsule itself overlaps it.
+  ///
+  /// Spelled here as a literal rather than importing `ReaderChromeSizes` so
+  /// this widget does not depend on the screen that uses it; kept equal to
+  /// it by `mushaf_page_geometry_test.dart`.
+  static const double _topBarHeight = 48;
+
+  /// The reciter bar at the foot of the reader — `ReaderReciterBar.height`.
+  ///
+  /// Kept as a literal for the same reason, and pinned against the real one by
+  /// `mushaf_page_geometry_test.dart` so the two cannot drift apart. The
+  /// gesture inset below it is not added for the mirror of the reason above:
+  /// the bar keeps its own safe padding inside that strip.
+  static const double _bottomBarHeight = 48;
+
+  /// Height kept clear at *each* end of the page for the reader's bars, beyond
+  /// what the metadata band at that end already provides.
+  ///
+  /// The bars float over the page rather than taking a band of their own (see
+  /// the reader's `_immersiveOverlayAppBar`), so what they need is somewhere to
+  /// float that is not script. The band is already blank, so only the shortfall
+  /// has to come out of the page — and on a display whose band is taller than
+  /// its bars, nothing does.
+  ///
+  /// The same figure at both ends, taken from whichever bar needs more, because
+  /// `_PageMetrics.offsetFor` *centres* a page that does not fill its window:
+  /// the leftover height is split evenly whatever we ask for, so reserving the
+  /// two shortfalls separately would leave the bigger of them short by half
+  /// their difference. Reserving the larger twice is what actually clears both.
+  static double _chromeAllowance(double band) => math.max(
+    0,
+    math.max(_topBarHeight, _bottomBarHeight) - band,
+  );
+
+  /// Height ÷ width of the window one page is actually read in on this
+  /// display, which is the shape the page server should cut a page to.
+  ///
+  /// Not the panel's own ratio. Two things are height the page will never be
+  /// given, and asking for a page as tall as the whole screen would simply push
+  /// the overflow back out as the scroll the letterbox replaced:
+  ///
+  ///  * the two metadata bands, which are laid out beside the page, and
+  ///  * the reader's own bars, which are not — they float over the page, so
+  ///    what they need is somewhere to float that is not script. Reserving it
+  ///    here is what keeps the top bar and the reciter bar clear of the first
+  ///    and last line once the page covers its window (before the page was cut
+  ///    to the window there was 85px of letterbox at each end for them to sit
+  ///    in, and nobody had to think about it). See [_chromeAllowance].
+  ///
+  /// Taken from the *display* and from its portrait orientation — longest side
+  /// upright, shortest side across — for the same reason
+  /// [MushafPageStore.renderWidthForDisplay] is: it has to be one stable number
+  /// per device that a rotation cannot change, because the page shape is part
+  /// of the disk cache's identity. Landscape is the squat case the server
+  /// floors at the natural page shape anyway.
+  ///
+  /// Read through [WidgetsBinding] rather than `ui.PlatformDispatcher.instance`
+  /// so a test can put it on a real handset's display; the binding is up well
+  /// before the only caller (`AppDependencies.bootstrap`) runs.
+  static double readingAspectForDisplay() {
+    final view = WidgetsBinding.instance.platformDispatcher.implicitView;
+    final display = view?.display;
+    final size = display?.size;
+    final dpr = display?.devicePixelRatio ?? 1.0;
+    if (size == null || dpr <= 0 || !size.isFinite || size.shortestSide <= 0) {
+      return 1 / Mushaf.naturalPageAspectRatio;
+    }
+    final logicalWidth = size.shortestSide / dpr;
+    final logicalHeight = size.longestSide / dpr;
+
+    // The reader's own `SafeArea(bottom: false)` takes the status bar off the
+    // top before this widget is measured, so the box it is laid out in is that
+    // much shorter than the panel. Insets are reported in physical pixels, and
+    // for the panel as it is held; the shape is decided in portrait, so the
+    // status bar is the top inset.
+    final padding = view!.viewPadding;
+    final boxHeight = math.max(0.0, logicalHeight - padding.top / dpr);
+    final band = (boxHeight * _bandFraction).clamp(_minBand, _maxBand);
+
+    final window =
+        contentHeightFor(boxHeight, bottomInset: padding.bottom / dpr) -
+        2 * _chromeAllowance(band);
+    if (window <= 0) return 1 / Mushaf.naturalPageAspectRatio;
+    return window / logicalWidth;
+  }
+
+  @override
+  State<QuranPageMetadata> createState() => _QuranPageMetadataState();
+}
+
+class _QuranPageMetadataState extends State<QuranPageMetadata> {
+  PageInkExtent? _ink;
+
+  /// Bumped per request so a layout that lands after the reader has swiped on
+  /// cannot place this leaf's labels against another page's script.
+  int _request = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadInk();
+  }
+
+  @override
+  void didUpdateWidget(covariant QuranPageMetadata oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.pageNumber != widget.pageNumber ||
+        oldWidget.pageStore != widget.pageStore) {
+      _loadInk();
+    }
+  }
+
+  /// Settles this page's ink geometry, without [setState]: every caller is
+  /// either [initState] or already inside a rebuild.
+  void _loadInk() {
+    final store = widget.pageStore;
+    final request = ++_request;
+    if (store == null) {
+      _ink = null;
+      return;
+    }
+
+    // Already decoded — take it on this very frame, so turning back to a page
+    // just left does not flash its labels from the fallback position to the
+    // fitted one.
+    final ready = store.layoutOf(widget.pageNumber)?.inkExtent;
+    _ink = ready;
+    if (ready != null) return;
+
+    store
+        .render(widget.pageNumber)
+        .then((rendered) {
+          if (!mounted || request != _request) return;
+          final ink = rendered.layout.inkExtent;
+          if (ink == null) return; // an older server: keep the fallback
+          setState(() => _ink = ink);
+        })
+        .onError((error, stackTrace) {
+          // The page itself reports its own failure (see `QuranPageImage`);
+          // here it only means the labels stay where they always sat.
+          if (!mounted || request != _request) return;
+          setState(() => _ink = null);
+        });
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -91,16 +296,15 @@ class QuranPageMetadata extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final band = (constraints.maxHeight * _bandFraction).clamp(
-          _minBand,
-          _maxBand,
-        );
-        final inset = (constraints.maxWidth * _insetFraction).clamp(
-          _minInset,
-          _maxInset,
-        );
+        final band = (constraints.maxHeight * QuranPageMetadata._bandFraction)
+            .clamp(QuranPageMetadata._minBand, QuranPageMetadata._maxBand);
+        final inset = (constraints.maxWidth * QuranPageMetadata._insetFraction)
+            .clamp(QuranPageMetadata._minInset, QuranPageMetadata._maxInset);
         final style = theme.textTheme.bodySmall?.copyWith(
-          fontSize: (band * _fontFraction).clamp(_minFontSize, _maxFontSize),
+          fontSize: (band * QuranPageMetadata._fontFraction).clamp(
+            QuranPageMetadata._minFontSize,
+            QuranPageMetadata._maxFontSize,
+          ),
           fontWeight: FontWeight.w500,
           // The band is a fixed height and holds one line, so the type scale's
           // own leading would only push the label off centre inside it.
@@ -110,86 +314,181 @@ class QuranPageMetadata extends StatelessWidget {
           color: theme.colorScheme.onSurfaceVariant,
         );
 
+        final places = _placeLabels(
+          constraints: constraints,
+          band: band,
+          bottomInset: bottomInset,
+          style: style,
+        );
+
         return Stack(
           // The rules are the only positioned-by-fill layer; the metadata
           // column is sized by the stack itself, exactly as it was before.
           fit: StackFit.expand,
           children: [
+            // The bands are still *reserved* here, as siblings of the page, so
+            // the page box is the same rectangle it has always been and the
+            // labels moving toward it cannot reflow it. They are empty now:
+            // the labels themselves are positioned over the stack below, which
+            // is what lets them sit against the script rather than against the
+            // page boundary.
             Column(
               children: [
-                _Band(
-                  height: band,
-                  padding: EdgeInsets.symmetric(horizontal: inset),
+                SizedBox(height: band),
+                Expanded(child: widget.child),
+                SizedBox(height: band + bottomInset),
+              ],
+            ),
+            if (widget.showInfo) ...[
+              Positioned(
+                left: inset,
+                right: inset,
+                top: places.headerTop,
+                child: Row(
                   // Physical left/right, fixed by an explicit direction: the
                   // Surah name stays at the left edge and the Juz' at the
                   // right however the surrounding app is laid out.
-                  child: Row(
-                    textDirection: TextDirection.ltr,
-                    children: [
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            surahName,
-                            // The name is Arabic; only its box is left-aligned.
-                            textDirection: TextDirection.rtl,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: style,
-                          ),
+                  textDirection: TextDirection.ltr,
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          widget.surahName,
+                          textDirection: TextDirection.ltr,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: style,
                         ),
                       ),
-                      const SizedBox(width: _labelGap),
-                      Text("Juz' $juzNumber", style: style),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: QuranPageMetadata._labelGap),
+                    Text("Juz' ${widget.juzNumber}", style: style),
+                  ],
                 ),
-                Expanded(child: child),
-                _Band(
-                  height: band + bottomInset,
-                  padding: EdgeInsets.fromLTRB(inset, 0, inset, bottomInset),
-                  child: Align(
-                    alignment: pageNumber.isOdd
-                        ? Alignment.centerRight
-                        : Alignment.centerLeft,
-                    child: Text('$pageNumber', style: style),
-                  ),
+              ),
+              Positioned(
+                left: inset,
+                right: inset,
+                top: places.footerTop,
+                child: Align(
+                  // Unchanged: the folio keeps the outer corner of the spread,
+                  // bottom-right on odd pages and bottom-left on even, the way
+                  // it is set in print. Only its *height* moves here.
+                  alignment: widget.pageNumber.isOdd
+                      ? Alignment.centerRight
+                      : Alignment.centerLeft,
+                  child: Text('${widget.pageNumber}', style: style),
                 ),
-              ],
-            ),
-            // Last, so the rules are printed over the scan: the page image is
-            // opaque paper the full width of the frame, and a rule drawn under
-            // it would never be seen.
-            MushafBindingRules(
-              pageNumber: pageNumber,
-              labelInset: inset,
-              bottomInset: bottomInset,
-            ),
+              ),
+            ],
           ],
         );
       },
     );
   }
+
+  /// Where the running header and the folio go, as the `top` of each label.
+  ///
+  /// With this page's ink geometry known, both are set against the script:
+  /// the header's *baseline* sits [QuranPageMetadata.headerGapLines] line
+  /// heights above the first line, and the folio's cap top the same distance
+  /// below the last. Because the gap is measured from the line rather than
+  /// from the page boundary, a short page — the Fatiha spread, whose block is
+  /// centred with blank paper above and below it — draws its header lower down
+  /// rather than stranding it at the top of the sheet.
+  ///
+  /// Without it, both fall back to the centre of their own band, which is
+  /// where they sat before any of this.
+  _LabelPlacement _placeLabels({
+    required BoxConstraints constraints,
+    required double band,
+    required double bottomInset,
+    required TextStyle? style,
+  }) {
+    // The label's own metrics, so "baseline" means the baseline and not the
+    // top of the text box. Measured rather than guessed at from the font size:
+    // the two differ by several pixels at this scale, which is a quarter of
+    // the gap being set here.
+    final probe = TextPainter(
+      text: TextSpan(text: '0', style: style),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final ascent = probe.computeDistanceToActualBaseline(
+      TextBaseline.alphabetic,
+    );
+    final labelHeight = probe.height;
+
+    // Centred in the bands: the fallback, and the shape of what we are moving
+    // away from.
+    final fallbackHeaderTop = (band - labelHeight) / 2;
+    final fallbackFooterTop =
+        constraints.maxHeight - bottomInset - (band + labelHeight) / 2;
+
+    final ink = _ink;
+    if (ink == null || !constraints.hasBoundedHeight) {
+      return _LabelPlacement(fallbackHeaderTop, fallbackFooterTop);
+    }
+
+    // Where the page is actually drawn, at rest. The same rule
+    // `MushafPageSurface` resolves: as wide as the window unless that would
+    // make it taller than the window, in which case it fits the height and
+    // letterboxes at the sides. A reader who has pinched in is deliberately
+    // not tracked — the labels belong to the leaf, not to the magnifier.
+    final contentTop = band;
+    final contentHeight = constraints.maxHeight - 2 * band - bottomInset;
+    if (contentHeight <= 0 || constraints.maxWidth <= 0) {
+      return _LabelPlacement(fallbackHeaderTop, fallbackFooterTop);
+    }
+    // Width / height, the unit `MushafPageStore.aspectRatioOf` already
+    // answers in -- not inverted again.
+    final aspect = _pageAspect();
+    final pageWidth =
+        constraints.maxWidth *
+        math.min(1.0, contentHeight * aspect / constraints.maxWidth);
+    final pageHeight = pageWidth / aspect;
+    final pageTop = contentTop + (contentHeight - pageHeight) / 2;
+
+    final firstLineTop = pageTop + ink.topFraction * pageHeight;
+    final lastLineBottom = pageTop + ink.bottomFraction * pageHeight;
+    final lineHeight = ink.lineHeightFraction * pageHeight;
+
+    // The header by its baseline, the folio by its cap top -- the visual
+    // mirror of each other around the block.
+    var headerTop =
+        firstLineTop - QuranPageMetadata.headerGapLines * lineHeight - ascent;
+    var footerTop =
+        lastLineBottom + QuranPageMetadata.footerGapLines * lineHeight;
+
+    // Both are free to move as far *inward* as the script asks -- that is the
+    // point of measuring from the line rather than from the page boundary, and
+    // what a short page needs. They are held off only two things: the edge of
+    // the frame, and the script itself.
+    headerTop = headerTop.clamp(
+      0.0,
+      math.max(0.0, firstLineTop - labelHeight),
+    );
+    final footerFloor = constraints.maxHeight - bottomInset - labelHeight;
+    footerTop = footerTop.clamp(
+      math.min(math.max(0.0, lastLineBottom), math.max(0.0, footerFloor)),
+      math.max(0.0, footerFloor),
+    );
+    return _LabelPlacement(headerTop, footerTop);
+  }
+
+  /// This page's width ÷ height, taken from the store when it is known so the
+  /// label placement and the scan agree even if the two ever disagree about
+  /// the page shape.
+  double _pageAspect() =>
+      widget.pageStore?.aspectRatioOf(widget.pageNumber) ??
+      Mushaf.naturalPageAspectRatio;
 }
 
-/// One metadata margin: a strip of fixed height, so the page below it is the
-/// same size on every page and the metadata never shifts between pages.
-class _Band extends StatelessWidget {
-  final double height;
-  final EdgeInsets padding;
-  final Widget child;
+/// The `top` of each label, in the coordinate space of the whole frame.
+@immutable
+class _LabelPlacement {
+  final double headerTop;
+  final double footerTop;
 
-  const _Band({
-    required this.height,
-    required this.padding,
-    required this.child,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: height,
-      child: Padding(padding: padding, child: child),
-    );
-  }
+  const _LabelPlacement(this.headerTop, this.footerTop);
 }

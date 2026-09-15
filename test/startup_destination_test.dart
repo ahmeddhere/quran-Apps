@@ -11,28 +11,35 @@
 // preferences, because the rule lives in how the two are wired together — the
 // initial route stack — and not in any one of them.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quran_app/app/app.dart';
 import 'package:quran_app/app/dependencies.dart';
-import 'package:quran_app/features/audio/data/download_manager.dart';
-import 'package:quran_app/features/audio/data/everyayah_client.dart';
-import 'package:quran_app/features/audio/data/playback_controller.dart';
+import 'package:quran_app/features/audio/data/playback_state_repository.dart';
 import 'package:quran_app/features/home/presentation/home_screen.dart';
 import 'package:quran_app/features/quran/data/mushaf_page_store.dart';
 import 'package:quran_app/features/quran/data/quran_database_data_source.dart';
 import 'package:quran_app/features/quran/data/quran_metadata_repository_impl.dart';
+import 'package:quran_app/features/quran/presentation/mushaf_download_screen.dart';
 import 'package:quran_app/features/quran/presentation/quran_reader_screen.dart';
 import 'package:quran_app/features/reading_progress/data/reading_progress_repository_impl.dart';
+import 'package:quran_app/features/settings/data/app_settings.dart';
+import 'package:quran_app/features/settings/data/reading_preferences_repository_impl.dart';
 import 'package:quran_app/features/settings/data/settings_repository_impl.dart';
 import 'package:quran_app/features/settings/domain/settings_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import 'support/fake_audio_repository.dart';
+import 'support/build_test_playback_state_repository.dart';
+import 'support/fake_audio_download_repository.dart';
+import 'support/fake_audio_downloader.dart';
 import 'support/fake_bookmark_repository.dart';
+import 'support/fake_free_space_provider.dart';
+import 'support/fake_tag_repository.dart';
+import 'support/fake_word_note_repository.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -59,30 +66,29 @@ void main() {
   Future<void> pumpApp(
     WidgetTester tester, {
     Map<String, Object> preferences = const {},
+    MushafPageStore? pages,
   }) async {
     SharedPreferences.setMockInitialValues(preferences);
     final prefs = await SharedPreferences.getInstance();
+    final playback = buildTestAudioPlaybackService(metadata);
 
-    final audioRepository = FakeAudioRepository();
-    final everyAyahClient = EveryAyahClient();
     final dependencies = await AppDependencies.resolve(
+      prefs: prefs,
       quranMetadata: metadata,
-      pages: MushafPageStore.unavailable(),
+      pages: pages ?? MushafPageStore.unavailable(),
       bookmarks: FakeBookmarkRepository(),
+      tags: FakeTagRepository(),
+      wordNotes: FakeWordNoteRepository(),
       readingProgress: ReadingProgressRepositoryImpl(prefs),
       settings: SettingsRepositoryImpl(prefs),
-      audioRepository: audioRepository,
-      everyAyahClient: everyAyahClient,
-      downloadManager: DownloadManager(
-        audioRepository: audioRepository,
-        client: everyAyahClient,
-        quranMetadata: metadata,
-      ),
-      playbackController: PlaybackController(
-        audioRepository: audioRepository,
-        quranMetadata: metadata,
-        settings: SettingsRepositoryImpl(prefs),
-      ),
+      appSettings: AppSettings(prefs),
+      readingPreferences: ReadingPreferencesRepositoryImpl(prefs),
+      playback: playback,
+      playbackState: PlaybackStateRepository(playback),
+      audioDownloader: FakeAudioDownloader(),
+      freeSpaceProvider: FakeFreeSpaceProvider(1 << 40),
+      audioDownloadRepository: FakeAudioDownloadRepository(),
+      audioRoot: Directory.systemTemp,
     );
 
     await tester.pumpWidget(QuranApp(dependencies: dependencies));
@@ -186,4 +192,54 @@ void main() {
       isNull,
     );
   });
+
+  group('the first-run download gate', () {
+    testWidgets(
+      'blocks the app on the download screen until every page is cached, '
+      'then opens the index',
+      (tester) async {
+        final store = _GatePagesStore();
+
+        await pumpApp(tester, pages: store);
+
+        // Downloading — the reader (and the index) are unreachable.
+        expect(find.byType(MushafDownloadScreen), findsOneWidget);
+        expect(find.byType(HomeScreen), findsNothing);
+
+        store.releaseAll();
+        await tester.pumpAndSettle();
+
+        expect(find.byType(MushafDownloadScreen), findsNothing);
+        expect(find.byType(HomeScreen), findsOneWidget);
+      },
+    );
+  });
+}
+
+/// A configured page store whose 604 downloads all block on one gate, so a
+/// test can hold the app on the download screen and then let it through.
+class _GatePagesStore extends MushafPageStore {
+  _GatePagesStore() : super.unavailable();
+
+  final Completer<void> _gate = Completer<void>();
+  final Set<int> _onDisk = <int>{};
+
+  void releaseAll() {
+    if (!_gate.isCompleted) _gate.complete();
+  }
+
+  @override
+  bool get isConfigured => true;
+
+  @override
+  String get assetVersion => 'v1';
+
+  @override
+  bool isPageCached(int pageNumber) => _onDisk.contains(pageNumber);
+
+  @override
+  Future<void> prefetchToDisk(int pageNumber) async {
+    await _gate.future;
+    _onDisk.add(pageNumber);
+  }
 }

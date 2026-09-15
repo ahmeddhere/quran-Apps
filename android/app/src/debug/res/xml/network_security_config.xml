@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only (this file lives in src/debug). The quran-image page
+     server runs over plain HTTP on the developer's machine, reached from the
+     device either through "adb reverse tcp:8080 tcp:8080" or at the machine's
+     LAN IP (see QuranImageConfig). Android 9+ blocks cleartext by default;
+     this lifts that for debug builds while release keeps the HTTPS-only
+     platform default. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

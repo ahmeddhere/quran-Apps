@@ -1,0 +1,45 @@
+import 'mushaf_page_type.dart';
+import 'scrolling_mode.dart';
+
+/// Persists the reader's own display preferences — the "Reading
+/// Preferences" section of Settings — as distinct from [SettingsRepository]
+/// (theme, translation) and `AppSettings` (audio).
+///
+/// Every setter writes through immediately, the same as `AppSettings`: these
+/// are plain bool/enum values already resolved from `SharedPreferences` in
+/// memory, so there is no meaningful I/O wait to hide behind a cache.
+abstract class ReadingPreferencesRepository {
+  MushafPageType getPageType();
+
+  Future<void> setPageType(MushafPageType type);
+
+  /// Overlay of page number, Surah name and Juz' number while reading.
+  /// Defaults to on.
+  bool getShowPageInfo();
+
+  Future<void> setShowPageInfo({required bool value});
+
+  /// Popup shown on reaching a Juz' or Maqra' boundary. Defaults to on.
+  bool getDisplayMarkerPopups();
+
+  Future<void> setDisplayMarkerPopups({required bool value});
+
+  /// Whether bookmarked ayahs are highlighted on the page. Defaults to on.
+  bool getHighlightBookmarks();
+
+  Future<void> setHighlightBookmarks({required bool value});
+
+  /// Whether the device's volume keys turn pages instead of changing media
+  /// volume. Defaults to off — the physical buttons keep doing what every
+  /// other app has them do until the reader is told otherwise.
+  bool getVolumeKeyNavigation();
+
+  Future<void> setVolumeKeyNavigation({required bool value});
+
+  /// The unit the reader moves through the Mushaf by. Defaults to
+  /// [ScrollingMode.continuous] — free scrolling is what the reader has always
+  /// done, so a reader who never opens this setting sees no change at all.
+  ScrollingMode getScrollingMode();
+
+  Future<void> setScrollingMode(ScrollingMode mode);
+}

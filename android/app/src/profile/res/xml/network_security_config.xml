@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Profile builds only (this file lives in src/profile). Same rationale as
+     the debug config: a profile-mode run against the local quran-image dev
+     server needs cleartext, which Android 9+ blocks by default. Release builds
+     are untouched and keep HTTPS-only. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

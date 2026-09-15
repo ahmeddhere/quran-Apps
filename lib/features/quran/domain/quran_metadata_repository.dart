@@ -57,4 +57,27 @@ abstract class QuranMetadataRepository {
   ///
   /// Returns at most [limit] verses in Mushaf order.
   Future<List<Ayah>> searchAyahs(String query, {int limit = 50});
+
+  /// The verse at [surahId]/[ayahNumber], text included — what sharing an
+  /// ayah reads from. Out-of-range input returns an [Ayah] with empty text
+  /// rather than throwing, the same "degrade, don't crash" contract
+  /// [getPage] and [pageForAyah] already keep for a bad position.
+  Future<Ayah> getAyah(int surahId, int ayahNumber);
+
+  /// Every verse of [surahId] in ayah order, text included — what Translation
+  /// Mode renders the Arabic column from, so a verse still shows its Arabic
+  /// with no network. Empty for a Surah number outside 1..114.
+  Future<List<Ayah>> getSurahAyahs(int surahId);
+
+  /// The words of [surahId]:[ayahNumber] in recitation order, 1-based list
+  /// index lining up with the page server's `WordBbox.wordPosition` — so a
+  /// per-word overlay (a word note, the selection toolbar) can address a word
+  /// by the same index the page geometry uses. Empty for an out-of-range verse.
+  ///
+  /// Not a bare whitespace split of the stored ayah text: `quran_text` prefixes
+  /// every Surah-opening ayah (bar Surah 9, which has none) with the Basmalah,
+  /// and stores standalone Quranic pause/sajdah marks as their own
+  /// whitespace-separated tokens — neither is a word the page server counts as
+  /// its own box, so both are stripped before the split is returned.
+  Future<List<String>> getAyahWords(int surahId, int ayahNumber);
 }

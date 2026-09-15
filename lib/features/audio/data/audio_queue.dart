@@ -1,0 +1,270 @@
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+
+import '../../quran/domain/quran_metadata_repository.dart';
+import '../../quran/domain/surah.dart';
+import '../domain/audio_file_naming.dart';
+import '../domain/ayah_position.dart';
+import '../domain/local_audio_files.dart';
+import '../domain/reciter.dart';
+
+/// Controls ayah-by-ayah playback order over a range of one [reciter]'s
+/// already-downloaded EveryAyah/data audio.
+///
+/// Tracks exactly one position at a time — [currentSurah]/[currentAyah] —
+/// and moves it forward or backward one ayah at a time within
+/// `[startAyah, endAyah]`. [quranMetadata] supplies each surah's ayah count,
+/// the same source of truth [GappedDownloadStrategy] uses to cross surah
+/// boundaries, so the two agree on where one surah ends and the next begins.
+///
+/// This class only ever answers "what ayah, and what local file, is current
+/// right now" — it holds no player, timer, or audio session of its own; a
+/// presentation-layer playback controller drives an actual player off of it.
+class AudioQueue {
+  final Reciter reciter;
+  final AyahPosition startAyah;
+  final AyahPosition endAyah;
+  final QuranMetadataRepository quranMetadata;
+  final Directory audioDirectory;
+  final String extension;
+
+  /// How many times in a row to play one ayah before moving on. 1 means no
+  /// repeat; [infiniteRepeat] means the current ayah plays on forever and
+  /// the queue never advances past it on its own.
+  ///
+  /// Not `final`: [setAyahRepeatCount] — the ayah action toolbar's Repeat
+  /// picker — changes it mid-session, in place, rather than requiring a
+  /// fresh queue the way a different reciter or a different range does.
+  int ayahRepeatCount;
+
+  /// How many times to play through `[startAyah, endAyah]` before stopping.
+  /// 1 means no repeat. Setting this so the range covers the whole Quran is
+  /// how a continuous "loop the Mushaf" playthrough is built: reaching
+  /// Surah 114's last ayah with a repeat still remaining loops back to
+  /// [startAyah] (Surah 1 Ayah 1), the same way the printed Mushaf itself
+  /// cycles from An-Nas back to Al-Fatihah.
+  final int rangeRepeatCount;
+
+  AyahPosition _current;
+
+  /// The position before the current one, or null before anything has moved.
+  /// Only ever used to answer [shouldPlayBismillah] — see there.
+  AyahPosition? _previous;
+
+  int _ayahRepeatsRemaining;
+  int _rangeRepeatsRemaining;
+  bool _outOfBounds = false;
+
+  AudioQueue(
+    this.reciter,
+    this.startAyah,
+    this.endAyah, {
+    required this.quranMetadata,
+    required this.audioDirectory,
+    this.extension = 'mp3',
+    this.ayahRepeatCount = 1,
+    this.rangeRepeatCount = 1,
+  }) : assert(allowedExtensions.contains(extension)),
+       assert(ayahRepeatCount == infiniteRepeat || ayahRepeatCount >= 1),
+       assert(rangeRepeatCount >= 1),
+       _current = startAyah,
+       _ayahRepeatsRemaining = ayahRepeatCount,
+       _rangeRepeatsRemaining = rangeRepeatCount;
+
+  /// The sentinel [ayahRepeatCount] takes for "repeat forever" — never a
+  /// number of passes to count down, unlike every positive value.
+  static const int infiniteRepeat = -1;
+
+  int get currentSurah => _current.surah;
+  int get currentAyah => _current.ayah;
+
+  /// True once playback has run past `[startAyah, endAyah]` with no repeat
+  /// left to take it back in bounds. [playNextAyah] and [playPreviousAyah]
+  /// are no-ops while this is true; [playAt] always clears it, since a
+  /// direct jump is a fresh, explicit instruction regardless of where the
+  /// queue previously stopped.
+  bool get isOutOfBounds => _outOfBounds;
+
+  /// Whether Bismillah should play before the current ayah is heard.
+  ///
+  /// False while [isOutOfBounds]. False when the current position is the
+  /// same one just played — an ayah-repeat pass — even if that ayah is a
+  /// surah opener, so Bismillah is heard once per surah entry, not once per
+  /// repeat. False for Surah 1 specifically: Surah 1 Ayah 1 *is* the
+  /// Bismillah recitation (see [GappedDownloadStrategy]'s own doc comment for
+  /// why its download is never duplicated either), so playing a separate
+  /// Bismillah clip immediately before it would say the same words twice in a
+  /// row. Otherwise, exactly [AudioFileNaming.requiresBasmallah].
+  bool get shouldPlayBismillah {
+    if (_outOfBounds) return false;
+    if (_previous == _current) return false;
+    if (currentSurah == 1) return false;
+    return AudioFileNaming.requiresBasmallah(currentSurah, currentAyah);
+  }
+
+  /// Jumps directly to [surah]/[ayah], resetting any repeat in progress —
+  /// the same way tapping a different ayah in the reader would.
+  void playAt(int surah, int ayah) {
+    _moveTo(AyahPosition(surah, ayah));
+    _ayahRepeatsRemaining = ayahRepeatCount;
+    _rangeRepeatsRemaining = rangeRepeatCount;
+    _outOfBounds = false;
+  }
+
+  /// Changes how many times the current (and every following) ayah repeats
+  /// before the queue moves on — what the ayah action toolbar's Repeat
+  /// picker calls. [count] is either a positive pass count or
+  /// [infiniteRepeat].
+  ///
+  /// Takes hold from right now: the pass already in progress is replaced by
+  /// a fresh [count] passes (or an unending run, for [infiniteRepeat])
+  /// rather than carrying over whatever was left of the old count, since a
+  /// reader who just changed how many repeats they want plainly means that
+  /// count starting now, not folded into the repeat already under way.
+  void setAyahRepeatCount(int count) {
+    assert(count == infiniteRepeat || count >= 1);
+    ayahRepeatCount = count;
+    _ayahRepeatsRemaining = count;
+  }
+
+  /// Advances by one ayah, honouring [ayahRepeatCount] and
+  /// [rangeRepeatCount]. A no-op once [isOutOfBounds].
+  void playNextAyah() {
+    if (_outOfBounds) return;
+
+    if (ayahRepeatCount == infiniteRepeat) {
+      // Re-entering the same ayah, not a genuine move — see [_moveTo]'s
+      // Bismillah note. There is no count to run down: this ayah is the
+      // queue's position until [setAyahRepeatCount] or [playAt] says
+      // otherwise.
+      _previous = _current;
+      return;
+    }
+
+    if (_ayahRepeatsRemaining > 1) {
+      _ayahRepeatsRemaining--;
+      // Re-entering the same ayah, not a genuine move — see [_moveTo]'s
+      // Bismillah note.
+      _previous = _current;
+      return;
+    }
+
+    if (_current == endAyah) {
+      if (_rangeRepeatsRemaining > 1) {
+        _rangeRepeatsRemaining--;
+        _ayahRepeatsRemaining = ayahRepeatCount;
+        _moveTo(startAyah);
+        return;
+      }
+      _outOfBounds = true;
+      return;
+    }
+
+    _ayahRepeatsRemaining = ayahRepeatCount;
+    _moveTo(_positionAfter(_current));
+  }
+
+  /// Steps back by one ayah, honouring [rangeRepeatCount] symmetrically with
+  /// [playNextAyah]. A no-op once [isOutOfBounds].
+  void playPreviousAyah() {
+    if (_outOfBounds) return;
+
+    if (_current == startAyah) {
+      if (_rangeRepeatsRemaining > 1) {
+        _rangeRepeatsRemaining--;
+        _ayahRepeatsRemaining = ayahRepeatCount;
+        _moveTo(endAyah);
+        return;
+      }
+      _outOfBounds = true;
+      return;
+    }
+
+    _ayahRepeatsRemaining = ayahRepeatCount;
+    _moveTo(_positionBefore(_current));
+  }
+
+  /// The local path to the current ayah's audio, or null if it has not been
+  /// downloaded.
+  ///
+  /// Tries every extension in [AudioFileNaming]'s `allowedExtensions`, in
+  /// order, and returns the first one already on disk — never a network
+  /// URL: a file that has already been downloaded is always played from
+  /// [audioDirectory], never streamed.
+  String? getAudioPath() => _existingPathFor(currentSurah, currentAyah);
+
+  /// The local path to the shared Bismillah clip — see
+  /// [GappedDownloadStrategy]'s doc comment for why every surah's Bismillah
+  /// but Surah 1's own is one shared file — or null if it has not been
+  /// downloaded.
+  String? getBismillahAudioPath() {
+    for (final ext in allowedExtensions) {
+      final fileName = 'bismillah.$ext';
+      if (audioFileExists(audioDirectory, fileName)) {
+        return p.join(audioDirectory.path, fileName);
+      }
+    }
+    return null;
+  }
+
+  /// The local path to [surah]/[ayah]'s already-downloaded audio, or null if
+  /// it is not on disk — the same lookup [getAudioPath] does, but for an
+  /// arbitrary position rather than the queue's current one. What Subac
+  /// probes a not-yet-recited ayah's length from.
+  String? audioPathFor(int surah, int ayah) => _existingPathFor(surah, ayah);
+
+  String? _existingPathFor(int surah, int ayah) {
+    for (final ext in allowedExtensions) {
+      final fileName = AudioFileNaming.fileNameFor(surah, ayah, ext);
+      if (audioFileExists(audioDirectory, fileName)) {
+        return p.join(audioDirectory.path, fileName);
+      }
+    }
+    return null;
+  }
+
+  void _moveTo(AyahPosition position) {
+    _previous = _current;
+    _current = position;
+  }
+
+  List<Surah> get _surahs => quranMetadata.getSurahs();
+
+  /// The ayah immediately after [position] in Mushaf order, crossing into
+  /// the next surah's ayah 1 when [position] is a surah's last ayah.
+  ///
+  /// Only ever called for a [position] known not to be [endAyah] — see the
+  /// `_current == endAyah` check in [playNextAyah] — so this never actually
+  /// needs to step past Surah 114's last ayah; wrapping there is
+  /// [rangeRepeatCount]'s job, not this helper's.
+  AyahPosition _positionAfter(AyahPosition position) {
+    final surahs = _surahs;
+    final index = surahs.indexWhere((s) => s.number == position.surah);
+    if (index == -1) {
+      throw ArgumentError('unknown surah ${position.surah}');
+    }
+    final surah = surahs[index];
+    if (position.ayah < surah.ayahCount) {
+      return AyahPosition(position.surah, position.ayah + 1);
+    }
+    final nextSurah = surahs[(index + 1) % surahs.length];
+    return AyahPosition(nextSurah.number, 1);
+  }
+
+  /// The ayah immediately before [position] in Mushaf order — the mirror of
+  /// [_positionAfter], with the same "never called at [startAyah]"
+  /// guarantee from [playPreviousAyah].
+  AyahPosition _positionBefore(AyahPosition position) {
+    final surahs = _surahs;
+    final index = surahs.indexWhere((s) => s.number == position.surah);
+    if (index == -1) {
+      throw ArgumentError('unknown surah ${position.surah}');
+    }
+    if (position.ayah > 1) {
+      return AyahPosition(position.surah, position.ayah - 1);
+    }
+    final previousSurah = surahs[(index - 1 + surahs.length) % surahs.length];
+    return AyahPosition(previousSurah.number, previousSurah.ayahCount);
+  }
+}

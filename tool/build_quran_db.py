@@ -86,6 +86,7 @@ def main():
     surah_rows = parse_tuples(extract_values('surahs', sql)[0])
     page_rows = parse_tuples(extract_values('pages', sql)[0])
     juz_rows = parse_tuples(extract_values('juz', sql)[0])
+    hizb_rows = parse_tuples(extract_values('hizb', sql)[0])
     maqra_rows = parse_tuples(extract_values('maqra', sql)[0])
     jalad_rows = parse_tuples(extract_values('jalad', sql)[0])
 
@@ -94,7 +95,8 @@ def main():
         text_rows.extend(parse_tuples(body))
 
     print(f'parsed: {len(surah_rows)} surahs, {len(page_rows)} pages, '
-          f'{len(juz_rows)} juz, {len(maqra_rows)} maqra, {len(jalad_rows)} jalad, '
+          f'{len(juz_rows)} juz, {len(hizb_rows)} hizb, {len(maqra_rows)} maqra, '
+          f'{len(jalad_rows)} jalad, '
           f'{len(text_rows)} ayahs')
 
     # surahs: (id, ayahs_count, start_ayah, name_ar, name_translation, name_en,
@@ -200,8 +202,21 @@ def main():
         return found
 
     juz = divisions(juz_rows)
+    hizb = divisions(hizb_rows)
     maqra = divisions(maqra_rows)
     jalad = divisions(jalad_rows)
+
+    # Each juz is two hizb, so the odd hizb opens its juz and the even one
+    # opens at the juz's midpoint. The dump states neither, so both are derived
+    # here — and the odd ones are checked against where the juz actually starts,
+    # which fails the build rather than shipping a misaligned division.
+    juz_start = {j['id']: j['start_global'] for j in juz}
+    for h in hizb:
+        h['juz_id'] = (h['id'] + 1) // 2
+        if h['id'] % 2 == 1 and h['start_global'] != juz_start[h['juz_id']]:
+            raise SystemExit(
+                f"hizb {h['id']} starts at {h['start_global']} but juz "
+                f"{h['juz_id']} starts at {juz_start[h['juz_id']]}")
 
     # jalad is the only source table that names itself and states where it
     # belongs; the rest of its shape is derived like every other division.
@@ -279,6 +294,17 @@ def main():
             start_ayah_number INTEGER NOT NULL
         );
 
+        -- The 60 hizb: each juz split in two. juz_id is resolved here so
+        -- the Juz -> Hizb hierarchy is a join and never a guess.
+        CREATE TABLE hizb (
+            id           INTEGER PRIMARY KEY,
+            juz_id       INTEGER NOT NULL,
+            start_page   INTEGER NOT NULL,
+            end_page     INTEGER NOT NULL,
+            start_surah_id INTEGER NOT NULL,
+            start_ayah_number INTEGER NOT NULL
+        );
+
         -- The 240 maqra: the eight reading portions each juz is divided into.
         -- juz_id and jalad_id are resolved here rather than in the app, so the
         -- Juz -> Maqra -> Jalad hierarchy is a join and never a guess.
@@ -311,6 +337,7 @@ def main():
         );
 
         CREATE INDEX idx_pages_juz ON pages(juz_number);
+        CREATE INDEX idx_hizb_juz ON hizb(juz_id);
         CREATE INDEX idx_maqra_juz ON maqra(juz_id);
         CREATE INDEX idx_maqra_jalad ON maqra(jalad_id);
         CREATE INDEX idx_surahs_start_page ON surahs(start_page);
@@ -332,6 +359,11 @@ def main():
         'INSERT INTO juz VALUES (?,?,?,?,?)',
         [(j['id'], j['start_page'], j['end_page'], j['surah_id'], j['ayah_number'])
          for j in juz])
+
+    c.executemany(
+        'INSERT INTO hizb VALUES (?,?,?,?,?,?)',
+        [(h['id'], h['juz_id'], h['start_page'], h['end_page'], h['surah_id'],
+          h['ayah_number']) for h in hizb])
 
     c.executemany(
         'INSERT INTO maqra VALUES (?,?,?,?,?,?,?)',
@@ -363,6 +395,7 @@ def main():
           f'(1 == no gaps)')
     print('surahs:', c.execute('SELECT COUNT(*) FROM surahs').fetchone()[0])
     print('juz:', c.execute('SELECT COUNT(*) FROM juz').fetchone()[0])
+    print('hizb:', c.execute('SELECT COUNT(*) FROM hizb').fetchone()[0])
     print('maqra:', c.execute('SELECT COUNT(*) FROM maqra').fetchone()[0])
     print('jalad:', c.execute('SELECT COUNT(*) FROM jalad').fetchone()[0])
     print('ayahs:', c.execute('SELECT COUNT(*) FROM quran_text').fetchone()[0])
@@ -377,6 +410,14 @@ def main():
         'LEFT JOIN jalad d ON d.id = m.jalad_id '
         'WHERE j.id IS NULL OR d.id IS NULL').fetchone()[0]
     print(f'maqra with no juz or no jalad: {orphans} (0 == sound)')
+    stray = c.execute(
+        'SELECT COUNT(*) FROM hizb h LEFT JOIN juz j ON j.id = h.juz_id '
+        'WHERE j.id IS NULL').fetchone()[0]
+    per_juz_hizb = c.execute(
+        'SELECT COUNT(*) FROM (SELECT juz_id FROM hizb GROUP BY juz_id '
+        '                      HAVING COUNT(*) != 2)').fetchone()[0]
+    print(f'hizb with no juz: {stray} (0 == sound), '
+          f'juz not holding exactly 2 hizb: {per_juz_hizb} (0 == sound)')
     print('\nspot-check surah start pages:')
     for sid in (1, 2, 18, 36, 55, 67, 78, 112, 114):
         row = c.execute(

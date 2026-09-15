@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_remix/flutter_remix.dart';
 
 import '../theme/app_tokens.dart';
 import 'accent_tile.dart';
@@ -87,6 +89,41 @@ class _AppMenuSheet extends StatelessWidget {
     // when a keyboard elsewhere has collapsed `padding` to zero.
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
 
+    // One running count across every section, so the entrance stagger keeps
+    // flowing down the sheet instead of restarting at each heading.
+    var itemIndex = 0;
+
+    final children = <Widget>[];
+    for (var s = 0; s < sections.length; s++) {
+      final section = sections[s];
+
+      // A section that carries no heading of its own would otherwise abut the
+      // group above it and read as part of it — "Settings" looking like one
+      // more Display row. A hairline says "different group" without spending a
+      // whole heading on a single row.
+      if (section.title == null && s != 0) {
+        children.add(const _SectionDivider());
+      }
+
+      if (section.title != null) {
+        children.add(
+          _StaggeredItem(
+            index: itemIndex++,
+            child: _SectionHeader(title: section.title!),
+          ),
+        );
+      }
+
+      for (final entry in section.entries) {
+        children.add(
+          _StaggeredItem(
+            index: itemIndex++,
+            child: _MenuRow(entry: entry),
+          ),
+        );
+      }
+    }
+
     return SafeArea(
       top: false,
       bottom: false,
@@ -99,16 +136,89 @@ class _AppMenuSheet extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final section in sections) ...[
-                if (section.title != null)
-                  _SectionHeader(title: section.title!),
-                for (final entry in section.entries) _MenuRow(entry: entry),
-              ],
-            ],
+            children: children,
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Fades each row in with a short upward drift, one after another down the
+/// sheet.
+///
+/// The sheet itself slides up as a slab; without this the rows arrive as a
+/// finished block, which reads as a screenshot rather than a menu opening.
+/// The stagger is deliberately small — a reader who opens this menu many times
+/// a day must never be made to wait on it — and collapses to nothing when the
+/// platform asks for reduced motion.
+class _StaggeredItem extends StatefulWidget {
+  final int index;
+  final Widget child;
+
+  const _StaggeredItem({required this.index, required this.child});
+
+  @override
+  State<_StaggeredItem> createState() => _StaggeredItemState();
+}
+
+class _StaggeredItemState extends State<_StaggeredItem> {
+  /// 40ms between rows, capped so a long menu's last row is not left trailing
+  /// far behind the sheet.
+  static Duration _delayFor(int index) =>
+      Duration(milliseconds: (40 * index).clamp(0, 160));
+
+  bool _shown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Read once, off the first frame: MediaQuery is not available in
+    // initState, and by post-frame the sheet's route is in the tree.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (MediaQuery.disableAnimationsOf(context)) {
+        setState(() => _shown = true);
+        return;
+      }
+      Future<void>.delayed(_delayFor(widget.index), () {
+        if (mounted) setState(() => _shown = true);
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final motion = AppMotion.duration(context, AppMotion.standard);
+    return AnimatedSlide(
+      offset: _shown ? Offset.zero : const Offset(0, 0.14),
+      duration: motion,
+      curve: AppMotion.enter,
+      child: AnimatedOpacity(
+        opacity: _shown ? 1 : 0,
+        duration: motion,
+        curve: AppMotion.enter,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// A hairline between two groups where the lower one has no heading to set it
+/// apart.
+class _SectionDivider extends StatelessWidget {
+  const _SectionDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    return Divider(
+      height: AppSpacing.md,
+      thickness: 1,
+      indent: AppSpacing.xl,
+      endIndent: AppSpacing.xl,
+      color: Theme.of(
+        context,
+      ).colorScheme.outlineVariant.withValues(alpha: 0.5),
     );
   }
 }
@@ -122,20 +232,26 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Padding(
-      // Directional, not left/right: in an RTL locale the header has to start
-      // on the same edge as the labels it heads.
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        AppSpacing.xl,
-        AppSpacing.lg,
-        AppSpacing.xl,
-        AppSpacing.sm,
-      ),
-      child: Text(
-        title,
-        style: theme.textTheme.titleSmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-          letterSpacing: 0.6,
+    return Semantics(
+      header: true,
+      child: Padding(
+        // Directional, not left/right: in an RTL locale the header has to start
+        // on the same edge as the labels it heads.
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          AppSpacing.xl,
+          AppSpacing.lg,
+          AppSpacing.xl,
+          AppSpacing.sm,
+        ),
+        child: Text(
+          title,
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+            // Smaller than a row label and set on wide tracking: the heading
+            // reads as a signpost the eye skips past, not as one more option.
+            letterSpacing: 1.1,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );
@@ -153,6 +269,9 @@ class _MenuRow extends StatelessWidget {
   static const double _minHeight = 56;
 
   void _select(BuildContext context) {
+    // The same tick the reader uses when a verse is picked: a menu choice is a
+    // commit, and the phone should say so under the thumb.
+    HapticFeedback.selectionClick();
     Navigator.of(context).pop();
     entry.onSelected();
   }
@@ -162,6 +281,7 @@ class _MenuRow extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final description = entry.description;
+    final isOn = entry.toggled == true;
 
     // One node for the whole row, so a screen reader announces "Dark Mode,
     // switch, on" rather than reading the label and the switch separately.
@@ -170,6 +290,10 @@ class _MenuRow extends StatelessWidget {
         toggled: entry.toggled,
         child: InkWell(
           onTap: () => _select(context),
+          // A wash of the accent under the press, matching the accent tile in
+          // front of the row rather than the stock grey splash.
+          highlightColor: scheme.primary.withValues(alpha: 0.06),
+          splashColor: scheme.primary.withValues(alpha: 0.10),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: _minHeight),
             child: Padding(
@@ -191,7 +315,11 @@ class _MenuRow extends StatelessWidget {
                         Text(
                           entry.label,
                           style: theme.textTheme.titleMedium?.copyWith(
-                            color: scheme.onSurface,
+                            // An "on" switch row is tinted to match, so the
+                            // active state reads from the label too and not
+                            // the switch alone.
+                            color: isOn ? scheme.primary : scheme.onSurface,
+                            fontWeight: isOn ? FontWeight.w600 : null,
                           ),
                         ),
                         if (description != null) ...[
@@ -200,6 +328,7 @@ class _MenuRow extends StatelessWidget {
                             description,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: scheme.onSurfaceVariant,
+                              height: 1.3,
                             ),
                           ),
                         ],
@@ -220,8 +349,9 @@ class _MenuRow extends StatelessWidget {
 
 /// A switch for a setting, a chevron for an action.
 ///
-/// The chevron is [Icons.chevron_right] resolved *directionally*, so it points
-/// the way the sheet will move — leftward in an RTL layout.
+/// The chevron is [FlutterRemix.arrow_right_s_line] resolved *directionally*, so it points
+/// the way the sheet will move — leftward in an RTL layout. It is kept faint:
+/// it is a hint that the row leads somewhere, not something to look at.
 class _Trailing extends StatelessWidget {
   final AppMenuEntry entry;
   final VoidCallback onSelected;
@@ -242,9 +372,9 @@ class _Trailing extends StatelessWidget {
     }
 
     return Icon(
-      Icons.chevron_right,
-      size: 20,
-      color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
+      FlutterRemix.arrow_right_s_line,
+      size: 18,
+      color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
     );
   }
 }

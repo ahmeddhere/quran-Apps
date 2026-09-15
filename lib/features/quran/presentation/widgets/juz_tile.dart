@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_remix/flutter_remix.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/mushaf_colors.dart';
@@ -8,9 +9,9 @@ import '../../domain/jalad.dart';
 import '../../domain/juz.dart';
 import '../../domain/maqra.dart';
 
-/// One Juz' in the index: a header that opens the reader at its first page,
-/// and its eight Maqra' laid out beneath it — each grouped under the Jalad it
-/// opens in.
+/// One Juz' in the index: a header that opens the reader at the Juz' as a
+/// whole, and its eight Maqra' laid out beneath it — each grouped under the
+/// Jalad it opens in.
 ///
 /// The Maqra' are always on screen, not behind a disclosure: a reader
 /// choosing where to start a reading session is choosing among the Maqra',
@@ -32,7 +33,13 @@ class JuzTile extends StatelessWidget {
   /// label can be built without a second repository call per row.
   final Jalad? Function(int jaladNumber) jaladFor;
 
+  /// Opens the reader on a specific page — a Maqra' or Jalad row inside this
+  /// Juz'. Plain page navigation as far as Subac is concerned.
   final ValueChanged<int> onOpenPage;
+
+  /// Opens the reader on this Juz' as a whole — the header row. A Subac
+  /// session started from there begins at the Juz's opening verse.
+  final ValueChanged<Juz> onOpenJuz;
 
   const JuzTile({
     super.key,
@@ -40,6 +47,7 @@ class JuzTile extends StatelessWidget {
     required this.maqraList,
     required this.jaladFor,
     required this.onOpenPage,
+    required this.onOpenJuz,
   });
 
   @override
@@ -57,7 +65,7 @@ class JuzTile extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           InkWell(
-            onTap: () => onOpenPage(juz.startPage),
+            onTap: () => onOpenJuz(juz),
             child: ColoredBox(
               color: mushaf.juzBand,
               child: ConstrainedBox(
@@ -227,7 +235,7 @@ class _JaladLabel extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    Icons.auto_stories_outlined,
+                    FlutterRemix.book_open_line,
                     size: 13,
                     color: scheme.primary,
                   ),
@@ -308,7 +316,7 @@ class _MaqraRow extends StatelessWidget {
               ),
               const SizedBox(width: AppSpacing.xs),
               Icon(
-                Icons.chevron_right,
+                FlutterRemix.arrow_right_s_line,
                 size: 18,
                 color: scheme.onSurfaceVariant,
               ),

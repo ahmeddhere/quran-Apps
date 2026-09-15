@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_remix/flutter_remix.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/mushaf_colors.dart';
@@ -129,7 +130,7 @@ class _NoMatches extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(Icons.search_off, color: muted),
+          Icon(FlutterRemix.search_eye_line, color: muted),
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Text(

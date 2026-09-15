@@ -19,28 +19,49 @@ import 'dart:io';
 import 'package:flutter/gestures.dart'
     show PointerDeviceKind, kDoubleTapTimeout;
 import 'package:flutter/material.dart';
+import 'package:flutter_remix/flutter_remix.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:quran_app/core/constants/mushaf.dart';
 import 'package:quran_app/core/theme/app_theme.dart';
-import 'package:quran_app/core/theme/app_tokens.dart';
-import 'package:quran_app/features/audio/presentation/reciter_provider.dart';
+import 'package:quran_app/features/audio/data/audio_download_controller.dart';
+import 'package:quran_app/features/audio/data/audio_playback_service.dart';
+import 'package:quran_app/features/audio/data/playback_state_repository.dart';
+import 'package:quran_app/features/audio/domain/audio_file_naming.dart';
+import 'package:quran_app/features/audio/domain/download_range.dart';
+import 'package:quran_app/features/audio/domain/playback_state.dart';
 import 'package:quran_app/features/bookmarks/presentation/bookmark_provider.dart';
+import 'package:quran_app/features/notes/domain/word_note_repository.dart';
 import 'package:quran_app/features/quran/data/mushaf_page_store.dart';
 import 'package:quran_app/features/quran/data/quran_database_data_source.dart';
 import 'package:quran_app/features/quran/data/quran_metadata_repository_impl.dart';
 import 'package:quran_app/features/quran/domain/quran_metadata_repository.dart';
 import 'package:quran_app/features/quran/presentation/quran_reader_screen.dart';
+import 'package:quran_app/features/quran/presentation/widgets/ayah_highlight_layer.dart';
 import 'package:quran_app/features/quran/presentation/widgets/quran_page_image.dart';
+import 'package:quran_app/features/quran/presentation/widgets/reader_top_bar.dart';
 import 'package:quran_app/features/reading_progress/data/reading_progress_repository_impl.dart';
 import 'package:quran_app/features/reading_progress/presentation/reading_progress_provider.dart';
+import 'package:quran_app/features/settings/data/app_settings.dart';
+import 'package:quran_app/features/settings/data/reading_preferences_repository_impl.dart';
 import 'package:quran_app/features/settings/data/settings_repository_impl.dart';
+import 'package:quran_app/features/settings/domain/download_amount.dart';
 import 'package:quran_app/features/settings/domain/settings_repository.dart';
+import 'package:quran_app/features/settings/presentation/reading_preferences_provider.dart';
 import 'package:quran_app/features/settings/presentation/theme_provider.dart';
+import 'package:quran_app/features/tags/domain/tag_repository.dart';
+import 'package:quran_app/features/translation/presentation/translation_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/build_test_audio_download_controller.dart';
+import 'support/build_test_playback_state_repository.dart';
+import 'support/fake_audio_player_engine.dart';
 import 'support/fake_bookmark_repository.dart';
+import 'support/fake_tag_repository.dart';
+import 'support/fake_translation_repository.dart';
+import 'support/fake_word_note_repository.dart';
+import 'support/reader_screen_providers.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -67,6 +88,32 @@ void main() {
 
   tearDownAll(() async => db.close());
 
+  // A fresh directory per test, not the bare system temp dir: the audio-sync
+  // tests below actually write files there.
+  late Directory audioDirectory;
+
+  setUp(() {
+    audioDirectory = Directory.systemTemp.createTempSync(
+      'continuous_auto_scroll_test',
+    );
+  });
+
+  tearDown(() {
+    if (audioDirectory.existsSync()) audioDirectory.deleteSync(recursive: true);
+  });
+
+  /// Set by [pumpReader] on every call — what the audio-sync tests below
+  /// drive directly, the same way `reader_playback_highlight_test.dart`
+  /// does, rather than going through a real download.
+  late AudioPlaybackService playback;
+
+  /// Set alongside [playback] on every [pumpReader] call — what the
+  /// followPage-independence test below drives directly via [playAyah], the
+  /// same single-ayah-toolbar entry point [PlaybackStateRepository] itself
+  /// exposes, rather than [playback] directly (which has no notion of
+  /// [PlaybackStatus.followPage] at all).
+  late PlaybackStateRepository playbackState;
+
   Future<void> pumpReader(
     WidgetTester tester, {
     required int initialPage,
@@ -79,17 +126,42 @@ void main() {
 
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
+    playback = buildTestAudioPlaybackService(
+      repository,
+      audioDirectory: audioDirectory,
+    );
+    playbackState = PlaybackStateRepository(playback);
 
     await tester.pumpWidget(
       MultiProvider(
         providers: [
+          ChangeNotifierProvider<TranslationProvider>(
+            create: (_) => TranslationProvider(
+              SettingsRepositoryImpl(prefs),
+              repository: FakeTranslationRepository(),
+            ),
+          ),
           Provider<QuranMetadataRepository>.value(value: repository),
+          ...readerScreenProviders(AppSettings(prefs)),
+          Provider<TagRepository>.value(value: FakeTagRepository()),
+          Provider<WordNoteRepository>.value(value: FakeWordNoteRepository()),
           // The reader asks this for the shape of every page it lays out.
           // Rendering one needs an app support directory to cache into, which
           // `flutter test` has no platform channel behind — so the store here
           // renders nothing and every page reports the Mushaf's natural shape.
           ChangeNotifierProvider<MushafPageStore>.value(
             value: MushafPageStore.unavailable(),
+          ),
+          ChangeNotifierProvider<PlaybackStateRepository>.value(
+            value: playbackState,
+          ),
+          ChangeNotifierProvider<AudioDownloadController>.value(
+            value: buildTestAudioDownloadController(
+              quranMetadata: repository,
+              playback: playback,
+              playbackState: playbackState,
+              appSettings: AppSettings(prefs),
+            ),
           ),
           ChangeNotifierProvider(
             create: (_) => ReadingProgressProvider(
@@ -107,7 +179,18 @@ void main() {
             ),
           ),
           ChangeNotifierProvider(
-            create: (_) => ReciterProvider(SettingsRepositoryImpl(prefs)),
+            create: (_) {
+              final repository = ReadingPreferencesRepositoryImpl(prefs);
+              return ReadingPreferencesProvider(
+                repository,
+                initialPageType: repository.getPageType(),
+                initialShowPageInfo: repository.getShowPageInfo(),
+                initialDisplayMarkerPopups: repository.getDisplayMarkerPopups(),
+                initialHighlightBookmarks: repository.getHighlightBookmarks(),
+                initialVolumeKeyNavigation: repository.getVolumeKeyNavigation(),
+                initialScrollingMode: repository.getScrollingMode(),
+              );
+            },
           ),
         ],
         child: Consumer<ThemeProvider>(
@@ -131,18 +214,6 @@ void main() {
     tester.view.physicalSize = size;
     await tester.pump();
     await tester.pump();
-  }
-
-  /// The reader's one Auto Scroll control, in the top bar's action row.
-  /// Taps whichever icon is currently showing, so it works to both start and
-  /// end a session.
-  Future<void> tapAutoScrollButton(WidgetTester tester) async {
-    final off = find.byIcon(Icons.swipe_vertical_outlined);
-    await tester.tap(
-      off.evaluate().isEmpty ? find.byIcon(Icons.swipe_vertical) : off,
-    );
-    await tester.pump();
-    await tester.pump(barTransition);
   }
 
   /// A tap on the middle of the page: pauses a running session, or resumes a
@@ -188,21 +259,146 @@ void main() {
   double itemExtent(WidgetTester tester) =>
       tester.getSize(find.byType(QuranPageImage).first).height;
 
-  double barOpacity(WidgetTester tester) =>
-      tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity;
+  // The chrome slides out of frame now rather than fading in place, so
+  // "showing" is an offset of zero rather than an opacity of one. Scoped to
+  // the top bar specifically: the reciter bar and the bottom nav move with it
+  // and carry transitions of their own, so a bare type finder matches three.
+  //
+  // Read off where the bar actually *is*, not off the AnimatedSlide's target
+  // offset: the target flips to zero the instant the chrome is revealed,
+  // while the bar itself is still sliding in from above the screen for the
+  // length of the transition. Asking the widget would have a test tap a bar
+  // that has not arrived yet.
+  //
+  // Measured on the menu button *inside* the bar, not on the bar's own type:
+  // `ReaderTopBar`'s outermost render object *is* the slide's translation
+  // node, and a translation node's own rect is reported before it applies
+  // its own offset — only a descendant painted inside it shows the true,
+  // travelled position.
+  bool barInFrame(WidgetTester tester) =>
+      tester
+          .getRect(
+            find.descendant(
+              of: find.byType(ReaderTopBar),
+              matching: find.byTooltip('Index and menu'),
+            ),
+          )
+          .top >=
+      0;
+
+  /// Brings the top bar back if it has already faded on its own countdown —
+  /// a single tap in the edge strip toggles it in Auto Scroll's continuous
+  /// view, in every orientation now (see `_immersiveChrome`). Waited out
+  /// past the double-tap window so it resolves as the single tap that
+  /// toggles the bars, not half of a speed-changing double tap.
+  Future<void> revealBarsIfHidden(WidgetTester tester) async {
+    if (barInFrame(tester)) return;
+    await tester.tapAt(const Offset(20, 200));
+    await tester.pump();
+    // The tap's own gesture-arena wait, then a second, separate pump so the
+    // slide-in gets a fresh window to actually run: a single combined pump
+    // can spend most of its span waiting out the arena and hand the
+    // just-started animation almost no time within the same call, leaving
+    // `barInFrame` still reading false — which is exactly what a caller
+    // that calls this twice in a row (a redundant reveal, or one nested
+    // inside another helper) would then read as "still hidden" and tap
+    // again, toggling the chrome straight back off.
+    await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
+    await tester.pump(barTransition);
+  }
+
+  /// Long enough for the menu sheet to open or close and its rows to finish
+  /// staggering in. Fixed pumps rather than `pumpAndSettle`: a running Auto
+  /// Scroll session drives a ticker that never settles.
+  const sheetTransition = Duration(milliseconds: 500);
+
+  /// A labelled row of the open menu.
+  Finder menuRow(String label) => find.descendant(
+    of: find.byType(BottomSheet),
+    matching: find.textContaining(label),
+  );
+
+  Future<void> openReaderMenu(WidgetTester tester) async {
+    await revealBarsIfHidden(tester);
+    // Let the slide finish before reaching for anything on the bar.
+    await tester.pump(barTransition);
+    await tester.tap(find.byTooltip('Index and menu'));
+    await tester.pump();
+    await tester.pump(sheetTransition);
+  }
+
+  Future<void> tapMenuRow(WidgetTester tester, String label) async {
+    await tester.ensureVisible(menuRow(label));
+    await tester.pump();
+    await tester.tap(menuRow(label));
+    await tester.pump();
+    await tester.pump(sheetTransition);
+    await tester.pump(barTransition);
+  }
+
+  /// The reader's one Auto Scroll control. It used to be an icon in the top
+  /// bar; it is a switch row in the index menu now, which both starts and
+  /// ends a session exactly as the icon did.
+  Future<void> tapAutoScrollButton(WidgetTester tester) async {
+    await openReaderMenu(tester);
+    await tapMenuRow(tester, 'Auto Scroll');
+  }
+
+  /// The current Auto Scroll speed, read off its menu row ("Speed · 1.5x").
+  /// Opens the menu to look and closes it again, leaving the session as it
+  /// found it.
+  Future<String> readSpeed(WidgetTester tester) async {
+    await openReaderMenu(tester);
+    final label = tester.widget<Text>(menuRow('Speed ·')).data!;
+    await tester.tapAt(const Offset(200, 60)); // the scrim, above the sheet
+    await tester.pump();
+    await tester.pump(sheetTransition);
+    return label.split('·').last.trim();
+  }
+
+  /// Steps the speed one stop on, through its menu row.
+  Future<void> tapSpeedButton(WidgetTester tester) async {
+    await openReaderMenu(tester);
+    await tapMenuRow(tester, 'Speed ·');
+  }
 
   // ---- the one control ----------------------------------------------------
 
-  testWidgets('the button is present but inactive in the paginated view', (
+  testWidgets('the control is present but off in the paginated view', (
     tester,
   ) async {
     await pumpReader(tester, initialPage: 10);
 
-    // Present, but inactive: nothing is running yet, and the paginated view
-    // is exactly as it always was — no edge zones removed, no leaf-turning
-    // changed — until the reader actually taps it.
-    expect(find.byIcon(Icons.swipe_vertical_outlined), findsOneWidget);
+    // Off, and out of the top bar entirely: the reading modes moved into the
+    // index menu when the bar was cut to four actions, so the paginated view
+    // carries no Auto Scroll glyph at all until the menu is opened.
+    expect(find.byIcon(Icons.swipe_vertical_outlined), findsNothing);
     expect(find.byIcon(Icons.swipe_vertical), findsNothing);
+
+    await openReaderMenu(tester);
+    expect(menuRow('Auto Scroll'), findsOneWidget);
+    expect(
+      tester
+          .widget<Switch>(
+            find.descendant(
+              of: find
+                  .ancestor(
+                    of: menuRow('Auto Scroll'),
+                    matching: find.byType(InkWell),
+                  )
+                  .first,
+              matching: find.byType(Switch),
+            ),
+          )
+          .value,
+      isFalse,
+      reason: 'nothing is running yet',
+    );
+
+    // Closing the menu leaves the paginated view exactly as it always was.
+    await tester.tapAt(const Offset(200, 60));
+    await tester.pump();
+    await tester.pump(sheetTransition);
     expect(find.byType(PageView), findsOneWidget);
     expect(find.byType(ListView), findsNothing);
   });
@@ -214,7 +410,6 @@ void main() {
       await pumpReader(tester, initialPage: 10);
       await tapAutoScrollButton(tester);
 
-      expect(find.byIcon(Icons.swipe_vertical), findsOneWidget);
       expect(find.byType(PageView), findsNothing);
       expect(find.byType(ListView), findsOneWidget);
       // The page the reader was on is still the one on screen.
@@ -245,7 +440,6 @@ void main() {
       expect(find.byType(PageView), findsOneWidget);
       expect(find.byType(ListView), findsNothing);
       expect(currentPage(tester), pageDuring);
-      expect(find.byIcon(Icons.swipe_vertical_outlined), findsOneWidget);
     },
   );
 
@@ -461,6 +655,44 @@ void main() {
   );
 
   testWidgets(
+    'the edge double tap carries the same stop over to the recitation itself',
+    (tester) async {
+      await pumpReader(tester, initialPage: 10);
+      await tapAutoScrollButton(tester);
+      final engine = playback.engine as FakeAudioPlayerEngine;
+
+      // A fresh session resets to 1x — see [_beginAutoScrollSession] — which
+      // is applied to the recitation the same way, not just left at
+      // whatever an earlier session's speed control was on.
+      expect(playback.speed, 1.0);
+
+      await doubleTapRightEdge(tester);
+      await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
+      expect(playback.speed, 1.5);
+
+      await doubleTapRightEdge(tester);
+      await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
+      expect(playback.speed, 2.0);
+
+      // A third tap up stays at 2x — there is no fourth stop to climb to —
+      // and the recitation speed stays right there with it.
+      await doubleTapRightEdge(tester);
+      await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
+      expect(playback.speed, 2.0);
+
+      await doubleTapLeftEdge(tester);
+      await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
+      expect(playback.speed, 1.5);
+
+      // Only ever applied through `AudioPlaybackService.setSpeed`, which
+      // itself re-applies to the engine only once something is actually
+      // loaded — nothing is playing in this test, so the fake engine sees no
+      // calls at all, just the service's own published `speed` changing.
+      expect(engine.speedCalls, isEmpty);
+    },
+  );
+
+  testWidgets(
     'a double tap on the edge does not pause the session or turn a leaf',
     (tester) async {
       await pumpReader(tester, initialPage: 10);
@@ -481,40 +713,34 @@ void main() {
   // ---- speed selector: works without holding anything -----------------------
 
   testWidgets(
-    'the 1x, 1.5x and 2x chips are on screen throughout a session, no hold '
-    'required',
+    'the speed button is on screen throughout a session, no hold required',
     (tester) async {
       await pumpReader(tester, initialPage: 10);
 
-      // Not present before a session exists — there is nothing yet for a
+      // Not offered before a session exists — there is nothing yet for a
       // speed to apply to.
-      expect(find.widgetWithText(ChoiceChip, '1x'), findsNothing);
+      await openReaderMenu(tester);
+      expect(menuRow('Speed ·'), findsNothing);
+      await tester.tapAt(const Offset(200, 60));
+      await tester.pump();
+      await tester.pump(sheetTransition);
 
       await tapAutoScrollButton(tester);
 
-      expect(find.widgetWithText(ChoiceChip, '1x'), findsOneWidget);
-      expect(find.widgetWithText(ChoiceChip, '1.5x'), findsOneWidget);
-      expect(find.widgetWithText(ChoiceChip, '2x'), findsOneWidget);
-
-      // 1x is the session's own default, selected without the reader having
+      // 1x is the session's own default, shown without the reader having
       // touched anything.
-      expect(
-        tester
-            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '1x'))
-            .selected,
-        isTrue,
-      );
+      expect(await readSpeed(tester), '1x');
 
-      // Still there, and still plainly tappable, once the reader pauses —
-      // a hold was never part of reaching it.
+      // Still reachable once the reader pauses — a hold was never part of
+      // getting to it.
       await tapMiddle(tester);
-      expect(find.widgetWithText(ChoiceChip, '2x'), findsOneWidget);
+      expect(await readSpeed(tester), '1x');
     },
   );
 
   testWidgets(
-    'tapping the 2x chip speeds a running session up immediately, no double '
-    'tap needed',
+    'tapping the speed button steps 1x -> 1.5x -> 2x -> 1x, speeding a '
+    'running session up immediately with no double tap needed',
     (tester) async {
       await pumpReader(tester, initialPage: 10);
       await tapAutoScrollButton(tester);
@@ -524,31 +750,36 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
       final x1Delta = offset(tester) - before;
 
-      await tester.tap(find.widgetWithText(ChoiceChip, '2x'));
-      await tester.pump();
+      await tapSpeedButton(tester);
 
       expect(
-        tester
-            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '2x'))
-            .selected,
-        isTrue,
-        reason: 'the tapped chip should read as selected at once',
+        await readSpeed(tester),
+        '1.5x',
+        reason: 'one tap should read as selected at once',
       );
 
-      final after = offset(tester);
+      final afterFirstTap = offset(tester);
       await tester.pump(const Duration(seconds: 2));
-      final x2Delta = offset(tester) - after;
+      final x1_5Delta = offset(tester) - afterFirstTap;
 
       expect(
-        x2Delta,
+        x1_5Delta,
         greaterThan(x1Delta),
         reason: 'the new speed should apply to the session already running',
       );
+
+      await tapSpeedButton(tester);
+      expect(await readSpeed(tester), '2x');
+
+      // A third tap wraps back round to 1x rather than clamping at 2x — the
+      // row has no other way to reveal the stop it started from.
+      await tapSpeedButton(tester);
+      expect(await readSpeed(tester), '1x');
     },
   );
 
   testWidgets(
-    'the chip a double tap lands on stays in step with the selector',
+    'the speed button stays in step with wherever a double tap lands',
     (tester) async {
       await pumpReader(tester, initialPage: 10);
       await tapAutoScrollButton(tester);
@@ -557,11 +788,9 @@ void main() {
       await tester.pump();
 
       expect(
-        tester
-            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '1.5x'))
-            .selected,
-        isTrue,
-        reason: 'the edge double tap and the selector share one speed',
+        await readSpeed(tester),
+        '1.5x',
+        reason: 'the edge double tap and the menu row share one speed',
       );
 
       // Lets the double tap's own arrow-hide timer, and the gesture
@@ -579,13 +808,13 @@ void main() {
     await pumpReader(tester, initialPage: 10);
     await tapAutoScrollButton(tester);
 
-    expect(find.byIcon(Icons.keyboard_double_arrow_right), findsNothing);
+    expect(find.byIcon(FlutterRemix.skip_forward_line), findsNothing);
 
     await doubleTapRightEdge(tester);
     await tester.pump();
 
-    expect(find.byIcon(Icons.keyboard_double_arrow_right), findsOneWidget);
-    expect(find.byIcon(Icons.keyboard_double_arrow_left), findsNothing);
+    expect(find.byIcon(FlutterRemix.skip_forward_line), findsOneWidget);
+    expect(find.byIcon(FlutterRemix.skip_back_line), findsNothing);
 
     await tester.pump(const Duration(seconds: 1));
   });
@@ -604,8 +833,8 @@ void main() {
     await doubleTapLeftEdge(tester);
     await tester.pump();
 
-    expect(find.byIcon(Icons.keyboard_double_arrow_left), findsOneWidget);
-    expect(find.byIcon(Icons.keyboard_double_arrow_right), findsNothing);
+    expect(find.byIcon(FlutterRemix.skip_back_line), findsOneWidget);
+    expect(find.byIcon(FlutterRemix.skip_forward_line), findsNothing);
 
     await tester.pump(const Duration(seconds: 1));
   });
@@ -616,12 +845,12 @@ void main() {
 
     await doubleTapRightEdge(tester);
     await tester.pump();
-    expect(find.byIcon(Icons.keyboard_double_arrow_right), findsOneWidget);
+    expect(find.byIcon(FlutterRemix.skip_forward_line), findsOneWidget);
 
     // Well past the arrow's own hold-and-fade schedule.
     await tester.pump(const Duration(seconds: 1));
 
-    expect(find.byIcon(Icons.keyboard_double_arrow_right), findsNothing);
+    expect(find.byIcon(FlutterRemix.skip_forward_line), findsNothing);
   });
 
   testWidgets('a plain tap in the middle never shows a direction arrow', (
@@ -632,8 +861,8 @@ void main() {
 
     await tapMiddle(tester);
 
-    expect(find.byIcon(Icons.keyboard_double_arrow_left), findsNothing);
-    expect(find.byIcon(Icons.keyboard_double_arrow_right), findsNothing);
+    expect(find.byIcon(FlutterRemix.skip_back_line), findsNothing);
+    expect(find.byIcon(FlutterRemix.skip_forward_line), findsNothing);
   });
 
   // ---- continuous, boundary-free travel ---------------------------------------
@@ -696,8 +925,11 @@ void main() {
       // Paused, not ended: the view stays put, ready for the reader to tap
       // the button and return to the paginated view.
       expect(find.byType(ListView), findsOneWidget);
-      expect(find.byIcon(Icons.swipe_vertical), findsOneWidget);
 
+      // Paused (not actively ticking) and with nothing else holding it open,
+      // the bar has faded on the ordinary countdown by now — bring it back
+      // before reaching for it, the same as anywhere else in the reader.
+      await revealBarsIfHidden(tester);
       await tapAutoScrollButton(tester);
       await tester.pump(turnSettle);
       expect(find.byType(PageView), findsOneWidget);
@@ -824,7 +1056,10 @@ void main() {
       await tapMiddle(tester);
 
       final imageHeight = itemExtent(tester);
-      final bodyHeight = size.height - kToolbarHeight - AppSizes.hairline;
+      // The app bar is an immersive overlay now, not a fixed Scaffold slot —
+      // it takes none of the body's height, so the body runs the full
+      // window height (see `_bodyHeightFor`).
+      final bodyHeight = size.height;
       final blankGap = imageHeight / Mushaf.linesPerPage * 1.25;
       final extent = bodyHeight + blankGap;
 
@@ -876,12 +1111,12 @@ void main() {
     // action is still on screen to tap.
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.byIcon(Icons.bookmark_border), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.bookmark_border));
+    expect(find.byIcon(FlutterRemix.bookmark_line), findsOneWidget);
+    await tester.tap(find.byIcon(FlutterRemix.bookmark_line));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
-    expect(find.byIcon(Icons.bookmark), findsOneWidget);
+    expect(find.byIcon(FlutterRemix.bookmark_fill), findsOneWidget);
   });
 
   testWidgets('dark mode still inverts the pages during a session', (
@@ -889,14 +1124,10 @@ void main() {
   ) async {
     await pumpReader(tester, initialPage: 10);
 
-    await tester.tap(find.byIcon(Icons.more_vert));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Dark Mode'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(Switch).first);
-    await tester.pumpAndSettle();
-    await tester.tapAt(const Offset(20, 20));
-    await tester.pumpAndSettle();
+    // Addressed by its row: Auto Scroll and Translation carry switches of
+    // their own above this one now, so `Switch.first` is no longer Dark Mode.
+    await openReaderMenu(tester);
+    await tapMenuRow(tester, 'Dark Mode');
 
     await tapAutoScrollButton(tester);
     await tester.pump(const Duration(seconds: 2));
@@ -935,11 +1166,13 @@ void main() {
       await pumpReader(tester, initialPage: 10);
       await tapAutoScrollButton(tester);
 
-      // One "Juz'" on screen — from the current page's own margin, the same
-      // [QuranPageMetadata] normal reading wraps every leaf in — and the
-      // bar's Surah/page title exactly as it always is, with nothing of
-      // Auto Scroll's own added to it.
-      expect(find.textContaining("Juz'"), findsOneWidget);
+      // The current page's own margin carries "Juz'" — the same
+      // [QuranPageMetadata] normal reading wraps every leaf in, with nothing
+      // of Auto Scroll's own added to it. Not necessarily the only one on
+      // screen: the list now runs the full height of the window with no
+      // fixed bar eating into it, so a neighbouring page's margin can be in
+      // view too. The bar's own Surah/page title is unaffected either way.
+      expect(find.textContaining("Juz'"), findsWidgets);
       expect(find.text('page 10'), findsOneWidget);
     },
   );
@@ -969,8 +1202,12 @@ void main() {
       // carrying them through the Mushaf, so it has to stay up on its own.
       await tester.pump(const Duration(seconds: 5));
 
-      expect(barOpacity(tester), 1.0);
-      expect(find.textContaining("Juz'"), findsOneWidget);
+      expect(barInFrame(tester), isTrue);
+      // At least the current page's own margin — the page now runs the full
+      // height of the window with no fixed bar eating into it, so a
+      // neighbouring page's margin can be in view too; this only checks that
+      // the indicator itself is still there, not how many of them are.
+      expect(find.textContaining("Juz'"), findsWidgets);
     },
   );
 
@@ -981,11 +1218,14 @@ void main() {
       await tapAutoScrollButton(tester);
       await tapMiddle(tester);
 
+      // The countdown firing only starts the slide; a still frame right at
+      // that instant would catch it mid-flight. Let it finish.
       await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
 
       expect(
-        barOpacity(tester),
-        0.0,
+        barInFrame(tester),
+        isFalse,
         reason:
             'a paused session is manual scrolling, so the immersive fade applies',
       );
@@ -995,7 +1235,399 @@ void main() {
       await tapMiddle(tester);
       await tester.pump();
       await tester.pump(barTransition);
-      expect(barOpacity(tester), 1);
+      expect(barInFrame(tester), isTrue);
+    },
+  );
+
+  // ---- audio sync, same as the paginated view -----------------------------
+
+  testWidgets(
+    'a paused session still keeps the bar open while audio is actually playing',
+    (tester) async {
+      await pumpReader(tester, initialPage: 10);
+      await tapAutoScrollButton(tester);
+      await tapMiddle(tester); // pauses the ticker, not the bar's own timer
+
+      // Surah 1 Ayah 1 is its own Bismillah recording, so this needs no
+      // separate Bismillah file and starts sounding at once.
+      File(
+        '${audioDirectory.path}/${AudioFileNaming.fileNameFor(1, 1, 'mp3')}',
+      ).writeAsBytesSync([1]);
+      await playback.play();
+      await tester.pump();
+
+      // Well past the immersive bar's usual 3-second hide delay: a paused
+      // ticker alone would let it fade (see the test above), but audio still
+      // playing must keep it open regardless — the same as the ordinary
+      // reciter bar does outside Auto Scroll.
+      await tester.pump(const Duration(seconds: 4));
+
+      expect(barInFrame(tester), isTrue);
+    },
+  );
+
+  testWidgets(
+    'follows the currently playing ayah to a different page, the same as the paginated view does',
+    (tester) async {
+      final page1 = repository.pageForAyah(1, 1);
+      final surah2Page = repository.pageForAyah(2, 1);
+      expect(
+        surah2Page,
+        isNot(page1),
+        reason: 'Surah 2 must open on a different page from Surah 1',
+      );
+
+      await pumpReader(tester, initialPage: page1);
+      await tapAutoScrollButton(tester);
+      await tapMiddle(tester); // paused, so only the jump below moves it
+      expect(currentPage(tester), page1);
+
+      File(
+        '${audioDirectory.path}/${AudioFileNaming.fileNameFor(2, 1, 'mp3')}',
+      ).writeAsBytesSync([1]);
+      File('${audioDirectory.path}/bismillah.mp3').writeAsBytesSync([1]);
+
+      playback.queue.playAt(2, 1);
+      await playback.play(); // Bismillah first — Surah 2 Ayah 1 needs one.
+      await tester.pump();
+      (playback.engine as FakeAudioPlayerEngine)
+          .fireCompleted(); // Bismillah finishes -> Surah 2 Ayah 1 loads.
+      await tester.pump();
+      await tester.pump();
+      // The follow is a smooth glide now, not an instant jump — see
+      // _followPlaybackInAutoScroll — so the page only actually reads the
+      // new value once it has finished.
+      await tester.pumpAndSettle();
+
+      expect(currentPage(tester), surah2Page);
+    },
+  );
+
+  testWidgets(
+    'while playing, the list re-aims onto the recited ayah on each ayah '
+    'change and holds still between them — it never creeps ahead on a '
+    'guessed pace, and the constant-pace ticker never resumes on its own',
+    (tester) async {
+      final page1 = repository.pageForAyah(1, 1);
+      final surah2Page = repository.pageForAyah(2, 1);
+      expect(surah2Page, isNot(page1));
+      final surah1AyahCount = repository
+          .getSurahs()
+          .firstWhere((s) => s.number == 1)
+          .ayahCount;
+
+      await pumpReader(tester, initialPage: page1);
+      await tapAutoScrollButton(tester);
+
+      for (var ayah = 1; ayah <= surah1AyahCount; ayah++) {
+        File(
+          '${audioDirectory.path}/${AudioFileNaming.fileNameFor(1, ayah, 'mp3')}',
+        ).writeAsBytesSync([1]);
+      }
+      File(
+        '${audioDirectory.path}/${AudioFileNaming.fileNameFor(2, 1, 'mp3')}',
+      ).writeAsBytesSync([1]);
+      File('${audioDirectory.path}/bismillah.mp3').writeAsBytesSync([1]);
+
+      final engine = playback.engine as FakeAudioPlayerEngine;
+
+      await playback.play(); // Surah 1 Ayah 1 — page 1
+      await tester.pump();
+      // Auto Scroll's own constant-pace ticker has been free to run during
+      // the round trip through the index menu that started this session, so
+      // the list can have drifted a little from zero before playback ever
+      // locked in. That drift is real, but it is not what this test is
+      // about — let the very first ayah's own follow glide settle onto its
+      // target before taking the baseline everything else is measured
+      // against, the same as every later ayah's own glide is given time to.
+      await tester.pump(const Duration(milliseconds: 600));
+      final atStart = offset(tester);
+
+      // Through the rest of Al-Fatiha: every ayah is still on page 1, and
+      // with no page geometry behind the test's page store the list simply
+      // holds where the recited ayah is — it does not race ahead of the
+      // reciter on a constant-pace guess the way the old creep did.
+      for (var ayah = 2; ayah <= surah1AyahCount; ayah++) {
+        engine.fireCompleted();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 3));
+      }
+      expect(offset(tester), moreOrLessEquals(atStart, epsilon: 0.5));
+
+      // Crossing into Surah 2 — a different page — the list glides there to
+      // keep the newly recited ayah in view.
+      engine.fireCompleted(); // Al-Fatiha done -> Bismillah for Surah 2
+      await tester.pump();
+      engine.fireCompleted(); // Bismillah done -> Surah 2 Ayah 1
+      await tester.pumpAndSettle();
+      expect(currentPage(tester), surah2Page);
+      final afterCross = offset(tester);
+      expect(afterCross, greaterThan(atStart));
+
+      // Nothing further completes: the constant-pace ticker must not pick
+      // back up on its own guess.
+      await tester.pump(const Duration(seconds: 5));
+      expect(offset(tester), moreOrLessEquals(afterCross, epsilon: 0.5));
+    },
+  );
+
+  testWidgets(
+    'still follows the recited ayah when playback started from the ayah '
+    'toolbar, which leaves followPage false',
+    (tester) async {
+      final page1 = repository.pageForAyah(1, 1);
+      final surah2Page = repository.pageForAyah(2, 1);
+      expect(surah2Page, isNot(page1));
+
+      await pumpReader(tester, initialPage: page1);
+      await tapAutoScrollButton(tester);
+      await tapMiddle(tester); // pause the ticker, so only the follow moves it
+
+      File(
+        '${audioDirectory.path}/${AudioFileNaming.fileNameFor(2, 1, 'mp3')}',
+      ).writeAsBytesSync([1]);
+      File('${audioDirectory.path}/bismillah.mp3').writeAsBytesSync([1]);
+
+      // The single-ayah toolbar's own entry point, not the reciter bar's
+      // continuous one — this is what leaves `PlaybackStatus.followPage`
+      // false. Auto Scroll follows regardless: it never gates on that flag.
+      await playbackState.playAyah(2, 1);
+      expect(playbackState.value.followPage, isFalse);
+      await tester.pump();
+      (playback.engine as FakeAudioPlayerEngine)
+          .fireCompleted(); // Bismillah -> Surah 2 Ayah 1
+      await tester.pumpAndSettle();
+
+      expect(currentPage(tester), surah2Page);
+    },
+  );
+
+  testWidgets('the ticker picks its own pace back up once playback pauses', (
+    tester,
+  ) async {
+    await pumpReader(tester, initialPage: repository.pageForAyah(1, 1));
+    await tapAutoScrollButton(tester);
+
+    File(
+      '${audioDirectory.path}/${AudioFileNaming.fileNameFor(1, 1, 'mp3')}',
+    ).writeAsBytesSync([1]);
+    await playback.play();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    final whilePlaying = offset(tester);
+
+    await playback.pause();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+
+    expect(offset(tester), greaterThan(whilePlaying));
+  });
+
+  testWidgets(
+    'the list is pulled back onto the recited ayah whenever it drifts off — '
+    'a nudge, a rotation — not only when the ayah changes',
+    (tester) async {
+      // The re-aim runs on every playback tick, not just ayah changes: this
+      // is what keeps landscape/Auto-Scroll following the highlighted ayah
+      // after a rotation reshapes the page it sits on.
+      await pumpReader(tester, initialPage: repository.pageForAyah(1, 1));
+      await tapAutoScrollButton(tester);
+      await tapMiddle(tester); // pause the constant-pace ticker
+
+      File(
+        '${audioDirectory.path}/${AudioFileNaming.fileNameFor(1, 1, 'mp3')}',
+      ).writeAsBytesSync([1]);
+      await playback.play(); // Surah 1 Ayah 1
+      await tester.pump();
+      await tester.pumpAndSettle();
+      final parked = offset(tester);
+
+      // Something moves the list off that verse (here a bare programmatic
+      // jump — a rotation's relayout does the same thing to pixels).
+      final list = tester.widget<ListView>(find.byType(ListView));
+      final ext = list.itemExtent!;
+      tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position
+          .jumpTo(parked + ext * 0.4);
+      await tester.pump();
+      expect(offset(tester), greaterThan(parked + 1));
+
+      // A plain position tick — the ayah has not changed — pulls it back.
+      (playback.engine as FakeAudioPlayerEngine).firePosition(
+        const Duration(seconds: 1),
+      );
+      await tester.pumpAndSettle();
+      expect(offset(tester), moreOrLessEquals(parked, epsilon: ext * 0.02));
+    },
+  );
+
+  testWidgets(
+    'a hand drag while the recitation is sounding is left where the reader '
+    'put it — the follow does not snap it back',
+    (tester) async {
+      await pumpReader(tester, initialPage: repository.pageForAyah(1, 1));
+      await tapAutoScrollButton(tester);
+
+      File(
+        '${audioDirectory.path}/${AudioFileNaming.fileNameFor(1, 1, 'mp3')}',
+      ).writeAsBytesSync([1]);
+      await playback.play(); // Surah 1 Ayah 1 — page 1
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      final ext = tester.widget<ListView>(find.byType(ListView)).itemExtent!;
+
+      // The reader drags the list well forward to read on ahead of the
+      // reciter, and lets go.
+      await tester.drag(find.byType(ListView), Offset(0, -ext * 1.5));
+      await tester.pump();
+      await tester.pump(turnSettle);
+      final movedTo = offset(tester);
+      expect(movedTo, greaterThan(ext));
+
+      // Plain position ticks on the same ayah — the old behaviour would glide
+      // the list straight back onto Ayah 1 at the top of page 1.
+      for (var i = 0; i < 3; i++) {
+        (playback.engine as FakeAudioPlayerEngine).firePosition(
+          Duration(seconds: i + 1),
+        );
+        await tester.pumpAndSettle();
+      }
+      expect(
+        offset(tester),
+        moreOrLessEquals(movedTo, epsilon: ext * 0.05),
+        reason: 'the recitation follow must not fight the reader for the list',
+      );
+    },
+  );
+
+  testWidgets(
+    'a pause/resume tap after a hand drag re-syncs the follow onto the '
+    'recited ayah',
+    (tester) async {
+      await pumpReader(tester, initialPage: repository.pageForAyah(1, 1));
+      await tapAutoScrollButton(tester);
+
+      File(
+        '${audioDirectory.path}/${AudioFileNaming.fileNameFor(1, 1, 'mp3')}',
+      ).writeAsBytesSync([1]);
+      await playback.play();
+      await tester.pump();
+      await tester.pumpAndSettle();
+      final parked = offset(tester);
+
+      final ext = tester.widget<ListView>(find.byType(ListView)).itemExtent!;
+      await tester.drag(find.byType(ListView), Offset(0, -ext * 1.5));
+      await tester.pump();
+      await tester.pump(turnSettle);
+      expect(offset(tester), greaterThan(parked + ext));
+
+      // Tap to pause, tap to resume: a deliberate re-sync, so the next
+      // position tick pulls the list back onto the recited ayah.
+      await tapMiddle(tester);
+      await tapMiddle(tester);
+      (playback.engine as FakeAudioPlayerEngine).firePosition(
+        const Duration(seconds: 1),
+      );
+      await tester.pumpAndSettle();
+      expect(offset(tester), moreOrLessEquals(parked, epsilon: ext * 0.05));
+    },
+  );
+
+  testWidgets(
+    'wraps each page in AyahHighlightLayer, the same as the paginated view, so the playing ayah highlights here too',
+    (tester) async {
+      // Before this, the continuous list built a bare `QuranPageImage` per
+      // page with no highlight layer around it at all — this would have
+      // found none.
+      await pumpReader(tester, initialPage: 10);
+      await tapAutoScrollButton(tester);
+
+      expect(find.byType(AyahHighlightLayer), findsWidgets);
+    },
+  );
+
+  // ---- audio during a session -----------------------------------------
+
+  /// Pre-writes every file page 10's Download Amount (Page, the default)
+  /// range needs, so `_ensureDownloaded` never touches the filesystem
+  /// asynchronously mid-test: a widget test's fake-async zone never resumes
+  /// a real `File.writeAsBytes` await, so exercising a genuine download here
+  /// would hang forever rather than exercise anything about Auto Scroll
+  /// itself.
+  void preDownloadPage10Audio() {
+    final page = repository.getPage(10);
+    final range = DownloadRange.forAmount(
+      DownloadAmount.page,
+      surah: page.startSurahId,
+      ayah: page.startAyahNumber,
+      quranMetadata: repository,
+    );
+    // Every page's Download Amount range this test exercises stays within
+    // one surah — good enough here without walking surah boundaries the way
+    // `GappedDownloadStrategy` itself does.
+    assert(range.startSurah == range.endSurah);
+    audioDirectory.createSync(recursive: true);
+    for (var ayah = range.startAyah; ayah <= range.endAyah; ayah++) {
+      File(
+        '${audioDirectory.path}/${AudioFileNaming.fileNameFor(range.startSurah, ayah, 'mp3')}',
+      ).writeAsBytesSync([1]);
+    }
+  }
+
+  testWidgets(
+    'pressing Play in the reciter bar starts audio while a session is actively scrolling',
+    (tester) async {
+      preDownloadPage10Audio();
+      await pumpReader(tester, initialPage: 10);
+      await tapAutoScrollButton(tester);
+
+      await tester.tap(find.byIcon(FlutterRemix.play_fill));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+
+      expect(playback.state, PlaybackState.playing);
+    },
+  );
+
+  testWidgets(
+    'a touch brings the bar back once it has faded during a paused session, reaching Play on the next tap',
+    (tester) async {
+      // Before the fix this guards, a touch anywhere in Auto Scroll's view
+      // never revealed the bar the way normal reading's own touch does —
+      // once it faded from under a paused session, tapping where Play sits
+      // only ever hit the pause/resume detector underneath, with no way
+      // back to the actual button at all.
+      preDownloadPage10Audio();
+      await pumpReader(tester, initialPage: 10);
+      await tapAutoScrollButton(tester);
+
+      await tapMiddle(tester); // pauses the session
+      expect(barInFrame(tester), isTrue); // still visible right after pausing
+      await tester.pump(const Duration(seconds: 6)); // past the fade delay
+      await tester.pumpAndSettle(); // let the slide finish, not just start
+      expect(barInFrame(tester), isFalse);
+
+      // A tap where Play sits lands on the pause/resume detector underneath
+      // instead — the bar was not hit-testable to catch it — but reveals
+      // the bar as a side effect.
+      await tester.tap(find.byIcon(FlutterRemix.play_fill), warnIfMissed: false);
+      await tester.pump();
+      await tester.pump(barTransition);
+      await tester.pumpAndSettle();
+      expect(barInFrame(tester), isTrue);
+      expect(playback.state, isNot(PlaybackState.playing));
+
+      // Now that the bar is actually showing and interactive, the same spot
+      // reaches the real button.
+      await tester.tap(find.byIcon(FlutterRemix.play_fill));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+
+      expect(playback.state, PlaybackState.playing);
     },
   );
 }

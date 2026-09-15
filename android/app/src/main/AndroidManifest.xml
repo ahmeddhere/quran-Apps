@@ -1,4 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Debug builds get this from src/debug/AndroidManifest.xml, which
+         Flutter adds only so its dev tooling (hot reload, breakpoints) can
+         reach the running app. It is declared here too because the app
+         itself downloads recitation audio over HTTPS at runtime — without
+         it, release and profile builds have no network access at all,
+         regardless of whether the device is actually online. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="quran_app"
         android:name="${applicationName}"
@@ -19,6 +26,10 @@
             <meta-data
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
+              />
+            <meta-data
+              android:name="io.flutter.embedding.android.EnableImpeller"
+              android:value="false"
               />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

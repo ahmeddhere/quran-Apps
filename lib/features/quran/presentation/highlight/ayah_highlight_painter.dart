@@ -1,0 +1,84 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
+
+/// One resolved wash: the rectangles to cover, in the page's own layout-pixel
+/// space, plus how much to soften them. [padding] and [radius] are applied in
+/// *rendered* pixels (after the page-to-screen scale), so a mark reads the same
+/// weight whatever size the page is drawn at.
+@immutable
+class AyahHighlightRun {
+  final List<Rect> rects;
+  final Color color;
+  final double padding;
+  final double radius;
+
+  const AyahHighlightRun({
+    required this.rects,
+    required this.color,
+    required this.padding,
+    required this.radius,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      other is AyahHighlightRun &&
+      other.color == color &&
+      other.padding == padding &&
+      other.radius == radius &&
+      listEquals(other.rects, rects);
+
+  @override
+  int get hashCode =>
+      Object.hash(Object.hashAll(rects), color, padding, radius);
+}
+
+/// Paints every ayah-highlight wash for one page in a single pass — the one
+/// painter behind `MushafHighlightLayer`, replacing the per-mark painters that
+/// used to live inside `AyahHighlightLayer`.
+///
+/// [runs] are drawn in order, so the caller controls stacking by ordering them
+/// bottom-first (see `AyahHighlightStyle`). Each rect is drawn as a rounded
+/// rectangle, softened past its tight glyph box so it reads as ink laid under
+/// the line rather than a box drawn around it.
+class AyahHighlightPainter extends CustomPainter {
+  final List<AyahHighlightRun> runs;
+
+  /// The page's own layout-pixel size, which every run's rects are measured in.
+  final double pageWidth;
+  final double pageHeight;
+
+  const AyahHighlightPainter({
+    required this.runs,
+    required this.pageWidth,
+    required this.pageHeight,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (pageWidth <= 0 || pageHeight <= 0) return;
+    final scaleX = size.width / pageWidth;
+    final scaleY = size.height / pageHeight;
+
+    for (final run in runs) {
+      final paint = Paint()..color = run.color;
+      for (final rect in run.rects) {
+        final scaled = Rect.fromLTRB(
+          rect.left * scaleX - run.padding,
+          rect.top * scaleY - run.padding,
+          rect.right * scaleX + run.padding,
+          rect.bottom * scaleY + run.padding,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(scaled, Radius.circular(run.radius)),
+          paint,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant AyahHighlightPainter oldDelegate) =>
+      oldDelegate.pageWidth != pageWidth ||
+      oldDelegate.pageHeight != pageHeight ||
+      !listEquals(oldDelegate.runs, runs);
+}

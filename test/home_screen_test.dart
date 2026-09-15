@@ -4,24 +4,30 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_remix/flutter_remix.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quran_app/app/app.dart';
 import 'package:quran_app/app/dependencies.dart';
-import 'package:quran_app/features/audio/data/download_manager.dart';
-import 'package:quran_app/features/audio/data/everyayah_client.dart';
-import 'package:quran_app/features/audio/data/playback_controller.dart';
+import 'package:quran_app/features/audio/data/playback_state_repository.dart';
 import 'package:quran_app/features/home/presentation/widgets/juz_tab.dart';
 import 'package:quran_app/features/quran/data/mushaf_page_store.dart';
 import 'package:quran_app/features/quran/data/quran_database_data_source.dart';
 import 'package:quran_app/features/quran/data/quran_metadata_repository_impl.dart';
 import 'package:quran_app/features/quran/presentation/widgets/go_to_page_dialog.dart';
 import 'package:quran_app/features/reading_progress/data/reading_progress_repository_impl.dart';
+import 'package:quran_app/features/settings/data/app_settings.dart';
+import 'package:quran_app/features/settings/data/reading_preferences_repository_impl.dart';
 import 'package:quran_app/features/settings/data/settings_repository_impl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import 'support/fake_audio_repository.dart';
+import 'support/build_test_playback_state_repository.dart';
+import 'support/fake_audio_download_repository.dart';
+import 'support/fake_audio_downloader.dart';
 import 'support/fake_bookmark_repository.dart';
+import 'support/fake_free_space_provider.dart';
+import 'support/fake_tag_repository.dart';
+import 'support/fake_word_note_repository.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -53,30 +59,28 @@ void main() {
   Future<void> pumpApp(WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
+    final playback = buildTestAudioPlaybackService(metadataRepository);
 
-    final audioRepository = FakeAudioRepository();
-    final everyAyahClient = EveryAyahClient();
     final dependencies = await AppDependencies.resolve(
+      prefs: prefs,
       quranMetadata: metadataRepository,
       // Rendering a page needs an app support directory to cache into, which
       // `flutter test` has no platform channel behind; nothing reached from
       // the index screen draws one.
       pages: MushafPageStore.unavailable(),
       bookmarks: FakeBookmarkRepository(),
+      tags: FakeTagRepository(),
+      wordNotes: FakeWordNoteRepository(),
       readingProgress: ReadingProgressRepositoryImpl(prefs),
       settings: SettingsRepositoryImpl(prefs),
-      audioRepository: audioRepository,
-      everyAyahClient: everyAyahClient,
-      downloadManager: DownloadManager(
-        audioRepository: audioRepository,
-        client: everyAyahClient,
-        quranMetadata: metadataRepository,
-      ),
-      playbackController: PlaybackController(
-        audioRepository: audioRepository,
-        quranMetadata: metadataRepository,
-        settings: SettingsRepositoryImpl(prefs),
-      ),
+      appSettings: AppSettings(prefs),
+      readingPreferences: ReadingPreferencesRepositoryImpl(prefs),
+      playback: playback,
+      playbackState: PlaybackStateRepository(playback),
+      audioDownloader: FakeAudioDownloader(),
+      freeSpaceProvider: FakeFreeSpaceProvider(1 << 40),
+      audioDownloadRepository: FakeAudioDownloadRepository(),
+      audioRoot: Directory.systemTemp,
     );
 
     await tester.pumpWidget(QuranApp(dependencies: dependencies));
@@ -211,7 +215,7 @@ void main() {
     await tester.tap(find.text('BOOKMARKS'));
     await tester.pumpAndSettle();
 
-    expect(find.text('No bookmarks yet'), findsOneWidget);
+    expect(find.text('Nothing saved yet'), findsOneWidget);
   });
 
   testWidgets('tapping a Surah opens the reader on its first page', (
@@ -231,7 +235,7 @@ void main() {
   ) async {
     await pumpApp(tester);
 
-    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.tap(find.byIcon(FlutterRemix.more_2_fill));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Go to page…'));
     await tester.pumpAndSettle();
@@ -246,7 +250,7 @@ void main() {
 
   /// Opens the index's menu and chooses a row.
   Future<void> tapMenuRow(WidgetTester tester, String label) async {
-    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.tap(find.byIcon(FlutterRemix.more_2_fill));
     await tester.pumpAndSettle();
     await tester.tap(find.text(label));
     await tester.pumpAndSettle();
@@ -257,7 +261,7 @@ void main() {
   ) async {
     await pumpApp(tester);
 
-    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.tap(find.byIcon(FlutterRemix.more_2_fill));
     await tester.pumpAndSettle();
 
     expect(find.text('Search'), findsOneWidget);
@@ -302,7 +306,7 @@ void main() {
 
     // The switch reads back the state it just set, rather than always showing
     // the same row whichever mode is on.
-    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.tap(find.byIcon(FlutterRemix.more_2_fill));
     await tester.pumpAndSettle();
     expect(tester.widget<Switch>(find.byType(Switch).first).value, isTrue);
   });

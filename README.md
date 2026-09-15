@@ -198,15 +198,15 @@ python tool/build_quran_db.py assets/Database.sql assets/quran.db
 
 The converter:
 
-- parses `surahs`, `pages`, `juz` and all 114 `quran_text` inserts;
+- parses `surahs`, `pages`, `juz`, `hizb` and all 114 `quran_text` inserts;
 - resolves each page/juz boundary to an absolute ayah index via
   `surahs.start_ayah`, then derives **surah → start page** and
   **juz → start page** by binary search over page boundaries;
 - asserts page start positions increase monotonically;
 - writes an app-focused schema and reports verification counts.
 
-Expected output: 114 surahs, 604 pages, 30 juz, **6236 ayahs** (the canonical
-total).
+Expected output: 114 surahs, 604 pages, 30 juz, 60 hizb, **6236 ayahs** (the
+canonical total).
 
 `Database.sql` is a build input, not a shipped asset: `pubspec.yaml` bundles
 only `assets/quran.db` (~1.6 MB). The Mushaf's own glyphs come from
@@ -221,6 +221,7 @@ whenever the dump changes.
 | `pages`      | `page_number` PK, start surah/ayah, `juz_number` |
 | `surahs`     | names (ar/en/translation), type, ayah count, `start_page` |
 | `juz`        | `start_page` and start surah/ayah |
+| `hizb`       | the 60 hizb: `juz_id`, page range, start surah/ayah |
 | `quran_text` | all 6236 ayah texts, indexed by `(surah_id, ayah_number)` |
 
 ### The user database (`quran_user.db`)
@@ -361,24 +362,12 @@ reader opens on an arbitrary page.
 - Pages are rendered on the device at one width for the whole session — see
   [Rendering a page](#rendering-a-page) — and kept, so swiping the Mushaf never
   re-renders a page already read and a rotation re-uses the very same bitmap.
-- **A leaf is never blank.** Either the page is already in memory — taken
-  synchronously and painted on the first frame, with no loading state at any
-  point — or a "Loading page…" badge is up from that frame until the page
-  replaces it. It shows on **that leaf alone**: not the chrome, not the
-  neighbouring leaves, nothing else waits on it.
-
-  No grace period and no fade-in. Both were tried and both amount to a leaf
-  showing nothing while it works, which is the thing this exists to prevent.
-  (The first attempt gated the badge behind a 200 ms timer calibrated against
-  render times that turned out to include one-off font loading; real renders
-  are 47–122 ms, so it never appeared at all. A disk-cache read is 40–50 ms —
-  brief, and brief is the right amount of time to say something true.)
-
-  The badge sits 15% down the page rather than centred on it: a page is
-  routinely taller than the window (landscape fits the *width*), so a centred
-  badge would be a badge below the fold — which is the "nothing is happening"
-  impression it exists to dispel. The sheet under it is the theme's own paper,
-  so a page being made looks like a page, not like a gap.
+- **A leaf is never anything but paper or ink.** Either the page is already in
+  memory — taken synchronously and painted on the first frame, with no
+  loading state at any point — or the leaf shows blank paper until the page
+  replaces it. Real renders are 47–122 ms and a disk-cache read is 40–50 ms,
+  short enough that there is nothing worth narrating; a loading indicator was
+  tried and dropped; see `quran_page_image.dart`.
 - In dark mode the ink is painted in the theme's own `pageInk` rather than the
   page being inverted: the renderer hands over black glyphs on a *transparent*
   ground, so there is no white sheet to invert in the first place.

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/constants/mushaf.dart';
@@ -51,11 +52,34 @@ class _GoToPageDialogState extends State<GoToPageDialog> {
   );
   final TextEditingController _verseField = TextEditingController();
 
+  /// The Surah the dialog opened with, so a still-unedited Page field (which
+  /// is itself prefilled) can be told apart from the reader having actually
+  /// picked a different Surah.
+  late final Surah _initialSurah;
   Surah? _selectedSurah;
+  bool _pageFieldEdited = false;
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    // Preselect where the reader already is, so the Surah field never opens
+    // empty; getSurahForPage falls back to Al-Fatiha for a page at or before
+    // its start, which covers "no current position" too.
+    _initialSurah = context.read<QuranMetadataRepository>().getSurahForPage(
+      widget.currentPage,
+    );
+    _selectedSurah = _initialSurah;
+    _pageField.addListener(_onPageFieldEdited);
+  }
+
+  void _onPageFieldEdited() {
+    _pageFieldEdited = true;
+  }
+
+  @override
   void dispose() {
+    _pageField.removeListener(_onPageFieldEdited);
     _pageField.dispose();
     _verseField.dispose();
     super.dispose();
@@ -68,8 +92,9 @@ class _GoToPageDialogState extends State<GoToPageDialog> {
     });
   }
 
-  /// Most specific wins: a verse within a Surah, then an explicit page, then
-  /// the selected Surah's opening page.
+  /// Most specific wins: a verse within a Surah, then picking a new Surah
+  /// with the Page field left untouched, then an explicit page, then the
+  /// selected Surah's opening page.
   void _submit() {
     final surah = _selectedSurah;
     final verseText = _verseField.text.trim();
@@ -84,6 +109,11 @@ class _GoToPageDialogState extends State<GoToPageDialog> {
       }
       final repository = context.read<QuranMetadataRepository>();
       _close(repository.pageForAyah(surah.number, verse));
+      return;
+    }
+
+    if (surah != null && surah != _initialSurah && !_pageFieldEdited) {
+      _close(surah.startPage);
       return;
     }
 
@@ -262,7 +292,7 @@ class _ErrorLine extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(
-                    Icons.error_outline,
+                    FlutterRemix.error_warning_line,
                     size: 18,
                     color: theme.colorScheme.error,
                   ),

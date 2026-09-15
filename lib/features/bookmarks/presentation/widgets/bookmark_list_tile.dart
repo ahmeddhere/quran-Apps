@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_remix/flutter_remix.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/utils/relative_time.dart';
@@ -89,7 +90,7 @@ class BookmarkListTile extends StatelessWidget {
                   children: [
                     AccentTile(
                       child: Icon(
-                        Icons.bookmark,
+                        FlutterRemix.bookmark_fill,
                         size: 20,
                         color: scheme.primary,
                       ),
@@ -146,7 +147,7 @@ class BookmarkListTile extends StatelessWidget {
                     // unmistakably its own target: a full 48dp square, not an
                     // icon sitting in the row's ink.
                     IconButton(
-                      icon: const Icon(Icons.close),
+                      icon: const Icon(FlutterRemix.close_line),
                       iconSize: 20,
                       tooltip: 'Remove bookmark',
                       color: scheme.onSurfaceVariant,
@@ -192,7 +193,7 @@ class _DismissBackground extends StatelessWidget {
               ).textTheme.labelLarge?.copyWith(color: scheme.onErrorContainer),
             ),
             const SizedBox(width: AppSpacing.sm),
-            Icon(Icons.delete_outline, color: scheme.onErrorContainer),
+            Icon(FlutterRemix.delete_bin_line, color: scheme.onErrorContainer),
           ],
         ),
       ),
