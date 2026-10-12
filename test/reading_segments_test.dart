@@ -1,5 +1,5 @@
 // The Mushaf cut into the unit a ScrollingMode reads by, over the real
-// assets/quran.db — the boundary counts, the derived Xisbi arithmetic, and
+// assets/quran_app.db — the boundary counts, the Xisbi rows, and
 // the "snap back, never forward" rule the reader re-seats itself with.
 
 import 'dart:io';
@@ -22,7 +22,7 @@ void main() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
     db = await databaseFactory.openDatabase(
-      File('assets/quran.db').absolute.path,
+      File('assets/quran_app.db').absolute.path,
       options: OpenDatabaseOptions(readOnly: true),
     );
     metadata = QuranMetadataRepositoryImpl(QuranDatabaseDataSource(db));
@@ -35,23 +35,16 @@ void main() {
       ReadingSegments.forMode(metadata, mode);
 
   test('each unit yields the number of segments the Mushaf is divided in', () {
+    expect(segmentsFor(ScrollingMode.thuluth).segments, hasLength(3));
     expect(segmentsFor(ScrollingMode.jalad).segments, hasLength(7));
+    expect(segmentsFor(ScrollingMode.sedexJuz).segments, hasLength(10));
+    expect(segmentsFor(ScrollingMode.labaJuz).segments, hasLength(15));
     expect(segmentsFor(ScrollingMode.juz).segments, hasLength(30));
-    expect(segmentsFor(ScrollingMode.hizb).segments, hasLength(60));
-    expect(segmentsFor(ScrollingMode.maqra).segments, hasLength(240));
-    expect(segmentsFor(ScrollingMode.surah).segments, hasLength(114));
-  });
-
-  test('continuous has no boundaries to snap to', () {
-    final segments = segmentsFor(ScrollingMode.continuous);
-    expect(segments.segments, isEmpty);
-    expect(segments.containing(300), isNull);
-    expect(segments.boundaryPageFor(300), isNull);
+    expect(segmentsFor(ScrollingMode.xisbi).segments, hasLength(60));
   });
 
   test('every unit opens on page 1 and runs in ascending page order', () {
     for (final mode in ScrollingMode.values) {
-      if (!mode.snapsToBoundaries) continue;
       final segments = segmentsFor(mode).segments;
       expect(segments.first.startPage, Mushaf.firstPage, reason: mode.name);
       for (var i = 1; i < segments.length; i++) {
@@ -64,17 +57,33 @@ void main() {
     }
   });
 
-  test('a Hizb is four Maqra, so its boundaries are every fourth one', () {
-    final hizb = segmentsFor(ScrollingMode.hizb).segments;
-    final maqra = metadata.getMaqraList();
+  test('Xisbi segments come straight from the hizb table', () {
+    final xisbi = segmentsFor(ScrollingMode.xisbi).segments;
+    final hizb = metadata.getHizbList();
 
-    for (var i = 0; i < hizb.length; i++) {
-      expect(hizb[i].number, i + 1);
-      expect(hizb[i].startPage, maqra[i * 4].startPage);
+    expect(xisbi, hasLength(hizb.length));
+    for (var i = 0; i < xisbi.length; i++) {
+      expect(xisbi[i].number, hizb[i].number);
+      expect(xisbi[i].startPage, hizb[i].startPage);
+      expect(xisbi[i].endPage, hizb[i].endPage);
     }
-    // Two Hizb to a Juz': every Juz' boundary is also a Hizb boundary.
+    // Two Xisbi to a Juz': every Juz' boundary is also a Xisbi boundary.
     final juzStarts = {for (final juz in metadata.getJuzList()) juz.startPage};
-    expect(hizb.map((h) => h.startPage).toSet().containsAll(juzStarts), isTrue);
+    expect(
+      xisbi.map((h) => h.startPage).toSet().containsAll(juzStarts),
+      isTrue,
+    );
+  });
+
+  test('Sedex Juz and Laba Juz group consecutive Juz\' boundaries', () {
+    final juz = segmentsFor(ScrollingMode.juz).segments;
+    final sedexJuz = segmentsFor(ScrollingMode.sedexJuz).segments;
+    final labaJuz = segmentsFor(ScrollingMode.labaJuz).segments;
+
+    expect(sedexJuz.first.startPage, juz[0].startPage);
+    expect(sedexJuz[1].startPage, juz[3].startPage);
+    expect(labaJuz.first.startPage, juz[0].startPage);
+    expect(labaJuz[1].startPage, juz[2].startPage);
   });
 
   test('a position resolves to the unit it is being read inside', () {

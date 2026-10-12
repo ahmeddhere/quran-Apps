@@ -1,0 +1,1250 @@
+{
+  "@@locale": "en",
+  "appTitle": "Quran",
+  "@appTitle": {
+    "description": "App name shown by the OS task switcher."
+  },
+  "commonCancel": "Cancel",
+  "commonCancelUpper": "CANCEL",
+  "@commonCancelUpper": {
+    "description": "Upper-case Cancel used by the Settings pickers."
+  },
+  "commonSave": "Save",
+  "commonDelete": "Delete",
+  "commonRemove": "Remove",
+  "commonClose": "Close",
+  "commonSearch": "Search",
+  "commonClear": "Clear",
+  "commonTryAgain": "Try again",
+  "commonRetry": "Retry",
+  "commonOk": "OK",
+  "commonAdd": "Add",
+  "commonCreate": "Create",
+  "commonRename": "Rename",
+  "commonRestart": "Restart",
+  "commonReset": "Reset",
+  "commonUndo": "Undo",
+  "commonClearAll": "Clear all",
+  "commonNext": "Next",
+  "commonGo": "Go",
+  "commonMore": "More",
+  "commonToday": "Today",
+  "commonSettings": "Settings",
+  "commonPlay": "Play",
+  "commonPause": "Pause",
+  "commonResume": "Resume",
+  "commonStop": "Stop",
+  "commonPreparing": "Preparing…",
+  "commonNote": "Note",
+  "commonTag": "Tag",
+  "commonTags": "Tags",
+  "commonNewTag": "New Tag",
+  "commonShare": "Share",
+  "commonCopy": "Copy",
+  "commonDownloaded": "Downloaded",
+  "commonComingSoon": "We're working on this feature. Check back soon.",
+  "commonPage": "Page",
+  "commonPageNumber": "Page {page}",
+  "@commonPageNumber": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "commonSurah": "Surah",
+  "commonSurahTitle": "Surah {name}",
+  "@commonSurahTitle": {
+    "description": "A surah title from its transliterated name, e.g. \"Surah Al-Faatiha\".",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "commonJuzNumber": "Juz' {number}",
+  "@commonJuzNumber": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "commonJuzPlain": "Juz {number}",
+  "@commonJuzPlain": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "commonAyahNumber": "Ayah {number}",
+  "@commonAyahNumber": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "commonMakki": "Makki",
+  "commonMadani": "Madani",
+  "commonHadith": "Hadith",
+  "commonSessions": "Sessions",
+  "commonNewSession": "New session",
+  "commonNoReadingSessions": "No reading sessions yet",
+  "commonNoReadingSessionsHint": "Create one to keep a separate reading position for daily reading, memorisation review, or study.",
+  "commonCouldNotSaveTag": "Couldn't save \"{name}\". Try again.",
+  "@commonCouldNotSaveTag": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "commonNoTagsYet": "No tags yet — create one below.",
+  "commonTranslation": "Translation",
+  "commonShowTranslation": "Show translation",
+  "commonHideTranslation": "Hide translation",
+  "commonSearchLanguageOrTranslator": "Search language or translator",
+  "commonNoTranslationsMatch": "No translations match \"{query}\".",
+  "@commonNoTranslationsMatch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "commonCantLoadTranslations": "Can't load the list of translations.\nCheck your connection and try again.",
+  "commonRightToLeft": "{language}  ·  right-to-left",
+  "@commonRightToLeft": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "commonJustNow": "just now",
+  "commonJustNowCapital": "Just now",
+  "commonMinutesAgo": "{minutes}m ago",
+  "@commonMinutesAgo": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "commonHoursAgo": "{hours}h ago",
+  "@commonHoursAgo": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "commonDaysAgo": "{days}d ago",
+  "@commonDaysAgo": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "commonWeeksAgo": "{weeks}w ago",
+  "@commonWeeksAgo": {
+    "placeholders": {
+      "weeks": {
+        "type": "int"
+      }
+    }
+  },
+  "commonMonthsAgo": "{months}mo ago",
+  "@commonMonthsAgo": {
+    "placeholders": {
+      "months": {
+        "type": "int"
+      }
+    }
+  },
+  "commonYearsAgo": "{years}y ago",
+  "@commonYearsAgo": {
+    "placeholders": {
+      "years": {
+        "type": "int"
+      }
+    }
+  },
+  "audioDownloadFailed": "Couldn't download the audio — check your connection and try again.",
+  "audioPlaybackFailed": "Something went wrong playing this audio.",
+  "audioInsufficientStorage": "Not enough storage to download this audio: needs {needed}, only {available} free.",
+  "@audioInsufficientStorage": {
+    "placeholders": {
+      "needed": {
+        "type": "String"
+      },
+      "available": {
+        "type": "String"
+      }
+    }
+  },
+  "khatmaReminderTitle": "Haven't read your Khatma today",
+  "khatmaReminderBody": "Pick up your Mushaf before the day is over.",
+  "khatmaReminderChannelName": "Khatma reminder",
+  "khatmaReminderChannelDescription": "Reminds you when you haven't read your Khatma yet today",
+  "settingsSectionDisplay": "Display",
+  "settingsLanguage": "Language",
+  "settingsLanguageSubtitle": "The language of the app's menus and buttons",
+  "settingsDarkMode": "Dark Mode",
+  "settingsDarkModeSubtitle": "Invert the page for low light",
+  "settingsSectionDownloadOptions": "Download Options",
+  "settingsStreaming": "Streaming",
+  "settingsStreamingSubtitle": "Stream audio instead of downloading",
+  "settingsDownloadAmount": "Download amount",
+  "settingsDownloadAmountSubtitle": "Preferred download amount for non-gapless audio",
+  "audioManagerTitle": "Audio Manager",
+  "settingsAudioManagerSubtitle": "Download or delete recitations and Tafsiir",
+  "settingsSectionReadingPreferences": "Reading Preferences",
+  "settingsPageTypeExperimental": "Page Type (experimental)",
+  "settingsPageTypeSubtitle": "Select the type of reading pages",
+  "settingsPageType": "Page Type",
+  "settingsKhatmaScrolling": "Khatma (Scrolling)",
+  "settingsKhatmaScrollingSubtitle": "The unit the reader moves through",
+  "settingsNotify": "Notify",
+  "settingsNotifySubtitle": "Remind me if I haven't read my Khatma",
+  "settingsReminderTime": "Reminder time",
+  "settingsReminderTimeSubtitle": "When to remind you, if you haven't read",
+  "settingsShowPageInfo": "Show page info",
+  "settingsShowPageInfoSubtitle": "Overlay page number, Surah name, and Juz' number while reading",
+  "settingsDisplayMarkerPopups": "Display marker popups",
+  "settingsDisplayMarkerPopupsSubtitle": "Display popup on reaching juz', hizb, etc.",
+  "settingsHighlightBookmarks": "Highlight bookmarks",
+  "settingsHighlightBookmarksSubtitle": "Highlight bookmarked ayahs while reading",
+  "settingsVolumeKeyNavigation": "Volume key navigation",
+  "settingsVolumeKeyNavigationSubtitle": "Navigate between pages using volume keys",
+  "settingsSectionSubacOptions": "Subac Options",
+  "settingsSubacRange": "Range",
+  "settingsSubacRangeSubtitle": "Preselected when Subac opens",
+  "settingsSubacStartFrom": "Start from",
+  "settingsSubacStartFromSubtitle": "Where a session begins",
+  "settingsSubacFirstReciter": "First reciter",
+  "settingsSubacFirstReciterSubtitle": "Who takes the first verse",
+  "settingsSubacFirstReciterDialog": "Subac first reciter",
+  "settingsSubacReview": "Review after your turn",
+  "settingsSubacReviewSubtitle": "Reveal the verse you read for 5s",
+  "subacWhoReciter": "Reciter",
+  "subacWhoYou": "You",
+  "scrollingModeThuluth": "Thuluth",
+  "scrollingModeJalad": "Jalad",
+  "scrollingModeSedexJuz": "Sedex Juz",
+  "scrollingModeLabaJuz": "Laba Juz",
+  "scrollingModeJuz": "Juz'",
+  "scrollingModeXisbi": "Xisbi",
+  "scrollingModeThuluthDescription": "The Quran split into three equal parts",
+  "scrollingModeJaladDescription": "Seven bound volumes, one for each day of the week",
+  "scrollingModeSedexJuzDescription": "Ten groups of three Juz' each",
+  "scrollingModeLabaJuzDescription": "Fifteen groups of two Juz' each",
+  "scrollingModeJuzDescription": "Thirty equal parts of the Quran",
+  "scrollingModeXisbiDescription": "Sixty parts, two to a Juz'",
+  "scrollingModeNext": "Next {unit}",
+  "@scrollingModeNext": {
+    "description": "Button that carries the reader into the next unit, e.g. \"Next Juz'\".",
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadAmountPage": "Page",
+  "downloadAmountSurahs": "Surahs",
+  "downloadAmountJuz": "Juz'",
+  "mushafPageTypeStandard": "Standard",
+  "subacRangePage": "Page",
+  "subacRangeSurah": "Surah",
+  "subacRangeJuz": "Juz",
+  "subacStartCurrentPage": "Current page",
+  "subacStartSelectedRange": "Selected range",
+  "subacReviewFiveSeconds": "Review for 5 seconds",
+  "subacReviewSkip": "Skip review",
+  "subacReviewFiveSecondsShort": "Review 5s",
+  "subacReviewSkipShort": "Skip",
+  "indexSurahSubtitle": "verse {count} - {type}",
+  "@indexSurahSubtitle": {
+    "description": "Surah row in the index: ayah count and Makki/Madani.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "adkarTitle": "Adkar",
+  "adkarAllDhikr": "All Dhikr",
+  "adkarFavorites": "Favorites",
+  "adkarDuasCount": "{count} duas",
+  "@adkarDuasCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "adkarNoFavorites": "No favorites yet",
+  "adkarNoFavoritesHint": "Tap the star on any Dua to save it here.",
+  "adkarSearchHint": "Search Adkar",
+  "adkarNoResults": "No duas found",
+  "adkarBack5Seconds": "Back 5 seconds",
+  "adkarFavorite": "Favorite",
+  "adkarUnfavorite": "Unfavorite",
+  "adkarRestartDuaQuestion": "Restart this Dua?",
+  "adkarRestartDuaBody": "This clears every dhikr's count in \"{name}\".",
+  "@adkarRestartDuaBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adkarFavoriteThisDua": "Favorite this Dua",
+  "adkarShareThisDhikr": "Share this dhikr",
+  "adkarDhikrPosition": "Dhikr {index} of {total}",
+  "@adkarDhikrPosition": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "adkarRestartDua": "Restart this Dua",
+  "commonDecreaseTextSize": "Decrease text size",
+  "commonIncreaseTextSize": "Increase text size",
+  "adkarResetDhikr": "Reset this dhikr",
+  "audioSurahsDownloaded": "{count, plural, =1{{count} surah downloaded} other{{count} surahs downloaded}}",
+  "@audioSurahsDownloaded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "audioDownloadAllSurahs": "Download all surahs",
+  "audioDownloadingPercent": "Downloading… {percent}%",
+  "@audioDownloadingPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "audioAllSurahsDownloaded": "All surahs downloaded",
+  "audioDownloadDatabase": "Download database",
+  "audioDatabase": "Audio Database",
+  "audioDeleteSurah": "Delete surah",
+  "audioDownloadSurah": "Download surah",
+  "audioPreviousAyah": "Previous ayah",
+  "audioNextAyah": "Next ayah",
+  "audioRepeatInfinite": "Repeat ayah (∞) — tap for 1×",
+  "audioRepeatCount": "Repeat ayah ({count}×) — tap for {nextCount}",
+  "@audioRepeatCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "nextCount": {
+        "type": "String"
+      }
+    }
+  },
+  "audioRepeatOff": "Repeat ayah — tap for 2×",
+  "audioAyahRange": "Ayah range",
+  "audioRangeFrom": "From",
+  "audioRangeTo": "To",
+  "audioRangeApply": "Play range",
+  "audioRangeSetRepeat": "Repeat range",
+  "audioRangeEachRepeat": "Repeat ayah",
+  "audioRangeSpeed": "Speed",
+  "audioRangeOnly": "Only play the above verses",
+  "subacResume": "Resume Subac",
+  "subacPause": "Pause Subac",
+  "audioSelectReciter": "Select a reciter",
+  "audioSelectReciterTitle": "Select a Reciter",
+  "audioDownloadingProgress": "Downloading {completed}/{total}",
+  "@audioDownloadingProgress": {
+    "placeholders": {
+      "completed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "audioTapToChooseReciter": "Tap to choose a reciter",
+  "audioPlaying": "Playing",
+  "audioPaused": "Paused",
+  "audioReadyToPlay": "Ready to play",
+  "subacStatusPaused": "Subac paused",
+  "subacStatusListen": "Subac — listen",
+  "subacStatusYourTurn": "Subac — your turn",
+  "subacStatusReview": "Subac — review",
+  "subacStatusComplete": "Subac complete",
+  "subacName": "Subac",
+  "@subacName": {
+    "description": "Name of the Subac (alternating memorisation recitation) feature."
+  },
+  "audioAllReciters": "All reciters",
+  "audioNotDownloaded": "Not downloaded",
+  "tafsirNotAvailableYet": "Tafsiir for {surah}:{ayah} is not available yet.",
+  "@tafsirNotAvailableYet": {
+    "placeholders": {
+      "surah": {
+        "type": "int"
+      },
+      "ayah": {
+        "type": "int"
+      }
+    }
+  },
+  "tafsirNoInternet": "No internet connection. Connect and tap Tafsiir again.",
+  "tafsirTooSlow": "The internet connection is too slow. Try again on a better one.",
+  "tafsirServerUnavailable": "The Tafsiir server is not responding. Try again later.",
+  "tafsirNotOnServer": "This Tafsiir audio is not on the server yet.",
+  "tafsirInterrupted": "The download was interrupted. Tap Tafsiir to try again.",
+  "tafsirNoSpace": "Not enough storage on your phone. Each Tafsiir part needs about 60 MB.",
+  "tafsirDownloadFailed": "Could not download the Tafsiir audio. Try again.",
+  "tafsirNotInBuild": "Tafsiir audio is not available in this build",
+  "bookmarkSaveFailed": "Couldn't save this bookmark. Please try again.",
+  "bookmarkRemoveFailed": "Couldn't remove this bookmark. Please try again.",
+  "bookmarkClearFailed": "Couldn't clear your bookmarks. Please try again.",
+  "bookmarkRestoreFailed": "Couldn't restore your bookmarks. Please try again.",
+  "sessionCreateFailed": "Couldn't create this session. Please try again.",
+  "sessionSwitchFailed": "Couldn't switch reading sessions. Please try again.",
+  "sessionRenameFailed": "Couldn't rename this session. Please try again.",
+  "sessionDeleteFailed": "Couldn't delete this session. Please try again.",
+  "tagSaveFailed": "Couldn't save this tag. Please try again.",
+  "tagDeleteFailed": "Couldn't delete this tag. Please try again.",
+  "tagsClearAllBookmarksQuestion": "Clear all bookmarks?",
+  "tagsClearAllBookmarksBody": "{count, plural, =1{This removes 1 bookmark from every Surah. You can undo it straight after.} other{This removes {count} bookmarks from every Surah. You can undo it straight after.}}",
+  "@tagsClearAllBookmarksBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tagsClearedBookmarks": "{count, plural, =1{Cleared 1 bookmark} other{Cleared {count} bookmarks}}",
+  "@tagsClearedBookmarks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tagsDeleteTagQuestion": "Delete \"{name}\"?",
+  "@tagsDeleteTagQuestion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tagsDeleteTagBody": "This removes the tag and every ayah link saved under it. Your bookmarks are not affected.",
+  "tagsNothingSaved": "Nothing saved yet",
+  "tagsNothingSavedHint": "Bookmark a page from the reader, or long-press an ayah and tag it, and it will show up here.",
+  "tagsLastPage": "Last page",
+  "tagsAyahBookmarks": "Ayah Bookmarks",
+  "tagsEnterName": "Enter a name",
+  "tagsName": "Name",
+  "tagsNoAyahsYet": "No ayahs yet",
+  "tagsAyahCount": "{count, plural, =1{1 ayah} other{{count} ayahs}}",
+  "@tagsAyahCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tagsNoAyahsTagged": "No ayahs tagged yet.",
+  "tagsDeleteTag": "Delete tag",
+  "tagsAyahTitle": "{surah} — Ayah {number}",
+  "@tagsAyahTitle": {
+    "placeholders": {
+      "surah": {
+        "type": "String"
+      },
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "tagsPageAndAge": "Page {page} · {age}",
+  "@tagsPageAndAge": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "age": {
+        "type": "String"
+      }
+    }
+  },
+  "tagsRemoveTag": "Remove tag",
+  "bookmarkAyahJuzAge": "Ayah {ayah} · Juz' {juz} · {age}",
+  "@bookmarkAyahJuzAge": {
+    "placeholders": {
+      "ayah": {
+        "type": "int"
+      },
+      "juz": {
+        "type": "int"
+      },
+      "age": {
+        "type": "String"
+      }
+    }
+  },
+  "bookmarkRemove": "Remove bookmark",
+  "sessionsRenameSession": "Rename session",
+  "sessionsTitleHint": "e.g. Daily Juz'",
+  "sessionsKindTitle": "{kind} sessions",
+  "@sessionsKindTitle": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionsNewKindSession": "New {kind} session",
+  "@sessionsNewKindSession": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionsActive": "Active",
+  "sessionsHadithUnavailable": "Hadith unavailable",
+  "hadithEmptyChapterTitle": "No hadiths here yet",
+  "hadithEmptyChapterBody": "This chapter's hadiths aren't included in the current data.",
+  "hadithMyFiles": "My files",
+  "hadithNoSavedFiles": "No saved files yet",
+  "hadithNoSavedFilesHint": "Save hadiths into folders from the reader menu.",
+  "hadithNoLongerAvailable": "This hadith is no longer available",
+  "commonCopied": "Copied",
+  "commonFeatureNotAvailable": "This feature is not available yet",
+  "hadithTableOfContents": "Table of contents",
+  "hadithBaabList": "Chapters (Baab)",
+  "hadithBeforeFirstBaab": "Before the first chapter",
+  "hadithBaabHeadingOnly": "Heading only — no hadith",
+  "hadithGoToNumber": "Go to hadith number",
+  "hadithSearchInBookHint": "Search in {book}",
+  "@hadithSearchInBookHint": {
+    "placeholders": {
+      "book": {
+        "type": "String"
+      }
+    }
+  },
+  "commonNoResults": "No results",
+  "hadithNoResultsHint": "Try another word, or the hadith number directly.",
+  "hadithNavHome": "Home",
+  "hadithNavBooks": "Books",
+  "hadithNavSearch": "Search",
+  "hadithNavHomeSemantic": "The Nine Books",
+  "hadithNavBooksSemantic": "Chapters of this book",
+  "hadithNavSearchSemantic": "Search the hadith collections",
+  "hadithNavSessionsSemantic": "Reading sessions",
+  "hadithNavMoreSemantic": "More reading actions",
+  "hadithSearchInThisBook": "Search in this book",
+  "hadithCopyTakhrij": "Copy the scholarly citation",
+  "hadithShare": "Share the hadith",
+  "hadithCreateFolder": "Create a new folder",
+  "hadithNoNarratorInfo": "No biography available for this narrator",
+  "hadithNoNarratorInfoBody": "Narrator biographies aren't included in the current data.",
+  "hadithListen": "Listen",
+  "hadithListenTooltip": "Listen to this hadith",
+  "hadithMeaning": "Meaning",
+  "hadithMeaningTooltip": "Listen to the meaning",
+  "hadithTranslate": "Translate",
+  "hadithTranslateTooltip": "Translate this hadith",
+  "hadithNoteTooltip": "Add a note on this hadith",
+  "hadithTagTooltip": "Tag this hadith",
+  "hadithSearchHint": "Search Hadith (Arabic, English or number)",
+  "hadithSearchTitle": "Search",
+  "hadithSearchTabHadith": "Hadith",
+  "hadithSearchTabNarrators": "Narrators",
+  "hadithSearchTabBaabs": "Chapters",
+  "hadithSearchButton": "Search",
+  "hadithSearchFieldHint": "Type a search word",
+  "hadithSearchIntroHadithTitle": "Search by hadith",
+  "hadithSearchIntroHadithBody": "Type a hadith, part of one, or its number to see the hadiths that match",
+  "hadithSearchIntroNarratorsTitle": "Search by narrator",
+  "hadithSearchIntroNarratorsBody": "Type a narrator's name to see the hadiths whose chain includes them",
+  "hadithSearchIntroBaabsTitle": "Search chapters",
+  "hadithSearchIntroBaabsBody": "Type a word from a chapter (Baab) title to see the chapters that match",
+  "hadithSearchNoBaabs": "No chapter found",
+  "hadithNotFound": "No hadith found",
+  "hadithNotFoundWords": "Try different words, in Arabic or English.",
+  "hadithNotFoundNumber": "No hadith carries that number. Try another.",
+  "hadithNarratedBy": "Narrated {narrator}",
+  "@hadithNarratedBy": {
+    "placeholders": {
+      "narrator": {
+        "type": "String"
+      }
+    }
+  },
+  "hadithNoTranslation": "No translation available",
+  "hadithNoTranslationBody": "This hadith has no bundled English translation on this device.",
+  "hadithNumberNotInBook": "There's no hadith with that number in this book",
+  "hadithNumberNotInBookRange": "There's no hadith with that number in this book ({range})",
+  "@hadithNumberNotInBookRange": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "hadithNumberLabel": "Hadith number",
+  "hadithNumberRangeHint": "Hadith number ({range})",
+  "@hadithNumberRangeHint": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "hijriMonth1": "Muharram",
+  "hijriMonth2": "Safar",
+  "hijriMonth3": "Rabi' al-Awwal",
+  "hijriMonth4": "Rabi' al-Thani",
+  "hijriMonth5": "Jumada al-Awwal",
+  "hijriMonth6": "Jumada al-Thani",
+  "hijriMonth7": "Rajab",
+  "hijriMonth8": "Sha'ban",
+  "hijriMonth9": "Ramadan",
+  "hijriMonth10": "Shawwal",
+  "hijriMonth11": "Dhu al-Qi'dah",
+  "hijriMonth12": "Dhu al-Hijjah",
+  "gregorianMonth1": "January",
+  "gregorianMonth2": "February",
+  "gregorianMonth3": "March",
+  "gregorianMonth4": "April",
+  "gregorianMonth5": "May",
+  "gregorianMonth6": "June",
+  "gregorianMonth7": "July",
+  "gregorianMonth8": "August",
+  "gregorianMonth9": "September",
+  "gregorianMonth10": "October",
+  "gregorianMonth11": "November",
+  "gregorianMonth12": "December",
+  "weekday1": "Monday",
+  "weekdayShort1": "Mon",
+  "weekday2": "Tuesday",
+  "weekdayShort2": "Tue",
+  "weekday3": "Wednesday",
+  "weekdayShort3": "Wed",
+  "weekday4": "Thursday",
+  "weekdayShort4": "Thu",
+  "weekday5": "Friday",
+  "weekdayShort5": "Fri",
+  "weekday6": "Saturday",
+  "weekdayShort6": "Sat",
+  "weekday7": "Sunday",
+  "weekdayShort7": "Sun",
+  "eventIslamicNewYear": "Islamic New Year",
+  "eventIslamicNewYearDescription": "The first day of Muharram, the start of the Hijri year.",
+  "eventAshura": "Ashura",
+  "eventAshuraDescription": "The 10th of Muharram, observed with fasting.",
+  "eventMawlid": "Mawlid al-Nabi",
+  "eventMawlidDescription": "The traditional date for the Prophet's ﷺ birth.",
+  "eventRamadanStart": "Start of Ramadan",
+  "eventRamadanStartDescription": "The first day of the fasting month.",
+  "eventLaylatAlQadr": "Laylat al-Qadr (commonly observed)",
+  "eventLaylatAlQadrDescription": "The Night of Decree — most commonly observed on the 27th of Ramadan, though it falls on one of the last ten odd nights and is not fixed to any single date.",
+  "eventEidAlFitr": "Eid al-Fitr",
+  "eventEidAlFitrDescription": "The festival marking the end of Ramadan.",
+  "eventHajjSeason": "Hajj Season",
+  "eventHajjSeasonDescription": "The days of the Hajj pilgrimage rites.",
+  "eventDayOfArafah": "Day of Arafah",
+  "eventDayOfArafahDescription": "The 9th of Dhu al-Hijjah, the day of Hajj's central rite.",
+  "eventEidAlAdha": "Eid al-Adha",
+  "eventEidAlAdhaDescription": "The festival of sacrifice, on the 10th of Dhu al-Hijjah.",
+  "calendarTitle": "Hijri Calendar",
+  "calendarHijriDate": "{day} {month} {year} AH",
+  "@calendarHijriDate": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      },
+      "month": {
+        "type": "String"
+      },
+      "year": {
+        "type": "int"
+      }
+    }
+  },
+  "calendarGregorianDate": "{month} {day}, {year}",
+  "@calendarGregorianDate": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      },
+      "day": {
+        "type": "int"
+      },
+      "year": {
+        "type": "int"
+      }
+    }
+  },
+  "calendarGregorianRangeSameMonth": "{month} {startDay}–{endDay}, {year}",
+  "@calendarGregorianRangeSameMonth": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      },
+      "startDay": {
+        "type": "int"
+      },
+      "endDay": {
+        "type": "int"
+      },
+      "year": {
+        "type": "int"
+      }
+    }
+  },
+  "calendarGregorianRangeCrossMonth": "{startMonth} {startDay} – {endMonth} {endDay}, {year}",
+  "@calendarGregorianRangeCrossMonth": {
+    "placeholders": {
+      "startMonth": {
+        "type": "String"
+      },
+      "startDay": {
+        "type": "int"
+      },
+      "endMonth": {
+        "type": "String"
+      },
+      "endDay": {
+        "type": "int"
+      },
+      "year": {
+        "type": "int"
+      }
+    }
+  },
+  "calendarMonthYear": "{month} {year}",
+  "@calendarMonthYear": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      },
+      "year": {
+        "type": "int"
+      }
+    }
+  },
+  "calendarWeekdayDate": "{weekday}, {date}",
+  "@calendarWeekdayDate": {
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarEventDates": "{hijri} · {gregorian}",
+  "@calendarEventDates": {
+    "placeholders": {
+      "hijri": {
+        "type": "String"
+      },
+      "gregorian": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarInDays": "in {count} d",
+  "@calendarInDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "calendarDisclaimer": "Dates are calculated using the tabular Islamic calendar, not confirmed moon sightings. Local announcements (e.g. for Ramadan or Eid) may fall a day earlier or later.",
+  "calendarUpcoming": "Upcoming",
+  "calendarPreviousMonth": "Previous month",
+  "calendarNextMonth": "Next month",
+  "calendarNoteHint": "Add a personal reminder for this day…",
+  "qiblaTitle": "Qibla Direction",
+  "qiblaServiceOffTitle": "Location services are off",
+  "qiblaServiceOffBody": "Turn on location in your device settings so the compass can work out the Qibla direction from where you are.",
+  "qiblaOpenLocationSettings": "Open location settings",
+  "qiblaPermissionNeededTitle": "Location permission needed",
+  "qiblaPermissionNeededBody": "The Qibla compass needs your location once to work out the Kaaba's direction from here. Nothing is sent anywhere else — the calculation happens entirely on this device.",
+  "qiblaAllowLocation": "Allow location access",
+  "qiblaPermissionDeniedTitle": "Location permission denied",
+  "qiblaPermissionDeniedBody": "Location access was turned off for this app. Enable it in Settings to use the Qibla compass.",
+  "qiblaOpenAppSettings": "Open app settings",
+  "qiblaNoPositionTitle": "Couldn't get your location",
+  "qiblaNoPositionBody": "Make sure you have a clear view of the sky (or are near a window) and try again.",
+  "qiblaFindingLocation": "Finding your location…",
+  "qiblaLabel": "Qibla",
+  "qiblaHeading": "Heading",
+  "qiblaDistance": "Distance",
+  "qiblaDistanceKm": "{distance} km",
+  "@qiblaDistanceKm": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "qiblaNoCompass": "This device has no compass sensor. Face north, then turn {degrees}° clockwise to face the Kaaba.",
+  "@qiblaNoCompass": {
+    "placeholders": {
+      "degrees": {
+        "type": "int"
+      }
+    }
+  },
+  "qiblaCalibrate": "Compass accuracy is low. Move your phone in a figure-8 motion, away from metal or magnets, to calibrate it.",
+  "qiblaFacing": "You're facing the Qibla",
+  "qiblaTurnAround": "Turn around",
+  "qiblaTurnRight": "Turn right",
+  "qiblaTurnLeft": "Turn left",
+  "tasbihTitle": "Tasbih",
+  "tasbihChooseDhikr": "Choose dhikr",
+  "tasbihLoops": "Loops",
+  "tasbihTotalCount": "Total count",
+  "tasbihVibrate": "Vibrate",
+  "tasbihSound": "Sound",
+  "tasbihHint": "Tap the circle to count · hold to undo",
+  "tasbihLoopComplete": "{dhikr} × {target} complete",
+  "@tasbihLoopComplete": {
+    "placeholders": {
+      "dhikr": {
+        "type": "String"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "tasbihResetQuestion": "Reset count?",
+  "tasbihResetBody": "This clears the count and loops for {dhikr}.",
+  "@tasbihResetBody": {
+    "placeholders": {
+      "dhikr": {
+        "type": "String"
+      }
+    }
+  },
+  "tasbihTarget": "Target {target}",
+  "@tasbihTarget": {
+    "placeholders": {
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "tasbihAddCustom": "Add custom dhikr",
+  "tasbihVibrateOnTap": "Vibrate on tap",
+  "tasbihSoundOnTap": "Sound on tap",
+  "tasbihTargetForDhikr": "Target for this dhikr",
+  "tasbihPhrase": "Phrase",
+  "tasbihArabicOptional": "Arabic (optional)",
+  "tasbihTargetCount": "Target count",
+  "tasbihOfTarget": "of {target}",
+  "@tasbihOfTarget": {
+    "placeholders": {
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "toolsTitle": "Tools",
+  "toolsQuickActions": "Quick Actions",
+  "toolsOn": "On",
+  "libraryTitle": "Library",
+  "libraryLessons": "Lessons",
+  "libraryLectures": "Lectures",
+  "libraryTools": "Tools",
+  "dailyReminderTitle": "Today's Reminder",
+  "dailyReminderDua": "Dua",
+  "fiqhTitle": "Fiqh al-Shafi'i",
+  "fiqhNavLabel": "Fiqh",
+  "fiqhChooseLevel": "Choose a level",
+  "fiqhLevelNumber": "Level {number}",
+  "@fiqhLevelNumber": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "fiqhLevel1Name": "Beginners' Stage",
+  "fiqhLevel2Name": "Intermediate Stage",
+  "fiqhLevel3Name": "Advanced Stage",
+  "fiqhLevel4Name": "Stage of the Masters and Muftis",
+  "fiqhBookCount": "{count, plural, =1{1 book} other{{count} books}}",
+  "@fiqhBookCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fiqhBookComingSoon": "This book's text is coming soon",
+  "wordNoteHint": "e.g. mercy, not anger",
+  "translationChangeLanguage": "Change language",
+  "translationDownloadFailed": "Couldn't download {name}. Check your connection and try again.",
+  "@translationDownloadFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "translationChooseTitle": "Choose a Translation",
+  "translationAvailableToDownload": "Available to download",
+  "translationPickerSubtitle": "Read the meaning of the verses alongside the Arabic.",
+  "translationReadingNow": "Reading now",
+  "translationAllTranslations": "All translations",
+  "translationServiceUnreachable": "Can't reach the translation service — showing the Arabic only until you reconnect.",
+  "translationNotSavedOffline": "This translation isn't saved for offline reading yet.",
+  "translationNoteLabel": "NOTE",
+  "translationSurahHeader": "{meaning}  ·  {revelation}  ·  {count} verses",
+  "@translationSurahHeader": {
+    "placeholders": {
+      "meaning": {
+        "type": "String"
+      },
+      "revelation": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mushafDownloadTitle": "The Noble Qur’an",
+  "mushafDownloadDownloading": "Downloading every page for offline reading. This happens once.",
+  "mushafDownloadProcessing": "Processing…",
+  "mushafDownloadFailed": "The connection dropped. Your progress is saved.",
+  "mushafDownloadReady": "Ready.",
+  "mushafPagesProgress": "{done} / {total} pages",
+  "@mushafPagesProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "mushafPagesChecked": "{done} / {total} pages checked",
+  "@mushafPagesChecked": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "mushafPagesSavedReconnecting": "{done} / {total} pages saved · reconnecting…",
+  "@mushafPagesSavedReconnecting": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "readerSubacComplete": "Subac complete — well recited",
+  "readerAutoScrollEnd": "Auto-scroll stopped — end of the Mushaf",
+  "readerSubacUnavailable": "Subac is unavailable on this page",
+  "readerAiSearchComingSoon": "AI Search is coming soon",
+  "readerToggleBars": "Show or hide the bars",
+  "readerPreviousPage": "Previous page",
+  "readerNextPage": "Next page",
+  "readerDecreaseAutoScrollSpeed": "Decrease auto-scroll speed",
+  "readerIncreaseAutoScrollSpeed": "Increase auto-scroll speed",
+  "readerAddBookmark": "Add bookmark",
+  "ayahCopied": "Ayah copied",
+  "noteSaveFailed": "Couldn't save this note. Try again.",
+  "goToPageSurahVerses": "Surah {name} has {count} verses",
+  "@goToPageSurahVerses": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "goToPageRange": "Page must be between {firstPage} and {lastPage}",
+  "@goToPageRange": {
+    "placeholders": {
+      "firstPage": {
+        "type": "int"
+      },
+      "lastPage": {
+        "type": "int"
+      }
+    }
+  },
+  "goToPageEnterPageOrSurah": "Enter a page or choose a surah",
+  "goToPageTitle": "Go To Page",
+  "goToPageVerse": "Verse",
+  "readerToggleAudioPlayer": "Toggle audio player",
+  "readerPlayRecitation": "Play recitation",
+  "readerStopAutoScroll": "Stop auto-scroll",
+  "readerStartAutoScroll": "Start auto-scroll",
+  "readerAutoScroll": "Auto-scroll",
+  "searchNoMatchingVerses": "No matching verses",
+  "navQuranSemantic": "Return to the Mushaf",
+  "navFiqhSemantic": "Fiqh al-Shafi'i — study levels and books",
+  "navToolsSemantic": "Lessons, lectures, tools and today's reminder",
+  "navSessionsSemantic": "Saved reading sessions",
+  "navHadithSemantic": "Hadith — coming soon",
+  "indexTabIndex": "Index",
+  "indexTabParts": "Parts",
+  "indexTabBookmarks": "Bookmarks",
+  "indexSearchSurahNames": "Search in Sorah(s) names",
+  "indexNoSurahMatches": "No Surah matches",
+  "indexHizbLine": "Hizb {hizb} · {surah}: {ayah}",
+  "@indexHizbLine": {
+    "placeholders": {
+      "hizb": {
+        "type": "int"
+      },
+      "surah": {
+        "type": "String"
+      },
+      "ayah": {
+        "type": "int"
+      }
+    }
+  },
+  "topBarCloseSearch": "Close search",
+  "topBarIndexAndMenu": "Index and menu",
+  "topBarSearchMushaf": "Search the Mushaf",
+  "topBarClearSearch": "Clear search",
+  "topBarLightMode": "Switch to light mode",
+  "topBarDarkMode": "Switch to dark mode",
+  "topBarMoreOptions": "More options",
+  "topBarAiSearch": "AI Search",
+  "ayahActionTilawa": "Tilawa",
+  "ayahActionPlayTooltip": "Play this ayah",
+  "ayahActionTafsir": "Tafsir",
+  "ayahActionTafsirTooltip": "Tafsir of this ayah",
+  "ayahActionTarjuma": "Tarjuma",
+  "ayahActionSubacTooltip": "Memorise from this ayah",
+  "ayahActionHifz": "Hifz",
+  "ayahActionHifzTooltip": "Recite and check this ayah",
+  "hifzStartLesson": "Start the lesson",
+  "hifzDoneTurn": "Done",
+  "hifzStudentTurn": "Your turn — recite ayah {ayah}",
+  "@hifzStudentTurn": {
+    "placeholders": {
+      "ayah": {
+        "type": "int"
+      }
+    }
+  },
+  "hifzChecking": "Checking…",
+  "hifzPillDownloadingModel": "Speech model {percent}%",
+  "@hifzPillDownloadingModel": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "hifzPillLoadingModel": "Preparing…",
+  "hifzWellDone": "Well done!",
+  "hifzListenAgain": "Listen again, then repeat",
+  "hifzMovingOn": "Next ayah",
+  "hifzAudioFailed": "Recitation download failed",
+  "hifzLessonSummary": "{passed} of {total} ayahs memorised",
+  "@hifzLessonSummary": {
+    "placeholders": {
+      "passed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "hifzModelNotConfigured": "Model location not set",
+  "hifzDownloadFailed": "Download failed — check connection",
+  "hifzMicDenied": "Allow the microphone in Settings",
+  "hifzGenericError": "Something went wrong",
+  "hifzAttribution": "Speech model by Muno459 / Quran-Lab (NPL-1.1)",
+  "ayahActionShareTooltip": "Share this ayah",
+  "ayahActionCopyTooltip": "Copy this ayah",
+  "ayahActionTagTooltip": "Tag this ayah",
+  "ayahActionNoteTooltip": "Note on this word",
+  "subacEnterPageBetween": "Enter a page between {firstPage} and {lastPage}",
+  "@subacEnterPageBetween": {
+    "placeholders": {
+      "firstPage": {
+        "type": "int"
+      },
+      "lastPage": {
+        "type": "int"
+      }
+    }
+  },
+  "subacStepAyahRange": "Ayah range",
+  "subacStepWhoStarts": "Who starts",
+  "subacStepReview": "Review",
+  "subacSetupTitle": "Subac — {step}",
+  "@subacSetupTitle": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "subacStart": "Start Subac",
+  "subacPreparingAudio": "Preparing audio…",
+  "subacDownloadingAudio": "Downloading audio — {completed}/{total}",
+  "@subacDownloadingAudio": {
+    "placeholders": {
+      "completed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "subacFrom": "From",
+  "subacTo": "To",
+  "subacChooseRange": "Choose the Ayah range to review",
+  "subacRangeUnit": "Range unit",
+  "subacWhoFirst": "Who takes the first turn?",
+  "subacReciterFirstSubtitle": "The reciter opens; your turns come after",
+  "subacYouFirstSubtitle": "Your turn comes first, from memory",
+  "subacAfterYourTurn": "After your turn",
+  "subacListen": "Listen",
+  "subacYourTurn": "Your turn",
+  "subacCheck": "Check",
+  "subacDone": "Done",
+  "subacCountdown": "{title} {seconds}s",
+  "@subacCountdown": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "subacStop": "Stop Subac",
+  "tafsirDownloadsTitle": "Tafsiir audio",
+  "tafsirPartsDownloaded": "{downloaded} of {total} parts downloaded",
+  "@tafsirPartsDownloaded": {
+    "placeholders": {
+      "downloaded": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "tafsirDownloadAll": "Download all Tafsiir",
+  "tafsirPartsLeft": "{count} parts left · about {size}",
+  "@tafsirPartsLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "tafsirAllDownloaded": "All Tafsiir parts downloaded",
+  "tafsirDownloadingPart": "Downloading part {part} of {total}… {percent}%",
+  "@tafsirDownloadingPart": {
+    "placeholders": {
+      "part": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "tafsirPartTitle": "Hizb {number}",
+  "@tafsirPartTitle": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "tafsirConfirmTitle": "Download all Tafsiir?",
+  "tafsirConfirmBody": "This downloads {count} parts, about {size}. Use Wi-Fi if you can, and keep the app open until it finishes. Parts you already have are skipped.",
+  "@tafsirConfirmBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "tafsirConfirmDownload": "Download",
+  "tafsirStopDownload": "Stop download",
+  "tafsirDeleteAll": "Delete all Tafsiir audio",
+  "tafsirDeleteAllConfirm": "Delete all downloaded Tafsiir audio ({size})? You can download it again later.",
+  "@tafsirDeleteAllConfirm": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "tafsirDownloadStoppedBecause": "Download stopped: {reason}",
+  "@tafsirDownloadStoppedBecause": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingLanguageTitle": "Choose your language",
+  "onboardingLanguageSubtitle": "This changes the app's menus and buttons. You can change it later in Settings.",
+  "onboardingContinue": "Continue",
+  "onboardingNotificationsTitle": "Allow notifications",
+  "onboardingNotificationsBody": "Notifications show recitation controls, download progress and your daily reading reminder. Nothing else.",
+  "onboardingNotificationsDenied": "No problem. You can turn notifications on later in your phone's Settings.",
+  "onboardingAllow": "Allow",
+  "onboardingNotNow": "Not now"
+}

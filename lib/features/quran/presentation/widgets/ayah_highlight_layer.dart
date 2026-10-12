@@ -1,33 +1,46 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../../core/theme/mushaf_colors.dart';
+import '../../../../l10n/l10n.dart';
 import '../../../audio/data/audio_download_controller.dart';
 import '../../../audio/data/playback_state_repository.dart';
-import '../../../audio/domain/audio_download_progress.dart';
+import '../../../audio/data/tafsir_playback_controller.dart';
+import '../../../audio/domain/ayah_position.dart';
 import '../../../audio/domain/playback_state.dart';
 import '../../../audio/presentation/audio_download_error_message.dart';
-import '../../../audio/presentation/widgets/play_pause_button.dart';
+import '../../../audio/presentation/widgets/audio_mini_player_bar.dart';
+import '../../../hifz/data/hifz_controller.dart';
+import '../../../hifz/domain/hifz_word.dart';
+import '../../../hifz/presentation/widgets/hifz_word_marks.dart';
 import '../../../notes/domain/word_note.dart';
 import '../../../notes/domain/word_note_repository.dart';
 import '../../../notes/presentation/widgets/word_note_dialog.dart';
 import '../../../notes/presentation/widgets/word_notes_layer.dart';
+import '../../../settings/data/app_settings.dart';
 import '../../../subac/data/subac_controller.dart';
 import '../../../subac/domain/subac_phase.dart';
+import '../../../subac/domain/subac_range_resolver.dart';
+import '../../../subac/domain/subac_setup.dart';
+import '../../../subac/presentation/subac_range_download.dart';
 import '../../../subac/presentation/widgets/subac_curtain.dart';
 import '../../../tags/domain/tag_repository.dart';
 import '../../../tags/presentation/widgets/tag_picker_sheet.dart';
-import '../../../translation/presentation/translation_picker_sheet.dart';
+import '../../../translation/presentation/ayah_translation_screen.dart';
+import '../../../translation/presentation/translation_language_screen.dart';
+import '../../../translation/presentation/translation_provider.dart';
 import '../../data/mushaf_page_store.dart';
 import '../../domain/page_layout.dart';
+import '../../domain/quran_metadata_repository.dart';
 import '../highlight/ayah_highlight.dart';
 import '../highlight/ayah_highlight_geometry.dart';
 import '../highlight/mushaf_highlight_layer.dart';
+import '../quran_labels.dart';
+import 'ayah_action_sheet.dart';
 
 /// One ayah selected by touching and holding it: the surah/ayah pair
 /// [AyahHighlightLayerState] resolves a press into, kept as a plain value so
@@ -51,11 +64,11 @@ class SelectedAyah {
 }
 
 /// Resolves the exact word on a Mushaf page the reader is touching and
-/// holding, and shows the action toolbar — Play, Repeat, Tag, Note, Translate
-/// — floating just above it. Those actions apply to the word's whole ayah
-/// ([_selected]); the toolbar's anchor narrows to the single held word
-/// ([_selectedWord]) so the pill sits precisely where the finger is. There is
-/// no wash on the held word itself.
+/// holding, and opens the action sheet — Listen, Tag, Note — for its ayah
+/// (see [showAyahActionSheet]). Those actions apply to the word's whole ayah
+/// ([_selected]); the exact word held ([_selectedWord]) is only kept around
+/// because Note is pinned to a word, not a whole verse. There is no wash on
+/// the held word itself.
 ///
 /// Sits directly around [child] — the page's own [QuranPageImage] — inside
 /// [MushafPageSurface], which reports where a long press landed as a 0..1
@@ -70,13 +83,6 @@ class SelectedAyah {
 /// page — so a highlight is measured against this page at this render width
 /// rather than against a separately-measured copy of it, and cannot drift out
 /// of step with what is actually on screen.
-///
-/// The toolbar is positioned in this same widget rather than by the reader
-/// screen above it, for the same reason: this is the one place that already
-/// has the selected ayah's on-screen rectangle, in local coordinates that sit
-/// *inside* `MushafPageSurface`'s pan-and-zoom transform — so the toolbar
-/// tracks a pinch or a drag for free, the way it would if it were painted on
-/// the page itself.
 ///
 /// Selection is local, reachable state — not lifted into the reader screen —
 /// so turning the page discards it along with this widget itself, and a
@@ -100,11 +106,27 @@ class AyahHighlightLayer extends StatefulWidget {
   /// is on screen.
   final ValueChanged<bool>? onSelectionChanged;
 
+  /// Fires the moment the action sheet's Listen button is pressed for a held
+  /// ayah, before playback actually toggles — the reader screen's cue to
+  /// surface [AudioMiniPlayerBar] the same way its own headphone quick
+  /// action does. Null is treated as a no-op, not an error: a caller that has
+  /// nowhere to show a mini player (there is none today) simply skips it.
+  final VoidCallback? onAyahPlayRequested;
+
+  /// Fires when audio [onAyahPlayRequested] announced could not start after
+  /// all — Tafsiir with no timing for the ayah, or a download that failed. The
+  /// reader screen's cue to put away the player it surfaced, so the reader is
+  /// left with the message saying why rather than controls with nothing to
+  /// play.
+  final VoidCallback? onAyahPlayFailed;
+
   const AyahHighlightLayer({
     super.key,
     required this.pageNumber,
     required this.child,
     this.onSelectionChanged,
+    this.onAyahPlayRequested,
+    this.onAyahPlayFailed,
   });
 
   @override
@@ -206,16 +228,28 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
     });
   }
 
-  /// Resolves a long press into the exact word it landed on, or clears the
-  /// current selection when it landed on blank page. [pageFraction] is 0..1
-  /// across the page in each direction — the unit
-  /// [MushafPageSurface.onLongPressAt] already reports in, ready to scale
-  /// straight into the layout's own pixel space.
+  /// Whether the bottom action sheet is currently up for [_selected] —
+  /// tracked so a fresh long press onto a *different* ayah while it is open
+  /// pops the old sheet before opening its own, rather than stacking two.
+  bool _sheetOpen = false;
+
+  /// Bumped every time a new action sheet is opened, so an old sheet's
+  /// `await` — resolved late, after [Navigator.pop] closed it to make room
+  /// for a new selection — can tell it is no longer the current one and skip
+  /// clearing a selection that has already moved on. See [_openActionSheet].
+  int _sheetToken = 0;
+
+  /// Resolves a long press into the exact word it landed on, opening the
+  /// action sheet the moment it lands on a *different* ayah than the one
+  /// already selected, or clears the current selection when it landed on
+  /// blank page. [pageFraction] is 0..1 across the page in each direction —
+  /// the unit [MushafPageSurface.onLongPressAt] already reports in, ready to
+  /// scale straight into the layout's own pixel space.
   ///
-  /// The action toolbar tracks [_selectedWord] — the single box under the
-  /// finger — so the pill sits exactly where the reader is holding, not over
-  /// the middle of the whole ayah. The ayah is still what Tag, Translate and
-  /// Play act on: that is [_selected].
+  /// A move to a different *word* of the same ayah — the finger sliding
+  /// along a verse the sheet is already open for — only updates
+  /// [_selectedWord] (which Note is pinned to) without re-touching the
+  /// sheet.
   void handleLongPressAt(Offset pageFraction) {
     final layout = _layout ??= context.read<MushafPageStore>().layoutOf(
       widget.pageNumber,
@@ -226,33 +260,64 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
     final next = hit == null
         ? null
         : SelectedAyah(surahId: hit.suraNumber, ayahNumber: hit.ayahNumber);
-    // Rebuild on a move to a *different word* too, not only a different ayah —
-    // otherwise the wash and toolbar would stay stuck on the first word held
-    // while the finger slides along the same verse.
-    if (next == _selected && _sameWord(hit, _selectedWord)) return;
+    if (next == _selected) {
+      _selectedWord = hit;
+      return;
+    }
     HapticFeedback.selectionClick();
     setState(() {
       _selected = next;
       _selectedWord = hit;
     });
     widget.onSelectionChanged?.call(_selected != null);
+    if (next != null) unawaited(_openActionSheet(next));
   }
 
-  /// Whether [a] and [b] address the same word — the triple that identifies a
-  /// word on a page. Two nulls count as the same (nothing held either way).
-  static bool _sameWord(WordBbox? a, WordBbox? b) =>
-      a?.suraNumber == b?.suraNumber &&
-      a?.ayahNumber == b?.ayahNumber &&
-      a?.wordPosition == b?.wordPosition;
+  /// Opens the bottom action sheet for [ayah], closing whichever one is
+  /// already up first — a drag straight from one ayah's selection onto
+  /// another's skips the "landed on blank page" step in between, so nothing
+  /// else would ever pop it.
+  Future<void> _openActionSheet(SelectedAyah ayah) async {
+    final token = ++_sheetToken;
+    if (_sheetOpen) unawaited(Navigator.of(context).maybePop());
+    _sheetOpen = true;
+    await showAyahActionSheet(
+      context,
+      ayah: ayah,
+      onPlayTap: () => _togglePlayPauseForAyah(ayah),
+      onTafsirTap: () => _playTafsir(ayah),
+      onTranslateTap: () => _openTranslationPicker(ayah),
+      onSubacTap: () => _startSubacFromAyah(ayah),
+      onHifzTap: () => _startHifzCheck(ayah),
+      onShareTap: () => _shareAyah(ayah),
+      onCopyTap: () => _copyAyah(ayah),
+      onTagTap: () => _openTagPicker(ayah),
+      onNoteTap: _selectedWord == null
+          ? null
+          : () => _openNoteDialog(_selectedWord!),
+    );
+    // A stale completion — this sheet was popped to make room for a newer
+    // selection's sheet, which owns clearing things now.
+    if (token != _sheetToken) return;
+    _sheetOpen = false;
+    if (mounted) clearSelection();
+  }
 
   /// Drops the current selection — a plain tap on the page, elsewhere from
-  /// the reader screen, or turning the page (which discards this whole
-  /// widget along with it, so nothing further is needed there).
+  /// the reader screen, the note dialog saving, or turning the page (which
+  /// discards this whole widget along with it, so nothing further is needed
+  /// there). Also closes the action sheet if it is the one still open for
+  /// this selection.
   void clearSelection() {
     _selectedWord = null;
     if (_selected == null) return;
     setState(() => _selected = null);
     widget.onSelectionChanged?.call(false);
+    if (_sheetOpen) {
+      _sheetOpen = false;
+      _sheetToken++;
+      unawaited(Navigator.of(context).maybePop());
+    }
   }
 
   WordBbox? _wordAt(PageLayout layout, Offset pageFraction) {
@@ -271,6 +336,181 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
   }
 
   // ---- toolbar actions ------------------------------------------------
+
+  /// What the action sheet's Listen tile calls — the same single control
+  /// [ReaderReciterBar]'s own Play/Pause button is, just scoped to one
+  /// ayah: pauses it if it is the one already sounding, resumes it if it is
+  /// the one paused, otherwise downloads only [ayah] itself (nothing
+  /// further — see [AudioDownloadController]) and jumps straight to it.
+  Future<void> _togglePlayPauseForAyah(SelectedAyah ayah) async {
+    widget.onAyahPlayRequested?.call();
+    unawaited(HapticFeedback.lightImpact());
+    try {
+      await context.read<AudioDownloadController>().togglePlayPauseForAyah(
+        ayah.surahId,
+        ayah.ayahNumber,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(audioDownloadErrorMessage(context.l10n, error))),
+      );
+    }
+  }
+
+  /// What the action sheet's Hifz tile calls: the audio player's own range
+  /// sheet — From at [ayah], with its repeats, speed and "only this range" —
+  /// then a teacher-led Hifz lesson over it on the Mushaf, driven from the
+  /// player bar. See [HifzController].
+  Future<void> _startHifzCheck(SelectedAyah ayah) async {
+    if (!mounted) return;
+    await openHifzRangePicker(
+      context,
+      hifz: context.read<HifzController>(),
+      first: AyahPosition(ayah.surahId, ayah.ayahNumber),
+    );
+  }
+
+  /// What the action sheet's Subac tile calls: starts a Subac (alternating
+  /// recitation) session beginning at [ayah] rather than the reader's saved
+  /// start-position choice — the reader has already picked the start by
+  /// holding this ayah. The range's *end* still comes from the saved range
+  /// mode (page/Surah/Juz'), exactly as the bottom nav's own Memorize
+  /// destination resolves it — see `_toggleSubacFromNav` in
+  /// `QuranReaderScreen`, which this mirrors but for an explicit start.
+  ///
+  /// Ends a session already running first, the same "Memorize toggles off"
+  /// rule the nav destination follows, since starting a second session over
+  /// [ayah] on top of a running one would leave two clashing at once.
+  Future<void> _startSubacFromAyah(SelectedAyah ayah) async {
+    final subac = context.read<SubacController>();
+    if (subac.isActive) await subac.stop();
+    if (!mounted) return;
+
+    final metadata = context.read<QuranMetadataRepository>();
+    final settings = context.read<AppSettings>();
+    final bounds = SubacRangeResolver(metadata).forAyah(
+      settings.getSubacRangeMode(),
+      AyahPosition(ayah.surahId, ayah.ayahNumber),
+      widget.pageNumber,
+    );
+    if (bounds == null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.readerSubacUnavailable)),
+      );
+      return;
+    }
+
+    final ready = await downloadSubacRange(context, subac, bounds);
+    if (!ready || !mounted) return;
+    await subac.start(
+      SubacSetup(
+        start: bounds.start,
+        end: bounds.end,
+        reciterStarts: settings.getSubacReciterStarts(),
+        reviewMode: settings.getSubacReviewMode(),
+      ),
+    );
+  }
+
+  /// [ayah]'s own Arabic text plus a citation line — what Share reads from,
+  /// so a shared ayah is never just bare text with no indication of where in
+  /// the Mushaf it came from. Null only if [ayah] somehow resolves to no
+  /// text at all.
+  Future<String?> _citedAyahText(SelectedAyah ayah) async {
+    final metadata = context.read<QuranMetadataRepository>();
+    final l10n = context.l10n;
+    final verse = await metadata.getAyah(ayah.surahId, ayah.ayahNumber);
+    if (verse.text.isEmpty) return null;
+    final surah = metadata.getSurahs().firstWhere(
+      (s) => s.number == ayah.surahId,
+    );
+    return '${verse.text}\n\n— ${surah.displayTitle(l10n)} '
+        '(${surah.number}:${ayah.ayahNumber})';
+  }
+
+  Future<void> _shareAyah(SelectedAyah ayah) async {
+    final text = await _citedAyahText(ayah);
+    if (text == null) return;
+    unawaited(SharePlus.instance.share(ShareParams(text: text)));
+  }
+
+  Future<void> _copyAyah(SelectedAyah ayah) async {
+    final text = await _citedAyahText(ayah);
+    if (text == null) return;
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(context.l10n.ayahCopied)));
+  }
+
+  /// Tarjuma's language step, gate and all, mirrors Tools -> Translation's
+  /// own [_openTranslationReader]: skip straight to [ayah]'s translation once
+  /// an edition is selected *and* actually downloaded, otherwise show
+  /// [TranslationLanguageScreen] — the very screen Tools uses — first. A
+  /// language can still be changed later from within that screen.
+  Future<void> _openTranslationPicker(SelectedAyah ayah) async {
+    final provider = context.read<TranslationProvider>();
+    await provider.loadEditions();
+    if (!mounted) return;
+    await provider.refreshDownloadStatuses();
+    if (!mounted) return;
+    final key = provider.selectedEditionKey;
+    if (key == null || !provider.isDownloaded(key)) {
+      final chosen = await TranslationLanguageScreen.show(context);
+      if (chosen == null || !mounted) return;
+    }
+    if (!mounted) return;
+    await AyahTranslationScreen.show(
+      context,
+      surah: ayah.surahId,
+      ayahNumber: ayah.ayahNumber,
+    );
+  }
+
+  /// What the action sheet's Tafsir tile calls: plays [ayah]'s tafsir and then
+  /// keeps going, ayah by ayah, until the recording runs out or the listener
+  /// stops it.
+  ///
+  /// Surfaces the mini player first, exactly as pressing Listen does, so the
+  /// session has visible transport — including the Stop that ends it — rather
+  /// than sound with no controls. A reciter with no timing for this ayah, or an
+  /// audio file that cannot be fetched, comes back as a message on the snack
+  /// bar; neither is guessed around.
+  Future<void> _playTafsir(SelectedAyah ayah) async {
+    final tafsir = context.read<TafsirPlaybackController?>();
+    final l10n = context.l10n;
+    if (tafsir == null) {
+      _showTafsirMessage(l10n.tafsirNotInBuild);
+      return;
+    }
+    widget.onAyahPlayRequested?.call();
+    unawaited(HapticFeedback.lightImpact());
+    try {
+      // A first play downloads the whole ~50 MB file; the mini player shows
+      // that as the same ring around Play a recitation download draws.
+      await tafsir.playAyah(ayah.surahId, ayah.ayahNumber);
+    } on TafsirUnavailableException catch (error) {
+      widget.onAyahPlayFailed?.call();
+      _showTafsirMessage(
+        tafsirUnavailableMessage(
+          l10n,
+          error,
+          surah: ayah.surahId,
+          ayah: ayah.ayahNumber,
+        ),
+      );
+    }
+  }
+
+  void _showTafsirMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
 
   /// Opens the tag picker and, once it closes, re-reads whether [ayah] still
   /// carries any tag — checking one on, or unchecking the last one off,
@@ -296,10 +536,6 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
         _taggedAyahs = {..._taggedAyahs, ayah};
       }
     });
-  }
-
-  void _openTranslationPicker() {
-    showTranslationPicker(context);
   }
 
   /// Opens the note dialog for the held word — pre-filled if that word
@@ -363,39 +599,9 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
       clearSelection();
     } on Object {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Couldn't save this note. Try again.")),
-      );
-    }
-  }
-
-  /// What the toolbar's Repeat button calls: sets [count] as how many times
-  /// every ayah repeats before playback moves on — see
-  /// `PlaybackStateRepository.setAyahRepeatCount`. Only that — never starts
-  /// or restarts playback itself, so tapping Repeat is never mistaken for
-  /// tapping Play, which owns that action on its own icon.
-  void _selectAyahRepeatCount(int count) {
-    HapticFeedback.selectionClick();
-    context.read<PlaybackStateRepository>().setAyahRepeatCount(count);
-  }
-
-  /// What the toolbar's own [PlayPauseButton] calls — the exact same
-  /// control [ReaderReciterBar]'s Play/Pause button is, just scoped to this
-  /// one ayah: pauses it if it is the one already sounding, resumes it if
-  /// it is the one paused, otherwise downloads only [ayah] itself (nothing
-  /// further — see [AudioDownloadController]) and jumps straight to it.
-  Future<void> _togglePlayPauseForAyah(SelectedAyah ayah) async {
-    unawaited(HapticFeedback.lightImpact());
-    try {
-      await context.read<AudioDownloadController>().togglePlayPauseForAyah(
-        ayah.surahId,
-        ayah.ayahNumber,
-      );
-    } catch (error) {
-      if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(audioDownloadErrorMessage(error))));
+      ).showSnackBar(SnackBar(content: Text(context.l10n.noteSaveFailed)));
     }
   }
 
@@ -466,23 +672,17 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
   Widget build(BuildContext context) {
     final playing = _playingAyah(context);
 
-    // What the toolbar's own Play/Pause button — see [PlayPauseButton] —
-    // needs: whether the *selected* ayah specifically is the one sounding,
-    // and whether it is the one a foreground download is under way for. The
-    // Repeat picker also reads off this same status, for how many passes are
-    // currently set.
-    final playbackStatus = context.watch<PlaybackStateRepository>().value;
-    final activeReciterId = playbackStatus.reciter?.id;
-    final downloadProgress = context.watch<AudioDownloadController>().progress;
-    final isSelectedAyahDownloading =
-        downloadProgress != null &&
-        downloadProgress.reciterId == activeReciterId;
-
     // A running Subac session hides every ayah in its range whose turn has
     // not come, and marks the one it is the reader's turn to recite. Both
     // read straight off the same layout the highlights use.
     final subac = context.watch<SubacController>();
     final subacActive = subac.isActive;
+
+    // A Hifz lesson marks the reader's words on the page as they are heard.
+    final hifz = context.watch<HifzController>();
+    final hifzMarks = hifz.isActive
+        ? hifz.marks
+        : const <(int, int, int), HifzWordStatus>{};
 
     // Resolved as soon as the playing ayah, a tagged ayah, or a Subac
     // session needs painting, rather than waiting for a long press: unlike
@@ -494,6 +694,7 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
             _selected != null ||
             _taggedAyahs.isNotEmpty ||
             subacActive ||
+            hifzMarks.isNotEmpty ||
             _notes.isNotEmpty) &&
         _layout == null) {
       _layout = context.read<MushafPageStore>().layoutOf(widget.pageNumber);
@@ -501,11 +702,6 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
 
     final layout = _layout;
     final selected = _selected;
-    // Exactly the word under the finger — what the toolbar anchors to, so the
-    // pill appears precisely where the reader is holding.
-    final heldWordBoxes = layout == null || _selectedWord == null
-        ? const <WordBbox>[]
-        : <WordBbox>[_selectedWord!];
 
     final hiddenAyahs = layout == null || !subacActive
         ? const <(int, int), List<Rect>>{}
@@ -568,6 +764,16 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
                 renderedSize: constraints.biggest,
                 highlights: highlights,
               ),
+            // A Hifz lesson's word marks — green / amber / red on each word
+            // the reader has recited — over the washes, under the curtain.
+            if (layout != null &&
+                hifzMarks.isNotEmpty &&
+                constraints.biggest.isFinite)
+              HifzWordMarks(
+                layout: layout,
+                renderedSize: constraints.biggest,
+                marks: hifzMarks,
+              ),
             // The curtain over ayahs whose turn has not come — above the
             // washes so a hidden ayah reads as blank paper, below the
             // toolbar so a selection's actions still sit on top.
@@ -581,9 +787,10 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
               ),
             // A reader's interlinear word notes — rendered above every wash
             // and the Subac curtain (a note is the reader's own mark, not
-            // page content to be hidden) but below the action toolbar, so an
-            // open selection's buttons still sit on top. Positioned entirely
-            // from word coordinates: a page with no notes adds nothing here.
+            // page content to be hidden). A selection's own actions now live
+            // in the bottom sheet [_openActionSheet] opens, not in this
+            // Stack. Positioned entirely from word coordinates: a page with
+            // no notes adds nothing here.
             if (_notes.isNotEmpty &&
                 layout != null &&
                 constraints.biggest.isFinite)
@@ -592,337 +799,9 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
                 layout: layout,
                 renderedSize: constraints.biggest,
               ),
-            if (heldWordBoxes.isNotEmpty && constraints.biggest.isFinite)
-              _AyahActionToolbar.positioned(
-                selectedBoxes: heldWordBoxes,
-                layout: layout!,
-                renderedSize: constraints.biggest,
-                isPlaying: selected != null && selected == playing,
-                playProgress: selected != null && isSelectedAyahDownloading
-                    ? downloadProgress
-                    : null,
-                onPlayTap: () => _togglePlayPauseForAyah(selected!),
-                ayahRepeatCount: playbackStatus.ayahRepeatCount,
-                onRepeatSelected: _selectAyahRepeatCount,
-                onTagTap: () => _openTagPicker(selected!),
-                onTranslateTap: _openTranslationPicker,
-                onNoteTap: _selectedWord == null
-                    ? null
-                    : () => _openNoteDialog(_selectedWord!),
-              ),
           ],
         );
       },
     );
   }
-}
-
-/// The floating pill shown above (or, too close to the top, below) a selected
-/// ayah: Play, Repeat, Tag, Note and Translate, in that order.
-///
-/// A pill with a small pointer, not a full-width bar: the reference this
-/// mirrors anchors its action row directly over the selected text, and
-/// [positioned] places it in exactly the same pixel space `AyahHighlightPainter`
-/// paints the wash in, so the two never drift apart under a pinch or a drag.
-class _AyahActionToolbar extends StatelessWidget {
-  final bool pointDown;
-
-  /// Whether the selected ayah — not just "something" — is the one actually
-  /// sounding right now, and its own download progress, if any: what the
-  /// toolbar's shared [PlayPauseButton] needs to render exactly the same
-  /// way [ReaderReciterBar]'s own copy does.
-  final bool isPlaying;
-  final AudioDownloadProgress? playProgress;
-
-  /// How many times each ayah currently repeats before playback moves on —
-  /// see `PlaybackStatus.ayahRepeatCount` — shown as the checked entry in
-  /// the Repeat button's own menu.
-  final int ayahRepeatCount;
-
-  final VoidCallback onPlayTap;
-  final ValueChanged<int> onRepeatSelected;
-  final VoidCallback onTagTap;
-  final VoidCallback onTranslateTap;
-
-  /// Opens the note dialog for the held word. Null only in the theoretical
-  /// case of a selection without a resolved word, which disables the button
-  /// rather than crashing.
-  final VoidCallback? onNoteTap;
-
-  const _AyahActionToolbar({
-    required this.pointDown,
-    required this.isPlaying,
-    required this.playProgress,
-    required this.ayahRepeatCount,
-    required this.onPlayTap,
-    required this.onRepeatSelected,
-    required this.onTagTap,
-    required this.onTranslateTap,
-    required this.onNoteTap,
-  });
-
-  static const double _buttonSize = 40;
-  static const double _buttonCount = 5;
-  static const double _pillWidth = _buttonSize * _buttonCount;
-  static const double _nubWidth = 14;
-  static const double _nubHeight = 7;
-  static const double _gap = 8;
-
-  /// The repeat counts a tap on [_repeatButton] steps through, in order — 1
-  /// through 5, then infinite, wrapping back to 1 — matching how the
-  /// reference feature this mirrors orders "forever" after the finite
-  /// choices rather than before them.
-  static const List<int> _repeatChoices = [1, 2, 3, 4, 5];
-
-  /// One stop past [current] in [_repeatChoices], wrapping from infinite
-  /// back to the first choice the same way [current] not matching any known
-  /// choice also falls back to it — a plain tap has nowhere to show "not one
-  /// of these" other than just starting the cycle over.
-  static int _nextRepeatCount(int current) {
-    if (current == PlaybackStateRepository.infiniteAyahRepeat) {
-      return _repeatChoices.first;
-    }
-    final index = _repeatChoices.indexOf(current);
-    if (index == -1 || index == _repeatChoices.length - 1) {
-      return PlaybackStateRepository.infiniteAyahRepeat;
-    }
-    return _repeatChoices[index + 1];
-  }
-
-  /// Wraps the toolbar in a [Positioned] placed just clear of the selected
-  /// ayah's own bounding box — above it when there is room, below otherwise
-  /// (a selection on the Mushaf's very first line has nowhere above it to
-  /// go) — flipping the pointer to match so it always aims back at the text.
-  static Widget positioned({
-    required List<WordBbox> selectedBoxes,
-    required PageLayout layout,
-    required Size renderedSize,
-    required bool isPlaying,
-    required AudioDownloadProgress? playProgress,
-    required int ayahRepeatCount,
-    required VoidCallback onPlayTap,
-    required ValueChanged<int> onRepeatSelected,
-    required VoidCallback onTagTap,
-    required VoidCallback onTranslateTap,
-    required VoidCallback? onNoteTap,
-  }) {
-    final scaleX = renderedSize.width / layout.width;
-    final scaleY = renderedSize.height / layout.height;
-
-    var minX = selectedBoxes.first.minX;
-    var maxX = selectedBoxes.first.maxX;
-    var minY = selectedBoxes.first.minY;
-    var maxY = selectedBoxes.first.maxY;
-    for (final box in selectedBoxes.skip(1)) {
-      minX = math.min(minX, box.minX);
-      maxX = math.max(maxX, box.maxX);
-      minY = math.min(minY, box.minY);
-      maxY = math.max(maxY, box.maxY);
-    }
-
-    final left = minX * scaleX;
-    final right = maxX * scaleX;
-    final top = minY * scaleY;
-    final bottom = maxY * scaleY;
-
-    const toolbarHeight = _buttonSize + _nubHeight;
-    final pointDown = top - toolbarHeight - _gap >= 0;
-    final anchorY = pointDown ? top - _gap : bottom + _gap;
-
-    final centerX = (left + right) / 2;
-    final clampedLeft = (centerX - _pillWidth / 2)
-        .clamp(0.0, math.max(0.0, renderedSize.width - _pillWidth))
-        .toDouble();
-
-    return Positioned(
-      left: clampedLeft,
-      top: pointDown ? anchorY - toolbarHeight : anchorY,
-      child: _AyahActionToolbar(
-        pointDown: pointDown,
-        isPlaying: isPlaying,
-        playProgress: playProgress,
-        ayahRepeatCount: ayahRepeatCount,
-        onPlayTap: onPlayTap,
-        onRepeatSelected: onRepeatSelected,
-        onTagTap: onTagTap,
-        onTranslateTap: onTranslateTap,
-        onNoteTap: onNoteTap,
-      ),
-    );
-  }
-
-  Widget _button({
-    required IconData icon,
-    required String tooltip,
-    required VoidCallback onTap,
-    required Color color,
-  }) {
-    return SizedBox.square(
-      dimension: _buttonSize,
-      child: IconButton(
-        padding: EdgeInsets.zero,
-        iconSize: 18,
-        color: color,
-        icon: Icon(icon),
-        tooltip: tooltip,
-        onPressed: onTap,
-      ),
-    );
-  }
-
-  /// The Repeat button: a plain tap, like every other button in this
-  /// toolbar, that steps to [_nextRepeatCount] — no menu to open and choose
-  /// from. The current count shows as a small badge in the icon's corner
-  /// (hidden at the default of 1 — nothing to call out about "don't
-  /// repeat"), the only thing left to say what a bare tap just did.
-  Widget _repeatButton(Color color, ColorScheme scheme) {
-    final isInfinite =
-        ayahRepeatCount == PlaybackStateRepository.infiniteAyahRepeat;
-    final tooltip = isInfinite
-        ? 'Repeat ayah (∞) — tap for 1×'
-        : ayahRepeatCount > 1
-        ? 'Repeat ayah ($ayahRepeatCount×) — tap for ${_nextRepeatCount(ayahRepeatCount) == PlaybackStateRepository.infiniteAyahRepeat ? '∞' : '${_nextRepeatCount(ayahRepeatCount)}×'}'
-        : 'Repeat ayah — tap for 2×';
-    final badgeText = isInfinite
-        ? '∞'
-        : ayahRepeatCount > 1
-        ? '$ayahRepeatCount'
-        : null;
-
-    return SizedBox.square(
-      dimension: _buttonSize,
-      child: Stack(
-        alignment: Alignment.center,
-        clipBehavior: Clip.none,
-        children: [
-          IconButton(
-            padding: EdgeInsets.zero,
-            iconSize: 18,
-            color: color,
-            icon: const Icon(FlutterRemix.repeat_line),
-            tooltip: tooltip,
-            onPressed: () =>
-                onRepeatSelected(_nextRepeatCount(ayahRepeatCount)),
-          ),
-          if (badgeText != null)
-            Positioned(
-              right: 2,
-              top: 2,
-              child: IgnorePointer(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 3),
-                  constraints: const BoxConstraints(minWidth: 14),
-                  decoration: BoxDecoration(
-                    color: scheme.primary,
-                    borderRadius: BorderRadius.circular(7),
-                  ),
-                  child: Text(
-                    badgeText,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 9,
-                      height: 1.4,
-                      fontWeight: FontWeight.bold,
-                      color: scheme.onPrimary,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final onPill = scheme.onInverseSurface;
-
-    final pill = Material(
-      color: scheme.inverseSurface,
-      elevation: 4,
-      shape: const StadiumBorder(),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          PlayPauseButton(
-            isPlaying: isPlaying,
-            progress: playProgress,
-            size: _buttonSize,
-            iconSize: 18,
-            iconColor: onPill,
-            tooltip: isPlaying ? 'Pause' : 'Play this ayah',
-            onTap: onPlayTap,
-          ),
-          _repeatButton(onPill, scheme),
-          _button(
-            icon: FlutterRemix.price_tag_3_line,
-            tooltip: 'Tag this ayah',
-            onTap: onTagTap,
-            color: onPill,
-          ),
-          SizedBox.square(
-            dimension: _buttonSize,
-            child: IconButton(
-              padding: EdgeInsets.zero,
-              iconSize: 18,
-              color: onPill,
-              icon: const Icon(FlutterRemix.file_edit_line),
-              tooltip: 'Note on this word',
-              onPressed: onNoteTap,
-            ),
-          ),
-          _button(
-            icon: FlutterRemix.translate,
-            tooltip: 'Translation',
-            onTap: onTranslateTap,
-            color: onPill,
-          ),
-        ],
-      ),
-    );
-
-    final nub = CustomPaint(
-      size: const Size(_nubWidth, _nubHeight),
-      painter: _NubPainter(color: scheme.inverseSurface, pointDown: pointDown),
-    );
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: pointDown ? [pill, nub] : [nub, pill],
-    );
-  }
-}
-
-/// The small triangle under (or over) [_AyahActionToolbar]'s pill, aiming it
-/// back at the text it belongs to.
-class _NubPainter extends CustomPainter {
-  final Color color;
-  final bool pointDown;
-
-  const _NubPainter({required this.color, required this.pointDown});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = color;
-    final path = Path();
-    if (pointDown) {
-      path
-        ..moveTo(0, 0)
-        ..lineTo(size.width, 0)
-        ..lineTo(size.width / 2, size.height);
-    } else {
-      path
-        ..moveTo(0, size.height)
-        ..lineTo(size.width, size.height)
-        ..lineTo(size.width / 2, 0);
-    }
-    path.close();
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _NubPainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.pointDown != pointDown;
 }

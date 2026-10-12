@@ -1,7 +1,6 @@
-// Auto Scroll under a Scrolling Mode that reads by a unit: a session travels
-// only to the end of the unit it is in, stops itself there, and offers a
-// "Next …" button that carries the reader into the one after it. Continuous
-// mode keeps the old behaviour — it runs to the end of the Mushaf.
+// Auto Scroll under a Khatma (Scrolling) mode that reads by a unit: a session
+// travels only to the end of the unit it is in, stops itself there, and
+// offers a "Next …" button that carries the reader into the one after it.
 //
 // Nothing here uses pumpAndSettle while a session is running: the drive is a
 // live animation with minutes left to run, so every step pumps an explicit
@@ -33,9 +32,11 @@ import 'package:quran_app/features/settings/data/settings_repository_impl.dart';
 import 'package:quran_app/features/settings/domain/scrolling_mode.dart';
 import 'package:quran_app/features/settings/domain/settings_repository.dart';
 import 'package:quran_app/features/settings/presentation/reading_preferences_provider.dart';
+import 'package:quran_app/features/settings/presentation/settings_labels.dart';
 import 'package:quran_app/features/settings/presentation/theme_provider.dart';
 import 'package:quran_app/features/tags/domain/tag_repository.dart';
 import 'package:quran_app/features/translation/presentation/translation_provider.dart';
+import 'package:quran_app/l10n/l10n.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -47,6 +48,10 @@ import 'support/fake_translation_repository.dart';
 import 'support/fake_word_note_repository.dart';
 import 'support/reader_screen_providers.dart';
 
+/// The English strings — what every widget here shows, pumped without an
+/// explicit locale.
+final AppLocalizations english = lookupAppLocalizations(const Locale('en'));
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -56,12 +61,6 @@ void main() {
   /// The bars' own fade, waited out after a tap that moves them.
   const Duration barTransition = Duration(milliseconds: 400);
 
-  /// Comfortably longer than the last stretch of a page takes at the default
-  /// 1x pace (90s to a whole page), so a session started on the final page of
-  /// a unit has certainly reached that unit's end by the time this has been
-  /// pumped through.
-  const Duration pastSegmentEnd = Duration(seconds: 120);
-
   late Database db;
   late QuranMetadataRepositoryImpl metadataRepository;
   late ReadingPreferencesProvider preferences;
@@ -70,7 +69,7 @@ void main() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
     db = await databaseFactory.openDatabase(
-      File('assets/quran.db').absolute.path,
+      File('assets/quran_app.db').absolute.path,
       options: OpenDatabaseOptions(readOnly: true),
     );
     metadataRepository = QuranMetadataRepositoryImpl(
@@ -107,6 +106,7 @@ void main() {
       initialHighlightBookmarks: repository.getHighlightBookmarks(),
       initialVolumeKeyNavigation: repository.getVolumeKeyNavigation(),
       initialScrollingMode: repository.getScrollingMode(),
+      initialAutoScrollSpeed: repository.getAutoScrollSpeed(),
     );
     final playback = buildTestAudioPlaybackService(metadataRepository);
     final playbackState = PlaybackStateRepository(playback);
@@ -173,6 +173,17 @@ void main() {
     await tester.pump();
   }
 
+  /// The floating auto-scroll button, whichever of its two states
+  /// ([ImmersiveQuickActions]'s tooltip reads "Auto-scroll" when idle and
+  /// "Stop auto-scroll" once a session is running) is currently on screen —
+  /// so one finder starts a session and ends it.
+  Finder autoScrollButtonFinder() => find.byWidgetPredicate(
+    (widget) =>
+        widget is Tooltip &&
+        (widget.message == 'Auto-scroll' ||
+            widget.message == 'Stop auto-scroll'),
+  );
+
   /// The chrome fades on its own countdown in every orientation now, so a
   /// test that needs a bar button has to check first, not assume the shape
   /// of the window says anything about whether it is currently up.
@@ -181,16 +192,33 @@ void main() {
   /// bar's outermost render object *is* the slide's translation node, and a
   /// translation node's own rect is reported before its own offset is
   /// applied — only a descendant painted inside it shows the true position.
-  bool barInFrame(WidgetTester tester) =>
-      tester
-          .getRect(
-            find.descendant(
-              of: find.byType(ReaderTopBar),
-              matching: find.byTooltip('Index and menu'),
-            ),
-          )
-          .top >=
-      0;
+  ///
+  /// Landscape carries no `ReaderTopBar` at all (its chrome is the floating
+  /// quick-action buttons alone) — there, visibility is read off whether the
+  /// auto-scroll button can still be tapped instead.
+  bool barInFrame(WidgetTester tester) {
+    if (find.byType(ReaderTopBar).evaluate().isNotEmpty) {
+      return tester
+              .getRect(
+                find.descendant(
+                  of: find.byType(ReaderTopBar),
+                  matching: find.byTooltip('Index and menu'),
+                ),
+              )
+              .top >=
+          0;
+    }
+    return !tester
+        .widget<IgnorePointer>(
+          find
+              .ancestor(
+                of: autoScrollButtonFinder(),
+                matching: find.byType(IgnorePointer),
+              )
+              .first,
+        )
+        .ignoring;
+  }
 
   Future<void> revealBarsIfHidden(WidgetTester tester) async {
     if (barInFrame(tester)) return;
@@ -225,52 +253,19 @@ void main() {
     await tester.pump(barTransition);
   }
 
-  /// Long enough for the menu sheet to open or close and its rows to finish
-  /// staggering in. Fixed pumps rather than `pumpAndSettle`: a running Auto
-  /// Scroll session drives a ticker that never settles.
-  const sheetTransition = Duration(milliseconds: 500);
-
-  /// A labelled row of the open menu.
-  Finder menuRow(String label) => find.descendant(
-    of: find.byType(BottomSheet),
-    matching: find.textContaining(label),
-  );
-
-  Future<void> openReaderMenu(WidgetTester tester) async {
-    await revealBarsIfHidden(tester);
-    await tester.tap(find.byTooltip('Index and menu'));
-    await tester.pump();
-    await tester.pump(sheetTransition);
-  }
-
-  Future<void> tapMenuRow(WidgetTester tester, String label) async {
-    await tester.ensureVisible(menuRow(label));
-    await tester.pump();
-    await tester.tap(menuRow(label));
-    await tester.pump();
-    await tester.pump(sheetTransition);
-    await tester.pump(barTransition);
-  }
-
-  /// The reader's one Auto Scroll control. It used to be an icon in the top
-  /// bar; it is a switch row in the index menu now, which both starts and
-  /// ends a session exactly as the icon did.
+  /// The floating auto-scroll button, whichever of its two states
+  /// The reader's one Auto Scroll control — the floating button bottom-right
+  /// of the page (see `ImmersiveQuickActions`), which both starts and ends a
+  /// session with the same tap.
   Future<void> tapAutoScrollButton(WidgetTester tester) async {
-    await openReaderMenu(tester);
-    await tapMenuRow(tester, 'Auto Scroll');
-  }
-
-  /// Runs a started session forward far enough to have reached the end of the
-  /// unit it began on, in slices rather than one jump so the ticker's own
-  /// frames actually fire.
-  Future<void> runToSegmentEnd(WidgetTester tester) async {
-    for (var i = 0; i < 12; i++) {
-      await tester.pump(pastSegmentEnd ~/ 12);
-    }
+    await revealBarsIfHidden(tester);
+    await tester.pump(barTransition);
+    await tester.tap(autoScrollButtonFinder());
+    await tester.pump();
     await tester.pump(barTransition);
   }
 
-  Finder nextButton(ScrollingMode mode) => find.text(mode.nextLabel);
+  Finder nextButton(ScrollingMode mode) => find.text(mode.nextLabel(english));
 
   testWidgets("a session stops at the end of its Juz' and offers the next", (
     tester,
@@ -339,17 +334,6 @@ void main() {
     expect(nextButton(ScrollingMode.jalad), findsOneWidget);
     expect(find.text('page 88'), findsOneWidget);
     expect(find.text('page 89'), findsNothing);
-  });
-
-  testWidgets('Continuous keeps running past a boundary, with no Next button', (
-    tester,
-  ) async {
-    await pumpReader(tester, initialPage: 21, mode: ScrollingMode.continuous);
-    await tapAutoScrollButton(tester);
-    await runToSegmentEnd(tester);
-
-    expect(nextButton(ScrollingMode.juz), findsNothing);
-    expect(find.text('page 21'), findsNothing);
   });
 
   testWidgets('the last unit of the Mushaf ends the session, with no next', (
@@ -433,14 +417,18 @@ void main() {
   });
 
   testWidgets(
-    'switching to Continuous while stopped lets the session read on',
+    'switching to another mode while stopped at a shared boundary lets the '
+    'session read on',
     (tester) async {
       await pumpReader(tester, initialPage: 21, mode: ScrollingMode.juz);
       await tapAutoScrollButton(tester);
       await pumpUntilFound(tester, nextButton(ScrollingMode.juz));
       expect(nextButton(ScrollingMode.juz), findsOneWidget);
 
-      await preferences.setScrollingMode(ScrollingMode.continuous);
+      // Page 21 is also a Xisbi boundary (Juz' 1 ends where a Xisbi does),
+      // so this is not a re-seat — the session is simply resumed toward the
+      // new unit's own end.
+      await preferences.setScrollingMode(ScrollingMode.xisbi);
       await tester.pump();
       await tester.pump(barTransition);
 

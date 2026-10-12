@@ -22,20 +22,31 @@ analyzer:
 linter:
   rules:
     # --- consistency -------------------------------------------------------
-    - prefer_single_quotes
-    - directives_ordering
-    - always_declare_return_types
-    - use_super_parameters
-    - unnecessary_library_name
+    prefer_single_quotes: true
+    directives_ordering: true
+    always_declare_return_types: true
+    use_super_parameters: true
+    unnecessary_library_name: true
 
-    # --- intent ------------------------------------------------------------
+    # --- intent --------------------------------------------------------------
     # Fire-and-forget async work must say so with `unawaited(...)`, so a
     # missing await reads as a bug rather than a style choice.
-    - unawaited_futures
-    - prefer_final_locals
-    - avoid_positional_boolean_parameters
+    unawaited_futures: true
+    prefer_final_locals: true
+    avoid_positional_boolean_parameters: true
 
-    # --- dead weight -------------------------------------------------------
-    - avoid_redundant_argument_values
-    - avoid_unused_constructor_parameters
-    - unnecessary_parenthesis
+    # --- dead weight -----------------------------------------------------------
+    avoid_redundant_argument_values: true
+    avoid_unused_constructor_parameters: true
+    unnecessary_parenthesis: true
+
+    # --- false positives on this codebase's own idioms ------------------------
+    # A provider that takes a public-named constructor argument and stores it
+    # in a private field (`required Foo foo` assigned to `_foo` in the
+    # initializer list) can only use an initializing formal by making the
+    # parameter itself private (`this._foo`) — and a leading-underscore named
+    # parameter can't be passed by name from any other file, breaking every
+    # call site outside the declaring library. `HadithProvider`/`QiblaProvider`
+    # hit this on purpose; the lint has no way to tell that apart from a
+    # plain missed shorthand.
+    prefer_initializing_formals: false

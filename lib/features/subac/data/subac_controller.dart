@@ -80,6 +80,16 @@ class SubacController extends ChangeNotifier {
 
   bool get isActive => _session != null;
 
+  /// True while the range's audio is downloading ahead of [start].
+  bool get isPreparing => _preparing;
+  bool _preparing = false;
+
+  set isPreparing(bool value) {
+    if (_disposed || _preparing == value) return;
+    _preparing = value;
+    notifyListeners();
+  }
+
   SubacPhase? get phase => _session?.phase;
 
   bool get isPaused => _session?.isPaused ?? false;
@@ -93,6 +103,32 @@ class SubacController extends ChangeNotifier {
   /// user's). Meaningless without an active session.
   bool get isReciterTurn =>
       _session != null && _session!.isReciterTurn(_session!.index);
+
+  /// 1-based position of the current ayah within the session's range.
+  int get position => (_session?.index ?? 0) + 1;
+
+  /// How many ayahs the running session covers.
+  int get total => _session?.ayahs.length ?? 0;
+
+  /// Full length of the current silent turn (your turn or review), or null
+  /// while the reciter is playing or the turn's length is still being read.
+  Duration? get turnLength {
+    final session = _session;
+    if (session == null || session.onTimerDone == null) return null;
+    return session.turnLength;
+  }
+
+  /// Time left in the current silent turn, or null outside one.
+  Duration? get turnRemaining {
+    final session = _session;
+    if (session == null || session.onTimerDone == null) return null;
+    if (session.isPaused || session.timerStartedAt == null) {
+      return session.pausedRemaining;
+    }
+    final left =
+        session.timerTotal - clock.now().difference(session.timerStartedAt!);
+    return left < Duration.zero ? Duration.zero : left;
+  }
 
   /// Whether [surah]/[ayah] falls inside the running session's range.
   bool isInRange(int surah, int ayah) =>
@@ -179,8 +215,11 @@ class SubacController extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool _disposed = false;
+
   @override
   void dispose() {
+    _disposed = true;
     _epoch++;
     _cancelTimer(_session);
     playbackState.removeListener(_onPlaybackStatusChanged);
@@ -326,6 +365,7 @@ class SubacController extends ChangeNotifier {
     VoidCallback onDone,
   ) {
     session.onTimerDone = onDone;
+    session.turnLength = duration;
     if (session.isPaused) {
       session.pausedRemaining = duration;
       session.timer = null;
@@ -439,6 +479,7 @@ class _SubacSession {
   DateTime? timerStartedAt;
   VoidCallback? onTimerDone;
   Duration pausedRemaining = Duration.zero;
+  Duration turnLength = Duration.zero;
 
   _SubacSession({
     required this.ayahs,

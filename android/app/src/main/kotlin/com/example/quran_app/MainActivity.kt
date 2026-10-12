@@ -1,12 +1,19 @@
 package com.example.quran_app
 
+import android.content.Intent
 import android.view.KeyEvent
-import io.flutter.embedding.android.FlutterActivity
+import androidx.core.content.ContextCompat
+import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.android.RenderMode
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity() {
+// AudioServiceActivity rather than FlutterActivity: it runs on the Flutter
+// engine the media playback service keeps alive, so recitation and Tafsiir go
+// on when this activity is closed or swiped out of Recents, and tapping the
+// media notification brings this activity back onto that same running app —
+// same page, same session — instead of starting a fresh one.
+class MainActivity : AudioServiceActivity() {
     // The default SurfaceView-backed render mode swaps its buffer queue
     // directly with SurfaceFlinger, outside the normal view layout pass —
     // on a fast orientation change that leaves a frame where the surface is
@@ -40,6 +47,36 @@ class MainActivity : FlutterActivity() {
             }
         }
         volumeKeyChannel = channel
+
+        // Starts, updates and stops DownloadService — see
+        // lib/core/platform/download_keep_alive.dart. Deliberately not cleared
+        // in onDestroy: the engine outlives this activity, and downloads must
+        // keep reporting after it is closed.
+        val appContext = applicationContext
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.quran_app/downloads")
+            .setMethodCallHandler { call, result ->
+                val intent = Intent(appContext, DownloadService::class.java)
+                when (call.method) {
+                    "update" -> {
+                        intent.putExtra(DownloadService.EXTRA_TITLE, call.argument<String>("title"))
+                        intent.putExtra(DownloadService.EXTRA_TEXT, call.argument<String>("text"))
+                        intent.putExtra(DownloadService.EXTRA_PROGRESS, call.argument<Int>("progress") ?: -1)
+                        try {
+                            ContextCompat.startForegroundService(appContext, intent)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            // Background start refused (Android 12+): the
+                            // downloads still run, just without the guarantee.
+                            result.success(false)
+                        }
+                    }
+                    "stop" -> {
+                        appContext.stopService(intent)
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
     }
 
     override fun onDestroy() {

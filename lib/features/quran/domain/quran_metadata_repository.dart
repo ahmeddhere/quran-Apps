@@ -1,4 +1,5 @@
 import 'ayah.dart';
+import 'hizb.dart';
 import 'jalad.dart';
 import 'juz.dart';
 import 'maqra.dart';
@@ -24,6 +25,9 @@ abstract class QuranMetadataRepository {
 
   /// All 240 Maqra' in Mushaf order.
   List<Maqra> getMaqraList();
+
+  /// All 60 Hizb (Xisbi) in Mushaf order.
+  List<Hizb> getHizbList();
 
   /// The eight Maqra' of one Juz', in Mushaf order.
   ///

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../../core/constants/mushaf.dart';
+import '../../../../l10n/l10n.dart';
 import '../../data/mushaf_page_store.dart';
 import '../../domain/page_layout.dart';
 
@@ -80,6 +81,13 @@ class QuranPageMetadata extends StatefulWidget {
   static const double headerGapLines = 1.2;
   static const double footerGapLines = 1.2;
 
+  /// Least clearance, in logical pixels, between a label and the edge of the
+  /// frame it sits in. A page cut to a tall window leaves almost no blank
+  /// paper above the first line, so without this the header is pinned to the
+  /// very top (and the folio to the very bottom) of the screen, touching the
+  /// status bar / gesture bar. Raise it to pull both further in.
+  static const double edgeInset = 14;
+
   /// Height of one band as a fraction of the page, then clamped so the margin
   /// is neither cramped on a short screen nor wasteful on a tall one.
   static const double _bandFraction = 0.042;
@@ -127,26 +135,34 @@ class QuranPageMetadata extends StatefulWidget {
   /// [build] reads: the *bottom* band is a band plus that inset, so a caller
   /// that left it out would think the page had more height than it gets — by
   /// as much as the whole gesture strip on a 3-button device.
-  static double contentHeightFor(double totalHeight, {double bottomInset = 0}) =>
+  static double contentHeightFor(
+    double totalHeight, {
+    double bottomInset = 0,
+  }) =>
       totalHeight -
       2 * (totalHeight * _bandFraction).clamp(_minBand, _maxBand) -
       bottomInset;
 
-  /// The reader's top bar, as tall as it is where it crosses the page.
+  /// The reader's top bar, as tall as it is where it crosses the page —
+  /// [ReaderChromeSizes.capsuleHeight] plus [ReaderChromeSizes.capsuleGap].
   ///
   /// `ReaderTopBar` floats a glass capsule rather than filling a full-width
-  /// toolbar: [ReaderChromeSizes.capsuleHeight], not [kToolbarHeight]. The
-  /// gap above and below the capsule is not added — the page is fully
-  /// visible there, nothing floats over it — and the status-bar inset the
-  /// bar's own [SafeArea] sits in is not added either, for the reason it
-  /// never was: the reader wraps the page in a `SafeArea(bottom: false)` of
-  /// its own, so the page's box already starts below the status bar and only
-  /// the capsule itself overlaps it.
+  /// toolbar, so its footprint is not [kToolbarHeight] but the capsule's own
+  /// height. The gap *below* the capsule is not added — the page is fully
+  /// visible there, nothing floats over it — but the gap *above* it is: the
+  /// capsule's `Padding` pushes it down by that same gap from the top of the
+  /// reader's `SafeArea(bottom: false)`, so the capsule's own lowest pixel
+  /// sits one gap further into the page than its bare height alone would
+  /// suggest. Leaving that gap out of this figure is what used to let the
+  /// capsule's bottom edge dip into the first line on a short band. The
+  /// status-bar inset itself is still not added, for the reason it never
+  /// was: the page's box already starts below the status bar, so only the
+  /// capsule (and its own lead-in gap) overlaps it.
   ///
   /// Spelled here as a literal rather than importing `ReaderChromeSizes` so
   /// this widget does not depend on the screen that uses it; kept equal to
   /// it by `mushaf_page_geometry_test.dart`.
-  static const double _topBarHeight = 48;
+  static const double _topBarHeight = 56;
 
   /// The reciter bar at the foot of the reader — `ReaderReciterBar.height`.
   ///
@@ -170,10 +186,8 @@ class QuranPageMetadata extends StatefulWidget {
   /// the leftover height is split evenly whatever we ask for, so reserving the
   /// two shortfalls separately would leave the bigger of them short by half
   /// their difference. Reserving the larger twice is what actually clears both.
-  static double _chromeAllowance(double band) => math.max(
-    0,
-    math.max(_topBarHeight, _bottomBarHeight) - band,
-  );
+  static double _chromeAllowance(double band) =>
+      math.max(0, math.max(_topBarHeight, _bottomBarHeight) - band);
 
   /// Height ÷ width of the window one page is actually read in on this
   /// display, which is the shape the page server should cut a page to.
@@ -363,7 +377,10 @@ class _QuranPageMetadataState extends State<QuranPageMetadata> {
                       ),
                     ),
                     const SizedBox(width: QuranPageMetadata._labelGap),
-                    Text("Juz' ${widget.juzNumber}", style: style),
+                    Text(
+                      context.l10n.commonJuzNumber(widget.juzNumber),
+                      style: style,
+                    ),
                   ],
                 ),
               ),
@@ -464,11 +481,13 @@ class _QuranPageMetadataState extends State<QuranPageMetadata> {
     // point of measuring from the line rather than from the page boundary, and
     // what a short page needs. They are held off only two things: the edge of
     // the frame, and the script itself.
+    const edge = QuranPageMetadata.edgeInset;
     headerTop = headerTop.clamp(
-      0.0,
-      math.max(0.0, firstLineTop - labelHeight),
+      edge,
+      math.max(edge, firstLineTop - labelHeight),
     );
-    final footerFloor = constraints.maxHeight - bottomInset - labelHeight;
+    final footerFloor =
+        constraints.maxHeight - bottomInset - labelHeight - edge;
     footerTop = footerTop.clamp(
       math.min(math.max(0.0, lastLineBottom), math.max(0.0, footerFloor)),
       math.max(0.0, footerFloor),

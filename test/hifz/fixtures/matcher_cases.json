@@ -1,0 +1,634 @@
+{
+ "blocks": {
+  "2:2": [
+   {
+    "display": "ذَٰلِكَ",
+    "surah": 2,
+    "ayah": 2
+   },
+   {
+    "display": "الْكِتَابُ",
+    "surah": 2,
+    "ayah": 2
+   },
+   {
+    "display": "لَا",
+    "surah": 2,
+    "ayah": 2
+   },
+   {
+    "display": "رَيْبَ",
+    "surah": 2,
+    "ayah": 2
+   },
+   {
+    "display": "فِيهِ",
+    "surah": 2,
+    "ayah": 2
+   },
+   {
+    "display": "هُدًى",
+    "surah": 2,
+    "ayah": 2
+   },
+   {
+    "display": "لِّلْمُتَّقِينَ",
+    "surah": 2,
+    "ayah": 2
+   }
+  ],
+  "114:1": [
+   {
+    "display": "بِسْمِ",
+    "surah": 114,
+    "ayah": 1
+   },
+   {
+    "display": "اللَّهِ",
+    "surah": 114,
+    "ayah": 1
+   },
+   {
+    "display": "الرَّحْمَـٰنِ",
+    "surah": 114,
+    "ayah": 1
+   },
+   {
+    "display": "الرَّحِيمِ",
+    "surah": 114,
+    "ayah": 1
+   },
+   {
+    "display": "قُلْ",
+    "surah": 114,
+    "ayah": 1
+   },
+   {
+    "display": "أَعُوذُ",
+    "surah": 114,
+    "ayah": 1
+   },
+   {
+    "display": "بِرَبِّ",
+    "surah": 114,
+    "ayah": 1
+   },
+   {
+    "display": "النَّاسِ",
+    "surah": 114,
+    "ayah": 1
+   }
+  ],
+  "2:255": [
+   {
+    "display": "اللَّهُ",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "لَا",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "إِلَـٰهَ",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "إِلَّا",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "هُوَ",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "الْحَيُّ",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "الْقَيُّومُ",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "لَا",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "تَأْخُذُهُ",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "سِنَةٌ",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "وَلَا",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "نَوْمٌ",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "لَّهُ",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "مَا",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "فِي",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "السَّمَاوَاتِ",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "وَمَا",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "فِي",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "الْأَرْضِ",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "مَن",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "ذَا",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "الَّذِي",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "يَشْفَعُ",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "عِندَهُ",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "إِلَّا",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "بِإِذْنِهِ",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "يَعْلَمُ",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "مَا",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "بَيْنَ",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "أَيْدِيهِمْ",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "وَمَا",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "خَلْفَهُمْ",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "وَلَا",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "يُحِيطُونَ",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "بِشَيْءٍ",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "مِّنْ",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "عِلْمِهِ",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "إِلَّا",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "بِمَا",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "شَاءَ",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "وَسِعَ",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "كُرْسِيُّهُ",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "السَّمَاوَاتِ",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "وَالْأَرْضَ",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "وَلَا",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "يَئُودُهُ",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "حِفْظُهُمَا",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "وَهُوَ",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "الْعَلِيُّ",
+    "surah": 2,
+    "ayah": 255
+   },
+   {
+    "display": "الْعَظِيمُ",
+    "surah": 2,
+    "ayah": 255
+   }
+  ]
+ },
+ "cases": [
+  {
+   "block": "2:2",
+   "asr": "ذلك الكتاب لا ريب فيه هدى للمتقين",
+   "statuses": [
+    "correct",
+    "correct",
+    "correct",
+    "correct",
+    "correct",
+    "correct",
+    "correct"
+   ],
+   "frontier": 6,
+   "optional": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "block": "2:2",
+   "asr": "ذلك الكتاب لا ريب هدى للمتقين",
+   "statuses": [
+    "correct",
+    "correct",
+    "correct",
+    "correct",
+    "missed",
+    "correct",
+    "correct"
+   ],
+   "frontier": 6,
+   "optional": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "block": "2:2",
+   "asr": "ذلك الحساب لا ريب فيه هدى للمتقين",
+   "statuses": [
+    "correct",
+    "unclear",
+    "correct",
+    "correct",
+    "correct",
+    "correct",
+    "correct"
+   ],
+   "frontier": 6,
+   "optional": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "block": "2:2",
+   "asr": "ذلك الكتاب لا ريب",
+   "statuses": [
+    "correct",
+    "correct",
+    "correct",
+    "correct",
+    "pending",
+    "pending",
+    "pending"
+   ],
+   "frontier": 3,
+   "optional": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "block": "2:2",
+   "asr": "ذلك الكتاب الكتاب لا ريب فيه هدى للمتقين",
+   "statuses": [
+    "correct",
+    "correct",
+    "correct",
+    "correct",
+    "correct",
+    "correct",
+    "correct"
+   ],
+   "frontier": 6,
+   "optional": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "block": "2:2",
+   "asr": "ذَلِكَ الْكِتَابُ لَا رَيْبَهِ فِيهِكَلِّمُ الْمُتَّقِينَ",
+   "statuses": [
+    "correct",
+    "correct",
+    "correct",
+    "correct",
+    "correct",
+    "wrong",
+    "correct"
+   ],
+   "frontier": 6,
+   "optional": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "block": "114:1",
+   "asr": "قل اعوذ برب الناس",
+   "statuses": [
+    "skipped_optional",
+    "skipped_optional",
+    "skipped_optional",
+    "skipped_optional",
+    "correct",
+    "correct",
+    "correct",
+    "correct"
+   ],
+   "frontier": 7,
+   "optional": [
+    true,
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "block": "114:1",
+   "asr": "بسم الله الرحمن الرحيم قل اعوذ برب الناس",
+   "statuses": [
+    "correct",
+    "correct",
+    "correct",
+    "correct",
+    "correct",
+    "correct",
+    "correct",
+    "correct"
+   ],
+   "frontier": 7,
+   "optional": [
+    true,
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "block": "2:255",
+   "asr": "الله لا اله الا هو الحي القيوم لا تاخذه سنه ولا نوم",
+   "statuses": [
+    "correct",
+    "correct",
+    "correct",
+    "correct",
+    "correct",
+    "correct",
+    "correct",
+    "correct",
+    "correct",
+    "correct",
+    "correct",
+    "correct",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending",
+    "pending"
+   ],
+   "frontier": 11,
+   "optional": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  }
+ ]
+}

@@ -24,6 +24,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:quran_app/core/constants/mushaf.dart';
 import 'package:quran_app/core/theme/app_theme.dart';
+import 'package:quran_app/core/widgets/speed_dial.dart';
 import 'package:quran_app/features/audio/data/audio_download_controller.dart';
 import 'package:quran_app/features/audio/data/audio_playback_service.dart';
 import 'package:quran_app/features/audio/data/playback_state_repository.dart';
@@ -39,6 +40,7 @@ import 'package:quran_app/features/quran/domain/quran_metadata_repository.dart';
 import 'package:quran_app/features/quran/presentation/quran_reader_screen.dart';
 import 'package:quran_app/features/quran/presentation/widgets/ayah_highlight_layer.dart';
 import 'package:quran_app/features/quran/presentation/widgets/quran_page_image.dart';
+import 'package:quran_app/features/quran/presentation/widgets/quran_page_metadata.dart';
 import 'package:quran_app/features/quran/presentation/widgets/reader_top_bar.dart';
 import 'package:quran_app/features/reading_progress/data/reading_progress_repository_impl.dart';
 import 'package:quran_app/features/reading_progress/presentation/reading_progress_provider.dart';
@@ -79,7 +81,7 @@ void main() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
     db = await databaseFactory.openDatabase(
-      File('assets/quran.db').absolute.path,
+      File('assets/quran_app.db').absolute.path,
       options: OpenDatabaseOptions(readOnly: true),
     );
     repository = QuranMetadataRepositoryImpl(QuranDatabaseDataSource(db));
@@ -189,6 +191,7 @@ void main() {
                 initialHighlightBookmarks: repository.getHighlightBookmarks(),
                 initialVolumeKeyNavigation: repository.getVolumeKeyNavigation(),
                 initialScrollingMode: repository.getScrollingMode(),
+                initialAutoScrollSpeed: repository.getAutoScrollSpeed(),
               );
             },
           ),
@@ -216,12 +219,14 @@ void main() {
     await tester.pump();
   }
 
-  /// A tap on the middle of the page: pauses a running session, or resumes a
-  /// paused one. Middle and edge taps share one detector now, so a plain tap
-  /// only resolves once Flutter is sure a second one is not following —
-  /// waited out here with a beat to spare past the double-tap window itself.
+  /// A tap on the middle of the page: in landscape it pauses a running
+  /// session, or resumes a paused one; in portrait it toggles the chrome.
+  /// Middle and edge taps share one detector now, so a plain tap only resolves
+  /// once Flutter is sure a second one is not following — waited out here
+  /// with a beat to spare past the double-tap window itself.
   Future<void> tapMiddle(WidgetTester tester) async {
-    await tester.tapAt(const Offset(200, 400));
+    final size = tester.view.physicalSize / tester.view.devicePixelRatio;
+    await tester.tapAt(size.center(Offset.zero));
     await tester.pump();
     await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
   }
@@ -292,6 +297,9 @@ void main() {
   /// past the double-tap window so it resolves as the single tap that
   /// toggles the bars, not half of a speed-changing double tap.
   Future<void> revealBarsIfHidden(WidgetTester tester) async {
+    // Landscape leaves the top bar out of the tree altogether (see
+    // `_immersiveOverlayAppBar`) — there is no bar there to bring back.
+    if (find.byType(ReaderTopBar).evaluate().isEmpty) return;
     if (barInFrame(tester)) return;
     await tester.tapAt(const Offset(20, 200));
     await tester.pump();
@@ -307,59 +315,35 @@ void main() {
     await tester.pump(barTransition);
   }
 
-  /// Long enough for the menu sheet to open or close and its rows to finish
-  /// staggering in. Fixed pumps rather than `pumpAndSettle`: a running Auto
-  /// Scroll session drives a ticker that never settles.
-  const sheetTransition = Duration(milliseconds: 500);
-
-  /// A labelled row of the open menu.
-  Finder menuRow(String label) => find.descendant(
-    of: find.byType(BottomSheet),
-    matching: find.textContaining(label),
+  /// The floating auto-scroll button, whichever of its two states
+  /// ([ImmersiveQuickActions]'s tooltip reads "Auto-scroll" when idle and
+  /// "Stop auto-scroll" once a session is running) is currently on screen —
+  /// so one finder starts a session and ends it.
+  Finder autoScrollButtonFinder() => find.byWidgetPredicate(
+    (widget) =>
+        widget is Tooltip &&
+        (widget.message == 'Auto-scroll' ||
+            widget.message == 'Stop auto-scroll'),
   );
 
-  Future<void> openReaderMenu(WidgetTester tester) async {
+  /// The reader's one Auto Scroll control — the floating button bottom-right
+  /// of the page (see `ImmersiveQuickActions`), which both starts and ends a
+  /// session with the same tap.
+  Future<void> tapAutoScrollButton(WidgetTester tester) async {
     await revealBarsIfHidden(tester);
     // Let the slide finish before reaching for anything on the bar.
     await tester.pump(barTransition);
-    await tester.tap(find.byTooltip('Index and menu'));
+    await tester.tap(autoScrollButtonFinder());
     await tester.pump();
-    await tester.pump(sheetTransition);
-  }
-
-  Future<void> tapMenuRow(WidgetTester tester, String label) async {
-    await tester.ensureVisible(menuRow(label));
-    await tester.pump();
-    await tester.tap(menuRow(label));
-    await tester.pump();
-    await tester.pump(sheetTransition);
     await tester.pump(barTransition);
   }
 
-  /// The reader's one Auto Scroll control. It used to be an icon in the top
-  /// bar; it is a switch row in the index menu now, which both starts and
-  /// ends a session exactly as the icon did.
-  Future<void> tapAutoScrollButton(WidgetTester tester) async {
-    await openReaderMenu(tester);
-    await tapMenuRow(tester, 'Auto Scroll');
-  }
-
-  /// The current Auto Scroll speed, read off its menu row ("Speed · 1.5x").
-  /// Opens the menu to look and closes it again, leaving the session as it
-  /// found it.
+  /// The current Auto Scroll speed, read straight off the running session's
+  /// `SpeedDial` (only present once a session is active) rather than a menu
+  /// row — formatted the same way its label already reads ("1.5x").
   Future<String> readSpeed(WidgetTester tester) async {
-    await openReaderMenu(tester);
-    final label = tester.widget<Text>(menuRow('Speed ·')).data!;
-    await tester.tapAt(const Offset(200, 60)); // the scrim, above the sheet
-    await tester.pump();
-    await tester.pump(sheetTransition);
-    return label.split('·').last.trim();
-  }
-
-  /// Steps the speed one stop on, through its menu row.
-  Future<void> tapSpeedButton(WidgetTester tester) async {
-    await openReaderMenu(tester);
-    await tapMenuRow(tester, 'Speed ·');
+    final dial = tester.widget<SpeedDial>(find.byType(SpeedDial));
+    return '${SpeedDial.formatSpeed(dial.current)}x';
   }
 
   // ---- the one control ----------------------------------------------------
@@ -368,37 +352,16 @@ void main() {
     tester,
   ) async {
     await pumpReader(tester, initialPage: 10);
+    await revealBarsIfHidden(tester);
+    await tester.pump(barTransition);
 
-    // Off, and out of the top bar entirely: the reading modes moved into the
-    // index menu when the bar was cut to four actions, so the paginated view
-    // carries no Auto Scroll glyph at all until the menu is opened.
-    expect(find.byIcon(Icons.swipe_vertical_outlined), findsNothing);
-    expect(find.byIcon(Icons.swipe_vertical), findsNothing);
+    // Present, and off: the floating button reads "Auto-scroll", not "Stop
+    // auto-scroll", until a session is running — and its speed dial, which
+    // only makes sense once one is, is absent entirely.
+    expect(find.byTooltip('Auto-scroll'), findsOneWidget);
+    expect(find.byTooltip('Stop auto-scroll'), findsNothing);
+    expect(find.byType(SpeedDial), findsNothing);
 
-    await openReaderMenu(tester);
-    expect(menuRow('Auto Scroll'), findsOneWidget);
-    expect(
-      tester
-          .widget<Switch>(
-            find.descendant(
-              of: find
-                  .ancestor(
-                    of: menuRow('Auto Scroll'),
-                    matching: find.byType(InkWell),
-                  )
-                  .first,
-              matching: find.byType(Switch),
-            ),
-          )
-          .value,
-      isFalse,
-      reason: 'nothing is running yet',
-    );
-
-    // Closing the menu leaves the paginated view exactly as it always was.
-    await tester.tapAt(const Offset(200, 60));
-    await tester.pump();
-    await tester.pump(sheetTransition);
     expect(find.byType(PageView), findsOneWidget);
     expect(find.byType(ListView), findsNothing);
   });
@@ -452,6 +415,7 @@ void main() {
       await pumpReader(tester, initialPage: 10);
       await tapAutoScrollButton(tester);
       await tester.pump(const Duration(milliseconds: 800));
+      await rotateTo(tester, landscape);
 
       await tapMiddle(tester);
       final held = offset(tester);
@@ -476,6 +440,7 @@ void main() {
     await pumpReader(tester, initialPage: 10);
     await tapAutoScrollButton(tester);
     await tester.pump(const Duration(milliseconds: 800));
+    await rotateTo(tester, landscape);
 
     await tapMiddle(tester);
     final held = offset(tester);
@@ -491,6 +456,37 @@ void main() {
       reason: 'the second tap should pick the pace back up from there',
     );
   });
+
+  testWidgets(
+    'in portrait a tap on the middle hides and shows the bars and leaves the '
+    'session running',
+    (tester) async {
+      await pumpReader(tester, initialPage: 10);
+      await tapAutoScrollButton(tester);
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(barInFrame(tester), isTrue);
+
+      await tapMiddle(tester);
+      await tester.pump(barTransition);
+      expect(barInFrame(tester), isFalse, reason: 'the tap hides the bars');
+
+      final before = offset(tester);
+      await tester.pump(const Duration(seconds: 1));
+      expect(
+        offset(tester),
+        greaterThan(before),
+        reason: 'hiding the bars must not pause the session',
+      );
+
+      await tapMiddle(tester);
+      await tester.pump(barTransition);
+      expect(
+        barInFrame(tester),
+        isTrue,
+        reason: 'the next tap brings them back',
+      );
+    },
+  );
 
   testWidgets('the reader can manually scroll the list while it is paused', (
     tester,
@@ -567,14 +563,17 @@ void main() {
     (tester) async {
       await pumpReader(tester, initialPage: 10);
       await tapAutoScrollButton(tester);
+      // 1x -> 0.75x -> 0.5x: down to the slowest stop first.
+      await doubleTapLeftEdge(tester);
+      await doubleTapLeftEdge(tester);
       await tester.pump(const Duration(seconds: 1));
 
       final before = offset(tester);
       await tester.pump(const Duration(seconds: 2));
       final baselineDelta = offset(tester) - before;
 
-      // Already at the slowest stop (1x) by default — a further "slow down"
-      // must clamp there, not wrap around to the fastest one.
+      // Already at the slowest stop (0.5x) — a further "slow down" must
+      // clamp there, not wrap around to the fastest one.
       await doubleTapLeftEdge(tester);
 
       final after = offset(tester);
@@ -589,8 +588,8 @@ void main() {
   );
 
   testWidgets(
-    'speed steps 1x -> 1.5x -> 2x, clamped at 2x rather than wrapping back '
-    'to 1x',
+    'speed steps 1x -> 1.25x -> 1.5x -> 2x, clamped at 2x rather than '
+    'wrapping back to the slowest stop',
     (tester) async {
       await pumpReader(tester, initialPage: 10);
       await tapAutoScrollButton(tester);
@@ -602,31 +601,32 @@ void main() {
         return offset(tester) - before;
       }
 
-      final x1 = await deltaOverTwoSeconds();
+      var previous = await deltaOverTwoSeconds(); // 1x
 
-      await doubleTapRightEdge(tester);
-      final x1_5 = await deltaOverTwoSeconds();
-      expect(x1_5, greaterThan(x1));
+      // Each tap up is one stop faster: 1.25x, 1.5x, then 2x.
+      for (var step = 0; step < 3; step++) {
+        await doubleTapRightEdge(tester);
+        final faster = await deltaOverTwoSeconds();
+        expect(faster, greaterThan(previous));
+        previous = faster;
+      }
 
-      await doubleTapRightEdge(tester);
-      final x2 = await deltaOverTwoSeconds();
-      expect(x2, greaterThan(x1_5));
-
-      // A third tap up stays at 2x — there is no fourth stop to climb to.
+      // A further tap up stays at 2x — there is no stop above it to climb to.
       await doubleTapRightEdge(tester);
       final stillX2 = await deltaOverTwoSeconds();
-      expect(stillX2, moreOrLessEquals(x2, epsilon: x2 * 0.1));
+      expect(stillX2, moreOrLessEquals(previous, epsilon: previous * 0.1));
     },
   );
 
   testWidgets(
-    'speed steps 2x -> 1.5x -> 1x, clamped at 1x rather than wrapping back '
-    'to 2x',
+    'speed steps 2x -> 1.5x -> 1.25x -> 1x -> 0.75x -> 0.5x, clamped at 0.5x '
+    'rather than wrapping back to 2x',
     (tester) async {
       await pumpReader(tester, initialPage: 10);
       await tapAutoScrollButton(tester);
-      // Two taps right, 1x -> 1.5x -> 2x, so there is a full descent
-      // available to step back down through.
+      // Three taps right, 1x -> 1.25x -> 1.5x -> 2x, so there is a full
+      // descent available to step back down through.
+      await doubleTapRightEdge(tester);
       await doubleTapRightEdge(tester);
       await doubleTapRightEdge(tester);
       await tester.pump(const Duration(seconds: 1));
@@ -637,60 +637,46 @@ void main() {
         return offset(tester) - before;
       }
 
-      final x2 = await deltaOverTwoSeconds();
+      var previous = await deltaOverTwoSeconds(); // 2x
 
-      await doubleTapLeftEdge(tester);
-      final x1_5 = await deltaOverTwoSeconds();
-      expect(x1_5, lessThan(x2));
+      // Each tap down is one stop slower, all the way to 0.5x.
+      for (var step = 0; step < 5; step++) {
+        await doubleTapLeftEdge(tester);
+        final slower = await deltaOverTwoSeconds();
+        expect(slower, lessThan(previous));
+        previous = slower;
+      }
 
+      // A further tap down stays at 0.5x — there is no stop below it.
       await doubleTapLeftEdge(tester);
-      final x1 = await deltaOverTwoSeconds();
-      expect(x1, lessThan(x1_5));
-
-      // A third tap down stays at 1x — there is no stop below it.
-      await doubleTapLeftEdge(tester);
-      final stillX1 = await deltaOverTwoSeconds();
-      expect(stillX1, moreOrLessEquals(x1, epsilon: x1 * 0.1));
+      final stillSlowest = await deltaOverTwoSeconds();
+      expect(stillSlowest, moreOrLessEquals(previous, epsilon: previous * 0.1));
     },
   );
 
-  testWidgets(
-    'the edge double tap carries the same stop over to the recitation itself',
-    (tester) async {
-      await pumpReader(tester, initialPage: 10);
-      await tapAutoScrollButton(tester);
-      final engine = playback.engine as FakeAudioPlayerEngine;
+  testWidgets('the edge double tap paces only the page, never the recitation', (
+    tester,
+  ) async {
+    await pumpReader(tester, initialPage: 10);
+    await tapAutoScrollButton(tester);
+    final engine = playback.engine as FakeAudioPlayerEngine;
 
-      // A fresh session resets to 1x — see [_beginAutoScrollSession] — which
-      // is applied to the recitation the same way, not just left at
-      // whatever an earlier session's speed control was on.
-      expect(playback.speed, 1.0);
+    expect(playback.speed, 1.0);
 
-      await doubleTapRightEdge(tester);
-      await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
-      expect(playback.speed, 1.5);
+    // Auto Scroll's pace is independent of the recitation's own speed
+    // (see `_AutoScrollSpeed`): slowing the page to keep up must not
+    // pitch the voice down, nor racing ahead of it speed the voice up.
+    await doubleTapRightEdge(tester);
+    await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
+    expect(playback.speed, 1.0);
 
-      await doubleTapRightEdge(tester);
-      await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
-      expect(playback.speed, 2.0);
+    await doubleTapLeftEdge(tester);
+    await doubleTapLeftEdge(tester);
+    await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
+    expect(playback.speed, 1.0);
 
-      // A third tap up stays at 2x — there is no fourth stop to climb to —
-      // and the recitation speed stays right there with it.
-      await doubleTapRightEdge(tester);
-      await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
-      expect(playback.speed, 2.0);
-
-      await doubleTapLeftEdge(tester);
-      await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
-      expect(playback.speed, 1.5);
-
-      // Only ever applied through `AudioPlaybackService.setSpeed`, which
-      // itself re-applies to the engine only once something is actually
-      // loaded — nothing is playing in this test, so the fake engine sees no
-      // calls at all, just the service's own published `speed` changing.
-      expect(engine.speedCalls, isEmpty);
-    },
-  );
+    expect(engine.speedCalls, isEmpty);
+  });
 
   testWidgets(
     'a double tap on the edge does not pause the session or turn a leaf',
@@ -713,17 +699,13 @@ void main() {
   // ---- speed selector: works without holding anything -----------------------
 
   testWidgets(
-    'the speed button is on screen throughout a session, no hold required',
+    'the speed dial is on screen throughout a session, no hold required',
     (tester) async {
       await pumpReader(tester, initialPage: 10);
 
       // Not offered before a session exists — there is nothing yet for a
       // speed to apply to.
-      await openReaderMenu(tester);
-      expect(menuRow('Speed ·'), findsNothing);
-      await tester.tapAt(const Offset(200, 60));
-      await tester.pump();
-      await tester.pump(sheetTransition);
+      expect(find.byType(SpeedDial), findsNothing);
 
       await tapAutoScrollButton(tester);
 
@@ -738,67 +720,26 @@ void main() {
     },
   );
 
-  testWidgets(
-    'tapping the speed button steps 1x -> 1.5x -> 2x -> 1x, speeding a '
-    'running session up immediately with no double tap needed',
-    (tester) async {
-      await pumpReader(tester, initialPage: 10);
-      await tapAutoScrollButton(tester);
-      await tester.pump(const Duration(seconds: 1));
+  testWidgets('the speed dial stays in step with wherever a double tap lands', (
+    tester,
+  ) async {
+    await pumpReader(tester, initialPage: 10);
+    await tapAutoScrollButton(tester);
 
-      final before = offset(tester);
-      await tester.pump(const Duration(seconds: 2));
-      final x1Delta = offset(tester) - before;
+    await doubleTapRightEdge(tester);
+    await tester.pump();
 
-      await tapSpeedButton(tester);
+    expect(
+      await readSpeed(tester),
+      '1.25x',
+      reason: 'the edge double tap and the speed dial share one speed',
+    );
 
-      expect(
-        await readSpeed(tester),
-        '1.5x',
-        reason: 'one tap should read as selected at once',
-      );
-
-      final afterFirstTap = offset(tester);
-      await tester.pump(const Duration(seconds: 2));
-      final x1_5Delta = offset(tester) - afterFirstTap;
-
-      expect(
-        x1_5Delta,
-        greaterThan(x1Delta),
-        reason: 'the new speed should apply to the session already running',
-      );
-
-      await tapSpeedButton(tester);
-      expect(await readSpeed(tester), '2x');
-
-      // A third tap wraps back round to 1x rather than clamping at 2x — the
-      // row has no other way to reveal the stop it started from.
-      await tapSpeedButton(tester);
-      expect(await readSpeed(tester), '1x');
-    },
-  );
-
-  testWidgets(
-    'the speed button stays in step with wherever a double tap lands',
-    (tester) async {
-      await pumpReader(tester, initialPage: 10);
-      await tapAutoScrollButton(tester);
-
-      await doubleTapRightEdge(tester);
-      await tester.pump();
-
-      expect(
-        await readSpeed(tester),
-        '1.5x',
-        reason: 'the edge double tap and the menu row share one speed',
-      );
-
-      // Lets the double tap's own arrow-hide timer, and the gesture
-      // recognizer's internal one, both run out before the test ends —
-      // otherwise the framework flags them as still pending at teardown.
-      await tester.pump(const Duration(seconds: 1));
-    },
-  );
+    // Lets the double tap's own arrow-hide timer, and the gesture
+    // recognizer's internal one, both run out before the test ends —
+    // otherwise the framework flags them as still pending at teardown.
+    await tester.pump(const Duration(seconds: 1));
+  });
 
   // ---- double-tap direction arrow --------------------------------------------
 
@@ -1051,27 +992,9 @@ void main() {
       const size = Size(300, 2400);
       await pumpReader(tester, initialPage: 1, size: size);
       await tapAutoScrollButton(tester);
-      // Paused immediately, so the position holds still while the list is
-      // dragged and measured by hand below.
-      await tapMiddle(tester);
 
       final imageHeight = itemExtent(tester);
-      // The app bar is an immersive overlay now, not a fixed Scaffold slot —
-      // it takes none of the body's height, so the body runs the full
-      // window height (see `_bodyHeightFor`).
-      final bodyHeight = size.height;
-      final blankGap = imageHeight / Mushaf.linesPerPage * 1.25;
-      final extent = bodyHeight + blankGap;
-
-      // Each item is now sized to the *window*, the same as a paginated
-      // page, so — unlike a plainer, margin-less list — the two are never
-      // both fully on screen together for however tall the test's own
-      // window is made. Dragged close to where the first ends and the
-      // second begins instead, so both are at least partly built and the
-      // gap between them can still be measured directly.
-      await tester.drag(find.byType(ListView), Offset(0, -(extent - 200)));
-      await tester.pump();
-      await tester.pump(turnSettle);
+      final blankGap = imageHeight / Mushaf.linesPerPage * 0.5;
 
       Rect rectFor(int pageNumber) => tester.getRect(
         find.byWidgetPredicate(
@@ -1080,23 +1003,23 @@ void main() {
         ),
       );
 
-      final firstPage = rectFor(1);
-      final secondPage = rectFor(2);
-      // The space between one scan and the next: the blank gap plus the
-      // margin [QuranPageMetadata] wraps each page in — the first scan's own
-      // slack below it, then the blank gap, then the second scan's slack
-      // above it — since every page now carries the very same margin normal
-      // reading shows it in, sized to the very same body height.
-      final gap = secondPage.top - firstPage.bottom;
+      // Each item is only as tall as its page plus the margin's two bands —
+      // not the window, which left a window's worth of slack above and below
+      // every page — so two pages sit on screen together here.
+      final gap = rectFor(2).top - rectFor(1).bottom;
 
-      final margin = bodyHeight - imageHeight;
-      final expectedGap = blankGap + margin;
-      expect(gap, moreOrLessEquals(expectedGap, epsilon: imageHeight * 0.02));
+      // The first scan's folio band, then the blank gap, then the second
+      // scan's header band: nothing else between them.
+      final bands = QuranPageMetadata.totalHeightFor(imageHeight) - imageHeight;
+      expect(
+        gap,
+        moreOrLessEquals(bands + blankGap, epsilon: imageHeight * 0.02),
+      );
 
-      // The blank gap by itself is kept tight — a fraction of a page's own
-      // line height, not a full margin's worth — so consecutive pages read
-      // as one continuous flow rather than a pause between separate sheets.
-      expect(blankGap, lessThan(imageHeight * 0.15));
+      // The whole space between two scans stays a small fraction of a page,
+      // so consecutive pages read as one continuous flow rather than a pause
+      // between separate sheets.
+      expect(gap, lessThan(imageHeight * 0.2));
     },
   );
 
@@ -1124,10 +1047,12 @@ void main() {
   ) async {
     await pumpReader(tester, initialPage: 10);
 
-    // Addressed by its row: Auto Scroll and Translation carry switches of
-    // their own above this one now, so `Switch.first` is no longer Dark Mode.
-    await openReaderMenu(tester);
-    await tapMenuRow(tester, 'Dark Mode');
+    // The top bar's own sun/moon switch — Dark Mode's one real destination.
+    await revealBarsIfHidden(tester);
+    await tester.pump(barTransition);
+    await tester.tap(find.byTooltip('Switch to dark mode'));
+    await tester.pump();
+    await tester.pump(barTransition);
 
     await tapAutoScrollButton(tester);
     await tester.pump(const Duration(seconds: 2));
@@ -1144,6 +1069,7 @@ void main() {
     (tester) async {
       await pumpReader(tester, initialPage: 10);
       await tapAutoScrollButton(tester);
+      await rotateTo(tester, landscape);
       await tapMiddle(tester);
 
       final before = offset(tester);
@@ -1212,30 +1138,28 @@ void main() {
   );
 
   testWidgets(
-    'a paused session fades the bar the way manual scrolling always did',
+    'a paused session keeps the bar up until the reader puts it away',
     (tester) async {
       await pumpReader(tester, initialPage: 10);
       await tapAutoScrollButton(tester);
+      // The middle tap pauses in landscape; back to portrait, where the bar
+      // lives — a rotation leaves the session paused.
+      await rotateTo(tester, landscape);
       await tapMiddle(tester);
+      await rotateTo(tester, portrait);
+      final held = offset(tester);
 
-      // The countdown firing only starts the slide; a still frame right at
-      // that instant would catch it mid-flight. Let it finish.
+      // Well past the old 3-second countdown: there is deliberately no
+      // auto-hide any more (see `ReaderChromeController`), paused or not.
       await tester.pump(const Duration(seconds: 4));
-      await tester.pumpAndSettle();
+      await tester.pump(barTransition);
 
+      expect(offset(tester), held, reason: 'the session is paused');
       expect(
         barInFrame(tester),
-        isFalse,
-        reason:
-            'a paused session is manual scrolling, so the immersive fade applies',
+        isTrue,
+        reason: 'the bars stay until the reader puts them away',
       );
-
-      // A tap on the page brings it back — and, since the session is paused,
-      // resumes it rather than merely revealing the bar.
-      await tapMiddle(tester);
-      await tester.pump();
-      await tester.pump(barTransition);
-      expect(barInFrame(tester), isTrue);
     },
   );
 
@@ -1246,7 +1170,11 @@ void main() {
     (tester) async {
       await pumpReader(tester, initialPage: 10);
       await tapAutoScrollButton(tester);
+      await rotateTo(tester, landscape);
       await tapMiddle(tester); // pauses the ticker, not the bar's own timer
+      // Back to portrait, where the bar lives; a rotation leaves the session
+      // paused.
+      await rotateTo(tester, portrait);
 
       // Surah 1 Ayah 1 is its own Bismillah recording, so this needs no
       // separate Bismillah file and starts sounding at once.
@@ -1508,6 +1436,7 @@ void main() {
     (tester) async {
       await pumpReader(tester, initialPage: repository.pageForAyah(1, 1));
       await tapAutoScrollButton(tester);
+      await rotateTo(tester, landscape);
 
       File(
         '${audioDirectory.path}/${AudioFileNaming.fileNameFor(1, 1, 'mp3')}',
@@ -1577,13 +1506,15 @@ void main() {
   }
 
   testWidgets(
-    'pressing Play in the reciter bar starts audio while a session is actively scrolling',
+    'pressing Play starts audio while a session is actively scrolling',
     (tester) async {
       preDownloadPage10Audio();
       await pumpReader(tester, initialPage: 10);
       await tapAutoScrollButton(tester);
 
-      await tester.tap(find.byIcon(FlutterRemix.play_fill));
+      // The floating quick action is the reader's Play control while the
+      // reciter bar is out of the tree (see `ImmersiveQuickActions`).
+      await tester.tap(find.byTooltip('Play recitation'));
       await tester.pump();
       await tester.pump();
       await tester.pump();
@@ -1593,36 +1524,37 @@ void main() {
   );
 
   testWidgets(
-    'a touch brings the bar back once it has faded during a paused session, reaching Play on the next tap',
+    'Play stays reachable through a paused session — the bar never fades '
+    'from under it',
     (tester) async {
-      // Before the fix this guards, a touch anywhere in Auto Scroll's view
-      // never revealed the bar the way normal reading's own touch does —
-      // once it faded from under a paused session, tapping where Play sits
-      // only ever hit the pause/resume detector underneath, with no way
-      // back to the actual button at all.
+      // What this guards: a paused session once let the bar fade from under
+      // it, leaving Play unreachable behind the pause/resume detector. With
+      // no auto-hide (see `ReaderChromeController`), the bar — and Play on
+      // it — stays exactly as reachable as it was the moment the session
+      // paused.
       preDownloadPage10Audio();
       await pumpReader(tester, initialPage: 10);
       await tapAutoScrollButton(tester);
 
-      await tapMiddle(tester); // pauses the session
-      expect(barInFrame(tester), isTrue); // still visible right after pausing
-      await tester.pump(const Duration(seconds: 6)); // past the fade delay
-      await tester.pumpAndSettle(); // let the slide finish, not just start
-      expect(barInFrame(tester), isFalse);
-
-      // A tap where Play sits lands on the pause/resume detector underneath
-      // instead — the bar was not hit-testable to catch it — but reveals
-      // the bar as a side effect.
-      await tester.tap(find.byIcon(FlutterRemix.play_fill), warnIfMissed: false);
-      await tester.pump();
+      // The middle tap pauses in landscape; back to portrait, where the bar
+      // and its Play control live — a rotation leaves the session paused.
+      await rotateTo(tester, landscape);
+      await tapMiddle(tester);
+      await rotateTo(tester, portrait);
+      expect(
+        currentPage(tester),
+        10,
+        reason: 'the round trip must not lose the page Play recites',
+      );
+      final held = offset(tester);
+      expect(barInFrame(tester), isTrue);
+      await tester.pump(const Duration(seconds: 6)); // past the old delay
       await tester.pump(barTransition);
-      await tester.pumpAndSettle();
+      expect(offset(tester), held, reason: 'the session is paused');
       expect(barInFrame(tester), isTrue);
       expect(playback.state, isNot(PlaybackState.playing));
 
-      // Now that the bar is actually showing and interactive, the same spot
-      // reaches the real button.
-      await tester.tap(find.byIcon(FlutterRemix.play_fill));
+      await tester.tap(find.byTooltip('Play recitation'));
       await tester.pump();
       await tester.pump();
       await tester.pump();

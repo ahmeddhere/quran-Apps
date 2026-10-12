@@ -1,0 +1,371 @@
+{
+  "format": 3,
+  "reciters": [
+    {
+      "id": 1,
+      "name": "Sheekh Ali Mohamed Salah",
+      "files": [
+        {
+          "name": "Tafsiirka_Xisbiga_1-aad.mp3",
+          "version": "e5a38fb0c4870a105aeef8b9eed08b95bbd1c8e6b3d1c49176c990d3045cdfb4",
+          "records": 81,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_1-aad.e5a38fb0c4870a10.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_10-aad.mp3",
+          "version": "93fb9bdc54968b94046b86564b8978950de04cb2df087562a13b29fc4edc7a17",
+          "records": 60,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_10-aad.93fb9bdc54968b94.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_11-aad.mp3",
+          "version": "b08bda453d3b527ca9e30a6d153ce37debc2a17cc13fe70d2195bd6893adf5a8",
+          "records": 55,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_11-aad.b08bda453d3b527c.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_12-aad.mp3",
+          "version": "fab013ad9d47f85a715dbe77027d0360e33252d14c3c5952cbee14f48e7445cf",
+          "records": 55,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_12-aad.fab013ad9d47f85a.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_13-aad.mp3",
+          "version": "0d32920e2ef0b79b254217456755013886dd731161d4d8ca76e04c0fdbd405b6",
+          "records": 74,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_13-aad.0d32920e2ef0b79b.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_14-aad.mp3",
+          "version": "69b5f350067760c07dc32c8eb357c71e0d234adc4b12cd78d34daf33f9cf50f8",
+          "records": 75,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_14-aad.69b5f350067760c0.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_15-aad.mp3",
+          "version": "d729eac46a7e160d5a6275ef06790dc63810e064ce9b2f5db00804585e594a1d",
+          "records": 55,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_15-aad.d729eac46a7e160d.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_16-aad.mp3",
+          "version": "95b47125a6481aaf20cfbe46aca546c956673225b84aade12febe4a909d43070",
+          "records": 87,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_16-aad.95b47125a6481aaf.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_17-aad.mp3",
+          "version": "eeb4c68b5e0050c1f939d32d406fd27e0da4680fa7aaf6bb9c3c39e2682a0a10",
+          "records": 83,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_17-aad.eeb4c68b5e0050c1.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_18-aad.mp3",
+          "version": "6ea0bab1352c24b5b9803209e815e1d99887cbdd78d83c2a6f698fab4e73e6fc",
+          "records": 76,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_18-aad.6ea0bab1352c24b5.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_19-aad.mp3",
+          "version": "55d5e12b70e6833a68802276c0b969776111bcf45a465f56d7454eacf7febb07",
+          "records": 68,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_19-aad.55d5e12b70e6833a.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_2-aad.mp3",
+          "version": "50ecd9a708c7e4ee7f5fc75975afbe31f48d2abab8479711260167682eb3c830",
+          "records": 67,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_2-aad.50ecd9a708c7e4ee.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_20-aad.mp3",
+          "version": "bdf217518f9e02e0b75021558b5f24902c05d3e43ba92add852f870f89b3605c",
+          "records": 59,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_20-aad.bdf217518f9e02e0.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_21-aad.mp3",
+          "version": "c5c8c9e567fc802958f4b80b07f8473d9503fc9ce8726116ac6f8cfc5df13ccb",
+          "records": 62,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_21-aad.c5c8c9e567fc8029.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_22-aad.mp3",
+          "version": "3dc873724c6363feb0c179e899232df948c4cf2ec01b7fd10b10a76f08b950c0",
+          "records": 89,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_22-aad.3dc873724c6363fe.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_23-aad.mp3",
+          "version": "6c424f9aececa17af5430e5862cc12f42d10f6f2c8aa86305c353f897a4dd6c8",
+          "records": 78,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_23-aad.6c424f9aececa17a.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_24-aad.mp3",
+          "version": "62f6995e2eda14194b8eccb0519c5ce1e11a47f767b5a512b507bc9191db3fcc",
+          "records": 92,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_24-aad.62f6995e2eda1419.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_25-aad.mp3",
+          "version": "a902c9e6e39ae0d1dac817a08a48b82e75efa0956ffb3bd51a5caf99c000b924",
+          "records": 77,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_25-aad.a902c9e6e39ae0d1.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_26-aad.mp3",
+          "version": "427491b853cc9b0a954795618fecff235473eaa3b3644814ec325e7bfeaf4b69",
+          "records": 77,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_26-aad.427491b853cc9b0a.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_27-aad.mp3",
+          "version": "4d9afdddb386e5c5e4b2a354f41441c375f48bf164d84fcd4ccba52a89b69a45",
+          "records": 149,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_27-aad.4d9afdddb386e5c5.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_28-aad.mp3",
+          "version": "0836fc342453e3b9e4b60203843d7660096800d72d2635d52f5aed45fd2f56f4",
+          "records": 78,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_28-aad.0836fc342453e3b9.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_29-aad.mp3",
+          "version": "bc535aaa29c1efd4e43602717ea3a8f8539382c0891ac49c16a9207487605d0c",
+          "records": 98,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_29-aad.bc535aaa29c1efd4.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_3-aad.mp3",
+          "version": "ab5fee6e9ce36573db5743dbd7702c1cd3ad4a21b1e167765c10e7a071fee8ff",
+          "records": 61,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_3-aad.ab5fee6e9ce36573.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_30-aad.mp3",
+          "version": "11b7fecfc06d38d763c26a90e4b5a7039ff91efd34c269dc828f30a5e406f7cc",
+          "records": 87,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_30-aad.11b7fecfc06d38d7.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_31-aad.mp3",
+          "version": "2b13df9c1b0699ece9514d7054922f4065bca4ad0e493afa2dcd870df27d339c",
+          "records": 134,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_31-aad.2b13df9c1b0699ec.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_32-aad.mp3",
+          "version": "873141ff10d6f3d89f2dc130044ccfd72c468a64ac9526b837bac7c663854de1",
+          "records": 135,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_32-aad.873141ff10d6f3d8.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_33-aad.mp3",
+          "version": "7505b6019e17290538709c85e27c5e8f2ed700c8667174e3934434e908cb8dd1",
+          "records": 112,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_33-aad.7505b6019e172905.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_34-aad.mp3",
+          "version": "75f8e21610ed4f70d8b589192647c4b37f295f9dc3b64fbbf86943933bcabbe9",
+          "records": 78,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_34-aad.75f8e21610ed4f70.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_35-aad.mp3",
+          "version": "3be133262d5dfff43e1a9931bc5b23174a9bfca161fb66fdd86a4593b75a8318",
+          "records": 138,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_35-aad.3be133262d5dfff4.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_36-aad.mp3",
+          "version": "5d6d9040bb68d0f1e1f58d8b1bf86e6e952ede918b41ba63a4d12c51d96bf534",
+          "records": 64,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_36-aad.5d6d9040bb68d0f1.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_37-aad.mp3",
+          "version": "f1181c051926f52156afb2df49e26006f45173f2570b6d9a4dbfb9b4389d97d0",
+          "records": 167,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_37-aad.f1181c051926f521.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_38-aad.mp3",
+          "version": "9930686775b535c2e951055d2eb15b6232179de279bc860394154d4b90ac7448",
+          "records": 172,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_38-aad.9930686775b535c2.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_39-aad.mp3",
+          "version": "ae2c8b89b6c7e5e590de08610d2860d8cee13f7d3d11f9d3e681e8322836b552",
+          "records": 88,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_39-aad.ae2c8b89b6c7e5e5.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_4-aad.mp3",
+          "version": "4a1cbafb8612e3988fe37b5540a596a1254b920ba61639625895cf1ff65b894f",
+          "records": 50,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_4-aad.4a1cbafb8612e398.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_40-aad.mp3",
+          "version": "bb06c091a6ace59928bc7d7ee4bde4005745007379d92784a2ae1e387278fe94",
+          "records": 83,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_40-aad.bb06c091a6ace599.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_41-aad.mp3",
+          "version": "47b6f6000482816e273cb9cd4c105c44640c3d99c76df152542ae8a8a60e77b4",
+          "records": 105,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_41-aad.47b6f6000482816e.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_42-aad.mp3",
+          "version": "3e5966713429af720cd7142f5537f3b65e9fc7aa62bc6f24d598144392f08755",
+          "records": 73,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_42-aad.3e5966713429af72.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_43-aad.mp3",
+          "version": "a709427d6be7ddd6c0c25d5049d6c8d77af7f623dda4a721ebd102be448268a6",
+          "records": 66,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_43-aad.a709427d6be7ddd6.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_44-aad.mp3",
+          "version": "326c97399afdd865147a42812912e7879a59e5e4f492921c9ed742d2f9346786",
+          "records": 103,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_44-aad.326c97399afdd865.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_45-aad.mp3",
+          "version": "3e8aaed9e5733d5c84a5759de75a537f59169d5dff301f7a47dbc93962904fe6",
+          "records": 200,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_45-aad.3e8aaed9e5733d5c.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_46-aad.mp3",
+          "version": "1de7b7c1631ea0e54c5550a31f6de6566e0a4505244198d24c0afa816ab9d25f",
+          "records": 157,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_46-aad.1de7b7c1631ea0e5.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_47-aad.mp3",
+          "version": "12c70988790825a7aad60da65054d206ae8eda039eb41b55ee47a03c41149240",
+          "records": 84,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_47-aad.12c70988790825a7.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_48-aad.mp3",
+          "version": "2ca5c27e863ac8bdd8322399df0e313709be232e2734787ece41531f4b6f9667",
+          "records": 91,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_48-aad.2ca5c27e863ac8bd.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_49-aad.mp3",
+          "version": "5d696415cc24cef572794120fa713840481f0c63c31cbec774ee548e532aca52",
+          "records": 84,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_49-aad.5d696415cc24cef5.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_5-aad.mp3",
+          "version": "9af7d2dfba8fc94227553bbf3bf32a82a9e3b0a95d469044cdd3268be08c3db2",
+          "records": 48,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_5-aad.9af7d2dfba8fc942.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_50-aad.mp3",
+          "version": "c3035f23b5501c35b9e2633849fa6ed67f5e1e5c1527b853061b2286b380d146",
+          "records": 162,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_50-aad.c3035f23b5501c35.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_51-aad.mp3",
+          "version": "c3165239c322743092b6db32e8c61ac948a51096f3e58e8646bc927dc7f6f75d",
+          "records": 90,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_51-aad.c3165239c3227430.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_52-aad.mp3",
+          "version": "ea4a2efbf962b95f30c2765bce45041210d07eb2f2ce677a5e0ed5e32a9e0a11",
+          "records": 105,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_52-aad.ea4a2efbf962b95f.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_53-aad.mp3",
+          "version": "9fcfe8f0d9aead49cbbac8622b403a84a56a97efb76816bb3d4a71173cfd736b",
+          "records": 196,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_53-aad.9fcfe8f0d9aead49.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_54-aad.mp3",
+          "version": "dfd30da6c32eb6c170ccbd65bbd555ace75091795134adbbd33b7e5dfbb08c14",
+          "records": 203,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_54-aad.dfd30da6c32eb6c1.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_55-aad.mp3",
+          "version": "fbae0263eec824345f9db672aa7bc68f52e2e952096180a8aeae32e31585e173",
+          "records": 73,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_55-aad.fbae0263eec82434.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_56-aad.mp3",
+          "version": "52d53c8132ed4eb8e42f51d8172163c330cdb17c74f6af434db1d80690f43f1d",
+          "records": 64,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_56-aad.52d53c8132ed4eb8.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_57-aad.mp3",
+          "version": "54ff09141d6039220fc2df60bad24bbb7b8974deabf2035fe5355fd91637980a",
+          "records": 206,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_57-aad.54ff09141d603922.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_58-aad.mp3",
+          "version": "5cd39e3dbd7b0dd285d59978d47b61d3d573f7b98fe1c557a829af643c43903a",
+          "records": 225,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_58-aad.5cd39e3dbd7b0dd2.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_59-aad.mp3",
+          "version": "3f5860ead4fe500df96bc1111ec6b3687185ca6a80f6c7afe75a0f92adcbe537",
+          "records": 276,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_59-aad.3f5860ead4fe500d.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_6-aad.mp3",
+          "version": "7a480a429ba3f3f286b6c5300ae73a65dfd3b652ff059cc902af18ba691d74e7",
+          "records": 78,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_6-aad.7a480a429ba3f3f2.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_60-aad.mp3",
+          "version": "9f7307657141229e799549f23dae46c116433c2dad566037ead385957c7589d2",
+          "records": 288,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_60-aad.9f7307657141229e.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_7-aad.mp3",
+          "version": "06123b376c70ab2bbbafb542dd9d76c40b95c1c9c42f32fe07ca0f77d5c7ffc8",
+          "records": 78,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_7-aad.06123b376c70ab2b.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_8-aad.mp3",
+          "version": "7bd7b3805a5b0e77cffe73488da4b88676a99c1734f0ed957046178999896218",
+          "records": 53,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_8-aad.7bd7b3805a5b0e77.bin"
+        },
+        {
+          "name": "Tafsiirka_Xisbiga_9-aad.mp3",
+          "version": "0c0665db0e13096b82565952ad746b7747b8c2f70dfd83e6ec744ddacfff7405",
+          "records": 64,
+          "blob": "Tafsiir/Sh_Ali_Mohamed_Salah/Tafsiirka_Xisbiga_9-aad.0c0665db0e13096b.bin"
+        }
+      ]
+    }
+  ]
+}

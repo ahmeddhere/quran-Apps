@@ -8,7 +8,8 @@ import '../domain/scrolling_mode.dart';
 /// Stores the reader's display preferences in [SharedPreferences].
 class ReadingPreferencesRepositoryImpl implements ReadingPreferencesRepository {
   static const MushafPageType _defaultPageType = MushafPageType.standard;
-  static const ScrollingMode _defaultScrollingMode = ScrollingMode.continuous;
+  static const ScrollingMode _defaultScrollingMode = ScrollingMode.juz;
+  static const int _defaultKhatmaNotifyMinutes = 20 * 60; // 8:00 PM.
 
   final SharedPreferences _prefs;
 
@@ -70,4 +71,29 @@ class ReadingPreferencesRepositoryImpl implements ReadingPreferencesRepository {
   @override
   Future<void> setScrollingMode(ScrollingMode mode) =>
       _prefs.setString(PreferenceKeys.scrollingMode, mode.name);
+
+  @override
+  double getAutoScrollSpeed() =>
+      _prefs.getDouble(PreferenceKeys.autoScrollSpeed) ?? 1.0;
+
+  @override
+  Future<void> setAutoScrollSpeed(double multiplier) =>
+      _prefs.setDouble(PreferenceKeys.autoScrollSpeed, multiplier);
+
+  @override
+  bool getKhatmaNotify() =>
+      _prefs.getBool(PreferenceKeys.khatmaNotify) ?? false;
+
+  @override
+  Future<void> setKhatmaNotify({required bool value}) =>
+      _prefs.setBool(PreferenceKeys.khatmaNotify, value);
+
+  @override
+  int getKhatmaNotifyMinutes() =>
+      _prefs.getInt(PreferenceKeys.khatmaNotifyMinutes) ??
+      _defaultKhatmaNotifyMinutes;
+
+  @override
+  Future<void> setKhatmaNotifyMinutes(int minutes) =>
+      _prefs.setInt(PreferenceKeys.khatmaNotifyMinutes, minutes);
 }

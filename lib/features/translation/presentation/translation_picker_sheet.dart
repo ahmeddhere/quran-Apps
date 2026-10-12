@@ -3,6 +3,9 @@ import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/loading_view.dart';
+import '../../../core/widgets/section_header.dart';
+import '../../../l10n/l10n.dart';
 import '../domain/translation_edition.dart';
 import 'translation_provider.dart';
 import 'widgets/translation_list_tile.dart';
@@ -12,9 +15,10 @@ import 'widgets/translation_list_tile.dart';
 ///
 /// The list is fetched from the API (and cached — see `TranslationRepository`);
 /// this sheet reads it from [TranslationProvider] and triggers a load if it has
-/// not happened yet.
-Future<void> showTranslationPicker(BuildContext context) {
-  return showModalBottomSheet<void>(
+/// not happened yet. Resolves with the picked edition's key, or null if the
+/// sheet was dismissed without a selection.
+Future<String?> showTranslationPicker(BuildContext context) {
+  return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
     builder: (_) => const _TranslationPickerSheet(),
@@ -58,7 +62,7 @@ class _TranslationPickerSheetState extends State<_TranslationPickerSheet> {
 
   Future<void> _select(String key) async {
     await context.read<TranslationProvider>().selectEdition(key);
-    if (mounted) Navigator.of(context).pop();
+    if (mounted) Navigator.of(context).pop(key);
   }
 
   List<TranslationEdition> _filtered(List<TranslationEdition> editions) {
@@ -100,14 +104,14 @@ class _TranslationPickerSheetState extends State<_TranslationPickerSheet> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Translation',
+                    context.l10n.commonTranslation,
                     style: theme.textTheme.titleLarge?.copyWith(
                       color: scheme.onSurface,
                     ),
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
-                    'Read the meaning of the verses alongside the Arabic.',
+                    context.l10n.translationPickerSubtitle,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
@@ -130,7 +134,7 @@ class _TranslationPickerSheetState extends State<_TranslationPickerSheet> {
                   filled: true,
                   fillColor: scheme.surfaceContainerHighest,
                   prefixIcon: const Icon(FlutterRemix.search_line),
-                  hintText: 'Search language or translator',
+                  hintText: context.l10n.commonSearchLanguageOrTranslator,
                   suffixIcon: _query.isEmpty
                       ? null
                       : IconButton(
@@ -161,7 +165,7 @@ class _TranslationPickerSheetState extends State<_TranslationPickerSheet> {
     final editions = provider.editions;
 
     if (provider.editionsLoading && editions == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const LoadingView();
     }
     if (editions == null) {
       return _ErrorRetry(onRetry: () => provider.loadEditions(force: true));
@@ -171,7 +175,7 @@ class _TranslationPickerSheetState extends State<_TranslationPickerSheet> {
     if (filtered.isEmpty) {
       return Center(
         child: Text(
-          'No translations match "${_query.trim()}".',
+          context.l10n.commonNoTranslationsMatch(_query.trim()),
           style: Theme.of(context).textTheme.bodyMedium,
         ),
       );
@@ -183,15 +187,15 @@ class _TranslationPickerSheetState extends State<_TranslationPickerSheet> {
 
     final rows = <Widget>[];
     if (selected != null) {
-      rows.add(const _SectionLabel('Reading now'));
+      rows.add(SectionHeader(context.l10n.translationReadingNow));
       rows.add(
         TranslationListTile(
           edition: selected,
           isSelected: true,
-          onTap: () => Navigator.of(context).pop(),
+          onTap: () => Navigator.of(context).pop(selected.key),
         ),
       );
-      rows.add(const _SectionLabel('All translations'));
+      rows.add(SectionHeader(context.l10n.translationAllTranslations));
     }
 
     final byLanguage = <String, List<TranslationEdition>>{};
@@ -214,33 +218,6 @@ class _TranslationPickerSheetState extends State<_TranslationPickerSheet> {
     return ListView(
       padding: EdgeInsets.only(bottom: bottomPadding),
       children: rows,
-    );
-  }
-}
-
-class _SectionLabel extends StatelessWidget {
-  final String text;
-
-  const _SectionLabel(this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        AppSpacing.xl,
-        AppSpacing.lg,
-        AppSpacing.xl,
-        AppSpacing.xs,
-      ),
-      child: Text(
-        text.toUpperCase(),
-        style: theme.textTheme.labelLarge?.copyWith(
-          fontSize: 11,
-          letterSpacing: 1.4,
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
     );
   }
 }
@@ -304,8 +281,7 @@ class _ErrorRetry extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.md),
             Text(
-              "Can't load the list of translations.\n"
-              'Check your connection and try again.',
+              context.l10n.commonCantLoadTranslations,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -314,7 +290,7 @@ class _ErrorRetry extends StatelessWidget {
             const SizedBox(height: AppSpacing.lg),
             FilledButton.tonal(
               onPressed: onRetry,
-              child: const Text('Try again'),
+              child: Text(context.l10n.commonTryAgain),
             ),
           ],
         ),

@@ -7,9 +7,9 @@ import 'bundled_somali_translation.dart';
 /// first-class, always-offline edition.
 ///
 /// - [listEditions] drops whatever Somali edition QuranEnc advertises and
-///   substitutes the bundled Mahmud Muhammad Abduh translation, so the picker
-///   only ever shows one Somali choice and it is the same one everywhere. If the
-///   edition list cannot be loaded at all, the bundled Somali edition is still
+///   substitutes the bundled Mahmud Muhammad Abduh translation, placed first
+///   in the list so Somali always tops the language picker. If the edition
+///   list cannot be loaded at all, the bundled Somali edition is still
 ///   returned on its own — it needs no network.
 /// - [getSurah] serves the Somali edition from the bundled asset and delegates
 ///   every other edition to QuranEnc.
@@ -22,10 +22,10 @@ class SomaliTranslationRepository implements TranslationRepository {
 
   SomaliTranslationRepository({
     required TranslationRepository inner,
-    BundledSomaliTranslation? somali,
+    required BundledSomaliTranslation somali,
   }) {
     _inner = inner;
-    _somali = somali ?? BundledSomaliTranslation();
+    _somali = somali;
   }
 
   @override
@@ -33,9 +33,9 @@ class SomaliTranslationRepository implements TranslationRepository {
     try {
       final editions = await _inner.listEditions();
       return [
+        BundledSomaliTranslation.edition,
         for (final edition in editions)
           if (edition.languageIso.trim().toLowerCase() != 'so') edition,
-        BundledSomaliTranslation.edition,
       ];
     } on TranslationUnavailable {
       return const [BundledSomaliTranslation.edition];
@@ -48,5 +48,28 @@ class SomaliTranslationRepository implements TranslationRepository {
       return _somali.getSurah(surah);
     }
     return _inner.getSurah(editionKey, surah);
+  }
+
+  // The bundled Somali edition ships all 114 surahs from a fresh install, so
+  // it is always reported as fully downloaded and never needs [downloadEdition].
+  @override
+  Future<Map<String, int>> cachedSuraCounts() async {
+    final counts = await _inner.cachedSuraCounts();
+    return {
+      ...counts,
+      BundledSomaliTranslation.editionKey: kTranslationSurahCount,
+    };
+  }
+
+  @override
+  Future<void> downloadEdition(
+    String editionKey, {
+    void Function(int done, int total)? onProgress,
+  }) {
+    if (editionKey == BundledSomaliTranslation.editionKey) {
+      onProgress?.call(kTranslationSurahCount, kTranslationSurahCount);
+      return Future<void>.value();
+    }
+    return _inner.downloadEdition(editionKey, onProgress: onProgress);
   }
 }

@@ -126,9 +126,8 @@ class MushafPagePosition extends ChangeNotifier {
 
   /// Moves both axes on one notification.
   ///
-  /// A pinch moves the page in both directions at once; setting the two
-  /// separately would rebuild the page twice per frame and, worse, paint it once
-  /// in a state it was never actually in.
+  /// Setting the two separately would rebuild the page twice per frame and,
+  /// worse, paint it once in a state it was never actually in.
   void moveTo({double? progress, double? cross}) {
     _pendingRevealFraction = null;
     _pendingRevealAnimate = false;
@@ -147,7 +146,8 @@ class MushafPagePosition extends ChangeNotifier {
 /// The window is the box this widget is handed. The *page* inside it is laid out
 /// from [aspectRatio] at the current zoom and is free to be taller than the
 /// window — and, zoomed in, wider than it. What falls outside is clipped, and
-/// the reader moves over it by dragging or by pinching.
+/// the reader moves over it by dragging. There is no pinch-to-zoom: the reader
+/// asked for a touch never to zoom the page.
 ///
 /// ### Why not a Scrollable
 /// A [Scrollable] holds its position in pixels and, when the viewport changes
@@ -177,8 +177,8 @@ class MushafPageSurface extends StatefulWidget {
   /// being scrolled off screen.
   final MushafPagePosition position;
 
-  /// The zoom every page in the Mushaf shares, so the reader sets their reading
-  /// size once rather than per page. Null until they pinch.
+  /// The zoom every page in the Mushaf shares. Null — the page fitted to its
+  /// window for its orientation — since nothing on the page zooms it.
   final ValueNotifier<double?> zoom;
 
   /// Page width ÷ page height for the scan [child] draws.
@@ -269,11 +269,6 @@ class _MushafPageSurfaceState extends State<MushafPageSurface>
 
   Axis _flingAxis = Axis.vertical;
   double _flingExtent = 0;
-
-  /// The page as it stood when the current pinch began. Every update is
-  /// resolved against this rather than against the previous frame, so a long
-  /// pinch cannot accumulate rounding drift.
-  _PinchAnchor? _pinch;
 
   /// True between [onInteractionStart] and [onInteractionEnd], so neither is
   /// ever reported twice.
@@ -419,56 +414,6 @@ class _MushafPageSurfaceState extends State<MushafPageSurface>
     _fling.animateTo(target, duration: _revealGlide, curve: Curves.easeInOut);
   }
 
-  // ---- pinching -----------------------------------------------------------
-
-  void _onPinchStart(ScaleStartDetails details) {
-    _beginInteraction();
-    _pinch = _PinchAnchor(
-      zoom: _metrics.zoom,
-      content: _metrics.contentPointAt(
-        details.localFocalPoint,
-        widget.position,
-      ),
-    );
-  }
-
-  void _onPinchUpdate(ScaleUpdateDetails details) {
-    final anchor = _pinch;
-    // One finger left of a pinch reports a span of zero, which would read as a
-    // request to zoom all the way out; the page holds still until the second
-    // finger is back or the gesture ends.
-    if (anchor == null || details.pointerCount < 2) return;
-
-    final metrics = _metrics;
-    final zoom = (anchor.zoom * details.scale).clamp(
-      metrics.minZoom,
-      metrics.maxZoom,
-    );
-    final zoomed = metrics.at(zoom, widget.aspectRatio);
-    final focal = details.localFocalPoint;
-
-    // The point of the page that was under the fingers stays under them, so the
-    // page grows around the reader's grip instead of around its own top-left
-    // corner. Two-finger panning falls out of the same line, the focal point
-    // having moved.
-    widget.zoom.value = zoom;
-    widget.position.moveTo(
-      progress: zoomed.verticalExtent > 0
-          ? (anchor.content.dy * zoomed.contentHeight - focal.dy) /
-                zoomed.verticalExtent
-          : null,
-      cross: zoomed.horizontalExtent > 0
-          ? (anchor.content.dx * zoomed.contentWidth - focal.dx) /
-                zoomed.horizontalExtent
-          : null,
-    );
-  }
-
-  void _onPinchEnd(ScaleEndDetails details) {
-    _pinch = null;
-    _endInteraction();
-  }
-
   // ---- long press -----------------------------------------------------
 
   void _onLongPressStart(LongPressStartDetails details) {
@@ -494,16 +439,6 @@ class _MushafPageSurfaceState extends State<MushafPageSurface>
 
   Map<Type, GestureRecognizerFactory> _gestures(_PageMetrics metrics) {
     return <Type, GestureRecognizerFactory>{
-      // Always available: a pinch is the one gesture nothing else here wants,
-      // and it is how the reader gets out of a zoom as well as into one.
-      _PinchGestureRecognizer:
-          GestureRecognizerFactoryWithHandlers<_PinchGestureRecognizer>(
-            () => _PinchGestureRecognizer(debugOwner: this),
-            (instance) => instance
-              ..onStart = _onPinchStart
-              ..onUpdate = _onPinchUpdate
-              ..onEnd = _onPinchEnd,
-          ),
       // Only while there is somewhere to go. A recognizer that claims drags it
       // cannot act on would swallow them from the PageView behind it — which is
       // exactly what happens in portrait, where the page is shown whole.
@@ -720,7 +655,7 @@ class _PageMetrics {
   /// width.
   double get horizontalExtent => math.max(0, contentWidth - window.width);
 
-  /// The same window at a different zoom — what a pinch is heading towards.
+  /// The same window at a different zoom.
   _PageMetrics at(double newZoom, double aspectRatio) => _PageMetrics.resolve(
     window: window,
     aspectRatio: aspectRatio,
@@ -763,35 +698,5 @@ class _PageMetrics {
       (local.dx - origin.dx) / contentWidth,
       (local.dy - origin.dy) / contentHeight,
     );
-  }
-}
-
-/// The page at the moment a pinch began.
-@immutable
-class _PinchAnchor {
-  final double zoom;
-
-  /// The point of the page under the reader's fingers, which is the point that
-  /// has to stay under them.
-  final Offset content;
-
-  const _PinchAnchor({required this.zoom, required this.content});
-}
-
-/// A pinch, and only a pinch.
-///
-/// [ScaleGestureRecognizer] claims a sequence as soon as *one* pointer has moved
-/// past the pan slop, which would take every drag on the page away from the
-/// scroll and from the [PageView] turning the leaves — the well-known reason an
-/// `InteractiveViewer` cannot simply be dropped inside a `PageView`. Withholding
-/// acceptance until a second finger is down leaves single-finger drags to the
-/// recognizers they belong to, while a true pinch still wins the arena outright.
-class _PinchGestureRecognizer extends ScaleGestureRecognizer {
-  _PinchGestureRecognizer({super.debugOwner});
-
-  @override
-  void resolve(GestureDisposition disposition) {
-    if (disposition == GestureDisposition.accepted && pointerCount < 2) return;
-    super.resolve(disposition);
   }
 }

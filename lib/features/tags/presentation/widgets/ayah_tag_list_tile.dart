@@ -4,6 +4,7 @@ import 'package:flutter_remix/flutter_remix.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/utils/relative_time.dart';
 import '../../../../core/widgets/accent_tile.dart';
+import '../../../../l10n/l10n.dart';
 import '../../../quran/domain/surah.dart';
 import '../../domain/ayah_tag.dart';
 
@@ -32,9 +33,9 @@ class AyahTagListTile extends StatelessWidget {
     required this.onRemove,
   });
 
-  String get _title => surah != null
-      ? '${surah!.transliteration} — Ayah ${ayahTag.ayahNumber}'
-      : 'Ayah ${ayahTag.ayahNumber}';
+  String _title(AppLocalizations l10n) => surah != null
+      ? l10n.tagsAyahTitle(surah!.transliteration, ayahTag.ayahNumber)
+      : l10n.commonAyahNumber(ayahTag.ayahNumber);
 
   @override
   Widget build(BuildContext context) {
@@ -71,7 +72,7 @@ class AyahTagListTile extends StatelessWidget {
                   AccentTile(
                     child: Icon(
                       FlutterRemix.book_2_line,
-                      size: 20,
+                      size: AppIconSize.listInline,
                       color: scheme.primary,
                     ),
                   ),
@@ -83,7 +84,7 @@ class AyahTagListTile extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            _title,
+                            _title(context.l10n),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.titleMedium?.copyWith(
@@ -92,8 +93,13 @@ class AyahTagListTile extends StatelessWidget {
                           ),
                           const SizedBox(height: AppSpacing.xs),
                           Text(
-                            'Page ${ayahTag.pageNumber} · '
-                            '${RelativeTime.format(ayahTag.createdAt)}',
+                            context.l10n.tagsPageAndAge(
+                              ayahTag.pageNumber,
+                              RelativeTime.format(
+                                context.l10n,
+                                ayahTag.createdAt,
+                              ),
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: muted,
@@ -104,8 +110,8 @@ class AyahTagListTile extends StatelessWidget {
                   ),
                   IconButton(
                     icon: const Icon(FlutterRemix.close_line),
-                    iconSize: 20,
-                    tooltip: 'Remove tag',
+                    iconSize: AppIconSize.listInline,
+                    tooltip: context.l10n.tagsRemoveTag,
                     color: scheme.onSurfaceVariant,
                     onPressed: onRemove,
                   ),
@@ -136,7 +142,7 @@ class _DismissBackground extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
             Text(
-              'Remove',
+              context.l10n.commonRemove,
               style: Theme.of(
                 context,
               ).textTheme.labelLarge?.copyWith(color: scheme.onErrorContainer),

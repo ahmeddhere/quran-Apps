@@ -6,10 +6,46 @@
          it, release and profile builds have no network access at all,
          regardless of whether the device is actually online. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- HapticFeedback.vibrate() (the Tasbih dial's stronger loop-complete
+         cue) calls the device's raw vibrator rather than the permission-free
+         performHapticFeedback constants the app's other haptics use, and
+         Android drops that call silently without this permission. -->
+    <uses-permission android:name="android.permission.VIBRATE"/>
+    <!-- Lets the Khatma reminder (Settings > Khatma (Scrolling) > Notify)
+         survive a device reboot: without it, a notification scheduled before
+         a restart is silently dropped rather than re-armed. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- The Qibla tool's one-time GPS fix (see GeolocatorQiblaLocationSource)
+         — coarse is requested too since Android may grant only that even
+         when fine is asked for. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <!-- Hifz (recite-and-check): the recitation is recognised on the device
+         by the downloaded speech model and never leaves it. See
+         lib/features/hifz/. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Recitation and Tafsiir keep playing with the app in the background,
+         the screen locked or the activity closed: audio_service runs them in
+         a foreground media-playback service behind the system media
+         notification, holding a wake lock so the CPU does not sleep between
+         ayahs. See lib/features/audio/data/quran_audio_handler.dart. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <!-- Downloads (Mushaf pages, recitation, Tafsiir) keep running with the app
+         backgrounded or closed: DownloadService holds the process in the
+         foreground with a progress notification. POST_NOTIFICATIONS is what
+         lets that notification show on Android 13+. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="quran_app"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:networkSecurityConfig="@xml/network_security_config">
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -18,7 +54,7 @@
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"
-            android:windowSoftInputMode="adjustResize">
+            android:windowSoftInputMode="adjustPan">
             <!-- Specifies an Android theme to apply to this Activity as soon as
                  the Android process has started. This theme is visible to the user
                  while the Flutter UI initializes. After that, this theme continues
@@ -41,6 +77,36 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- The background playback service and the receiver for headset /
+             Bluetooth media buttons — see the permissions above. -->
+        <service android:name="com.ryanheise.audioservice.AudioService"
+            android:foregroundServiceType="mediaPlayback"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+        <service android:name=".DownloadService"
+            android:foregroundServiceType="dataSync"
+            android:exported="false" />
+        <receiver android:name="com.ryanheise.audioservice.MediaButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+        <!-- flutter_local_notifications' own receivers — required for the
+             Khatma reminder's scheduled notification to actually fire, and
+             to be rescheduled after a reboot. See KhatmaReminderService. -->
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

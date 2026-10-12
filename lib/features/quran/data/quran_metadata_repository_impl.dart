@@ -1,6 +1,7 @@
 import '../../../core/constants/mushaf.dart';
 import '../../../core/utils/arabic_text.dart';
 import '../domain/ayah.dart';
+import '../domain/hizb.dart';
 import '../domain/jalad.dart';
 import '../domain/juz.dart';
 import '../domain/maqra.dart';
@@ -24,6 +25,7 @@ class QuranMetadataRepositoryImpl implements QuranMetadataRepository {
   List<Surah> _surahs = const [];
   List<Juz> _juzList = const [];
   List<Maqra> _maqraList = const [];
+  List<Hizb> _hizbList = const [];
   List<Jalad> _jaladList = const [];
 
   /// Juz' number -> its Maqra' in Mushaf order. Grouped once at load, so the
@@ -46,6 +48,7 @@ class QuranMetadataRepositoryImpl implements QuranMetadataRepository {
     final surahs = await _dataSource.getSurahs();
     final juzList = await _dataSource.getJuzList();
     final maqraList = await _dataSource.getMaqraList();
+    final hizbList = await _dataSource.getHizbList();
     final jaladList = await _dataSource.getJaladList();
 
     // Defensive: guarantee ascending order regardless of what the database
@@ -55,6 +58,7 @@ class QuranMetadataRepositoryImpl implements QuranMetadataRepository {
     _surahs = surahs.sortedBy((surah) => surah.number);
     _juzList = juzList.sortedBy((juz) => juz.number);
     _maqraList = maqraList.sortedBy((maqra) => maqra.number);
+    _hizbList = hizbList.sortedBy((hizb) => hizb.number);
     _jaladList = jaladList.sortedBy((jalad) => jalad.number);
 
     _maqraByJuz.clear();
@@ -83,6 +87,9 @@ class QuranMetadataRepositoryImpl implements QuranMetadataRepository {
 
   @override
   List<Maqra> getMaqraList() => _maqraList;
+
+  @override
+  List<Hizb> getHizbList() => _hizbList;
 
   @override
   List<Maqra> getMaqraForJuz(int juzNumber) =>

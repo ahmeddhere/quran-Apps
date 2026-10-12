@@ -56,6 +56,31 @@ class AudioPlaybackService extends ChangeNotifier {
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
 
+  /// Whether what is loaded is a *clip* of a longer file — tafsir, where one
+  /// downloaded file holds a whole hizb and each ayah is a span inside it.
+  /// False for ordinary per-ayah recitation, whose file boundaries already are
+  /// the ayah's.
+  ///
+  /// The engine is what enforces the span (see [AudioPlayerEngine.setClip]), so
+  /// while this is set the position and duration it reports are already the
+  /// ayah's own and need no adjusting here; this only records that a finished
+  /// clip means "this ayah's tafsir ended", not "this file ran out".
+  bool _isSegment = false;
+
+  /// Who is speaking the tafsir currently loaded, published for the player's
+  /// name label — the recitation reciter it would otherwise show is not the
+  /// voice being heard. Null whenever [_isSegment] is false.
+  String? _segmentReciterName;
+
+  /// What [_loadedPath] holds, so a segment in a file that is already loaded
+  /// seeks instead of reloading it.
+  String? _loadedPath;
+
+  /// Fired when a segment reaches its end on its own, for the caller to decide
+  /// what follows (the next ayah's tafsir, usually). Cleared — without firing —
+  /// by [stop], which is what makes Stop cancel automatic continuation.
+  void Function()? _onSegmentEnded;
+
   AudioPlaybackService({required this.queue, required this.engine}) {
     _completeSubscription = engine.onComplete.listen(
       (_) => unawaited(_onClipFinished()),
@@ -79,11 +104,23 @@ class AudioPlaybackService extends ChangeNotifier {
 
   /// How far into the currently loaded clip playback has reached. Zero
   /// while stopped or while nothing has finished loading yet.
+  ///
+  /// While a tafsir segment is playing this is the offset within that ayah,
+  /// not within the hizb file carrying it — the engine clips the file, so the
+  /// position it reports is already the ayah's own.
   Duration get position => _position;
 
   /// The currently loaded clip's length, or [Duration.zero] if nothing is
-  /// loaded or the engine could not determine it.
+  /// loaded or the engine could not determine it — the ayah's own length while
+  /// a tafsir segment is playing, not the whole file's.
   Duration get duration => _duration;
+
+  /// Whether a clipped segment of a longer file is what is currently loaded.
+  bool get isPlayingSegment => _isSegment;
+
+  /// The tafsir reciter currently being heard, or null during ordinary
+  /// recitation — see [_segmentReciterName].
+  String? get tafsirReciterName => _segmentReciterName;
 
   /// True when the current position's audio has not been downloaded — set
   /// right after a [play], [next], or [previous] that found nothing to
@@ -101,6 +138,11 @@ class AudioPlaybackService extends ChangeNotifier {
       case PlaybackState.playing:
       case PlaybackState.preparing:
         return;
+      case PlaybackState.paused when _isSegment:
+        // A paused tafsir segment resumes where it stopped. Restarting from
+        // [queue] would replace it with *recitation* of the queue's ayah — a
+        // different reciter, and a different recording altogether.
+        await resume();
       case PlaybackState.paused:
       case PlaybackState.stopped:
         await _startAt(queue.currentSurah, queue.currentAyah);
@@ -125,8 +167,13 @@ class AudioPlaybackService extends ChangeNotifier {
 
   Future<void> stop() async {
     _onSingleAyahEnded = null;
+    // Dropped before the engine call, not after: a completion event already in
+    // flight must not be read as the segment reaching its end and start the
+    // next ayah of a session the listener has just stopped.
+    _clearSegment();
     await engine.stop();
     _loadedClip = null;
+    _loadedPath = null;
     _position = Duration.zero;
     _duration = Duration.zero;
     _setState(PlaybackState.stopped);
@@ -150,7 +197,19 @@ class AudioPlaybackService extends ChangeNotifier {
     await _startAt(queue.currentSurah, queue.currentAyah);
   }
 
-  Future<void> seek(Duration position) => engine.seek(position);
+  /// Seeks the current clip.
+  ///
+  /// While a tafsir segment is playing, [position] is an offset within that
+  /// ayah and the engine's own clip is what keeps a seek from spilling into the
+  /// neighbouring ayah — this only clamps to the clip's ends so a Fast-forward
+  /// near the end lands on its last moment.
+  Future<void> seek(Duration position) {
+    if (!_isSegment) return engine.seek(position);
+    final target = position < Duration.zero ? Duration.zero : position;
+    return engine.seek(
+      _duration > Duration.zero && target > _duration ? _duration : target,
+    );
+  }
 
   /// Plays exactly [surah]/[ayah] once and then stops — no queue advance, no
   /// leading Bismillah. [onEnded] fires when the clip finishes on its own,
@@ -168,6 +227,9 @@ class AudioPlaybackService extends ChangeNotifier {
     required void Function(Duration playedDuration) onEnded,
   }) async {
     _onSingleAyahEnded = onEnded;
+    // A leftover tafsir segment would otherwise clamp this clip's position and
+    // cut it short — see [_loadCurrentPosition], which [playOneAyah] skips.
+    _clearSegment();
     queue.playAt(surah, ayah);
     _setState(PlaybackState.preparing);
     await _loadAyah();
@@ -192,6 +254,8 @@ class AudioPlaybackService extends ChangeNotifier {
   /// one here only makes it the one a following [play] will use.
   Future<void> switchQueue(AudioQueue newQueue) async {
     await stop();
+    newQueue.rangeFirst = queue.rangeFirst;
+    newQueue.rangeLast = queue.rangeLast;
     queue = newQueue;
     notifyListeners();
   }
@@ -208,6 +272,108 @@ class AudioPlaybackService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Plays `[start, end]` of the already-downloaded file at [path] as
+  /// [surah]/[ayah], then stops and calls [onEnded].
+  ///
+  /// The tafsir entry point. It drives the same [engine] as recitation rather
+  /// than a player of its own, which is also what makes the two mutually
+  /// exclusive for free: starting an ayah's tafsir replaces whatever was
+  /// sounding, and the reader's existing transport, progress and playing-ayah
+  /// highlight all keep working because they read this service either way.
+  ///
+  /// [queue] is deliberately *not* moved: the queue addresses one reciter's
+  /// per-ayah recitation files, and a tafsir file belongs to neither. The ayah
+  /// is published straight to [currentSurah]/[currentAyah] instead, which is
+  /// what the UI actually renders.
+  ///
+  /// Reuses the loaded file when [path] is already what is loaded — the common
+  /// case, since one file covers a whole hizb — so continuing to the next ayah
+  /// inside it is a seek, with no reload and no gap.
+  ///
+  /// [onEnded] fires when the segment plays out on its own. It does not fire
+  /// for a [stop], a [switchQueue], or another [playSegment]/[play] replacing
+  /// it — so cancelling automatic continuation is exactly what stopping does.
+  Future<void> playSegment({
+    required String path,
+    required int surah,
+    required int ayah,
+    required Duration start,
+    required Duration end,
+    required void Function() onEnded,
+    String? reciterName,
+  }) async {
+    assert(start < end);
+    _onSingleAyahEnded = null;
+    _onSegmentEnded = onEnded;
+    _isSegment = true;
+    _segmentReciterName = reciterName;
+    _isCurrentAudioMissing = false;
+    _publishedSurah = surah;
+    _publishedAyah = ayah;
+    _setState(PlaybackState.preparing);
+
+    if (_loadedPath != path) {
+      await engine.load(path);
+      _loadedPath = path;
+    }
+    // The engine holds the span from here: it plays `[start, end]` and reports
+    // that as the whole of what is loaded, so it ends the ayah itself — to the
+    // sample, with nothing above it watching the clock.
+    _duration = await engine.setClip(start: start, end: end) ?? end - start;
+    _position = Duration.zero;
+    await engine.setSpeed(_speed);
+    await engine.play();
+    _loadedClip = _LoadedClip.ayah;
+    _setState(PlaybackState.playing);
+    notifyListeners();
+  }
+
+  /// Marks playback as [PlaybackState.preparing] while a caller gets ready what
+  /// it is about to play — a tafsir file downloading, which can take a minute.
+  ///
+  /// Preparing is what the reader already treats as a live session: its
+  /// controls come up and stay up rather than timing out. Without this the
+  /// state would read stopped for the whole download, and the controls would
+  /// only appear once the audio itself started. The caller follows with
+  /// [playSegment], or ends the wait with [stop].
+  ///
+  /// [surah]/[ayah] is the ayah being prepared, published straight away: the
+  /// reader turns its page to follow whatever ayah is reported while playback
+  /// is preparing or playing, and without it that would still be the *last*
+  /// ayah played — often on another page — for the whole download.
+  void beginPreparing({required int surah, required int ayah}) {
+    _isCurrentAudioMissing = false;
+    _publishedSurah = surah;
+    _publishedAyah = ayah;
+    _setState(PlaybackState.preparing);
+    // Notified even when the state was already preparing (Next pressed during a
+    // download), so the new ayah is published either way.
+    notifyListeners();
+  }
+
+  /// Winds the current segment down once its end is reached and hands control
+  /// back to whoever started it.
+  ///
+  /// Pauses rather than stops the engine: the file stays loaded, so a
+  /// continuation into the next ayah of the same file is a seek away. State
+  /// goes to stopped all the same — nothing is sounding — and is what a
+  /// continuation immediately replaces with preparing/playing.
+  Future<void> _onSegmentFinished() async {
+    final ended = _onSegmentEnded;
+    _clearSegment();
+    await engine.pause();
+    _position = Duration.zero;
+    _loadedClip = null;
+    _setState(PlaybackState.stopped);
+    ended?.call();
+  }
+
+  void _clearSegment() {
+    _isSegment = false;
+    _segmentReciterName = null;
+    _onSegmentEnded = null;
+  }
+
   /// Starts (or restarts) playback at [surah]/[ayah] — [play] from stopped,
   /// [next], and [previous] all resolve to this after moving [queue].
   Future<void> _startAt(int surah, int ayah) async {
@@ -220,6 +386,9 @@ class AudioPlaybackService extends ChangeNotifier {
   /// downloaded, otherwise the ayah itself — implementing playback-flow
   /// steps 1-6 for the current position.
   Future<void> _loadCurrentPosition() async {
+    // Recitation and tafsir share one engine: whatever segment bounds were in
+    // force belong to the clip being replaced, not to this one.
+    _clearSegment();
     _setState(PlaybackState.preparing);
 
     if (queue.shouldPlayBismillah) {
@@ -264,6 +433,7 @@ class AudioPlaybackService extends ChangeNotifier {
   }
 
   Future<void> _load(String path, _LoadedClip clip) async {
+    _loadedPath = path;
     _position = Duration.zero;
     _duration = await engine.load(path) ?? Duration.zero;
     // Re-applied on every load — see [speed]'s doc comment.
@@ -283,6 +453,13 @@ class AudioPlaybackService extends ChangeNotifier {
     // `just_audio`'s repeated `completed` events; this is the backstop for a
     // late one arriving after the state machine has already moved on.
     if (_loadedClip == null) return;
+
+    // A clip reaching its end is reported as the loaded source completing —
+    // which for tafsir means this ayah ended, not that the file ran out.
+    if (_isSegment) {
+      await _onSegmentFinished();
+      return;
+    }
 
     if (_loadedClip == _LoadedClip.bismillah) {
       // The ayah it precedes, same position, no queue advance — see

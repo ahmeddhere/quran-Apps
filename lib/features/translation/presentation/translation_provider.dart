@@ -38,8 +38,6 @@ class TranslationProvider extends ChangeNotifier {
 
   ReaderContentMode get mode => _mode;
 
-  bool get isTranslationMode => _mode == ReaderContentMode.translation;
-
   Future<void> setMode(ReaderContentMode mode) async {
     if (_mode == mode) return;
     _mode = mode;
@@ -120,8 +118,6 @@ class TranslationProvider extends ChangeNotifier {
   /// The loaded verses of [surah], or null if it has not loaded yet.
   List<TranslatedAyah>? suraTranslations(int surah) => _loadedSuras[surah];
 
-  bool suraLoading(int surah) => _inFlight.contains(surah);
-
   bool suraFailed(int surah) => _suraErrors.containsKey(surah);
 
   /// Loads [surah]'s translation if it is not already loaded or in flight.
@@ -146,4 +142,77 @@ class TranslationProvider extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  // ---- download status --------------------------------------------------
+
+  /// Cached surah counts per edition, as last read from the on-device store —
+  /// see [cachedSuraCounts]. An edition absent here has never been checked or
+  /// has zero surahs cached; either way it reads as [EditionDownloadStatus.notDownloaded].
+  final Map<String, int> _downloadedCounts = {};
+  final Set<String> _downloadingKeys = {};
+  final Map<String, (int done, int total)> _downloadProgress = {};
+  final Map<String, Object> _downloadErrors = {};
+
+  /// Reads how many surahs are cached for every edition from local storage —
+  /// the actual download status, not an assumption. Cheap to call again; the
+  /// language screen does so whenever it opens.
+  Future<void> refreshDownloadStatuses() async {
+    final counts = await _repository.cachedSuraCounts();
+    _downloadedCounts
+      ..clear()
+      ..addAll(counts);
+    notifyListeners();
+  }
+
+  EditionDownloadStatus statusOf(String editionKey) {
+    if (_downloadingKeys.contains(editionKey)) {
+      return EditionDownloadStatus.downloading;
+    }
+    if ((_downloadedCounts[editionKey] ?? 0) >= kTranslationSurahCount) {
+      return EditionDownloadStatus.downloaded;
+    }
+    return EditionDownloadStatus.notDownloaded;
+  }
+
+  bool isDownloaded(String editionKey) =>
+      statusOf(editionKey) == EditionDownloadStatus.downloaded;
+
+  /// (surahs done, total) while [editionKey] is downloading, else null.
+  (int, int)? downloadProgress(String editionKey) =>
+      _downloadProgress[editionKey];
+
+  /// The error from [editionKey]'s last failed download attempt, cleared once
+  /// a new attempt starts.
+  Object? downloadError(String editionKey) => _downloadErrors[editionKey];
+
+  /// Downloads every surah of [editionKey] not already cached. A no-op while
+  /// that edition is already downloading — callers can call this freely (e.g.
+  /// on screen entry) without worrying about starting a second download.
+  Future<void> downloadEdition(String editionKey) async {
+    if (_downloadingKeys.contains(editionKey)) return;
+    _downloadingKeys.add(editionKey);
+    _downloadErrors.remove(editionKey);
+    _downloadProgress[editionKey] = (0, kTranslationSurahCount);
+    notifyListeners();
+    try {
+      await _repository.downloadEdition(
+        editionKey,
+        onProgress: (done, total) {
+          _downloadProgress[editionKey] = (done, total);
+          notifyListeners();
+        },
+      );
+      _downloadedCounts[editionKey] = kTranslationSurahCount;
+    } on Object catch (error) {
+      _downloadErrors[editionKey] = error;
+    } finally {
+      _downloadingKeys.remove(editionKey);
+      _downloadProgress.remove(editionKey);
+      notifyListeners();
+    }
+  }
 }
+
+/// Whether an edition's translation data is on-device, as read from local
+/// storage — never assumed from whether it was ever selected.
+enum EditionDownloadStatus { notDownloaded, downloading, downloaded }

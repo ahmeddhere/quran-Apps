@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/app_colors.dart';
 import '../theme/app_tokens.dart';
 
 /// The app's tinted square: a wash of the accent behind a numeral or a glyph.
@@ -16,9 +17,6 @@ class AccentTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
     return SizedBox.square(
       dimension: AppSizes.badge,
       child: DecoratedBox(
@@ -26,9 +24,7 @@ class AccentTile extends StatelessWidget {
           // A tint rather than a filled chip: repeated down a 114-row list, or
           // three times in a menu, a solid block of colour shouts. A wash
           // marks the column without competing with the labels beside it.
-          color: theme.colorScheme.primary.withValues(
-            alpha: isDark ? 0.18 : 0.10,
-          ),
+          color: AppColors.of(context).tint,
           borderRadius: AppRadius.small,
         ),
         child: Center(child: child),

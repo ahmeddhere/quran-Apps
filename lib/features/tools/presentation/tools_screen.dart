@@ -1,186 +1,204 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_remix/flutter_remix.dart';
-import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/widgets/accent_tile.dart';
-import '../../audio/presentation/audio_manager_screen.dart';
-import '../../bookmarks/presentation/bookmarks_screen.dart';
-import '../../quran/presentation/quran_search_screen.dart';
-import '../../quran/presentation/widgets/page_picker_sheet.dart';
-import '../../settings/presentation/settings_screen.dart';
-import '../../settings/presentation/theme_provider.dart';
+import '../../../core/theme/app_transitions.dart';
+import '../../../core/widgets/coming_soon_view.dart';
+import '../../../core/widgets/section_header.dart';
+import '../../../core/widgets/sheet_body.dart';
+import '../../../l10n/l10n.dart';
+import '../../quran/presentation/widgets/reader_bottom_nav.dart';
+import 'adawaat_screen.dart';
+import 'widgets/daily_reminder_card.dart';
+import 'widgets/tool_card.dart';
 
-/// Every tool the app offers, gathered onto one page — the bottom sheet menu's
-/// "Bookmarks" row used to be the only door onto a saved page; this is the one
-/// door onto everything else the reader can reach too.
-///
-/// Rows that lead to a page (Bookmarks, Search, Go to Page) pop this screen
-/// with that page number, the same way [BookmarksScreen] pops with one — so
-/// the reader underneath turns to it instead of a second reader stacking on
-/// top. Rows that don't (Reciters, Settings, Dark Mode) simply run and leave
-/// this screen open behind them.
+/// Maktabada (the Library) — the bottom nav's [ReaderDestination.tools]
+/// destination. One compact row of three entries — Duruus (lessons),
+/// Muxaadaraat (lectures) and Adawaat, which holds every standalone tool
+/// this page used to list itself (see [AdawaatScreen]) — and, filling the
+/// rest of the page, Thaakiratal Yowm: the day's hadith or dua (see
+/// [DailyReminderCard]).
 class ToolsScreen extends StatelessWidget {
   final int currentPage;
 
-  const ToolsScreen({super.key, required this.currentPage});
+  /// The reader's continuous scrolling Translation Mode and the callback
+  /// that flips it — not surfaced as a card here at all, but still accepted
+  /// so the reader's wiring into this screen doesn't have to change.
+  final bool translationActive;
+  final VoidCallback onToggleTranslation;
+
+  /// The reader's Subac (memorisation) state and toggle — no longer
+  /// surfaced as a card here, but still accepted so the reader's wiring
+  /// into this screen doesn't have to change.
+  final bool memorizeActive;
+  final VoidCallback onToggleMemorize;
+
+  /// Tapping a destination on the glass bottom nav other than the one this
+  /// screen already is — see [ReaderBottomNav] in `reader_bottom_nav.dart`
+  /// for why the bar rides along onto every screen it can lead to rather
+  /// than only living on the Mushaf itself.
+  final ValueChanged<ReaderDestination> onSwitchDestination;
+
+  const ToolsScreen({
+    super.key,
+    required this.currentPage,
+    required this.translationActive,
+    required this.onToggleTranslation,
+    required this.memorizeActive,
+    required this.onToggleMemorize,
+    required this.onSwitchDestination,
+  });
 
   /// Opens the screen and resolves to the page the reader should turn to, or
   /// null if it was closed without choosing one.
-  static Future<int?> show(BuildContext context, {required int currentPage}) {
+  static Future<int?> show(
+    BuildContext context, {
+    required int currentPage,
+    required bool translationActive,
+    required VoidCallback onToggleTranslation,
+    required bool memorizeActive,
+    required VoidCallback onToggleMemorize,
+    required ValueChanged<ReaderDestination> onSwitchDestination,
+  }) {
     return Navigator.of(context).push<int>(
-      MaterialPageRoute(
-        builder: (_) => ToolsScreen(currentPage: currentPage),
-      ),
-    );
-  }
-
-  Future<void> _openBookmarks(BuildContext context) async {
-    final page = await BookmarksScreen.show(context);
-    if (page != null && context.mounted) Navigator.of(context).pop(page);
-  }
-
-  Future<void> _openSearch(BuildContext context) async {
-    final page = await QuranSearchScreen.show(context);
-    if (page != null && context.mounted) Navigator.of(context).pop(page);
-  }
-
-  Future<void> _openGoToPage(BuildContext context) async {
-    final page = await PagePickerSheet.show(context, currentPage: currentPage);
-    if (page != null && context.mounted) Navigator.of(context).pop(page);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('Tools')),
-      body: ListView(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.xl,
-          vertical: AppSpacing.lg,
+      FadeThroughPageRoute(
+        builder: (_) => ToolsScreen(
+          currentPage: currentPage,
+          translationActive: translationActive,
+          onToggleTranslation: onToggleTranslation,
+          memorizeActive: memorizeActive,
+          onToggleMemorize: onToggleMemorize,
+          onSwitchDestination: onSwitchDestination,
         ),
-        children: [
-          _ToolTile(
-            icon: FlutterRemix.bookmark_3_line,
-            label: 'Bookmarks & Tags',
-            description: 'Return to a page or tagged ayah you saved',
-            onTap: () => _openBookmarks(context),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          _ToolTile(
-            icon: FlutterRemix.search_line,
-            label: 'Search',
-            description: 'Find a verse anywhere in the Mushaf',
-            onTap: () => _openSearch(context),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          _ToolTile(
-            icon: FlutterRemix.book_2_line,
-            label: 'Go to Page',
-            description: 'Jump to a page, surah or verse',
-            onTap: () => _openGoToPage(context),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          _ToolTile(
-            icon: FlutterRemix.headphone_line,
-            label: 'Reciters & Audio',
-            description: 'Manage reciters and downloaded recitation',
-            onTap: () => AudioManagerScreen.show(context),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          _ToolTile(
-            icon: isDark ? FlutterRemix.moon_line : FlutterRemix.sun_line,
-            label: 'Dark Mode',
-            description: 'Invert the page for low light',
-            toggled: isDark,
-            onTap: () => context.read<ThemeProvider>().toggleDarkMode(context),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          _ToolTile(
-            icon: FlutterRemix.settings_3_line,
-            label: 'Settings',
-            description: 'All display preferences',
-            onTap: () => SettingsScreen.show(context),
-          ),
-        ],
       ),
     );
   }
-}
-
-class _ToolTile extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String description;
-  final VoidCallback onTap;
-  final bool? toggled;
-
-  const _ToolTile({
-    required this.icon,
-    required this.label,
-    required this.description,
-    required this.onTap,
-    this.toggled,
-  });
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final isOn = toggled == true;
-
-    return Material(
-      color: scheme.surfaceContainerHighest.withValues(alpha: 0.35),
-      borderRadius: AppRadius.medium,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: AppRadius.medium,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-            vertical: AppSpacing.md,
-          ),
-          child: Row(
+    final l10n = context.l10n;
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.libraryTitle)),
+      // Left/right only — top is already the AppBar's own safe area, and the
+      // column's own bottom padding below already folds in the system's
+      // bottom inset (see [ReaderBottomNav.heightOf]); a bottom SafeArea here
+      // would pad for that inset a second time.
+      body: SheetBody(
+        child: SafeArea(
+          top: false,
+          bottom: false,
+          child: Stack(
             children: [
-              AccentTile(child: Icon(icon, size: 20, color: scheme.primary)),
-              const SizedBox(width: AppSpacing.lg),
-              Expanded(
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  AppSpacing.xl,
+                  AppSpacing.lg,
+                  AppSpacing.xl,
+                  AppSpacing.lg + ReaderBottomNav.heightOf(context),
+                ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      label,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: isOn ? scheme.primary : scheme.onSurface,
-                        fontWeight: isOn ? FontWeight.w600 : FontWeight.w600,
+                    GridView.count(
+                      crossAxisCount: 3,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      padding: EdgeInsets.zero,
+                      crossAxisSpacing: AppSpacing.sm,
+                      // The Adawaat grid's own proportions, so the cards
+                      // read as the same kind of entry on both screens.
+                      childAspectRatio: 0.9,
+                      children: [
+                        ToolCard(
+                          icon: FlutterRemix.book_read_line,
+                          label: l10n.libraryLessons,
+                          onTap: () => _ComingSoonScreen.show(
+                            context,
+                            icon: FlutterRemix.book_read_line,
+                            title: l10n.libraryLessons,
+                          ),
+                        ),
+                        ToolCard(
+                          icon: FlutterRemix.mic_line,
+                          label: l10n.libraryLectures,
+                          onTap: () => _ComingSoonScreen.show(
+                            context,
+                            icon: FlutterRemix.mic_line,
+                            title: l10n.libraryLectures,
+                          ),
+                        ),
+                        ToolCard(
+                          icon: FlutterRemix.tools_line,
+                          label: l10n.libraryTools,
+                          onTap: () => AdawaatScreen.show(context),
+                        ),
+                      ],
+                    ),
+                    SectionHeader(
+                      l10n.dailyReminderTitle,
+                      padding: const EdgeInsetsDirectional.only(
+                        top: AppSpacing.xl,
+                        bottom: AppSpacing.md,
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      description,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        height: 1.3,
+                    Expanded(
+                      child: DailyReminderCard(
+                        onSwitchDestination: onSwitchDestination,
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: AppSpacing.md),
-              if (toggled != null)
-                Switch(value: toggled!, onChanged: (_) => onTap())
-              else
-                Icon(
-                  FlutterRemix.arrow_right_s_line,
-                  size: 18,
-                  color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: ReaderBottomNav(
+                  visible: true,
+                  selected: ReaderDestination.tools,
+                  onSelected: (destination) {
+                    if (destination == ReaderDestination.tools) return;
+                    if (destination == ReaderDestination.quran) {
+                      Navigator.of(context).pop();
+                      return;
+                    }
+                    onSwitchDestination(destination);
+                  },
                 ),
+              ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Duruus and Muxaadaraat already have their slot in the Library but no
+/// content behind them yet — the app's usual "not yet" placeholder (see
+/// [ComingSoonView]) rather than a dead tap.
+class _ComingSoonScreen extends StatelessWidget {
+  final IconData icon;
+  final String title;
+
+  const _ComingSoonScreen({required this.icon, required this.title});
+
+  static Future<void> show(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+  }) {
+    return Navigator.of(context).push(
+      FadeThroughPageRoute(
+        builder: (_) => _ComingSoonScreen(icon: icon, title: title),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: SheetBody(
+        child: ComingSoonView(icon: icon, title: title),
       ),
     );
   }

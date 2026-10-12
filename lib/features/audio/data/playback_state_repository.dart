@@ -60,6 +60,23 @@ class PlaybackStateRepository extends ValueNotifier<PlaybackStatus> {
     await _service.play();
   }
 
+  /// Where recitation's queue stands: the ayah playing, or the one whose
+  /// Bismillah is playing ahead of it — which [PlaybackStatus.currentAyah]
+  /// deliberately does not name yet. What the system media notification
+  /// titles a recitation track by. Not moved by tafsir, which publishes its
+  /// ayah on [PlaybackStatus.currentAyah] alone.
+  AyahPosition get queuePosition =>
+      AyahPosition(_service.queue.currentSurah, _service.queue.currentAyah);
+
+  /// The reader-selected ayah range both recitation and tafsir stay inside, or
+  /// null when none is set — see [AudioQueue.rangeFirst].
+  AyahPosition? get rangeFirst => _service.queue.rangeFirst;
+  AyahPosition? get rangeLast => _service.queue.rangeLast;
+  int get rangeRepeat => _service.queue.rangeRepeatCount;
+  void setRange(AyahPosition first, AyahPosition last, {int setRepeat = 1}) =>
+      _service.queue.setRange(first, last, setRepeat: setRepeat);
+  void clearRange() => _service.queue.clearRange();
+
   /// Marks the current (or about to start) session as one the reader screen
   /// should follow across pages — what [AudioDownloadController.playCurrentPage]
   /// calls before it does anything else, so the reciter bar's continuous,
@@ -134,6 +151,11 @@ class PlaybackStateRepository extends ValueNotifier<PlaybackStatus> {
   /// what the mini player's Fast-forward button calls.
   Future<void> fastForward() => _seekBy(seekStep);
 
+  /// Moves the current clip to [position], clamped to its ends — what the
+  /// system media notification's seek bar calls. Within the ayah for a
+  /// tafsir segment, exactly as [rewind]/[fastForward] are.
+  Future<void> seek(Duration position) => _seekBy(position - _service.position);
+
   Future<void> _seekBy(Duration delta) {
     final target = _service.position + delta;
     final duration = _service.duration;
@@ -155,6 +177,7 @@ class PlaybackStateRepository extends ValueNotifier<PlaybackStatus> {
           : null,
       state: service.state,
       reciter: service.queue.reciter,
+      tafsirReciterName: service.tafsirReciterName,
       position: service.position,
       duration: service.duration,
       speed: service.speed,

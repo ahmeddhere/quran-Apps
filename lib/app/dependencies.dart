@@ -1,11 +1,20 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/constants/mushaf.dart';
 import '../core/database/app_database.dart';
+import '../core/database/hadith_database.dart';
 import '../core/database/quran_database.dart';
+import '../features/adkar/data/adkar_database_data_source.dart';
+import '../features/adkar/data/adkar_repository_impl.dart';
+import '../features/adkar/data/adkar_table.dart';
+import '../features/adkar/domain/adkar.dart';
+import '../features/adkar/domain/adkar_repository.dart';
 import '../features/audio/data/audio_download_controller.dart';
 import '../features/audio/data/audio_download_database_data_source.dart';
 import '../features/audio/data/audio_download_repository_impl.dart';
@@ -20,6 +29,14 @@ import '../features/audio/data/playback_state_repository.dart';
 import '../features/audio/data/reciter_audio_directory.dart';
 import '../features/audio/data/reciter_repository_impl.dart';
 import '../features/audio/data/reciter_selection_controller.dart';
+import '../features/audio/data/tafsir_audio_store.dart';
+import '../features/audio/data/tafsir_download_manager.dart';
+import '../features/audio/data/tafsir_playback_controller.dart';
+import '../features/audio/data/tafsir_timing_cipher.dart';
+import '../features/audio/data/tafsir_timing_database_data_source.dart';
+import '../features/audio/data/tafsir_timing_key.dart';
+import '../features/audio/data/tafsir_timing_sync.dart';
+import '../features/audio/data/tafsir_timing_table.dart';
 import '../features/audio/domain/audio_download_repository.dart';
 import '../features/audio/domain/audio_downloader.dart';
 import '../features/audio/domain/ayah_position.dart';
@@ -30,6 +47,26 @@ import '../features/bookmarks/data/bookmark_table.dart';
 import '../features/bookmarks/data/legacy_bookmark_store.dart';
 import '../features/bookmarks/domain/bookmark.dart';
 import '../features/bookmarks/domain/bookmark_repository.dart';
+import '../features/hadith/data/hadith_database_data_source.dart';
+import '../features/hadith/data/hadith_note_database_data_source.dart';
+import '../features/hadith/data/hadith_note_repository_impl.dart';
+import '../features/hadith/data/hadith_note_table.dart';
+import '../features/hadith/data/hadith_progress_repository_impl.dart';
+import '../features/hadith/data/hadith_repository_impl.dart';
+import '../features/hadith/data/hadith_user_data_reconciler.dart';
+import '../features/hadith/domain/hadith.dart';
+import '../features/hadith/domain/hadith_baab.dart';
+import '../features/hadith/domain/hadith_book.dart';
+import '../features/hadith/domain/hadith_chapter.dart';
+import '../features/hadith/domain/hadith_grade_record.dart';
+import '../features/hadith/domain/hadith_note.dart';
+import '../features/hadith/domain/hadith_note_repository.dart';
+import '../features/hadith/domain/hadith_progress_repository.dart';
+import '../features/hadith/domain/hadith_reading_position.dart';
+import '../features/hadith/domain/hadith_repository.dart';
+import '../features/hadith/domain/hadith_scholarly.dart';
+import '../features/hijri_calendar/data/calendar_note_repository_impl.dart';
+import '../features/hijri_calendar/domain/calendar_note_repository.dart';
 import '../features/notes/data/word_note_database_data_source.dart';
 import '../features/notes/data/word_note_repository_impl.dart';
 import '../features/notes/data/word_note_table.dart';
@@ -41,20 +78,32 @@ import '../features/quran/data/quran_image_client.dart';
 import '../features/quran/data/quran_image_config.dart';
 import '../features/quran/data/quran_metadata_repository_impl.dart';
 import '../features/quran/domain/quran_metadata_repository.dart';
-import '../features/quran/presentation/widgets/quran_page_metadata.dart';
 import '../features/reading_progress/data/reading_progress_repository_impl.dart';
 import '../features/reading_progress/domain/reading_progress_repository.dart';
+import '../features/sessions/data/reading_session_database_data_source.dart';
+import '../features/sessions/data/reading_session_repository_impl.dart';
+import '../features/sessions/data/reading_session_table.dart';
+import '../features/sessions/domain/reading_session.dart';
+import '../features/sessions/domain/reading_session_repository.dart';
 import '../features/settings/data/app_settings.dart';
 import '../features/settings/data/reading_preferences_repository_impl.dart';
 import '../features/settings/data/settings_repository_impl.dart';
+import '../features/settings/domain/app_language.dart';
 import '../features/settings/domain/reading_preferences_repository.dart';
 import '../features/settings/domain/settings_repository.dart';
 import '../features/tags/data/ayah_tag_table.dart';
+import '../features/tags/data/hadith_tag_database_data_source.dart';
+import '../features/tags/data/hadith_tag_repository_impl.dart';
+import '../features/tags/data/hadith_tag_table.dart';
 import '../features/tags/data/tag_database_data_source.dart';
 import '../features/tags/data/tag_repository_impl.dart';
 import '../features/tags/data/tag_table.dart';
+import '../features/tags/domain/hadith_tag_repository.dart';
 import '../features/tags/domain/tag.dart';
 import '../features/tags/domain/tag_repository.dart';
+import '../features/tasbih/data/tasbih_repository_impl.dart';
+import '../features/tasbih/domain/tasbih_repository.dart';
+import '../features/translation/data/bundled_somali_translation.dart';
 import '../features/translation/data/quranenc_api.dart';
 import '../features/translation/data/somali_translation_repository.dart';
 import '../features/translation/data/translation_cache_data_source.dart';
@@ -82,11 +131,57 @@ class AppDependencies {
   final MushafDownloadController mushafDownload;
   final BookmarkRepository bookmarks;
   final TagRepository tags;
+  final ReadingSessionRepository readingSessions;
 
   /// The reader's short per-word interlinear notes — see `WordNotesLayer`.
   final WordNoteRepository wordNotes;
+
+  /// The reader's private notes on hadiths — see the Hadith detail
+  /// screen's "ملاحظات" tab.
+  final HadithNoteRepository hadithNotes;
+
+  /// The reader's hadith-tag links — see the Hadith long-press menu's Tag
+  /// action and `HadithTagPickerSheet`.
+  final HadithTagRepository hadithTags;
   final ReadingProgressRepository readingProgress;
   final SettingsRepository settings;
+
+  /// The Tasbih (dhikr counter) tool's progress, presets and preferences —
+  /// see `TasbihScreen`.
+  final TasbihRepository tasbih;
+
+  /// The Hijri Calendar tool's personal per-day notes — see
+  /// `HijriCalendarScreen`.
+  final CalendarNoteRepository calendarNotes;
+
+  /// The Adkar (Hisnul Muslim) tool's favorites and per-dua tap-counter
+  /// progress — see `AdkarProvider`.
+  final AdkarRepository adkar;
+
+  /// The Adkar catalog, parsed from the bundled asset once at startup —
+  /// read here rather than lazily so the categories screen opens with real
+  /// data on its first frame.
+  final List<AdkarCategory> initialAdkarCategories;
+
+  /// The Nine Books' chapters/hadiths, read from `assets/hadith.db` — see
+  /// `HadithDatabase`.
+  final HadithRepository hadith;
+
+  /// The Nine Books themselves, read once at startup — same reasoning as
+  /// [initialAdkarCategories]: the Hadith home screen opens with real data
+  /// on its first frame rather than a loading spinner for nine rows.
+  final List<HadithBook> initialHadithBooks;
+
+  /// Where the last hadith read is kept — the Hadith feature's counterpart
+  /// to [readingProgress]. See `HadithProgressRepository`.
+  final HadithProgressRepository hadithProgress;
+
+  /// That position as it stood at launch, read here rather than lazily for
+  /// the same reason as [lastReadPage]: opening a chapter has to know
+  /// immediately whether to restore, not one frame later.
+  ///
+  /// Null on a device that has never read a hadith.
+  final HadithReadingPosition? lastHadithPosition;
 
   /// Audio download/playback preferences (streaming, download amount, last
   /// reciter) — see [AppSettings].
@@ -138,15 +233,31 @@ class AppDependencies {
   /// — see [AudioManagerController].
   final AudioManagerController audioManager;
 
+  /// What the ayah action sheet's Tafsiir button calls — see
+  /// [TafsirPlaybackController]. Null for a widget test that supplied no user
+  /// database, since the timings the whole feature reads live in one; the
+  /// action then reports tafsir as unavailable rather than crashing.
+  final TafsirPlaybackController? tafsirPlayback;
+
+  /// What the Tafsiir downloads screen reads and calls to fetch or delete the
+  /// tafsir audio in bulk — see [TafsirDownloadManager]. Null alongside
+  /// [tafsirPlayback], for the same reason.
+  final TafsirDownloadManager? tafsirDownloads;
+
   /// State read at startup, used to seed the providers.
   final List<Bookmark> initialBookmarks;
   final List<Tag> initialTags;
+  final List<ReadingSession> initialReadingSessions;
 
   /// Where this device left off, or null if it has never read a page — which
   /// is what decides whether the app opens on the index or on the Mushaf.
   final int? lastReadPage;
 
   final AppThemeMode initialThemeMode;
+
+  /// The interface language chosen under Settings, or null to follow the
+  /// device's.
+  final AppLanguage? initialLanguage;
 
   /// The translation edition chosen in translation settings, or null if none
   /// has been chosen yet.
@@ -164,9 +275,20 @@ class AppDependencies {
     required this.mushafDownload,
     required this.bookmarks,
     required this.tags,
+    required this.readingSessions,
     required this.wordNotes,
+    required this.hadithNotes,
+    required this.hadithTags,
     required this.readingProgress,
     required this.settings,
+    required this.tasbih,
+    required this.calendarNotes,
+    required this.adkar,
+    required this.initialAdkarCategories,
+    required this.hadith,
+    required this.initialHadithBooks,
+    required this.hadithProgress,
+    required this.lastHadithPosition,
     required this.appSettings,
     required this.readingPreferences,
     required this.playback,
@@ -177,10 +299,14 @@ class AppDependencies {
     required this.reciterSelection,
     required this.audioDownloadController,
     required this.audioManager,
+    this.tafsirPlayback,
+    this.tafsirDownloads,
     required this.initialBookmarks,
     required this.initialTags,
+    required this.initialReadingSessions,
     required this.lastReadPage,
     required this.initialThemeMode,
+    this.initialLanguage,
     required this.initialTranslationKey,
     required this.initialReaderMode,
     required this.translationRepository,
@@ -195,9 +321,18 @@ class AppDependencies {
   /// [MushafPageStore] holds pages this device has rendered, which are a cache
   /// and may be thrown away at any time.
   static Future<AppDependencies> bootstrap() async {
-    final prefs = await SharedPreferences.getInstance();
-    final database = await QuranDatabase.instance();
-    final userDatabase = await AppDatabase.instance(
+    // Started together rather than awaited one at a time: none of the three
+    // depends on another, so there is no reason the on-disk Quran asset copy
+    // and the user database's migrations should wait on `SharedPreferences`
+    // (or each other) to even begin.
+    final prefsFuture = SharedPreferences.getInstance();
+    final databaseFuture = QuranDatabase.instance();
+    final hadithDatabaseFuture = HadithDatabase.instance();
+    // Needed later for the audio queue's directory, but not for anything
+    // above it — started here so it overlaps with everything else instead of
+    // adding its own wait at the point it's actually used.
+    final supportDirFuture = getApplicationSupportDirectory();
+    final userDatabaseFuture = AppDatabase.instance(
       migrations: [
         ...BookmarkTable.migrations,
         ...TagTable.migrations,
@@ -205,33 +340,51 @@ class AppDependencies {
         ...AudioDownloadTable.migrations,
         ...WordNoteTable.migrations,
         ...TranslationCacheTable.migrations,
+        ...ReadingSessionTable.migrations,
+        ...AdkarTable.migrations,
+        ...HadithNoteTable.migrations,
+        ...HadithTagTable.migrations,
+        // Parent before child: `tafsir_timings` references `tafsir_reciters`.
+        // SQLite resolves a foreign key's target lazily, so the reverse order
+        // would also create cleanly — this keeps the two readable together.
+        ...TafsirReciterTable.migrations,
+        ...TafsirTimingTable.migrations,
       ],
     );
-    // Awaited here, before the first frame, so the reader has somewhere to ask
-    // for a page from the moment it is built. The only network call it makes up
-    // front is the server manifest (a few hundred bytes); page images stream in
-    // on demand and are cached to disk — see [MushafPageStore.open].
-    final pages = await MushafPageStore.open(
-      client: QuranImageClient(baseUrl: QuranImageConfig.dev.baseUrl),
-      // The shape of the window a page is read in, so the server lays every
-      // page out to cover it rather than to the Mushaf's natural 1:φ — which
-      // a phone panel, being half again taller than that, would letterbox.
-      // Read here rather than inside the store because it is the reader's own
-      // framing that decides it (see [QuranPageMetadata]), and the store sits
-      // below the presentation layer.
-      readingAspect: QuranPageMetadata.readingAspectForDisplay(),
-      // Lets a failed manifest fetch fall back to the last version this
-      // device fully downloaded instead of an empty "unknown" cache — see
-      // [MushafPageStore.open].
-      prefs: prefs,
+    final prefs = await prefsFuture;
+    final database = await databaseFuture;
+    final userDatabase = await userDatabaseFuture;
+    final hadithDatabase = await hadithDatabaseFuture;
+
+    final adkar = AdkarRepositoryImpl(
+      prefs,
+      AdkarDatabaseDataSource(userDatabase),
     );
+    // Started here so the first-run seed (or, after that, the plain table
+    // read) overlaps with everything below that doesn't depend on it,
+    // rather than adding its own wait at the end.
+    final adkarCategoriesFuture = adkar.loadCategories();
+
+    final hadith = HadithRepositoryImpl(
+      HadithDatabaseDataSource(hadithDatabase),
+    );
+    // Same reasoning as adkarCategoriesFuture above.
+    final hadithBooksFuture = hadith.getBooks();
 
     final quranMetadata = QuranMetadataRepositoryImpl(
       QuranDatabaseDataSource(database),
     );
+    // Started before being awaited, alongside the metadata load below: opening
+    // the on-disk page cache is local I/O with nothing to wait on from
+    // the database read happening in parallel. There is no network call here
+    // at all — see [MushafPageStore.open].
+    final pagesFuture = MushafPageStore.open(
+      client: QuranImageClient(baseUrl: QuranImageConfig.dev.baseUrl),
+    );
     // Hydrate the page/Surah/Juz' cache up front so the reader can look pages
     // up synchronously while swiping.
     await quranMetadata.load();
+    final pages = await pagesFuture;
 
     final bookmarks = BookmarkRepositoryImpl(
       BookmarkDatabaseDataSource(userDatabase),
@@ -246,8 +399,46 @@ class AppDependencies {
 
     final tags = TagRepositoryImpl(TagDatabaseDataSource(userDatabase));
 
+    final readingProgress = ReadingProgressRepositoryImpl(prefs);
+    final hadithProgress = HadithProgressRepositoryImpl(prefs);
+    // Before anything reads them: keep notes, tags, sessions and the last
+    // position on the right hadith even if the bundled database's row ids
+    // moved — see [HadithUserDataReconciler]. Never fatal: a failure leaves
+    // every row exactly as it was.
+    try {
+      final report = await HadithUserDataReconciler(
+        userDb: userDatabase,
+        hadith: hadith,
+        progress: hadithProgress,
+      ).run();
+      debugPrint('Hadith user data: $report');
+    } catch (error) {
+      debugPrint('Hadith user data reconcile failed ($error)');
+    }
+    final readingPreferences = ReadingPreferencesRepositoryImpl(prefs);
+    final readingSessions = ReadingSessionRepositoryImpl(
+      ReadingSessionDatabaseDataSource(userDatabase),
+    );
+    // A device that has never created a session still needs one active
+    // session for the reader to track position against — see the Sessions
+    // screen's empty state.
+    await _ensureDefaultReadingSession(
+      readingSessions: readingSessions,
+      readingProgress: readingProgress,
+      readingPreferences: readingPreferences,
+      quranMetadata: quranMetadata,
+    );
+
     final wordNotes = WordNoteRepositoryImpl(
       WordNoteDatabaseDataSource(userDatabase),
+    );
+
+    final hadithNotes = HadithNoteRepositoryImpl(
+      HadithNoteDatabaseDataSource(userDatabase),
+    );
+
+    final hadithTags = HadithTagRepositoryImpl(
+      HadithTagDatabaseDataSource(userDatabase),
     );
 
     final audioDownloadRepository = AudioDownloadRepositoryImpl(
@@ -264,8 +455,54 @@ class AppDependencies {
       appSettings.getLastReciterKey(),
     );
     final lastSurah = quranMetadata.getSurahs().last;
-    final supportDir = await getApplicationSupportDirectory();
+    final supportDir = await supportDirFuture;
     final audioRoot = Directory(p.join(supportDir.path, 'audio'));
+    // Beside the recitation audio under the same support directory, not
+    // inside it: `ReciterSelectionController` resolves every reciter's folder
+    // from [audioRoot] by id, and tafsir files are not one reciter's per-ayah
+    // clips.
+    final tafsirStore = TafsirAudioStore(
+      directory: Directory(p.join(supportDir.path, 'tafsir')),
+    );
+    // Frees downloads the current timings no longer point into — the first
+    // timing set's files, renamed on the server, ~55 MB each. Not awaited:
+    // nothing at startup reads that folder, and a failure only leaves a file.
+    //
+    // Before that, picks up any timing set published on the server since the
+    // last launch (see [TafsirTimingSync]) — the bundled seed migrations are
+    // only the offline fallback. Playback reads the table on every lookup, so
+    // new timings apply the moment this lands, with no restart.
+    final tafsirTimings = TafsirTimingDatabaseDataSource(userDatabase);
+    unawaited(
+      TafsirTimingSync(
+            cipher: TafsirTimingCipher(tafsirTimingAppKey()),
+            timings: tafsirTimings,
+            prefs: prefs,
+          )
+          .sync()
+          .then((updated) {
+            if (updated.isNotEmpty) {
+              debugPrint('TafsirTimingSync: updated reciter(s) $updated');
+            }
+          })
+          .catchError((Object error) {
+            debugPrint('TafsirTimingSync: kept current timings ($error)');
+          })
+          .then(
+            (_) => tafsirTimings.fileNamesForReciter(
+              TafsirReciterTable.aliMohamedSalahId,
+            ),
+          )
+          .then(tafsirStore.pruneExcept)
+          .then((removed) {
+            if (removed > 0) {
+              debugPrint('TafsirAudioStore: removed $removed stale file(s)');
+            }
+          })
+          .catchError((Object error) {
+            debugPrint('TafsirAudioStore: prune failed ($error)');
+          }),
+    );
     final playbackQueue = AudioQueue(
       defaultReciter,
       const AyahPosition(1, 1),
@@ -277,6 +514,7 @@ class AppDependencies {
       queue: playbackQueue,
       engine: JustAudioPlayerEngine(),
     );
+    final audioDownloader = HttpAudioDownloader();
 
     final translationRepository = SomaliTranslationRepository(
       inner: TranslationRepositoryImpl(
@@ -284,6 +522,7 @@ class AppDependencies {
         cache: TranslationCacheDataSource(userDatabase),
         prefs: prefs,
       ),
+      somali: BundledSomaliTranslation(database),
     );
 
     return resolve(
@@ -292,17 +531,37 @@ class AppDependencies {
       pages: pages,
       bookmarks: bookmarks,
       tags: tags,
+      readingSessions: readingSessions,
       wordNotes: wordNotes,
-      readingProgress: ReadingProgressRepositoryImpl(prefs),
+      hadithNotes: hadithNotes,
+      hadithTags: hadithTags,
+      readingProgress: readingProgress,
       settings: SettingsRepositoryImpl(prefs),
+      tasbih: TasbihRepositoryImpl(prefs),
+      calendarNotes: CalendarNoteRepositoryImpl(prefs),
+      adkar: adkar,
+      initialAdkarCategories: await adkarCategoriesFuture,
+      hadith: hadith,
+      initialHadithBooks: await hadithBooksFuture,
+      hadithProgress: hadithProgress,
       appSettings: appSettings,
-      readingPreferences: ReadingPreferencesRepositoryImpl(prefs),
+      readingPreferences: readingPreferences,
       playback: playback,
       playbackState: PlaybackStateRepository(playback),
-      audioDownloader: HttpAudioDownloader(),
+      audioDownloader: audioDownloader,
       freeSpaceProvider: DeviceFreeSpaceProvider(),
       audioDownloadRepository: audioDownloadRepository,
       audioRoot: audioRoot,
+      tafsirPlayback: TafsirPlaybackController(
+        playback: playback,
+        timings: TafsirTimingDatabaseDataSource(userDatabase),
+        store: tafsirStore,
+      ),
+      tafsirDownloads: TafsirDownloadManager(
+        store: tafsirStore,
+        timings: TafsirTimingDatabaseDataSource(userDatabase),
+        freeSpace: DeviceFreeSpaceProvider(),
+      ),
       translationRepository: translationRepository,
     );
   }
@@ -322,8 +581,17 @@ class AppDependencies {
     required BookmarkRepository bookmarks,
     required TagRepository tags,
     required WordNoteRepository wordNotes,
+    HadithNoteRepository? hadithNotes,
+    HadithTagRepository? hadithTags,
     required ReadingProgressRepository readingProgress,
     required SettingsRepository settings,
+    required TasbihRepository tasbih,
+    required CalendarNoteRepository calendarNotes,
+    AdkarRepository? adkar,
+    List<AdkarCategory> initialAdkarCategories = const [],
+    HadithRepository? hadith,
+    List<HadithBook> initialHadithBooks = const [],
+    HadithProgressRepository? hadithProgress,
     required AppSettings appSettings,
     required ReadingPreferencesRepository readingPreferences,
     required AudioPlaybackService playback,
@@ -332,16 +600,66 @@ class AppDependencies {
     required FreeSpaceProvider freeSpaceProvider,
     required AudioDownloadRepository audioDownloadRepository,
     required Directory audioRoot,
+    TafsirPlaybackController? tafsirPlayback,
+    TafsirDownloadManager? tafsirDownloads,
     TranslationRepository? translationRepository,
+    ReadingSessionRepository? readingSessions,
   }) async {
+    // Falls back to an in-memory store when a caller (a widget test that has
+    // no need of sessions) does not supply one — the same shape as
+    // [_UnavailableTranslationRepository] below, but usable rather than
+    // throwing, since the reader always reads [initialReadingSessions] on
+    // the first frame rather than only when a screen is opened.
+    final sessionsRepository =
+        readingSessions ?? const _InMemoryReadingSessionRepository();
+
+    // Same reasoning for the Hadith position: a widget test that never opens
+    // a hadith shouldn't have to supply a store for one, and one that does
+    // still gets a working (if session-scoped) position to restore from.
+    final hadithProgressRepository =
+        hadithProgress ?? _InMemoryHadithProgressRepository();
+
+    // None of these reads depends on another — started together so they run
+    // concurrently instead of one full round-trip at a time.
+    final bookmarksFuture = bookmarks.getBookmarks();
+    final tagsFuture = tags.getTags();
+    final sessionsFuture = sessionsRepository.getSessions();
+    final lastReadPageFuture = readingProgress.getLastReadPage();
+    final lastHadithPositionFuture = hadithProgressRepository.getLastPosition();
+    final themeModeFuture = settings.getThemeMode();
+    final languageFuture = settings.getAppLanguage();
+    final translationKeyFuture = settings.getSelectedTranslation();
+    final readerModeFuture = settings.getReaderMode();
+
+    final initialBookmarks = await bookmarksFuture;
+    final initialTags = await tagsFuture;
+    final initialReadingSessions = await sessionsFuture;
+    final lastReadPage = await lastReadPageFuture;
+    final lastHadithPosition = await lastHadithPositionFuture;
+    final initialThemeMode = await themeModeFuture;
+    final initialLanguage = await languageFuture;
+    final initialTranslationKey = await translationKeyFuture;
+    final initialReaderMode = await readerModeFuture;
+
     return AppDependencies(
       quranMetadata: quranMetadata,
       pages: pages,
-      mushafDownload: MushafDownloadController(store: pages, prefs: prefs),
+      mushafDownload: MushafDownloadController(store: pages),
       bookmarks: bookmarks,
       tags: tags,
+      readingSessions: sessionsRepository,
       wordNotes: wordNotes,
+      hadithNotes: hadithNotes ?? const _InMemoryHadithNoteRepository(),
+      hadithTags: hadithTags ?? const _InMemoryHadithTagRepository(),
       readingProgress: readingProgress,
+      tasbih: tasbih,
+      calendarNotes: calendarNotes,
+      adkar: adkar ?? const _InMemoryAdkarRepository(),
+      initialAdkarCategories: initialAdkarCategories,
+      hadith: hadith ?? const _InMemoryHadithRepository(),
+      initialHadithBooks: initialHadithBooks,
+      hadithProgress: hadithProgressRepository,
+      lastHadithPosition: lastHadithPosition,
       settings: settings,
       appSettings: appSettings,
       readingPreferences: readingPreferences,
@@ -375,15 +693,51 @@ class AppDependencies {
         quranMetadata: quranMetadata,
         audioRoot: audioRoot,
       ),
-      initialBookmarks: await bookmarks.getBookmarks(),
-      initialTags: await tags.getTags(),
-      lastReadPage: await readingProgress.getLastReadPage(),
-      initialThemeMode: await settings.getThemeMode(),
-      initialTranslationKey: await settings.getSelectedTranslation(),
-      initialReaderMode: await settings.getReaderMode(),
+      tafsirPlayback: tafsirPlayback,
+      tafsirDownloads: tafsirDownloads,
+      initialBookmarks: initialBookmarks,
+      initialTags: initialTags,
+      initialReadingSessions: initialReadingSessions,
+      lastReadPage: lastReadPage,
+      initialThemeMode: initialThemeMode,
+      initialLanguage: initialLanguage,
+      initialTranslationKey: initialTranslationKey,
+      initialReaderMode: initialReaderMode,
       translationRepository:
           translationRepository ?? const _UnavailableTranslationRepository(),
     );
+  }
+
+  /// Creates and activates a "My Reading" session at wherever this device
+  /// last left off, if it has no sessions at all yet — so the Sessions
+  /// screen, and the reader's own position tracking, always have an active
+  /// session to work with from the very first launch.
+  static Future<void> _ensureDefaultReadingSession({
+    required ReadingSessionRepository readingSessions,
+    required ReadingProgressRepository readingProgress,
+    required ReadingPreferencesRepository readingPreferences,
+    required QuranMetadataRepository quranMetadata,
+  }) async {
+    // Hadith and Fiqh sessions don't count: they hold no Mushaf position.
+    final existing = await readingSessions.getSessions();
+    if (existing.any((session) => session.isMushaf)) return;
+
+    final lastReadPage = await readingProgress.getLastReadPage();
+    final page = quranMetadata.getPage(lastReadPage ?? Mushaf.firstPage);
+    final now = DateTime.now();
+    final session = ReadingSession(
+      id: 'default-${now.microsecondsSinceEpoch}',
+      title: 'My Reading',
+      lastSurah: page.startSurahId,
+      lastAyah: page.startAyahNumber,
+      lastPage: page.pageNumber,
+      readingMode: readingPreferences.getScrollingMode(),
+      createdAt: now,
+      lastReadAt: now,
+      isActive: true,
+    );
+    await readingSessions.saveSession(session);
+    await readingSessions.activate(session.id);
   }
 }
 
@@ -400,4 +754,237 @@ class _UnavailableTranslationRepository implements TranslationRepository {
   @override
   Future<List<TranslatedAyah>> getSurah(String editionKey, int surah) async =>
       throw const TranslationUnavailable('translations not configured');
+
+  @override
+  Future<Map<String, int>> cachedSuraCounts() async => const {};
+
+  @override
+  Future<void> downloadEdition(
+    String editionKey, {
+    void Function(int done, int total)? onProgress,
+  }) async => throw const TranslationUnavailable('translations not configured');
+}
+
+/// The stand-in [ReadingSessionRepository] used when [AppDependencies.resolve]
+/// is called without one — only in widget tests that never open the Sessions
+/// screen. Production always supplies the real [ReadingSessionRepositoryImpl].
+/// Kept usable rather than throwing, unlike [_UnavailableTranslationRepository]:
+/// the reader reads [AppDependencies.initialReadingSessions] on every first
+/// frame, not only when a screen is opened, so a test wiring the app this way
+/// still needs a session list — an empty one.
+class _InMemoryReadingSessionRepository implements ReadingSessionRepository {
+  const _InMemoryReadingSessionRepository();
+
+  @override
+  Future<List<ReadingSession>> getSessions() async => const [];
+
+  @override
+  Future<ReadingSession> saveSession(ReadingSession session) async => session;
+
+  @override
+  Future<bool> deleteSession(String id) async => false;
+
+  @override
+  Future<ReadingSession?> activate(String id) async => null;
+}
+
+/// The stand-in [AdkarRepository] used when [AppDependencies.resolve] is
+/// called without one — only in widget tests that never open the Adkar
+/// tool, which is the only caller that has no real [AdkarDatabaseDataSource]
+/// to hand `resolve` (production always builds a real
+/// [AdkarRepositoryImpl] in [bootstrap]). Kept usable rather than throwing,
+/// the same reasoning as [_InMemoryReadingSessionRepository]: an empty
+/// catalog and no favorites/counts is a valid, harmless state, not an
+/// error.
+class _InMemoryAdkarRepository implements AdkarRepository {
+  const _InMemoryAdkarRepository();
+
+  @override
+  Future<List<AdkarCategory>> loadCategories() async => const [];
+
+  @override
+  Set<int> getFavoriteCategoryIds() => const {};
+
+  @override
+  Future<void> setCategoryFavorite(
+    int categoryId, {
+    required bool value,
+  }) async {}
+
+  @override
+  int getCount(String key) => 0;
+
+  @override
+  Future<void> saveCount(String key, int count) async {}
+
+  @override
+  Future<void> resetCategoryCounts(int categoryId) async {}
+
+  @override
+  bool getShowTranslation() => true;
+
+  @override
+  Future<void> setShowTranslation({required bool value}) async {}
+}
+
+/// The stand-in [HadithRepository] used when [AppDependencies.resolve] is
+/// called without one — only in widget tests that never open the Hadith
+/// feature, the same reasoning as [_InMemoryAdkarRepository].
+class _InMemoryHadithRepository implements HadithRepository {
+  const _InMemoryHadithRepository();
+
+  @override
+  Future<List<HadithBook>> getBooks() async => const [];
+
+  @override
+  Future<List<HadithChapter>> getChapters(int bookId) async => const [];
+
+  @override
+  Future<List<HadithBaab>> getBaabs(int chapterId) async => const [];
+
+  @override
+  Future<List<Hadith>> getHadiths(int chapterId) async => const [];
+
+  @override
+  Future<List<Hadith>> getHadithsForBook(int bookId) async => const [];
+
+  @override
+  Future<Hadith?> getHadith(int id) async => null;
+
+  @override
+  Future<Hadith?> getDailyHadith(int dayIndex) async => null;
+
+  @override
+  Future<Map<int, Hadith>> getHadithsByIds(Iterable<int> ids) async => const {};
+
+  @override
+  Future<Map<String, Hadith>> getHadithsByKeys(Iterable<String> keys) async =>
+      const {};
+
+  @override
+  Future<int?> getIdEpoch() async => null;
+
+  @override
+  Future<List<HadithGradeRecord>> getGrades(Hadith hadith) async => const [];
+
+  @override
+  Future<List<Hadith>> getRelatedNarrations(Hadith hadith) async => const [];
+
+  @override
+  Future<List<HadithChainLink>> getChain(Hadith hadith) async => const [];
+
+  @override
+  Future<NarratorProfile?> getNarrator(int narratorId) async => null;
+
+  @override
+  Future<List<NarratorCriticOpinion>> getCriticOpinions(int narratorId) async =>
+      const [];
+
+  @override
+  Future<List<SunnahGrade>> getSunnahGrades(Hadith hadith) async => const [];
+
+  @override
+  Future<List<RelatedNarration>> getRelatedHadiths(Hadith hadith) async =>
+      const [];
+
+  @override
+  Future<HadithFullText> getHadithText(Hadith hadith) async =>
+      HadithFullText.none;
+
+  @override
+  Future<List<Hadith>> search(String query, {int limit = 50}) async => const [];
+
+  @override
+  Future<List<Hadith>> searchByNumber(int number, {int limit = 50}) async =>
+      const [];
+
+  @override
+  Future<List<Hadith>> searchNarrators(String query, {int limit = 50}) async =>
+      const [];
+
+  @override
+  Future<List<HadithBaabMatch>> searchBaabs(
+    String query, {
+    int limit = 50,
+  }) async => const [];
+}
+
+/// The stand-in [HadithProgressRepository] used when
+/// [AppDependencies.resolve] is called without one — see the note there.
+/// Unlike its siblings this one does remember what it is given: a screen
+/// under test that reads a hadith and then reopens its chapter should see
+/// the position restored, which a repository that dropped every write could
+/// never show.
+class _InMemoryHadithProgressRepository implements HadithProgressRepository {
+  HadithReadingPosition? _position;
+
+  @override
+  Future<HadithReadingPosition?> getLastPosition() async => _position;
+
+  @override
+  Future<void> savePosition(HadithReadingPosition position) async {
+    _position = position;
+  }
+}
+
+/// The stand-in [HadithNoteRepository] used when [AppDependencies.resolve]
+/// is called without one — only in widget tests that never open the
+/// Hadith notes tab, the same reasoning as [_InMemoryHadithRepository].
+class _InMemoryHadithNoteRepository implements HadithNoteRepository {
+  const _InMemoryHadithNoteRepository();
+
+  @override
+  Future<List<HadithNote>> getNotesForHadith(int hadithId) async => const [];
+
+  @override
+  Future<HadithNote> addNote({
+    required int hadithId,
+    required String text,
+    String? hadithKey,
+  }) async {
+    final now = DateTime.now();
+    return HadithNote(
+      hadithId: hadithId,
+      text: text,
+      createdAt: now,
+      updatedAt: now,
+    );
+  }
+
+  @override
+  Future<HadithNote> updateNote({required int id, required String text}) async {
+    final now = DateTime.now();
+    return HadithNote(
+      id: id,
+      hadithId: 0,
+      text: text,
+      createdAt: now,
+      updatedAt: now,
+    );
+  }
+
+  @override
+  Future<bool> deleteNote(int id) async => false;
+}
+
+/// The stand-in [HadithTagRepository] used when [AppDependencies.resolve]
+/// is called without one — only in widget tests that never open the
+/// Hadith long-press menu's Tag action, the same reasoning as
+/// [_InMemoryHadithNoteRepository].
+class _InMemoryHadithTagRepository implements HadithTagRepository {
+  const _InMemoryHadithTagRepository();
+
+  @override
+  Future<List<Tag>> getTagsForHadith(int hadithId) async => const [];
+
+  @override
+  Future<void> tagHadith({
+    required int tagId,
+    required int hadithId,
+    String? hadithKey,
+  }) async {}
+
+  @override
+  Future<bool> untagHadith({required int tagId, required int hadithId}) async =>
+      false;
 }

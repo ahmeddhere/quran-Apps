@@ -1,13 +1,28 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quran_app/features/translation/data/bundled_somali_translation.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
-  // rootBundle needs the binding; the asset is declared in pubspec.yaml.
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  final somali = BundledSomaliTranslation();
+  late Database quranDb;
+  late BundledSomaliTranslation somali;
 
-  test('the bundled asset covers every surah and every ayah', () async {
+  setUpAll(() async {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    quranDb = await databaseFactory.openDatabase(
+      File('assets/quran_app.db').absolute.path,
+      options: OpenDatabaseOptions(readOnly: true),
+    );
+    somali = BundledSomaliTranslation(quranDb);
+  });
+
+  tearDownAll(() => quranDb.close());
+
+  test('the bundled table covers every surah and every ayah', () async {
     var total = 0;
     for (var surah = 1; surah <= 114; surah++) {
       final verses = await somali.getSurah(surah);

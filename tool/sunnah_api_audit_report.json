@@ -1,0 +1,2475 @@
+{
+  "collections": {
+    "bukhari": {
+      "status": "compared",
+      "api_total_hadith": 7277,
+      "our_total_hadith": 7277,
+      "total_delta": 0,
+      "books": {
+        "1": {
+          "title_en": "Revelation",
+          "api_hadith_count": 7,
+          "our_hadith_count": 7,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "2": {
+          "title_en": "Belief",
+          "api_hadith_count": 51,
+          "our_hadith_count": 51,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "3": {
+          "title_en": "Knowledge",
+          "api_hadith_count": 76,
+          "our_hadith_count": 76,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "4": {
+          "title_en": "Ablutions (Wudu')",
+          "api_hadith_count": 113,
+          "our_hadith_count": 113,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "5": {
+          "title_en": "Bathing (Ghusl)",
+          "api_hadith_count": 45,
+          "our_hadith_count": 45,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "6": {
+          "title_en": "Menstrual Periods",
+          "api_hadith_count": 37,
+          "our_hadith_count": 37,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "7": {
+          "title_en": "Rubbing hands and feet with dust (Tayammum)",
+          "api_hadith_count": 15,
+          "our_hadith_count": 15,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "8": {
+          "title_en": "Prayers (Salat)",
+          "api_hadith_count": 167,
+          "our_hadith_count": 167,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "9": {
+          "title_en": "Times of the Prayers",
+          "api_hadith_count": 77,
+          "our_hadith_count": 77,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "10": {
+          "title_en": "Call to Prayers (Adhaan)",
+          "api_hadith_count": 266,
+          "our_hadith_count": 266,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "11": {
+          "title_en": "Friday Prayer",
+          "api_hadith_count": 65,
+          "our_hadith_count": 65,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "12": {
+          "title_en": "Fear Prayer",
+          "api_hadith_count": 6,
+          "our_hadith_count": 6,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "13": {
+          "title_en": "The Two Festivals (Eids)",
+          "api_hadith_count": 37,
+          "our_hadith_count": 37,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "14": {
+          "title_en": "Witr Prayer",
+          "api_hadith_count": 15,
+          "our_hadith_count": 15,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "15": {
+          "title_en": "Invoking Allah for Rain (Istisqaa)",
+          "api_hadith_count": 34,
+          "our_hadith_count": 34,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "16": {
+          "title_en": "Eclipses",
+          "api_hadith_count": 24,
+          "our_hadith_count": 24,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "17": {
+          "title_en": "Prostration During Recital of Qur'an",
+          "api_hadith_count": 13,
+          "our_hadith_count": 13,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "18": {
+          "title_en": "Shortening the Prayers (At-Taqseer)",
+          "api_hadith_count": 39,
+          "our_hadith_count": 39,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "19": {
+          "title_en": "Prayer at Night (Tahajjud)",
+          "api_hadith_count": 63,
+          "our_hadith_count": 63,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "20": {
+          "title_en": "Virtues of Prayer at Masjid Makkah and Madinah",
+          "api_hadith_count": 9,
+          "our_hadith_count": 9,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "21": {
+          "title_en": "Actions while Praying",
+          "api_hadith_count": 27,
+          "our_hadith_count": 27,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "22": {
+          "title_en": "Forgetfulness in Prayer",
+          "api_hadith_count": 14,
+          "our_hadith_count": 14,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "23": {
+          "title_en": "Funerals (Al-Janaa'iz)",
+          "api_hadith_count": 148,
+          "our_hadith_count": 148,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "24": {
+          "title_en": "Obligatory Charity Tax (Zakat)",
+          "api_hadith_count": 112,
+          "our_hadith_count": 112,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "25": {
+          "title_en": "Hajj (Pilgrimage)",
+          "api_hadith_count": 247,
+          "our_hadith_count": 247,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "26": {
+          "title_en": "`Umrah (Minor pilgrimage)",
+          "api_hadith_count": 30,
+          "our_hadith_count": 30,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "27": {
+          "title_en": "Pilgrims Prevented from Completing the Pilgrimage",
+          "api_hadith_count": 15,
+          "our_hadith_count": 15,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "28": {
+          "title_en": "Penalty of Hunting while on Pilgrimage",
+          "api_hadith_count": 46,
+          "our_hadith_count": 46,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "29": {
+          "title_en": "Virtues of Madinah",
+          "api_hadith_count": 24,
+          "our_hadith_count": 24,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "30": {
+          "title_en": "Fasting",
+          "api_hadith_count": 112,
+          "our_hadith_count": 112,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "31": {
+          "title_en": "Praying at Night in Ramadaan (Taraweeh)",
+          "api_hadith_count": 6,
+          "our_hadith_count": 6,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "32": {
+          "title_en": "Virtues of the Night of Qadr",
+          "api_hadith_count": 11,
+          "our_hadith_count": 11,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "33": {
+          "title_en": "Retiring to a Mosque for Remembrance of Allah (I'tikaf)",
+          "api_hadith_count": 21,
+          "our_hadith_count": 21,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "34": {
+          "title_en": "Sales and Trade",
+          "api_hadith_count": 184,
+          "our_hadith_count": 184,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "35": {
+          "title_en": "Sales in which a Price is paid for Goods to be Delivered Later (As-Salam)",
+          "api_hadith_count": 16,
+          "our_hadith_count": 16,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "36": {
+          "title_en": "Shuf'a",
+          "api_hadith_count": 3,
+          "our_hadith_count": 3,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "37": {
+          "title_en": "Hiring",
+          "api_hadith_count": 25,
+          "our_hadith_count": 25,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "38": {
+          "title_en": "Transferance of a Debt from One Person to Another (Al-Hawaala)",
+          "api_hadith_count": 3,
+          "our_hadith_count": 3,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "39": {
+          "title_en": "Kafalah",
+          "api_hadith_count": 9,
+          "our_hadith_count": 9,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "40": {
+          "title_en": "Representation, Authorization, Business by Proxy",
+          "api_hadith_count": 18,
+          "our_hadith_count": 18,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "41": {
+          "title_en": "Agriculture",
+          "api_hadith_count": 28,
+          "our_hadith_count": 28,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "42": {
+          "title_en": "Distribution of Water",
+          "api_hadith_count": 31,
+          "our_hadith_count": 31,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "43": {
+          "title_en": "Loans, Payment of Loans, Freezing of Property, Bankruptcy",
+          "api_hadith_count": 24,
+          "our_hadith_count": 24,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "44": {
+          "title_en": "Khusoomaat",
+          "api_hadith_count": 15,
+          "our_hadith_count": 15,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "45": {
+          "title_en": "Lost Things Picked up by Someone (Luqatah)",
+          "api_hadith_count": 15,
+          "our_hadith_count": 15,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "46": {
+          "title_en": "Oppressions",
+          "api_hadith_count": 43,
+          "our_hadith_count": 43,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "47": {
+          "title_en": "Partnership",
+          "api_hadith_count": 22,
+          "our_hadith_count": 22,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "48": {
+          "title_en": "Mortgaging",
+          "api_hadith_count": 8,
+          "our_hadith_count": 8,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "49": {
+          "title_en": "Manumission of Slaves",
+          "api_hadith_count": 41,
+          "our_hadith_count": 41,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "50": {
+          "title_en": "Makaatib",
+          "api_hadith_count": 6,
+          "our_hadith_count": 6,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "51": {
+          "title_en": "Gifts",
+          "api_hadith_count": 68,
+          "our_hadith_count": 68,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "52": {
+          "title_en": "Witnesses",
+          "api_hadith_count": 50,
+          "our_hadith_count": 50,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "53": {
+          "title_en": "Peacemaking",
+          "api_hadith_count": 20,
+          "our_hadith_count": 20,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "54": {
+          "title_en": "Conditions",
+          "api_hadith_count": 24,
+          "our_hadith_count": 24,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "55": {
+          "title_en": "Wills and Testaments (Wasaayaa)",
+          "api_hadith_count": 44,
+          "our_hadith_count": 44,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "56": {
+          "title_en": "Fighting for the Cause of Allah (Jihaad)",
+          "api_hadith_count": 294,
+          "our_hadith_count": 294,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "57": {
+          "title_en": "One-fifth of Booty to the Cause of Allah (Khumus)",
+          "api_hadith_count": 63,
+          "our_hadith_count": 63,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "58": {
+          "title_en": "Jizyah and Mawaada'ah",
+          "api_hadith_count": 30,
+          "our_hadith_count": 30,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "59": {
+          "title_en": "Beginning of Creation",
+          "api_hadith_count": 131,
+          "our_hadith_count": 131,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "60": {
+          "title_en": "Prophets",
+          "api_hadith_count": 154,
+          "our_hadith_count": 154,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "61": {
+          "title_en": "Virtues and Merits of the Prophet (pbuh) and his Companions",
+          "api_hadith_count": 151,
+          "our_hadith_count": 151,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "62": {
+          "title_en": "Companions of the Prophet",
+          "api_hadith_count": 120,
+          "our_hadith_count": 120,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "63": {
+          "title_en": "Merits of the Helpers in Madinah (Ansaar)",
+          "api_hadith_count": 172,
+          "our_hadith_count": 172,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "64": {
+          "title_en": "Military Expeditions led by the Prophet (pbuh) (Al-Maghaazi)",
+          "api_hadith_count": 488,
+          "our_hadith_count": 488,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "65": {
+          "title_en": "Prophetic Commentary on the Qur'an (Tafseer of the Prophet (pbuh))",
+          "api_hadith_count": 499,
+          "our_hadith_count": 499,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "66": {
+          "title_en": "Virtues of the Qur'an",
+          "api_hadith_count": 87,
+          "our_hadith_count": 87,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "67": {
+          "title_en": "Wedlock, Marriage (Nikaah)",
+          "api_hadith_count": 183,
+          "our_hadith_count": 183,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "68": {
+          "title_en": "Divorce",
+          "api_hadith_count": 95,
+          "our_hadith_count": 95,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "69": {
+          "title_en": "Supporting the Family",
+          "api_hadith_count": 22,
+          "our_hadith_count": 22,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "70": {
+          "title_en": "Food, Meals",
+          "api_hadith_count": 95,
+          "our_hadith_count": 95,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "71": {
+          "title_en": "Sacrifice on Occasion of Birth (`Aqiqa)",
+          "api_hadith_count": 9,
+          "our_hadith_count": 9,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "72": {
+          "title_en": "Hunting, Slaughtering",
+          "api_hadith_count": 69,
+          "our_hadith_count": 69,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "73": {
+          "title_en": "Al-Adha Festival Sacrifice (Adaahi)",
+          "api_hadith_count": 30,
+          "our_hadith_count": 30,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "74": {
+          "title_en": "Drinks",
+          "api_hadith_count": 65,
+          "our_hadith_count": 65,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "75": {
+          "title_en": "Patients",
+          "api_hadith_count": 37,
+          "our_hadith_count": 37,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "76": {
+          "title_en": "Medicine",
+          "api_hadith_count": 93,
+          "our_hadith_count": 93,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "77": {
+          "title_en": "Dress",
+          "api_hadith_count": 185,
+          "our_hadith_count": 185,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "78": {
+          "title_en": "Good Manners and Form (Al-Adab)",
+          "api_hadith_count": 250,
+          "our_hadith_count": 250,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "79": {
+          "title_en": "Asking Permission",
+          "api_hadith_count": 75,
+          "our_hadith_count": 75,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "80": {
+          "title_en": "Invocations",
+          "api_hadith_count": 106,
+          "our_hadith_count": 106,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "81": {
+          "title_en": "To make the Heart Tender (Ar-Riqaq)",
+          "api_hadith_count": 181,
+          "our_hadith_count": 181,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "82": {
+          "title_en": "Divine Will (Al-Qadar)",
+          "api_hadith_count": 26,
+          "our_hadith_count": 26,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "83": {
+          "title_en": "Oaths and Vows",
+          "api_hadith_count": 84,
+          "our_hadith_count": 84,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "84": {
+          "title_en": "Expiation for Unfulfilled Oaths",
+          "api_hadith_count": 15,
+          "our_hadith_count": 15,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "85": {
+          "title_en": "Laws of Inheritance (Al-Faraa'id)",
+          "api_hadith_count": 47,
+          "our_hadith_count": 47,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "86": {
+          "title_en": "Limits and Punishments set by Allah (Hudood)",
+          "api_hadith_count": 81,
+          "our_hadith_count": 81,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "87": {
+          "title_en": "Blood Money (Ad-Diyat)",
+          "api_hadith_count": 55,
+          "our_hadith_count": 55,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "88": {
+          "title_en": "Apostates",
+          "api_hadith_count": 21,
+          "our_hadith_count": 21,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "89": {
+          "title_en": "(Statements made under) Coercion",
+          "api_hadith_count": 13,
+          "our_hadith_count": 13,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "90": {
+          "title_en": "Tricks",
+          "api_hadith_count": 28,
+          "our_hadith_count": 28,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "91": {
+          "title_en": "Interpretation of Dreams",
+          "api_hadith_count": 61,
+          "our_hadith_count": 61,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "92": {
+          "title_en": "Afflictions and the End of the World",
+          "api_hadith_count": 83,
+          "our_hadith_count": 83,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "93": {
+          "title_en": "Judgments (Ahkaam)",
+          "api_hadith_count": 84,
+          "our_hadith_count": 84,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "94": {
+          "title_en": "Wishes",
+          "api_hadith_count": 20,
+          "our_hadith_count": 20,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "95": {
+          "title_en": "Accepting Information Given by a Truthful Person",
+          "api_hadith_count": 21,
+          "our_hadith_count": 21,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "96": {
+          "title_en": "Holding Fast to the Qur'an and Sunnah",
+          "api_hadith_count": 97,
+          "our_hadith_count": 97,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "97": {
+          "title_en": "Oneness, Uniqueness of Allah (Tawheed)",
+          "api_hadith_count": 188,
+          "our_hadith_count": 188,
+          "delta": 0,
+          "in_our_db": true
+        }
+      }
+    },
+    "muslim": {
+      "status": "compared",
+      "api_total_hadith": 7459,
+      "our_total_hadith": 7459,
+      "total_delta": 0,
+      "books": {
+        "1": {
+          "title_en": "The Book of Faith",
+          "api_hadith_count": 439,
+          "our_hadith_count": 439,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "introduction": {
+          "title_en": "Introduction",
+          "api_hadith_count": 91,
+          "our_hadith_count": 91,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "2": {
+          "title_en": "The Book of Purification",
+          "api_hadith_count": 144,
+          "our_hadith_count": 144,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "3": {
+          "title_en": "The Book of Menstruation",
+          "api_hadith_count": 157,
+          "our_hadith_count": 157,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "4": {
+          "title_en": "The Book of Prayers ",
+          "api_hadith_count": 322,
+          "our_hadith_count": 322,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "5": {
+          "title_en": "The Book of Mosques and Places of Prayer",
+          "api_hadith_count": 402,
+          "our_hadith_count": 402,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "6": {
+          "title_en": "The Book of Prayer - Travellers",
+          "api_hadith_count": 378,
+          "our_hadith_count": 378,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "7": {
+          "title_en": "The Book of Prayer - Friday",
+          "api_hadith_count": 93,
+          "our_hadith_count": 93,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "8": {
+          "title_en": "The Book of Prayer - Two Eids",
+          "api_hadith_count": 24,
+          "our_hadith_count": 24,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "9": {
+          "title_en": "The Book of Prayer - Rain",
+          "api_hadith_count": 19,
+          "our_hadith_count": 19,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "10": {
+          "title_en": "The Book of Prayer - Eclipses",
+          "api_hadith_count": 31,
+          "our_hadith_count": 31,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "11": {
+          "title_en": "The Book of Prayer - Funerals",
+          "api_hadith_count": 138,
+          "our_hadith_count": 138,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "12": {
+          "title_en": "The Book of Zakat",
+          "api_hadith_count": 231,
+          "our_hadith_count": 231,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "13": {
+          "title_en": "The Book of Fasting ",
+          "api_hadith_count": 285,
+          "our_hadith_count": 285,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "14": {
+          "title_en": "The Book of I'tikaf",
+          "api_hadith_count": 11,
+          "our_hadith_count": 11,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "15": {
+          "title_en": "The Book of Pilgrimage",
+          "api_hadith_count": 601,
+          "our_hadith_count": 601,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "16": {
+          "title_en": "The Book of Marriage",
+          "api_hadith_count": 169,
+          "our_hadith_count": 169,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "17": {
+          "title_en": "The Book of Suckling",
+          "api_hadith_count": 84,
+          "our_hadith_count": 84,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "18": {
+          "title_en": "The Book of Divorce ",
+          "api_hadith_count": 87,
+          "our_hadith_count": 87,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "19": {
+          "title_en": "The Book of Invoking Curses",
+          "api_hadith_count": 27,
+          "our_hadith_count": 27,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "20": {
+          "title_en": "The Book of Emancipating Slaves",
+          "api_hadith_count": 30,
+          "our_hadith_count": 30,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "21": {
+          "title_en": "The Book of Transactions",
+          "api_hadith_count": 160,
+          "our_hadith_count": 160,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "22": {
+          "title_en": "The Book of Musaqah",
+          "api_hadith_count": 178,
+          "our_hadith_count": 178,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "23": {
+          "title_en": "The Book of the Rules of Inheritance",
+          "api_hadith_count": 23,
+          "our_hadith_count": 23,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "24": {
+          "title_en": "The Book of Gifts",
+          "api_hadith_count": 41,
+          "our_hadith_count": 41,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "25": {
+          "title_en": "The Book of Wills",
+          "api_hadith_count": 31,
+          "our_hadith_count": 31,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "26": {
+          "title_en": "The Book of Vows",
+          "api_hadith_count": 18,
+          "our_hadith_count": 18,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "27": {
+          "title_en": "The Book of Oaths",
+          "api_hadith_count": 88,
+          "our_hadith_count": 88,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "28": {
+          "title_en": "The Book of Oaths, <i>Muharibin</i>, <i>Qasas</i> (Retaliation), and <i>Diyat</i> (Blood Money)",
+          "api_hadith_count": 56,
+          "our_hadith_count": 56,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "29": {
+          "title_en": "The Book of Legal Punishments",
+          "api_hadith_count": 72,
+          "our_hadith_count": 72,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "30": {
+          "title_en": "The Book of Judicial Decisions",
+          "api_hadith_count": 28,
+          "our_hadith_count": 28,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "31": {
+          "title_en": "The Book of Lost Property",
+          "api_hadith_count": 20,
+          "our_hadith_count": 20,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "32": {
+          "title_en": "The Book of <i>Jihad</i> and Expeditions",
+          "api_hadith_count": 182,
+          "our_hadith_count": 182,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "33": {
+          "title_en": "The Book on Government",
+          "api_hadith_count": 266,
+          "our_hadith_count": 266,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "34": {
+          "title_en": "The Book of Hunting, Slaughter, and what may be Eaten",
+          "api_hadith_count": 92,
+          "our_hadith_count": 92,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "35": {
+          "title_en": "The Book of Sacrifices",
+          "api_hadith_count": 62,
+          "our_hadith_count": 62,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "36": {
+          "title_en": "The Book of Drinks",
+          "api_hadith_count": 257,
+          "our_hadith_count": 257,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "37": {
+          "title_en": "The Book of Clothes and Adornment",
+          "api_hadith_count": 193,
+          "our_hadith_count": 193,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "38": {
+          "title_en": "The Book of Manners and Etiquette",
+          "api_hadith_count": 60,
+          "our_hadith_count": 60,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "39": {
+          "title_en": "The Book of Greetings",
+          "api_hadith_count": 212,
+          "our_hadith_count": 212,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "40": {
+          "title_en": "The Book Concerning the Use of Correct Words",
+          "api_hadith_count": 23,
+          "our_hadith_count": 23,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "41": {
+          "title_en": "The Book of Poetry",
+          "api_hadith_count": 11,
+          "our_hadith_count": 11,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "42": {
+          "title_en": "The Book of Dreams",
+          "api_hadith_count": 41,
+          "our_hadith_count": 41,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "43": {
+          "title_en": "The Book of Virtues",
+          "api_hadith_count": 226,
+          "our_hadith_count": 226,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "44": {
+          "title_en": "The Book of the Merits of the Companions",
+          "api_hadith_count": 328,
+          "our_hadith_count": 328,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "45": {
+          "title_en": "The Book of Virtue, Enjoining Good Manners, and Joining of the Ties of Kinship",
+          "api_hadith_count": 217,
+          "our_hadith_count": 217,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "46": {
+          "title_en": "The Book of Destiny",
+          "api_hadith_count": 52,
+          "our_hadith_count": 52,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "47": {
+          "title_en": "The Book of Knowledge",
+          "api_hadith_count": 30,
+          "our_hadith_count": 30,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "48": {
+          "title_en": "The Book Pertaining to the Remembrance of Allah, Supplication, Repentance and Seeking Forgiveness ",
+          "api_hadith_count": 127,
+          "our_hadith_count": 127,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "49": {
+          "title_en": "The Book of Heart-Melting Traditions",
+          "api_hadith_count": 15,
+          "our_hadith_count": 15,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "50": {
+          "title_en": "The Book of Repentance",
+          "api_hadith_count": 68,
+          "our_hadith_count": 68,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "51": {
+          "title_en": "Characteristics of The Hypocrites And Rulings Concerning Them",
+          "api_hadith_count": 21,
+          "our_hadith_count": 21,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "52": {
+          "title_en": "Characteristics of the Day of Judgment, Paradise, and Hell",
+          "api_hadith_count": 82,
+          "our_hadith_count": 82,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "53": {
+          "title_en": "The Book of Paradise, its Description, its Bounties and its Inhabitants",
+          "api_hadith_count": 103,
+          "our_hadith_count": 103,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "54": {
+          "title_en": "The Book of Tribulations and Portents of the Last Hour",
+          "api_hadith_count": 177,
+          "our_hadith_count": 177,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "55": {
+          "title_en": "The Book of <i>Zuhd</i> and Softening of Hearts ",
+          "api_hadith_count": 96,
+          "our_hadith_count": 96,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "56": {
+          "title_en": "The Book of Commentary on the Qur'an",
+          "api_hadith_count": 40,
+          "our_hadith_count": 40,
+          "delta": 0,
+          "in_our_db": true
+        }
+      }
+    },
+    "nasai": {
+      "status": "compared",
+      "api_total_hadith": 5768,
+      "our_total_hadith": 5768,
+      "total_delta": 0,
+      "books": {
+        "1": {
+          "title_en": "The Book of Purification",
+          "api_hadith_count": 325,
+          "our_hadith_count": 325,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "2": {
+          "title_en": "The Book of Water",
+          "api_hadith_count": 23,
+          "our_hadith_count": 23,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "3": {
+          "title_en": "The Book of Menstruation and Istihadah",
+          "api_hadith_count": 48,
+          "our_hadith_count": 48,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "4": {
+          "title_en": "The Book of Ghusl and Tayammum",
+          "api_hadith_count": 53,
+          "our_hadith_count": 53,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "5": {
+          "title_en": "The Book of Salah",
+          "api_hadith_count": 46,
+          "our_hadith_count": 46,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "6": {
+          "title_en": "The Book of the Times (of Prayer)",
+          "api_hadith_count": 132,
+          "our_hadith_count": 132,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "7": {
+          "title_en": "The Book of the Adhan (The Call to Prayer)",
+          "api_hadith_count": 62,
+          "our_hadith_count": 62,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "8": {
+          "title_en": "The Book of the Masjids",
+          "api_hadith_count": 54,
+          "our_hadith_count": 54,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "9": {
+          "title_en": "The Book of the Qiblah",
+          "api_hadith_count": 35,
+          "our_hadith_count": 35,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "10": {
+          "title_en": "The Book of Leading the Prayer (Al-Imamah)",
+          "api_hadith_count": 99,
+          "our_hadith_count": 99,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "11": {
+          "title_en": "The Book of the Commencement of the Prayer",
+          "api_hadith_count": 153,
+          "our_hadith_count": 153,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "12": {
+          "title_en": "The Book of The At-Tatbiq (Clasping One's Hands Together)",
+          "api_hadith_count": 150,
+          "our_hadith_count": 150,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "13": {
+          "title_en": "The Book of Forgetfulness (In Prayer)",
+          "api_hadith_count": 188,
+          "our_hadith_count": 188,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "14": {
+          "title_en": "The Book of Jumu'ah (Friday Prayer)",
+          "api_hadith_count": 69,
+          "our_hadith_count": 69,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "15": {
+          "title_en": "The Book of Shortening the Prayer When Traveling",
+          "api_hadith_count": 26,
+          "our_hadith_count": 26,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "16": {
+          "title_en": "The Book of Eclipses",
+          "api_hadith_count": 45,
+          "our_hadith_count": 45,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "17": {
+          "title_en": "The Book of Praying for Rain (Al-Istisqa')",
+          "api_hadith_count": 25,
+          "our_hadith_count": 25,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "18": {
+          "title_en": "The Book of the Fear Prayer",
+          "api_hadith_count": 27,
+          "our_hadith_count": 27,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "19": {
+          "title_en": "The Book of the Prayer for the Two 'Eids",
+          "api_hadith_count": 42,
+          "our_hadith_count": 42,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "20": {
+          "title_en": "The Book of Qiyam Al-Lail (The Night Prayer) and Voluntary Prayers During the Day",
+          "api_hadith_count": 220,
+          "our_hadith_count": 220,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "21": {
+          "title_en": "The Book of Funerals",
+          "api_hadith_count": 272,
+          "our_hadith_count": 272,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "22": {
+          "title_en": "The Book of Fasting",
+          "api_hadith_count": 345,
+          "our_hadith_count": 345,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "23": {
+          "title_en": "The Book of Zakah",
+          "api_hadith_count": 184,
+          "our_hadith_count": 184,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "24": {
+          "title_en": "The Book of Hajj",
+          "api_hadith_count": 467,
+          "our_hadith_count": 467,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "25": {
+          "title_en": "The Book of Jihad",
+          "api_hadith_count": 111,
+          "our_hadith_count": 111,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "26": {
+          "title_en": "The Book of Marriage",
+          "api_hadith_count": 193,
+          "our_hadith_count": 193,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "27": {
+          "title_en": "The Book of Divorce",
+          "api_hadith_count": 174,
+          "our_hadith_count": 174,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "28": {
+          "title_en": "The Book of Horses, Races and Shooting",
+          "api_hadith_count": 33,
+          "our_hadith_count": 33,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "29": {
+          "title_en": "The Book of Endowments",
+          "api_hadith_count": 17,
+          "our_hadith_count": 17,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "30": {
+          "title_en": "The Book of Wills",
+          "api_hadith_count": 61,
+          "our_hadith_count": 61,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "31": {
+          "title_en": "The Book of Presents",
+          "api_hadith_count": 16,
+          "our_hadith_count": 16,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "32": {
+          "title_en": "The Book of Gifts",
+          "api_hadith_count": 18,
+          "our_hadith_count": 18,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "33": {
+          "title_en": "The Book of ar-Ruqba",
+          "api_hadith_count": 14,
+          "our_hadith_count": 14,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "34": {
+          "title_en": "The Book of 'Umra",
+          "api_hadith_count": 42,
+          "our_hadith_count": 42,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "35": {
+          "title_en": "The Book of Oaths and Vows",
+          "api_hadith_count": 96,
+          "our_hadith_count": 96,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "35b": {
+          "title_en": "The Book of Agriculture",
+          "api_hadith_count": 83,
+          "our_hadith_count": 83,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "36": {
+          "title_en": "The Book of the Kind Treatment of Women",
+          "api_hadith_count": 27,
+          "our_hadith_count": 27,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "37": {
+          "title_en": "The Book of Fighting [The Prohibition of Bloodshed]",
+          "api_hadith_count": 167,
+          "our_hadith_count": 167,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "38": {
+          "title_en": "The Book of Distribution of Al-Fay'",
+          "api_hadith_count": 16,
+          "our_hadith_count": 16,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "39": {
+          "title_en": "The Book of al-Bay'ah",
+          "api_hadith_count": 63,
+          "our_hadith_count": 63,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "40": {
+          "title_en": "The Book of al-'Aqiqah",
+          "api_hadith_count": 10,
+          "our_hadith_count": 10,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "41": {
+          "title_en": "The Book of al-Fara' and al-'Atirah",
+          "api_hadith_count": 41,
+          "our_hadith_count": 41,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "42": {
+          "title_en": "The Book of Hunting and Slaughtering",
+          "api_hadith_count": 98,
+          "our_hadith_count": 98,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "43": {
+          "title_en": "The Book of ad-Dahaya (Sacrifices)",
+          "api_hadith_count": 88,
+          "our_hadith_count": 88,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "44": {
+          "title_en": "The Book of Financial Transactions",
+          "api_hadith_count": 257,
+          "our_hadith_count": 257,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "45": {
+          "title_en": "The Book of Oaths (qasamah), Retaliation and Blood Money",
+          "api_hadith_count": 164,
+          "our_hadith_count": 164,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "46": {
+          "title_en": "The Book of Cutting off the Hand of the Thief",
+          "api_hadith_count": 114,
+          "our_hadith_count": 114,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "47": {
+          "title_en": "The Book Of Faith and its Signs",
+          "api_hadith_count": 55,
+          "our_hadith_count": 55,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "48": {
+          "title_en": "The Book of Adornment",
+          "api_hadith_count": 339,
+          "our_hadith_count": 339,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "49": {
+          "title_en": "The Book of the Etiquette of Judges",
+          "api_hadith_count": 49,
+          "our_hadith_count": 49,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "50": {
+          "title_en": "The Book of Seeking Refuge with Allah",
+          "api_hadith_count": 112,
+          "our_hadith_count": 112,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "51": {
+          "title_en": "The Book of Drinks",
+          "api_hadith_count": 220,
+          "our_hadith_count": 220,
+          "delta": 0,
+          "in_our_db": true
+        }
+      }
+    },
+    "abudawud": {
+      "status": "compared",
+      "api_total_hadith": 5276,
+      "our_total_hadith": 5276,
+      "total_delta": 0,
+      "books": {
+        "1": {
+          "title_en": "Purification (Kitab Al-Taharah)",
+          "api_hadith_count": 390,
+          "our_hadith_count": 390,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "2": {
+          "title_en": "Prayer (Kitab Al-Salat)",
+          "api_hadith_count": 771,
+          "our_hadith_count": 771,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "3": {
+          "title_en": "The Book Of The Prayer For Rain (Kitab al-Istisqa')",
+          "api_hadith_count": 37,
+          "our_hadith_count": 37,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "4": {
+          "title_en": "Prayer (Kitab Al-Salat): Detailed Rules of Law about the Prayer during Journey",
+          "api_hadith_count": 52,
+          "our_hadith_count": 52,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "5": {
+          "title_en": "Prayer (Kitab Al-Salat): Voluntary Prayers",
+          "api_hadith_count": 121,
+          "our_hadith_count": 121,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "6": {
+          "title_en": "Prayer (Kitab Al-Salat): Detailed Injunctions about Ramadan",
+          "api_hadith_count": 30,
+          "our_hadith_count": 30,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "7": {
+          "title_en": "Prayer (Kitab Al-Salat): Prostration while reciting the Qur'an",
+          "api_hadith_count": 15,
+          "our_hadith_count": 15,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "8": {
+          "title_en": "Prayer (Kitab Al-Salat): Detailed Injunctions about Witr",
+          "api_hadith_count": 140,
+          "our_hadith_count": 140,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "9": {
+          "title_en": "Zakat (Kitab Al-Zakat)",
+          "api_hadith_count": 145,
+          "our_hadith_count": 145,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "10": {
+          "title_en": "The Book of Lost and Found Items",
+          "api_hadith_count": 20,
+          "our_hadith_count": 20,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "11": {
+          "title_en": "The Rites of Hajj (Kitab Al-Manasik Wa'l-Hajj)",
+          "api_hadith_count": 325,
+          "our_hadith_count": 325,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "12": {
+          "title_en": "Marriage (Kitab Al-Nikah)",
+          "api_hadith_count": 129,
+          "our_hadith_count": 129,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "13": {
+          "title_en": "Divorce (Kitab Al-Talaq)",
+          "api_hadith_count": 138,
+          "our_hadith_count": 138,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "14": {
+          "title_en": "Fasting (Kitab Al-Siyam)",
+          "api_hadith_count": 164,
+          "our_hadith_count": 164,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "15": {
+          "title_en": "Jihad (Kitab Al-Jihad)",
+          "api_hadith_count": 311,
+          "our_hadith_count": 311,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "16": {
+          "title_en": "Sacrifice (Kitab Al-Dahaya)",
+          "api_hadith_count": 56,
+          "our_hadith_count": 56,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "17": {
+          "title_en": "Game (Kitab Al-Said)",
+          "api_hadith_count": 18,
+          "our_hadith_count": 18,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "18": {
+          "title_en": "Wills (Kitab Al-Wasaya)",
+          "api_hadith_count": 23,
+          "our_hadith_count": 23,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "19": {
+          "title_en": "Shares of Inheritance (Kitab Al-Fara'id)",
+          "api_hadith_count": 43,
+          "our_hadith_count": 43,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "20": {
+          "title_en": "Tribute, Spoils, and Rulership (Kitab Al-Kharaj, Wal-Fai' Wal-Imarah)",
+          "api_hadith_count": 161,
+          "our_hadith_count": 161,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "21": {
+          "title_en": "Funerals (Kitab Al-Jana'iz)",
+          "api_hadith_count": 153,
+          "our_hadith_count": 153,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "22": {
+          "title_en": "Oaths and Vows (Kitab Al-Aiman Wa Al-Nudhur)",
+          "api_hadith_count": 84,
+          "our_hadith_count": 84,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "23": {
+          "title_en": "Commercial Transactions (Kitab Al-Buyu)",
+          "api_hadith_count": 90,
+          "our_hadith_count": 90,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "24": {
+          "title_en": "Wages (Kitab Al-Ijarah)",
+          "api_hadith_count": 155,
+          "our_hadith_count": 155,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "25": {
+          "title_en": "The Office of the Judge (Kitab Al-Aqdiyah)",
+          "api_hadith_count": 70,
+          "our_hadith_count": 70,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "26": {
+          "title_en": "Knowledge (Kitab Al-Ilm)",
+          "api_hadith_count": 28,
+          "our_hadith_count": 28,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "27": {
+          "title_en": "Drinks (Kitab Al-Ashribah)",
+          "api_hadith_count": 67,
+          "our_hadith_count": 67,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "28": {
+          "title_en": "Foods (Kitab Al-At'imah)",
+          "api_hadith_count": 119,
+          "our_hadith_count": 119,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "29": {
+          "title_en": "Medicine (Kitab Al-Tibb)",
+          "api_hadith_count": 49,
+          "our_hadith_count": 49,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "30": {
+          "title_en": "Divination and Omens (Kitab Al-Kahanah Wa Al-Tatayyur)",
+          "api_hadith_count": 22,
+          "our_hadith_count": 22,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "31": {
+          "title_en": "The Book of Manumission of Slaves",
+          "api_hadith_count": 43,
+          "our_hadith_count": 43,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "32": {
+          "title_en": "Dialects and Readings of the Qur'an (Kitab Al-Huruf Wa Al-Qira'at)",
+          "api_hadith_count": 40,
+          "our_hadith_count": 40,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "33": {
+          "title_en": "Hot Baths (Kitab Al-Hammam)",
+          "api_hadith_count": 11,
+          "our_hadith_count": 11,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "34": {
+          "title_en": "Clothing (Kitab Al-Libas)",
+          "api_hadith_count": 139,
+          "our_hadith_count": 139,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "35": {
+          "title_en": "Combing the Hair (Kitab Al-Tarajjul)",
+          "api_hadith_count": 55,
+          "our_hadith_count": 55,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "36": {
+          "title_en": "Signet-Rings (Kitab Al-Khatam)",
+          "api_hadith_count": 26,
+          "our_hadith_count": 26,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "37": {
+          "title_en": "Trials and Fierce Battles (Kitab Al-Fitan Wa Al-Malahim)",
+          "api_hadith_count": 39,
+          "our_hadith_count": 39,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "38": {
+          "title_en": "The Promised Deliverer (Kitab Al-Mahdi)",
+          "api_hadith_count": 13,
+          "our_hadith_count": 13,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "39": {
+          "title_en": "Battles (Kitab Al-Malahim)",
+          "api_hadith_count": 60,
+          "our_hadith_count": 60,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "40": {
+          "title_en": "Prescribed Punishments (Kitab Al-Hudud)",
+          "api_hadith_count": 143,
+          "our_hadith_count": 143,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "41": {
+          "title_en": "Types of Blood-Wit (Kitab Al-Diyat)",
+          "api_hadith_count": 102,
+          "our_hadith_count": 102,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "42": {
+          "title_en": "Model Behavior of the Prophet (Kitab Al-Sunnah)",
+          "api_hadith_count": 177,
+          "our_hadith_count": 177,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "43": {
+          "title_en": "General Behavior (Kitab Al-Adab)",
+          "api_hadith_count": 502,
+          "our_hadith_count": 502,
+          "delta": 0,
+          "in_our_db": true
+        }
+      }
+    },
+    "tirmidhi": {
+      "status": "compared",
+      "api_total_hadith": 4053,
+      "our_total_hadith": 4053,
+      "total_delta": 0,
+      "books": {
+        "1": {
+          "title_en": "The Book on Purification",
+          "api_hadith_count": 148,
+          "our_hadith_count": 148,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "2": {
+          "title_en": "The Book on Salat (Prayer)",
+          "api_hadith_count": 304,
+          "our_hadith_count": 304,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "3": {
+          "title_en": "The Book on Al-Witr",
+          "api_hadith_count": 35,
+          "our_hadith_count": 35,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "4": {
+          "title_en": "The Book on the Day of Friday",
+          "api_hadith_count": 42,
+          "our_hadith_count": 42,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "5": {
+          "title_en": "The Book on the Two Eids",
+          "api_hadith_count": 14,
+          "our_hadith_count": 14,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "6": {
+          "title_en": "The Book on Traveling",
+          "api_hadith_count": 73,
+          "our_hadith_count": 73,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "7": {
+          "title_en": "The Book on Zakat",
+          "api_hadith_count": 65,
+          "our_hadith_count": 65,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "8": {
+          "title_en": "The Book on Fasting",
+          "api_hadith_count": 127,
+          "our_hadith_count": 127,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "9": {
+          "title_en": "The Book on Hajj",
+          "api_hadith_count": 158,
+          "our_hadith_count": 158,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "10": {
+          "title_en": "The Book on Jana''iz (Funerals)",
+          "api_hadith_count": 115,
+          "our_hadith_count": 115,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "11": {
+          "title_en": "The Book on Marriage",
+          "api_hadith_count": 67,
+          "our_hadith_count": 67,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "12": {
+          "title_en": "The Book on Suckling",
+          "api_hadith_count": 29,
+          "our_hadith_count": 29,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "13": {
+          "title_en": "The Book on Divorce and Li'an",
+          "api_hadith_count": 31,
+          "our_hadith_count": 31,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "14": {
+          "title_en": "The Book on Business",
+          "api_hadith_count": 125,
+          "our_hadith_count": 125,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "15": {
+          "title_en": "The Chapters On Judgements From The Messenger of Allah",
+          "api_hadith_count": 66,
+          "our_hadith_count": 66,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "16": {
+          "title_en": "The Book on Blood Money",
+          "api_hadith_count": 39,
+          "our_hadith_count": 39,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "17": {
+          "title_en": "The Book on Legal Punishments (Al-Hudud)",
+          "api_hadith_count": 47,
+          "our_hadith_count": 47,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "18": {
+          "title_en": "The Book on Hunting",
+          "api_hadith_count": 36,
+          "our_hadith_count": 36,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "19": {
+          "title_en": "The Book on Sacrifices",
+          "api_hadith_count": 36,
+          "our_hadith_count": 36,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "20": {
+          "title_en": "The Book on Vows and Oaths",
+          "api_hadith_count": 26,
+          "our_hadith_count": 26,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "21": {
+          "title_en": "The Book on Military Expeditions",
+          "api_hadith_count": 83,
+          "our_hadith_count": 83,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "22": {
+          "title_en": "The Book on Virtues of Jihad",
+          "api_hadith_count": 52,
+          "our_hadith_count": 52,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "23": {
+          "title_en": "The Book on Jihad",
+          "api_hadith_count": 53,
+          "our_hadith_count": 53,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "24": {
+          "title_en": "The Book on Clothing",
+          "api_hadith_count": 76,
+          "our_hadith_count": 76,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "25": {
+          "title_en": "The Book on Food",
+          "api_hadith_count": 78,
+          "our_hadith_count": 78,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "26": {
+          "title_en": "The Book on Drinks",
+          "api_hadith_count": 37,
+          "our_hadith_count": 37,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "27": {
+          "title_en": "Chapters on Righteousness And Maintaining Good Relations With Relatives",
+          "api_hadith_count": 141,
+          "our_hadith_count": 141,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "28": {
+          "title_en": "Chapters on Medicine",
+          "api_hadith_count": 53,
+          "our_hadith_count": 53,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "29": {
+          "title_en": "Chapters On Inheritance",
+          "api_hadith_count": 26,
+          "our_hadith_count": 26,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "30": {
+          "title_en": "Chapters On Wasaya (Wills and Testament)",
+          "api_hadith_count": 9,
+          "our_hadith_count": 9,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "31": {
+          "title_en": "Chapters On Wala' And Gifts",
+          "api_hadith_count": 9,
+          "our_hadith_count": 9,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "32": {
+          "title_en": "Chapters On Al-Qadar",
+          "api_hadith_count": 25,
+          "our_hadith_count": 25,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "33": {
+          "title_en": "Chapters On Al-Fitan",
+          "api_hadith_count": 112,
+          "our_hadith_count": 112,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "34": {
+          "title_en": "Chapters On Dreams",
+          "api_hadith_count": 25,
+          "our_hadith_count": 25,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "35": {
+          "title_en": "Chapters On Witnesses",
+          "api_hadith_count": 10,
+          "our_hadith_count": 10,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "36": {
+          "title_en": "Chapters On Zuhd",
+          "api_hadith_count": 112,
+          "our_hadith_count": 112,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "37": {
+          "title_en": "Chapters on the description of the Day of Judgement, Ar-Riqaq, and Al-Wara'",
+          "api_hadith_count": 108,
+          "our_hadith_count": 108,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "38": {
+          "title_en": "Chapters on the description of Paradise",
+          "api_hadith_count": 50,
+          "our_hadith_count": 50,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "39": {
+          "title_en": "The Book on the Description of Hellfire",
+          "api_hadith_count": 33,
+          "our_hadith_count": 33,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "40": {
+          "title_en": "The Book on Faith",
+          "api_hadith_count": 39,
+          "our_hadith_count": 39,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "41": {
+          "title_en": "Chapters on Knowledge",
+          "api_hadith_count": 43,
+          "our_hadith_count": 43,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "42": {
+          "title_en": "Chapters on Seeking Permission",
+          "api_hadith_count": 48,
+          "our_hadith_count": 48,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "43": {
+          "title_en": "Chapters on Manners",
+          "api_hadith_count": 135,
+          "our_hadith_count": 135,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "44": {
+          "title_en": "Chapters on Parables",
+          "api_hadith_count": 17,
+          "our_hadith_count": 17,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "45": {
+          "title_en": "Chapters on The Virtues of the Qur'an",
+          "api_hadith_count": 52,
+          "our_hadith_count": 52,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "46": {
+          "title_en": "Chapters on Recitation",
+          "api_hadith_count": 23,
+          "our_hadith_count": 23,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "47": {
+          "title_en": "Chapters on Tafsir",
+          "api_hadith_count": 421,
+          "our_hadith_count": 421,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "48": {
+          "title_en": "Chapters on Supplication",
+          "api_hadith_count": 244,
+          "our_hadith_count": 244,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "49": {
+          "title_en": "Chapters on Virtues",
+          "api_hadith_count": 356,
+          "our_hadith_count": 356,
+          "delta": 0,
+          "in_our_db": true
+        }
+      }
+    },
+    "ibnmajah": {
+      "status": "compared",
+      "api_total_hadith": 4345,
+      "our_total_hadith": 4345,
+      "total_delta": 0,
+      "books": {
+        "1": {
+          "title_en": "The Book of Purification and its Sunnah",
+          "api_hadith_count": 400,
+          "our_hadith_count": 400,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "introduction": {
+          "title_en": "The Book of the Sunnah",
+          "api_hadith_count": 266,
+          "our_hadith_count": 266,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "2": {
+          "title_en": "The Book of the Prayer",
+          "api_hadith_count": 39,
+          "our_hadith_count": 39,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "3": {
+          "title_en": "The Book of the Adhan and the Sunnah Regarding It",
+          "api_hadith_count": 29,
+          "our_hadith_count": 29,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "4": {
+          "title_en": "The Book On The Mosques And The Congregations",
+          "api_hadith_count": 68,
+          "our_hadith_count": 68,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "5": {
+          "title_en": "Establishing the Prayer and the Sunnah Regarding Them",
+          "api_hadith_count": 630,
+          "our_hadith_count": 630,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "6": {
+          "title_en": "Chapters Regarding Funerals",
+          "api_hadith_count": 205,
+          "our_hadith_count": 205,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "7": {
+          "title_en": "Fasting",
+          "api_hadith_count": 145,
+          "our_hadith_count": 145,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "8": {
+          "title_en": "The Chapters Regarding Zakat",
+          "api_hadith_count": 62,
+          "our_hadith_count": 62,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "9": {
+          "title_en": "The Chapters on Marriage",
+          "api_hadith_count": 171,
+          "our_hadith_count": 171,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "10": {
+          "title_en": "The Chapters on Divorce",
+          "api_hadith_count": 74,
+          "our_hadith_count": 74,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "11": {
+          "title_en": "The Chapters on Expiation",
+          "api_hadith_count": 47,
+          "our_hadith_count": 47,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "12": {
+          "title_en": "The Chapters on Business Transactions",
+          "api_hadith_count": 171,
+          "our_hadith_count": 171,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "13": {
+          "title_en": "The Chapters on Rulings",
+          "api_hadith_count": 67,
+          "our_hadith_count": 67,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "14": {
+          "title_en": "The Chapters on Gifts",
+          "api_hadith_count": 15,
+          "our_hadith_count": 15,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "15": {
+          "title_en": "The Chapters on Charity",
+          "api_hadith_count": 46,
+          "our_hadith_count": 46,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "16": {
+          "title_en": "The Chapters on Pawning",
+          "api_hadith_count": 57,
+          "our_hadith_count": 57,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "17": {
+          "title_en": "The Chapters on Pre-emption",
+          "api_hadith_count": 11,
+          "our_hadith_count": 11,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "18": {
+          "title_en": "The Chapters on Lost Property",
+          "api_hadith_count": 10,
+          "our_hadith_count": 10,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "19": {
+          "title_en": "The Chapters on Manumission (of Slaves)",
+          "api_hadith_count": 21,
+          "our_hadith_count": 21,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "20": {
+          "title_en": "The Chapters on Legal Punishments",
+          "api_hadith_count": 82,
+          "our_hadith_count": 82,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "21": {
+          "title_en": "The Chapters on Blood Money",
+          "api_hadith_count": 80,
+          "our_hadith_count": 80,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "22": {
+          "title_en": "The Chapters on Wills",
+          "api_hadith_count": 24,
+          "our_hadith_count": 24,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "23": {
+          "title_en": "Chapters on Shares of Inheritance",
+          "api_hadith_count": 34,
+          "our_hadith_count": 34,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "24": {
+          "title_en": "The Chapters on Jihad",
+          "api_hadith_count": 129,
+          "our_hadith_count": 129,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "25": {
+          "title_en": "Chapters on <i>Hajj</i> Rituals",
+          "api_hadith_count": 238,
+          "our_hadith_count": 238,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "26": {
+          "title_en": "Chapters on Sacrifices",
+          "api_hadith_count": 42,
+          "our_hadith_count": 42,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "27": {
+          "title_en": "Chapters on Slaughtering",
+          "api_hadith_count": 38,
+          "our_hadith_count": 38,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "28": {
+          "title_en": "Chapters on Hunting",
+          "api_hadith_count": 51,
+          "our_hadith_count": 51,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "29": {
+          "title_en": " Chapters on Food",
+          "api_hadith_count": 120,
+          "our_hadith_count": 120,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "30": {
+          "title_en": "Chapters on Drinks",
+          "api_hadith_count": 65,
+          "our_hadith_count": 65,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "31": {
+          "title_en": "Chapters on Medicine",
+          "api_hadith_count": 114,
+          "our_hadith_count": 114,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "32": {
+          "title_en": "Chapters on Dress",
+          "api_hadith_count": 107,
+          "our_hadith_count": 107,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "33": {
+          "title_en": "Etiquette",
+          "api_hadith_count": 170,
+          "our_hadith_count": 170,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "34": {
+          "title_en": "Supplication",
+          "api_hadith_count": 66,
+          "our_hadith_count": 66,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "35": {
+          "title_en": "Interpretation of Dreams",
+          "api_hadith_count": 34,
+          "our_hadith_count": 34,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "36": {
+          "title_en": "Tribulations",
+          "api_hadith_count": 175,
+          "our_hadith_count": 175,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "37": {
+          "title_en": "Zuhd",
+          "api_hadith_count": 242,
+          "our_hadith_count": 242,
+          "delta": 0,
+          "in_our_db": true
+        }
+      }
+    },
+    "malik": {
+      "status": "compared",
+      "api_total_hadith": 0,
+      "our_total_hadith": 1854,
+      "total_delta": -1854,
+      "books": {}
+    },
+    "ahmad": {
+      "status": "compared",
+      "api_total_hadith": 1359,
+      "our_total_hadith": 1374,
+      "total_delta": -15,
+      "books": {
+        "1": {
+          "title_en": "Musnad Abu Bakr as-Siddiq (ra)",
+          "api_hadith_count": 77,
+          "our_hadith_count": 77,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "2": {
+          "title_en": "Musnad `Umar b. al-Khattab (ra)",
+          "api_hadith_count": 291,
+          "our_hadith_count": 291,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "3": {
+          "title_en": "The Hadeeth of Saqeefah",
+          "api_hadith_count": 8,
+          "our_hadith_count": 8,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "4": {
+          "title_en": "Musnad Uthman ibn Affan",
+          "api_hadith_count": 152,
+          "our_hadith_count": 152,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "5": {
+          "title_en": "Musnad 'Ali Ibn Abi Talib",
+          "api_hadith_count": 778,
+          "our_hadith_count": 778,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "6": {
+          "title_en": "Musnad of Abu Muhammad Talhah bin 'Ubaidullah",
+          "api_hadith_count": 22,
+          "our_hadith_count": 22,
+          "delta": 0,
+          "in_our_db": true
+        },
+        "7": {
+          "title_en": "The Musnad of az-Zubair bin al-'Awwam",
+          "api_hadith_count": 31,
+          "our_hadith_count": 31,
+          "delta": 0,
+          "in_our_db": true
+        }
+      }
+    },
+    "darimi": {
+      "status": "compared",
+      "api_total_hadith": 0,
+      "our_total_hadith": 3406,
+      "total_delta": -3406,
+      "books": {}
+    }
+  }
+}

@@ -6,13 +6,14 @@ import '../domain/audio_player_engine.dart';
 
 /// [AudioPlayerEngine] backed by `just_audio`.
 ///
-/// Foreground playback only: nothing here declares a background audio
-/// session, a notification, or lock-screen/Bluetooth controls, so playback
-/// stops when the app is backgrounded or killed, the same platform
-/// limitation [GappedDownloadStrategy] documents for downloads. Wiring up
-/// `audio_service` for background controls is a separate, larger change —
-/// new native config on both platforms — not something this engine does on
-/// its own.
+/// Knows nothing about the background: the media notification, lock-screen
+/// and Bluetooth controls, and audio-focus interruptions all belong to
+/// `QuranAudioHandler`, which drives [AudioPlaybackService] above this. That
+/// is why [_player] is built with `handleInterruptions: false` — left on,
+/// `just_audio` would pause itself on a call and *resume itself* when it ends,
+/// underneath a service that still reads "paused", and the reader's rule that
+/// an interrupted session stays paused until the listener resumes it would be
+/// silently broken.
 class JustAudioPlayerEngine implements AudioPlayerEngine {
   final just_audio.AudioPlayer _player;
 
@@ -23,14 +24,19 @@ class JustAudioPlayerEngine implements AudioPlayerEngine {
   just_audio.AudioPlayer? _prober;
 
   JustAudioPlayerEngine({just_audio.AudioPlayer? player})
-    : _player = player ?? just_audio.AudioPlayer();
+    : _player = player ?? just_audio.AudioPlayer(handleInterruptions: false);
 
   @override
   Future<Duration?> load(String path) => _player.setFilePath(path);
 
   @override
   Future<Duration?> probeDuration(String path) async {
-    final prober = _prober ??= just_audio.AudioPlayer();
+    // Never plays, so it must neither claim audio focus nor react to losing
+    // it — either would reach the recitation player sharing the session.
+    final prober = _prober ??= just_audio.AudioPlayer(
+      handleInterruptions: false,
+      handleAudioSessionActivation: false,
+    );
     try {
       return await prober.setFilePath(path);
     } on Object {
@@ -40,6 +46,10 @@ class JustAudioPlayerEngine implements AudioPlayerEngine {
       return null;
     }
   }
+
+  @override
+  Future<Duration?> setClip({Duration? start, Duration? end}) =>
+      _player.setClip(start: start, end: end);
 
   /// Starts playback without waiting for it to finish.
   ///

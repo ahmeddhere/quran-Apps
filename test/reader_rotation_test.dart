@@ -1,4 +1,4 @@
-// Rotation, and the pinch-zoom/pan a reader can apply to a page.
+// Rotation, and that a pinch never zooms the page (pinch-to-zoom is off).
 //
 // The three things a rotation must not disturb are the page, the reader's
 // place inside it, and their zoom — and the right-to-left reading direction
@@ -78,7 +78,7 @@ void main() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
     db = await databaseFactory.openDatabase(
-      File('assets/quran.db').absolute.path,
+      File('assets/quran_app.db').absolute.path,
       options: OpenDatabaseOptions(readOnly: true),
     );
     repository = QuranMetadataRepositoryImpl(QuranDatabaseDataSource(db));
@@ -169,6 +169,7 @@ void main() {
                 initialHighlightBookmarks: repository.getHighlightBookmarks(),
                 initialVolumeKeyNavigation: repository.getVolumeKeyNavigation(),
                 initialScrollingMode: repository.getScrollingMode(),
+                initialAutoScrollSpeed: repository.getAutoScrollSpeed(),
               );
             },
           ),
@@ -321,32 +322,14 @@ void main() {
     expect(progressOn(tester, 293), moreOrLessEquals(before, epsilon: 0.01));
   });
 
-  testWidgets('a rotation keeps the reader’s zoom', (tester) async {
+  testWidgets('a pinch does not zoom the page', (tester) async {
+    // Pinch-to-zoom is switched off (MushafPageSurface.pinchToZoom): a touch
+    // with two fingers leaves the page exactly as it was.
     await pumpReader(tester, initialPage: 10);
-
-    final plain = scanOf(tester, 10).width / windowOf(tester, 10).width;
-    await pinchOut(tester, 10, factor: 2);
-
-    final zoomed = scanOf(tester, 10).width / windowOf(tester, 10).width;
-    expect(
-      zoomed,
-      greaterThan(plain * 1.2),
-      reason: 'the pinch has to have magnified the page',
-    );
-
-    // The zoom is a share of the window's width, so it means the same thing in
-    // a window of another shape and needs no conversion to survive one.
-    await rotateTo(tester, portrait);
-    expect(
-      scanOf(tester, 10).width / windowOf(tester, 10).width,
-      moreOrLessEquals(zoomed, epsilon: 0.01),
-    );
-
-    await rotateTo(tester, landscape);
-    expect(
-      scanOf(tester, 10).width / windowOf(tester, 10).width,
-      moreOrLessEquals(zoomed, epsilon: 0.01),
-    );
+    final before = scanOf(tester, 10);
+    await pinchOut(tester, 10, factor: 2.5);
+    await tester.pump(turnSettle);
+    expect(scanOf(tester, 10), before);
   });
 
   testWidgets('a rotation leaves the reading direction alone', (tester) async {
@@ -383,36 +366,6 @@ void main() {
     expect(scanOf(tester, 10), before);
   });
 
-  testWidgets('a zoomed page can be panned, and clamps at its edges', (
-    tester,
-  ) async {
-    await pumpReader(tester, initialPage: 10, size: portrait);
-    await pinchOut(tester, 10, factor: 2.5);
-
-    final window = windowOf(tester, 10);
-    final scan = scanOf(tester, 10);
-    expect(
-      scan.width,
-      greaterThan(window.width),
-      reason: 'the page has to be wider than the window to pan across',
-    );
-
-    final surface = find.byType(MushafPageSurface).first;
-    await tester.drag(surface, const Offset(200, 0));
-    await tester.pump();
-    await tester.pump(turnSettle);
-    expect(scanOf(tester, 10).left, greaterThan(scan.left));
-
-    // Dragged far past the edge, the page stops with its side against the
-    // window rather than sliding away from it.
-    await tester.drag(surface, const Offset(4000, 0));
-    await tester.pump();
-    await tester.pump(turnSettle);
-    expect(
-      scanOf(tester, 10).left,
-      moreOrLessEquals(window.left, epsilon: 0.5),
-    );
-  });
   // ---- staying awake ------------------------------------------------------
 
   testWidgets('the reader holds the screen awake in either orientation', (

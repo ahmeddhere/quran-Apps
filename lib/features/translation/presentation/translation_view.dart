@@ -5,6 +5,7 @@ import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/mushaf_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../quran/domain/ayah.dart';
 import '../../quran/domain/quran_metadata_repository.dart';
 import '../../quran/domain/surah.dart';
@@ -29,11 +30,20 @@ class TranslationView extends StatefulWidget {
   /// reading progress.
   final void Function(int surah, int ayah) onVisibleAyahChanged;
 
+  /// Whether the very first card shows a surah header even when
+  /// [initialAyah] lands mid-surah — true for the reader's own Translation
+  /// Mode (entered from a Mushaf page, so the surah it opens on is always
+  /// worth naming), false when a caller jumped here to one exact ayah (an
+  /// ayah long-press's Tarjuma) and wants that ayah to be the very first
+  /// thing on screen, unpushed by a header it didn't ask for.
+  final bool showHeaderForFirstItem;
+
   const TranslationView({
     super.key,
     required this.initialSurah,
     required this.initialAyah,
     required this.onVisibleAyahChanged,
+    this.showHeaderForFirstItem = true,
   });
 
   @override
@@ -174,11 +184,7 @@ class TranslationViewState extends State<TranslationView> {
       child: Column(
         children: [
           if (noEdition && provider.editionsError != null)
-            const _Banner(
-              text:
-                  "Can't reach the translation service — showing the "
-                  'Arabic only until you reconnect.',
-            ),
+            _Banner(text: context.l10n.translationServiceUnreachable),
           Expanded(
             child: ScrollablePositionedList.builder(
               itemScrollController: _scrollController,
@@ -215,9 +221,12 @@ class TranslationViewState extends State<TranslationView> {
                 }
 
                 // A header opens every surah, and also the very first card
-                // even when it lands mid-surah, so the reader always knows
-                // where they are.
-                final showHeader = slot.ayah == 1 || index == 0;
+                // even when it lands mid-surah — unless the caller asked to
+                // start on one exact ayah instead (see
+                // [showHeaderForFirstItem]).
+                final showHeader =
+                    slot.ayah == 1 ||
+                    (index == 0 && widget.showHeaderForFirstItem);
 
                 return TranslatedAyahTile(
                   surah: slot.surah,
@@ -277,7 +286,7 @@ class _Banner extends StatelessWidget {
         children: [
           Icon(
             FlutterRemix.cloud_off_line,
-            size: 18,
+            size: AppIconSize.small,
             color: scheme.onSecondaryContainer,
           ),
           const SizedBox(width: AppSpacing.md),

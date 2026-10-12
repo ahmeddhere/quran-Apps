@@ -69,13 +69,6 @@ class WordNote {
     );
   }
 
-  /// Whether this note is pinned to the same word as [other] — the triple the
-  /// table's own unique index enforces, so a word can carry at most one note.
-  bool sameWordAs(WordNote other) =>
-      other.surahNumber == surahNumber &&
-      other.ayahNumber == ayahNumber &&
-      other.wordIndex == wordIndex;
-
   @override
   bool operator ==(Object other) =>
       other is WordNote &&

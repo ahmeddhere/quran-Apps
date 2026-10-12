@@ -76,6 +76,35 @@ class TranslationRepositoryImpl implements TranslationRepository {
     }
   }
 
+  @override
+  Future<Map<String, int>> cachedSuraCounts() => _cache.countSurasByEdition();
+
+  @override
+  Future<void> downloadEdition(
+    String editionKey, {
+    void Function(int done, int total)? onProgress,
+  }) async {
+    for (var surah = 1; surah <= kTranslationSurahCount; surah++) {
+      final cached = await _cache.getSurah(editionKey, surah);
+      if (cached == null || _decodeSurah(cached.payload) == null) {
+        try {
+          final fetched = await _api.getSurah(editionKey, surah);
+          await _cache.putSurah(
+            editionKey,
+            surah,
+            jsonEncode([for (final a in fetched) a.toJson()]),
+          );
+        } on TranslationApiException catch (error) {
+          throw TranslationUnavailable(
+            'could not download surah $surah of $editionKey',
+            error,
+          );
+        }
+      }
+      onProgress?.call(surah, kTranslationSurahCount);
+    }
+  }
+
   // ---- edition list cache ------------------------------------------------
 
   ({List<TranslationEdition> editions, bool fresh})? _readEditionsCache() {

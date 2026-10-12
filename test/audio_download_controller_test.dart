@@ -10,6 +10,7 @@ import 'package:quran_app/features/audio/data/audio_download_controller.dart';
 import 'package:quran_app/features/audio/data/audio_playback_service.dart';
 import 'package:quran_app/features/audio/data/audio_queue.dart';
 import 'package:quran_app/features/audio/data/playback_state_repository.dart';
+import 'package:quran_app/features/audio/domain/audio_download_cancelled_exception.dart';
 import 'package:quran_app/features/audio/domain/audio_download_failed_exception.dart';
 import 'package:quran_app/features/audio/domain/audio_downloader.dart';
 import 'package:quran_app/features/audio/domain/audio_file_naming.dart';
@@ -285,6 +286,54 @@ void main() {
       await first;
       expect(env.playback.state, PlaybackState.playing);
     });
+
+    test(
+      'cancelDownload before any file starts stops the run and fetches nothing',
+      () async {
+        final env = await build();
+
+        final run = env.controller.togglePlayPause();
+        // The run has already set itself busy by the time this line executes
+        // (nothing suspends before that flag is set) — cancelling here lands
+        // before the very first file is checked.
+        env.controller.cancelDownload();
+
+        await expectLater(run, throwsA(isA<AudioDownloadCancelledException>()));
+        expect(env.downloader.calledUrls, isEmpty);
+        expect(env.playback.state, PlaybackState.stopped);
+        expect(env.controller.progress, isNull);
+      },
+    );
+
+    test(
+      'cancelDownload lets the file already in flight finish, but fetches nothing after it',
+      () async {
+        final env = await build(startSurah: 2);
+        final gated = GatedAudioDownloader(env.downloader);
+        final controller = AudioDownloadController(
+          playback: env.playback,
+          playbackState: PlaybackStateRepository(env.playback),
+          appSettings: env.appSettings,
+          quranMetadata: metadata,
+          downloader: gated,
+          freeSpaceProvider: FakeFreeSpaceProvider(1 << 40),
+          downloadRegistry: env.registry,
+        );
+
+        final run = controller.togglePlayPause();
+        // Let the run advance up to (and block on) its first file's download
+        // before cancelling, so this exercises "cancelled mid-file" rather
+        // than "cancelled before anything started".
+        await Future<void>.delayed(Duration.zero);
+        controller.cancelDownload();
+        gated.release();
+
+        await expectLater(run, throwsA(isA<AudioDownloadCancelledException>()));
+        expect(env.downloader.calledUrls.length, 1);
+        expect(env.playback.state, PlaybackState.stopped);
+        expect(controller.progress, isNull);
+      },
+    );
   });
 
   group('playAyah', () {

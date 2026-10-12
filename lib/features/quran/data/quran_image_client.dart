@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
-import '../../../core/constants/mushaf.dart';
 import '../domain/page_layout.dart';
 import 'quran_image_config.dart';
 
@@ -26,135 +25,43 @@ class QuranImageException implements Exception {
   String toString() => 'QuranImageException: $message';
 }
 
-/// What `GET /v1/manifest` tells the client on startup.
-class PageAssetManifest {
-  /// Leads every cache key, server- and device-side. A change here rotates
-  /// every cached page.
-  final String assetVersion;
+/// One `200` answer for a page image.
+class PageImageResponse {
+  /// The encoded image bytes (PNG — see [QuranImageConfig.imageFormat]).
+  final Uint8List bytes;
 
-  /// Canonical render widths the server will snap an arbitrary request up to.
-  final List<int> widthLadder;
+  /// The server answered `X-Fallback: 1`: the exact width asked for was not
+  /// rendered yet, so it sent the nearest width it had and is rendering the
+  /// real one in the background. Fine to show, never to keep — see
+  /// `MushafPageStore`.
+  final bool isFallback;
 
-  /// Canonical page shapes (height ÷ width) the server will snap an arbitrary
-  /// reading window *down* to. Down, unlike [widthLadder]: a page rendered a
-  /// little shorter than its window leaves a few pixels of band, where one
-  /// rendered a little taller would overflow and have to be scrolled.
-  ///
-  /// The first rung is the Mushaf's natural 1:φ and the last is as tall as the
-  /// server's leading stretch can fill; anything outside that range clamps.
-  final List<double> aspectLadder;
+  /// The server's `X-Layout-Version`: which layout version rendered these
+  /// bytes. Null from a server that predates the header.
+  final int? layoutVersion;
 
-  final int minPage;
-  final int maxPage;
-
-  const PageAssetManifest({
-    required this.assetVersion,
-    required this.widthLadder,
-    required this.aspectLadder,
-    required this.minPage,
-    required this.maxPage,
+  const PageImageResponse({
+    required this.bytes,
+    this.isFallback = false,
+    this.layoutVersion,
   });
-
-  /// A usable default for a first launch with no network — the ladder and page
-  /// range are fixed properties of the Madani Mushaf; only [assetVersion] is
-  /// really unknown, and `'unknown'` simply means nothing is treated as
-  /// immutable until a real manifest lands.
-  static const PageAssetManifest fallback = PageAssetManifest(
-    assetVersion: 'unknown',
-    widthLadder: [
-      360, 480, 540, 640, 720, 810, 900, 1000, 1080, 1170, //
-      1242, 1260, 1290, 1350, 1440, 1620, 1792, 2048,
-    ],
-    // One rung, the natural page: a client that cannot read a real manifest
-    // asks for the shape the server has always produced, so a first launch
-    // with no network still fetches something the reader can lay out.
-    aspectLadder: [1 / Mushaf.naturalPageAspectRatio],
-    minPage: 1,
-    maxPage: 604,
-  );
-
-  /// [fallback], but for [assetVersion] this device has already fully
-  /// downloaded and cached — used when the manifest cannot be reached this
-  /// launch but a previous launch's completed download tells us which version
-  /// is (assumed) still current, so the disk cache opens the *same* directory
-  /// instead of an empty `vunknown` one. See `MushafPageStore.open`.
-  factory PageAssetManifest.assumedVersion(String assetVersion) =>
-      PageAssetManifest(
-        assetVersion: assetVersion,
-        widthLadder: fallback.widthLadder,
-        aspectLadder: fallback.aspectLadder,
-        minPage: fallback.minPage,
-        maxPage: fallback.maxPage,
-      );
-
-  factory PageAssetManifest.fromJson(Map<String, dynamic> json) {
-    final pages = json['pages'] as Map<String, dynamic>? ?? const {};
-    final width = json['width'] as Map<String, dynamic>? ?? const {};
-    final ladder = (width['ladder'] as List<dynamic>?)
-        ?.map((e) => (e as num).toInt())
-        .toList();
-    final aspect = json['aspect'] as Map<String, dynamic>? ?? const {};
-    final aspects = (aspect['ladder'] as List<dynamic>?)
-        ?.map((e) => (e as num).toDouble())
-        .toList();
-    return PageAssetManifest(
-      assetVersion: json['asset_version'] as String? ?? 'unknown',
-      widthLadder: (ladder == null || ladder.isEmpty)
-          ? fallback.widthLadder
-          : ladder,
-      aspectLadder: (aspects == null || aspects.isEmpty)
-          ? fallback.aspectLadder
-          : aspects,
-      minPage: (pages['min'] as num?)?.toInt() ?? 1,
-      maxPage: (pages['max'] as num?)?.toInt() ?? 604,
-    );
-  }
-
-  /// [desired] snapped up to the next ladder rung, clamped to the ladder ends —
-  /// the same rule the server applies, done here so the request already asks
-  /// for the width it will get and the cache key is stable.
-  int snapWidth(int desired) {
-    final sorted = [...widthLadder]..sort();
-    if (desired <= sorted.first) return sorted.first;
-    for (final rung in sorted) {
-      if (rung >= desired) return rung;
-    }
-    return sorted.last;
-  }
-
-  /// [desired] — the height ÷ width of the window a page will be read in —
-  /// snapped *down* to the nearest rung and clamped to the ladder's ends, the
-  /// same rule the server applies. Done here so the request already asks for
-  /// the shape it will get, and so the on-disk cache can be keyed on a rung
-  /// rather than on whatever ratio this particular panel happens to have.
-  double snapAspect(double desired) {
-    final sorted = [...aspectLadder]..sort();
-    if (!desired.isFinite || desired <= sorted.first) return sorted.first;
-    if (desired >= sorted.last) return sorted.last;
-    var rung = sorted.first;
-    for (final candidate in sorted) {
-      if (candidate > desired) break;
-      rung = candidate;
-    }
-    return rung;
-  }
 }
 
-/// One `200`/`304` answer for a page image.
-class PageImageResponse {
-  /// The encoded image bytes (PNG — see [QuranImageConfig.imageFormat]). Null
-  /// when the server answered `304` — the
-  /// caller's cached copy is still current.
-  final Uint8List? bytes;
+/// One `200` answer for a page's layout.
+class PageLayoutResponse {
+  final PageLayout layout;
 
-  /// Strong validator to store alongside the bytes and send back as
-  /// `If-None-Match` on a revalidation.
-  final String? etag;
+  /// Same as [PageImageResponse.isFallback], for the layout endpoint.
+  final bool isFallback;
 
-  /// True when the server answered `304 Not Modified`.
-  final bool notModified;
+  /// Same as [PageImageResponse.layoutVersion], for the layout endpoint.
+  final int? layoutVersion;
 
-  const PageImageResponse({this.bytes, this.etag, this.notModified = false});
+  const PageLayoutResponse({
+    required this.layout,
+    this.isFallback = false,
+    this.layoutVersion,
+  });
 }
 
 /// The one place the app talks to the `quran-image` server.
@@ -162,17 +69,16 @@ class PageImageResponse {
 /// Modelled on [QuranEncApi] / [HttpAudioDownloader]: the [http.Client] is
 /// injectable so tests stand in a `MockClient`, and every failure mode is
 /// funnelled into one typed [QuranImageException]. It knows nothing about
-/// caching — that is `PageAssetCache` / `MushafPageStore`.
+/// caching — that is `PageAssetCache` / `MushafPageStore`. The one thing it
+/// reads from the manifest is the server's layout version
+/// ([fetchLayoutVersion]), which is how a device learns its pages are out of
+/// date; there is no conditional-fetch (ETag) support — a page is fetched at
+/// most once per layout version.
 class QuranImageClient {
   /// A page image at a tablet width is a few hundred KB; the layout JSON is a
   /// few KB. Long enough for a slow connection and a cold server-side render,
   /// short enough that one stalled request does not wedge the reader.
   static const Duration _timeout = Duration(seconds: 30);
-
-  /// The manifest is a few hundred bytes and is on the startup path (awaited by
-  /// `MushafPageStore.open` before the first frame), so it gets a much shorter
-  /// leash — a server that is down should not hold the splash for 30s.
-  static const Duration _manifestTimeout = Duration(seconds: 8);
 
   /// Base URL of the server, no trailing slash — `/v1/...` paths are resolved
   /// against it.
@@ -199,58 +105,29 @@ class QuranImageClient {
     return baseUrl.replace(path: '$prefix$path', queryParameters: query);
   }
 
-  /// `GET /v1/manifest`.
-  Future<PageAssetManifest> fetchManifest() async {
-    final url = _endpoint('/v1/manifest');
-    final http.Response response;
-    try {
-      response = await _client.get(url).timeout(_manifestTimeout);
-    } on TimeoutException catch (error) {
-      throw QuranImageException('timed out fetching manifest', cause: error);
-    } catch (error) {
-      throw QuranImageException('could not reach $url', cause: error);
-    }
-    if (response.statusCode != 200) {
-      throw QuranImageException(
-        'manifest responded with status ${response.statusCode}',
-      );
-    }
-    try {
-      final decoded = jsonDecode(response.body);
-      if (decoded is Map<String, dynamic>) {
-        return PageAssetManifest.fromJson(decoded);
-      }
-      throw const QuranImageException('manifest was not a JSON object');
-    } on FormatException catch (error) {
-      throw QuranImageException('malformed manifest JSON', cause: error);
-    }
-  }
-
-  /// `GET /v1/pages/{page}?w=&a=&fmt=png&v=`. Pass [etag] to revalidate a
-  /// cached copy — a `304` comes back as [PageImageResponse.notModified].
+  /// `GET /v1/pages/{page}?w=&fmt=png&v=`.
   ///
-  /// [aspect] is the height ÷ width of the window the page will be read in,
-  /// and asks the server to lay the page out in that shape rather than its
-  /// natural 1:φ — which is what stops a tall phone panel letterboxing the
-  /// page. The server snaps it to a rung of its own ladder and floors it at
-  /// the natural shape, so any value is safe; null asks for the natural page.
+  /// No `a` (aspect) parameter is sent: every page is the server's fixed 1:φ
+  /// shape, the same on every device, and only its width follows the screen.
+  ///
+  /// [exact] asks the server to render this very width now rather than answer
+  /// with a nearer cached one (`X-Fallback`). The first-run download keeps what
+  /// it fetches, so it must never be handed a stand-in - and without this a
+  /// width the server has not warmed yet (a new device size, a new layout
+  /// version) would loop on fallbacks and never finish downloading.
   Future<PageImageResponse> fetchPageImage(
     int page,
     int width, {
     required String assetVersion,
-    double? aspect,
-    String? etag,
+    bool exact = false,
   }) async {
     final url = _endpoint('/v1/pages/$page', {
       'w': '$width',
-      if (aspect != null) 'a': _aspectParam(aspect),
       'fmt': QuranImageConfig.imageFormat,
       'v': assetVersion,
+      if (exact) 'exact': '1',
     });
-    final response = await _get(url, etag: etag);
-    if (response.statusCode == 304) {
-      return const PageImageResponse(notModified: true);
-    }
+    final response = await _get(url);
     if (response.statusCode != 200) {
       throw _statusException(url, response);
     }
@@ -259,36 +136,37 @@ class QuranImageClient {
     }
     return PageImageResponse(
       bytes: response.bodyBytes,
-      etag: response.headers['etag'],
+      isFallback: _isFallback(response),
+      layoutVersion: _layoutVersion(response),
     );
   }
 
-  /// `GET /v1/pages/{page}/layout?w=&a=&v=`. A `304` (when [etag] is supplied)
-  /// throws nothing and returns null — the caller keeps its cached layout.
-  ///
-  /// [aspect] must be the same value the image was fetched with: the boxes are
-  /// in the image's own pixel space, and a layout built for a differently
-  /// shaped page would put every highlight on the wrong line.
-  Future<PageLayout?> fetchPageLayout(
+  /// `GET /v1/pages/{page}/layout?w=&v=` — the word boxes, in the pixel space
+  /// of the image [fetchPageImage] returns for the same page and width.
+  Future<PageLayoutResponse> fetchPageLayout(
     int page,
     int width, {
     required String assetVersion,
-    double? aspect,
-    String? etag,
+    bool exact = false,
   }) async {
     final url = _endpoint('/v1/pages/$page/layout', {
       'w': '$width',
-      if (aspect != null) 'a': _aspectParam(aspect),
       'v': assetVersion,
+      if (exact) 'exact': '1',
     });
-    final response = await _get(url, etag: etag);
-    if (response.statusCode == 304) return null;
+    final response = await _get(url);
     if (response.statusCode != 200) {
       throw _statusException(url, response);
     }
     try {
       final decoded = jsonDecode(response.body);
-      if (decoded is Map<String, dynamic>) return PageLayout.fromJson(decoded);
+      if (decoded is Map<String, dynamic>) {
+        return PageLayoutResponse(
+          layout: PageLayout.fromJson(decoded),
+          isFallback: _isFallback(response),
+          layoutVersion: _layoutVersion(response),
+        );
+      }
       throw const QuranImageException('layout was not a JSON object');
     } on FormatException catch (error) {
       throw QuranImageException(
@@ -298,19 +176,42 @@ class QuranImageClient {
     }
   }
 
-  /// The `a` query parameter, at a fixed precision.
+  /// `GET /v1/manifest` → its `layout_version`: the version every page the
+  /// server renders right now is laid out under. A device whose cached pages
+  /// carry another one downloads the new set (see `MushafDownloadController`).
   ///
-  /// Fixed rather than whatever `toString` gives, because this string is part
-  /// of the URL the server's HTTP cache and our own ETags are keyed on: two
-  /// requests for the same window must spell the aspect the same way, and six
-  /// decimal places is far finer than the server's own ladder step.
-  static String _aspectParam(double aspect) => aspect.toStringAsFixed(6);
-
-  Future<http.Response> _get(Uri url, {String? etag}) async {
+  /// Throws [QuranImageException] when the server is unreachable or predates
+  /// the field; the caller then keeps the pages it has.
+  Future<int> fetchLayoutVersion() async {
+    final url = _endpoint('/v1/manifest');
+    final response = await _get(url);
+    if (response.statusCode != 200) {
+      throw _statusException(url, response);
+    }
     try {
-      return await _client
-          .get(url, headers: etag == null ? null : {'If-None-Match': etag})
-          .timeout(_timeout);
+      final decoded = jsonDecode(response.body);
+      final version = decoded is Map<String, dynamic>
+          ? decoded['layout_version']
+          : null;
+      if (version is int) return version;
+      throw QuranImageException('no layout_version in the manifest from $url');
+    } on FormatException catch (error) {
+      throw QuranImageException('malformed manifest from $url', cause: error);
+    }
+  }
+
+  /// Whether the server marked [response] as a transient stand-in
+  /// (`X-Fallback: 1`). `package:http` lower-cases header names.
+  static bool _isFallback(http.Response response) =>
+      response.headers['x-fallback']?.trim() == '1';
+
+  /// The response's `X-Layout-Version`, or null if absent or unparseable.
+  static int? _layoutVersion(http.Response response) =>
+      int.tryParse(response.headers['x-layout-version']?.trim() ?? '');
+
+  Future<http.Response> _get(Uri url) async {
+    try {
+      return await _client.get(url).timeout(_timeout);
     } on TimeoutException catch (error) {
       throw QuranImageException('timed out fetching $url', cause: error);
     } on QuranImageException {

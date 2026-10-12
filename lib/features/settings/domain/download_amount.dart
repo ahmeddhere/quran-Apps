@@ -3,12 +3,6 @@
 enum DownloadAmount {
   page,
   surahs,
-  juz;
-
-  /// Label shown in the download-amount picker.
-  String get label => switch (this) {
-    DownloadAmount.page => 'Page',
-    DownloadAmount.surahs => 'Surahs',
-    DownloadAmount.juz => "Juz'",
-  };
+  juz,
+  // Labels are UI text: see `DownloadAmountText` in settings_labels.dart.
 }

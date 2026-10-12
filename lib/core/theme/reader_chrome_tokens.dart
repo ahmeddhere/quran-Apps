@@ -11,6 +11,8 @@ library;
 
 import 'package:flutter/material.dart';
 
+import 'app_palette.dart';
+
 /// Paper, ink and rule for the reader's chrome.
 ///
 /// Resolved by [of] from the ambient brightness rather than registered as a
@@ -59,29 +61,28 @@ class ReaderChromeColors {
     required this.toggleTrack,
   });
 
-  /// Warm cream paper, a brown rule, and the gold reserved for selection.
+  /// Raised-paper capsules with a navy rule and slate glyphs, navy reserved
+  /// for the selected destination — the app's own cards and navy accent,
+  /// so the reader's chrome is the same system as every other screen.
   static const ReaderChromeColors light = ReaderChromeColors(
-    surface: Color(0xFFF7F3EA),
-    hairline: Color(0x3360421A),
-    // 0xFF6B4F27 at 60%, baked in rather than thinned per call site.
-    inactive: Color(0x996B4F27),
-    active: Color(0xFFB08D4F),
-    capsuleBorder: Color(0x2E60421A),
-    toggleTrack: Color(0x1460421A),
+    surface: AppPalette.paperRaised,
+    hairline: Color(0x1F010736),
+    // Slate (#53566F) at 92%: clears 5:1 on raised paper for a 22dp glyph.
+    inactive: Color(0xEB53566F),
+    active: AppPalette.navy,
+    capsuleBorder: Color(0x1F010736),
+    toggleTrack: Color(0x0F010736),
   );
 
-  /// The same four roles at the same relationships against a dark page.
-  ///
-  /// The gold is lifted and the ink inverted — a brown rule and a 60% brown
-  /// ink simply disappear on a near-black ground — but the alphas are the
-  /// light palette's, so the chrome keeps its weight in either theme.
+  /// At night the capsules are cards over the deep page, the glyphs the
+  /// secondary text colour, and the selected destination gold.
   static const ReaderChromeColors dark = ReaderChromeColors(
-    surface: Color(0xFF1E1B17),
-    hairline: Color(0x33E2D6BE),
-    inactive: Color(0x99E2D6BE),
-    active: Color(0xFFD9B871),
-    capsuleBorder: Color(0x2EE2D6BE),
-    toggleTrack: Color(0x14E2D6BE),
+    surface: AppPalette.nightCard,
+    hairline: AppPalette.nightBorder,
+    inactive: AppPalette.slateNight,
+    active: AppPalette.gold,
+    capsuleBorder: AppPalette.nightBorder,
+    toggleTrack: Color(0x14F7F4EA),
   );
 
   /// The palette matching the theme in scope.
@@ -124,12 +125,8 @@ class ReaderChromeSizes {
   /// less, to clear the 4.5:1 the labels on it have to hold.
   static const double capsuleOpacity = 0.82;
 
-  /// The hairline rule standing between the brand and the actions.
-  static const double dividerHeight = 22;
-
-  /// The light/dark switch: track height, one glyph slot, and the glyph.
+  /// The light/dark switch: track height and the glyph.
   static const double toggleHeight = 32;
-  static const double toggleSlot = 27;
   static const double toggleIcon = 15;
 
   /// Glyph size for a top-bar action.
@@ -140,21 +137,35 @@ class ReaderChromeSizes {
   /// still comfortably past the 44pt floor a thumb needs.
   static const double topBarTapTarget = 44;
 
-  /// The bottom capsule's own height — taller than the top one, because a
-  /// destination stacks a label under its icon where a top-bar action is a
-  /// glyph alone, but trimmed the same way [capsuleHeight] was: just past
-  /// what the icon/gap/label stack itself needs, not a roomier pill.
+  /// The bottom capsule's own height. Only the active destination stacks a
+  /// label under its icon — every other one is a bare glyph — so the bar no
+  /// longer needs to reserve label height across the board, and sits closer
+  /// to the top bar's own [capsuleHeight] than the label-everywhere design
+  /// this replaced. Still tall enough for that one labelled destination's own
+  /// icon-pill-gap-label stack (about 47dp) to clear the bar's own vertical
+  /// padding without clipping — trimming past this reliably overflowed it by
+  /// a few pixels once a destination was selected on every screen, Quran's
+  /// own included.
   static const double bottomCapsuleHeight = 56;
+
+  /// Gap between the floating audio mini player and the nav capsule beneath
+  /// it, so the two read as separate surfaces rather than one fused panel.
+  static const double playerNavGap = 10;
 
   /// Glyph size for a destination. A step larger than a top-bar action: the
   /// bottom bar is the app's map, the top bar its tools.
   static const double bottomNavIcon = 24;
 
-  /// Label size for a destination, in logical pixels before text scaling.
-  static const double bottomNavLabel = 11;
+  /// Label size for the selected destination, set inline beside its glyph
+  /// inside the pill, in logical pixels before text scaling.
+  static const double bottomNavLabel = 13;
 
-  /// Between a destination's glyph and its label.
-  static const double bottomNavLabelGap = 3;
+  /// Between the selected destination's glyph and its inline label.
+  static const double bottomNavLabelGap = 6;
+
+  /// Height of the selected destination's pill — icon and label side by
+  /// side — leaving the capsule's padding clear above and below it.
+  static const double navPillHeight = 40;
 }
 
 /// The chrome's one motion: both bars sliding out of and back into frame

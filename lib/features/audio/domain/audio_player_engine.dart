@@ -18,6 +18,20 @@ abstract class AudioPlayerEngine {
   /// missing or its duration cannot be read.
   Future<Duration?> probeDuration(String path);
 
+  /// Restricts playback to `[start, end]` of whatever is currently [load]ed,
+  /// and returns the clipped length.
+  ///
+  /// What makes an ayah's tafsir end exactly where its timing says: one
+  /// downloaded file carries a whole hizb, and the player itself — not a timer
+  /// or a position watcher above it — is what stops at the boundary and reports
+  /// the clip as completed. Position and duration are reported *within* the
+  /// clip afterwards, so a progress bar reading them shows the ayah rather than
+  /// the file.
+  ///
+  /// Passing null for both restores the whole file. A [load] replaces the
+  /// source outright and so clears any clip with it.
+  Future<Duration?> setClip({Duration? start, Duration? end});
+
   Future<void> play();
   Future<void> pause();
   Future<void> stop();

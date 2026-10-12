@@ -1,4 +1,4 @@
 {
-  "QURAN_IMAGE_URL": "https://212.47.78.160"
+  "QURAN_IMAGE_URL": "https://212.47.78.160",
+  "HIFZ_MODEL_URL": "https://212.47.78.160/hifz/model.q8.onnx"
 }
-

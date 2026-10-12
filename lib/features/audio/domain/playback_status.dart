@@ -23,6 +23,15 @@ class PlaybackStatus {
   /// reciter, so every status it publishes carries one too.
   final Reciter? reciter;
 
+  /// The tafsir reciter currently being heard, or null during ordinary
+  /// recitation.
+  ///
+  /// Separate from [reciter] rather than replacing it: that one is the
+  /// recitation reciter the session is configured for, which a tafsir segment
+  /// does not change — it is the voice being heard right now that differs, and
+  /// the player shows this in its place while one is playing.
+  final String? tafsirReciterName;
+
   final Duration position;
   final Duration duration;
 
@@ -57,6 +66,7 @@ class PlaybackStatus {
     required this.currentAyah,
     required this.state,
     required this.reciter,
+    this.tafsirReciterName,
     required this.position,
     required this.duration,
     required this.speed,
@@ -84,6 +94,7 @@ class PlaybackStatus {
       other.currentAyah == currentAyah &&
       other.state == state &&
       other.reciter == reciter &&
+      other.tafsirReciterName == tafsirReciterName &&
       other.position == position &&
       other.duration == duration &&
       other.speed == speed &&
@@ -96,6 +107,7 @@ class PlaybackStatus {
     currentAyah,
     state,
     reciter,
+    tafsirReciterName,
     position,
     duration,
     speed,
@@ -107,6 +119,7 @@ class PlaybackStatus {
   @override
   String toString() =>
       'PlaybackStatus(ayah: $currentAyah, state: $state, reciter: '
-      '${reciter?.name}, position: $position, duration: $duration, '
+      '${tafsirReciterName ?? reciter?.name}, position: $position, '
+      'duration: $duration, '
       'speed: ${speed}x, missing: $isCurrentAudioMissing)';
 }

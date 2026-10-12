@@ -4,9 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/platform/download_keep_alive.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/index_badge.dart';
+import '../../../core/widgets/loading_view.dart';
+import '../../../core/widgets/sheet_body.dart';
+import '../../../l10n/l10n.dart';
 import '../../quran/domain/surah.dart';
+import '../../quran/presentation/quran_labels.dart';
 import '../data/audio_manager_controller.dart';
 import '../domain/audio_download_failed_exception.dart';
 import '../domain/reciter.dart';
@@ -65,9 +70,9 @@ class _ReciterSurahsScreenState extends State<ReciterSurahsScreen> {
 
   void _showError(Object error) {
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(audioDownloadErrorMessage(error))));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(audioDownloadErrorMessage(context.l10n, error))),
+    );
   }
 
   Future<void> _downloadSurah(Surah surah) async {
@@ -77,10 +82,12 @@ class _ReciterSurahsScreenState extends State<ReciterSurahsScreen> {
       _surahProgress[surah.number] = 0;
     });
     try {
+      void Function(double?)? report;
       final strategy = _controller.strategyForSurah(
         widget.reciter,
         surah,
         onProgress: (completed, total) {
+          report?.call(total == 0 ? 1 : completed / total);
           if (!mounted) return;
           setState(
             () => _surahProgress[surah.number] = total == 0
@@ -89,7 +96,13 @@ class _ReciterSurahsScreenState extends State<ReciterSurahsScreen> {
           );
         },
       );
-      final ok = await strategy.downloadFiles();
+      final ok = await DownloadKeepAlive.instance.track(
+        'Downloading ${widget.reciter.name}',
+        (r) {
+          report = r;
+          return strategy.downloadFiles();
+        },
+      );
       if (!ok) throw const AudioDownloadFailedException();
       if (mounted) {
         setState(
@@ -137,14 +150,22 @@ class _ReciterSurahsScreenState extends State<ReciterSurahsScreen> {
       _allProgress = 0;
     });
     try {
+      void Function(double?)? report;
       final strategy = _controller.strategyForAllSurahs(
         widget.reciter,
         onProgress: (completed, total) {
+          report?.call(total == 0 ? 1 : completed / total);
           if (!mounted) return;
           setState(() => _allProgress = total == 0 ? 1 : completed / total);
         },
       );
-      final ok = await strategy.downloadFiles();
+      final ok = await DownloadKeepAlive.instance.track(
+        'Downloading ${widget.reciter.name}',
+        (r) {
+          report = r;
+          return strategy.downloadFiles();
+        },
+      );
       if (!ok) throw const AudioDownloadFailedException();
       if (mounted) {
         setState(
@@ -176,41 +197,46 @@ class _ReciterSurahsScreenState extends State<ReciterSurahsScreen> {
         title: Text(widget.reciter.name),
         actions: [
           IconButton(
-            icon: const Icon(FlutterRemix.download_line),
-            tooltip: 'Download all surahs',
+            icon: const Icon(
+              FlutterRemix.download_line,
+              size: AppIconSize.appBar,
+            ),
+            tooltip: context.l10n.audioDownloadAllSurahs,
             onPressed: _busy || statuses == null ? null : _downloadAll,
           ),
         ],
       ),
-      body: statuses == null
-          ? const Center(child: CircularProgressIndicator())
-          : ListView.builder(
-              itemCount: _controller.surahs.length + 1,
-              itemBuilder: (context, index) {
-                if (index == 0) {
-                  return _AudioDatabaseRow(
-                    allComplete: _allComplete,
-                    downloading: _downloadingAll,
-                    progress: _allProgress,
-                    onTap: _busy ? null : _downloadAll,
+      body: SheetBody(
+        child: statuses == null
+            ? const LoadingView()
+            : ListView.builder(
+                itemCount: _controller.surahs.length + 1,
+                itemBuilder: (context, index) {
+                  if (index == 0) {
+                    return _AudioDatabaseRow(
+                      allComplete: _allComplete,
+                      downloading: _downloadingAll,
+                      progress: _allProgress,
+                      onTap: _busy ? null : _downloadAll,
+                    );
+                  }
+                  final surah = _controller.surahs[index - 1];
+                  final status =
+                      statuses[surah.number] ?? SurahDownloadStatus.none;
+                  final progress = _surahProgress[surah.number];
+                  return _SurahManagerRow(
+                    surah: surah,
+                    status: status,
+                    progress: progress,
+                    onTap: _busy
+                        ? null
+                        : () => status == SurahDownloadStatus.complete
+                              ? _deleteSurah(surah)
+                              : _downloadSurah(surah),
                   );
-                }
-                final surah = _controller.surahs[index - 1];
-                final status =
-                    statuses[surah.number] ?? SurahDownloadStatus.none;
-                final progress = _surahProgress[surah.number];
-                return _SurahManagerRow(
-                  surah: surah,
-                  status: status,
-                  progress: progress,
-                  onTap: _busy
-                      ? null
-                      : () => status == SurahDownloadStatus.complete
-                            ? _deleteSurah(surah)
-                            : _downloadSurah(surah),
-                );
-              },
-            ),
+                },
+              ),
+      ),
     );
   }
 }
@@ -241,10 +267,10 @@ class _AudioDatabaseRow extends StatelessWidget {
     );
 
     final subtitle = downloading
-        ? 'Downloading… ${((progress ?? 0) * 100).round()}%'
+        ? context.l10n.audioDownloadingPercent(((progress ?? 0) * 100).round())
         : allComplete
-        ? 'All surahs downloaded'
-        : 'Download database';
+        ? context.l10n.audioAllSurahsDownloaded
+        : context.l10n.audioDownloadDatabase;
 
     return InkWell(
       onTap: onTap,
@@ -258,7 +284,9 @@ class _AudioDatabaseRow extends StatelessWidget {
           child: Row(
             children: [
               CircularStatusIcon(
-                icon: allComplete ? FlutterRemix.check_line : FlutterRemix.file_download_line,
+                icon: allComplete
+                    ? FlutterRemix.check_line
+                    : FlutterRemix.file_download_line,
                 background: allComplete
                     ? scheme.primary
                     : scheme.primaryContainer,
@@ -274,7 +302,7 @@ class _AudioDatabaseRow extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'Audio Database',
+                      context.l10n.audioDatabase,
                       style: theme.textTheme.titleMedium?.copyWith(
                         color: scheme.onSurface,
                       ),
@@ -319,10 +347,10 @@ class _SurahManagerRow extends StatelessWidget {
     final isComplete = status == SurahDownloadStatus.complete;
 
     final subtitle = isDownloading
-        ? 'Downloading… ${(progress! * 100).round()}%'
+        ? context.l10n.audioDownloadingPercent((progress! * 100).round())
         : isComplete
-        ? 'Delete surah'
-        : 'Download surah';
+        ? context.l10n.audioDeleteSurah
+        : context.l10n.audioDownloadSurah;
 
     return InkWell(
       onTap: onTap,
@@ -343,7 +371,7 @@ class _SurahManagerRow extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      surah.displayTitle,
+                      surah.displayTitle(context.l10n),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleMedium?.copyWith(
@@ -357,7 +385,9 @@ class _SurahManagerRow extends StatelessWidget {
               ),
               const SizedBox(width: AppSpacing.md),
               CircularStatusIcon(
-                icon: isComplete ? FlutterRemix.close_line : FlutterRemix.file_download_line,
+                icon: isComplete
+                    ? FlutterRemix.close_line
+                    : FlutterRemix.file_download_line,
                 background: isComplete ? scheme.error : scheme.primaryContainer,
                 foreground: isComplete
                     ? scheme.onError

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../l10n/l10n.dart';
 import '../../domain/word_note.dart';
 
 /// What [WordNoteDialog] resolves to. Null from `show` means the reader
@@ -105,7 +106,7 @@ class _WordNoteDialogState extends State<WordNoteDialog> {
                   padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
                   alignment: Alignment.center,
                   child: Text(
-                    'Note',
+                    context.l10n.commonNote,
                     style: theme.textTheme.titleLarge?.copyWith(
                       color: scheme.onPrimary,
                     ),
@@ -127,7 +128,7 @@ class _WordNoteDialogState extends State<WordNoteDialog> {
                           LengthLimitingTextInputFormatter(WordNote.maxLength),
                         ],
                         decoration: InputDecoration(
-                          hintText: 'e.g. mercy, not anger',
+                          hintText: context.l10n.wordNoteHint,
                           filled: true,
                           fillColor: scheme.surfaceContainerHighest,
                           contentPadding: const EdgeInsets.symmetric(
@@ -164,24 +165,15 @@ class _WordNoteDialogState extends State<WordNoteDialog> {
                               style: TextButton.styleFrom(
                                 foregroundColor: scheme.error,
                               ),
-                              child: const Text('Delete'),
+                              child: Text(context.l10n.commonDelete),
                             ),
                           TextButton(
                             onPressed: () => Navigator.of(context).pop(),
-                            child: const Text('Cancel'),
+                            child: Text(context.l10n.commonCancel),
                           ),
                           FilledButton(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: scheme.primary,
-                              foregroundColor: scheme.onPrimary,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.md,
-                                ),
-                              ),
-                            ),
                             onPressed: _save,
-                            child: const Text('Save'),
+                            child: Text(context.l10n.commonSave),
                           ),
                         ],
                       ),

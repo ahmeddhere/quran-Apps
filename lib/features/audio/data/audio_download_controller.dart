@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
+import '../../../core/platform/download_keep_alive.dart';
 import '../../quran/domain/quran_metadata_repository.dart';
 import '../../settings/data/app_settings.dart';
+import '../domain/audio_download_cancelled_exception.dart';
 import '../domain/audio_download_failed_exception.dart';
 import '../domain/audio_download_progress.dart';
 import '../domain/audio_download_repository.dart';
@@ -61,6 +65,22 @@ class AudioDownloadController extends ChangeNotifier {
   /// files.
   bool _busy = false;
 
+  /// Set by [cancelDownload] and polled by the run currently in flight (see
+  /// [_download]) between files — there is no way to interrupt a single file
+  /// already mid-transfer, so a cancelled run still finishes whichever file
+  /// it was on before stopping.
+  bool _cancelRequested = false;
+
+  /// Stops the run currently in flight, if any — what a "Cancel" action next
+  /// to a download's progress calls. [_download] surfaces this as
+  /// [AudioDownloadCancelledException] rather than
+  /// [AudioDownloadFailedException], so a caller can tell the reader chose
+  /// to stop apart from a genuine failure and skip showing an error for it.
+  /// A no-op when nothing is downloading.
+  void cancelDownload() {
+    if (_busy) _cancelRequested = true;
+  }
+
   /// What the reader bar's single play/pause button calls: pauses at once
   /// if something is already sounding — nothing to download for audio
   /// already loaded — otherwise ensures the current position's own
@@ -72,7 +92,9 @@ class AudioDownloadController extends ChangeNotifier {
       return;
     }
     final queue = playback.queue;
-    await _ensureDownloaded(queue.currentSurah, queue.currentAyah);
+    if (!await _downloadForPlayback(queue.currentSurah, queue.currentAyah)) {
+      return;
+    }
     await playbackState.togglePlayPause();
   }
 
@@ -107,7 +129,7 @@ class AudioDownloadController extends ChangeNotifier {
   /// [ayah]'s own [DownloadAmount] range — the same amount [togglePlayPause]
   /// respects — then jumps straight to it.
   Future<void> playAyah(int surah, int ayah) async {
-    await _ensureDownloaded(surah, ayah);
+    if (!await _downloadForPlayback(surah, ayah)) return;
     await playbackState.playAyah(surah, ayah);
   }
 
@@ -128,12 +150,32 @@ class AudioDownloadController extends ChangeNotifier {
         return;
       }
       if (playback.state == PlaybackState.paused) {
-        await _ensureDownloaded(surah, ayah);
+        if (!await _downloadForPlayback(surah, ayah)) return;
         await playbackState.togglePlayPause();
         return;
       }
     }
     await playAyah(surah, ayah);
+  }
+
+  /// Downloads the audio a play action is about to start, with the player
+  /// shown as preparing meanwhile so the reader has controls — and a Stop
+  /// button — during the download. Returns false when the reader stopped
+  /// playback while it ran (the state is no longer preparing), in which case
+  /// the caller must not start playing. A failed download rethrows after
+  /// returning the state to stopped.
+  Future<bool> _downloadForPlayback(int surah, int ayah) async {
+    playback.beginPreparing(surah: surah, ayah: ayah);
+    try {
+      await _ensureDownloaded(surah, ayah);
+    } catch (_) {
+      if (playback.state == PlaybackState.preparing) await playback.stop();
+      rethrow;
+    }
+    if (playback.state != PlaybackState.preparing) return false;
+    // `play()` ignores preparing; hand it a stopped session to start from.
+    await playback.stop();
+    return true;
   }
 
   /// Downloads whatever [appSettings]'s current `DownloadAmount` calls for
@@ -169,17 +211,29 @@ class AudioDownloadController extends ChangeNotifier {
   /// ayahs at a time as playback catches up to each one. Shares the one
   /// [_download] path (and its [progress]/[_busy]/error handling) with every
   /// other play action.
+  ///
+  /// Unlike a play action, never a no-op while another run is in flight: it
+  /// waits for that run to end and then fetches its own range, so a session
+  /// never starts with part of its range missing.
   Future<void> ensureRangeDownloaded({
     required int startSurah,
     required int startAyah,
     required int endSurah,
     required int endAyah,
-  }) => _download(
-    startSurah: startSurah,
-    startAyah: startAyah,
-    endSurah: endSurah,
-    endAyah: endAyah,
-  );
+  }) async {
+    while (_busy) {
+      await _runFinished?.future;
+    }
+    await _download(
+      startSurah: startSurah,
+      startAyah: startAyah,
+      endSurah: endSurah,
+      endAyah: endAyah,
+    );
+  }
+
+  /// Completes when the run currently in flight ends, however it ends.
+  Completer<void>? _runFinished;
 
   /// Ensures every file in an explicit ayah range is on disk, publishing
   /// [progress] while it works and throwing [AudioDownloadFailedException]
@@ -193,6 +247,8 @@ class AudioDownloadController extends ChangeNotifier {
   }) async {
     if (_busy) return;
     _busy = true;
+    _runFinished = Completer<void>();
+    _cancelRequested = false;
     final reciter = playback.queue.reciter;
     try {
       final directory = playback.queue.audioDirectory;
@@ -218,6 +274,7 @@ class AudioDownloadController extends ChangeNotifier {
           );
           notifyListeners();
         },
+        isCancelled: () => _cancelRequested,
       );
 
       // Nothing missing: skip straight through without ever publishing a
@@ -239,11 +296,32 @@ class AudioDownloadController extends ChangeNotifier {
       );
       notifyListeners();
 
-      final ok = await strategy.downloadFiles();
-      if (!ok) throw const AudioDownloadFailedException();
+      // Held as a foreground service so the run survives the app being
+      // backgrounded; already-fetched files are skipped if it is ever re-run.
+      final ok = await DownloadKeepAlive.instance.track(
+        'Downloading recitation',
+        (report) {
+          void onChange() {
+            final p = _progress;
+            report(p == null || p.total == 0 ? null : p.completed / p.total);
+          }
+
+          addListener(onChange);
+          return strategy.downloadFiles().whenComplete(
+            () => removeListener(onChange),
+          );
+        },
+      );
+      if (!ok) {
+        if (_cancelRequested) throw const AudioDownloadCancelledException();
+        throw const AudioDownloadFailedException();
+      }
     } finally {
       _progress = null;
       _busy = false;
+      _cancelRequested = false;
+      _runFinished?.complete();
+      _runFinished = null;
       notifyListeners();
     }
   }

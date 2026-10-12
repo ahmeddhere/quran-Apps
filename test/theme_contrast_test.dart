@@ -11,8 +11,12 @@ import 'dart:ui' show Color;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:quran_app/core/theme/app_colors.dart';
 import 'package:quran_app/core/theme/app_theme.dart';
+import 'package:quran_app/core/theme/app_tokens.dart';
 import 'package:quran_app/core/theme/mushaf_colors.dart';
+import 'package:quran_app/core/theme/reader_chrome_tokens.dart';
+import 'package:quran_app/features/hadith/presentation/hadith_reader_colors.dart';
 
 void main() {
   /// WCAG 2.x relative luminance.
@@ -71,11 +75,27 @@ void main() {
   ]) {
     group('$name theme', () {
       final scheme = theme.colorScheme;
-      final scaffold = theme.scaffoldBackgroundColor;
+      // Content is never painted on the sheet — that is the navy frame —
+      // but on the white sheet every screen's body sits on (`SheetBody`).
+      final sheet = scheme.surface;
+      final frame = theme.extension<AppColors>()!;
+
+      test('the navy frame carries its own ink', () {
+        expectContrast(frame.onFrame, frame.frame, what: 'an app bar title');
+        expectContrast(
+          over(frame.onFrameMuted, frame.frame),
+          frame.frame,
+          what: 'an unselected app bar tab',
+        );
+        final bar = theme.appBarTheme;
+        expect(bar.backgroundColor, frame.frame);
+        expect(bar.foregroundColor, frame.onFrame);
+        expect(theme.scaffoldBackgroundColor, frame.frame);
+      });
 
       test('primary text is legible on every ground it is painted on', () {
         for (final (ground, where) in [
-          (scaffold, 'scaffold'),
+          (sheet, 'sheet'),
           (mushaf.juzBand, "Juz' band"),
           (mushaf.pageBackground, 'Mushaf page'),
         ]) {
@@ -89,7 +109,7 @@ void main() {
 
       test('muted text is legible on every ground it is painted on', () {
         for (final (ground, where) in [
-          (scaffold, 'scaffold'),
+          (sheet, 'sheet'),
           (mushaf.juzBand, "Juz' band"),
           // The page margins' Surah / Juz' / folio labels.
           (mushaf.pageBackground, 'Mushaf page'),
@@ -113,16 +133,12 @@ void main() {
       });
 
       test('the accent is legible as a tab label and as badge numerals', () {
-        expectContrast(
-          scheme.primary,
-          scaffold,
-          what: 'the selected tab label',
-        );
+        expectContrast(scheme.primary, sheet, what: 'the selected tab label');
 
         // IndexBadge: accent numerals over a wash of the same accent.
         final wash = over(
           scheme.primary.withValues(alpha: name == 'dark' ? 0.18 : 0.10),
-          scaffold,
+          sheet,
         );
         expectContrast(scheme.primary, wash, what: 'badge numerals');
       });
@@ -130,7 +146,7 @@ void main() {
       test('the continue-reading card is legible on its own wash', () {
         final card = over(
           scheme.primary.withValues(alpha: name == 'dark' ? 0.16 : 0.09),
-          scaffold,
+          sheet,
         );
         expectContrast(scheme.onSurface, card, what: 'the card title');
         expectContrast(scheme.onSurfaceVariant, card, what: 'the card caption');
@@ -161,11 +177,195 @@ void main() {
 
       test('the list divider is visible against the surface', () {
         expectContrast(
-          over(theme.dividerTheme.color!, scaffold),
-          scaffold,
+          over(theme.dividerTheme.color!, sheet),
+          sheet,
           what: 'the list divider',
           minimum: minSeparatorContrast,
         );
+      });
+
+      test('the accent is legible as text on the Mushaf page', () {
+        // The translation view's ayah numerals are set in it at 11–13px.
+        expectContrast(
+          scheme.secondary,
+          mushaf.pageBackground,
+          what: 'the accent on the Mushaf page',
+        );
+      });
+
+      test('every container carries its own ink', () {
+        final status = theme.extension<AppColors>()!;
+        for (final (ink, ground, what) in [
+          (scheme.onPrimary, scheme.primary, 'onPrimary'),
+          (scheme.onSecondary, scheme.secondary, 'onSecondary'),
+          (
+            scheme.onPrimaryContainer,
+            scheme.primaryContainer,
+            'onPrimaryContainer',
+          ),
+          (
+            scheme.onSecondaryContainer,
+            scheme.secondaryContainer,
+            'onSecondaryContainer',
+          ),
+          (
+            scheme.onTertiaryContainer,
+            scheme.tertiaryContainer,
+            'onTertiaryContainer',
+          ),
+          (scheme.onError, scheme.error, 'onError'),
+          (scheme.onInverseSurface, scheme.inverseSurface, 'snack bar text'),
+          (status.onSuccess, status.success, 'onSuccess'),
+          (status.onWarning, status.warning, 'onWarning'),
+          (status.onInfo, status.info, 'onInfo'),
+          (
+            status.onSuccessContainer,
+            status.successContainer,
+            'onSuccessContainer',
+          ),
+          (
+            status.onWarningContainer,
+            status.warningContainer,
+            'onWarningContainer',
+          ),
+          (status.onInfoContainer, status.infoContainer, 'onInfoContainer'),
+        ]) {
+          expectContrast(ink, ground, what: what);
+        }
+      });
+
+      test('status colours are legible as text on every surface', () {
+        final status = theme.extension<AppColors>()!;
+        for (final ground in [
+          sheet,
+          scheme.surfaceContainerLowest,
+          scheme.surfaceContainerHigh,
+        ]) {
+          for (final (ink, what) in [
+            (scheme.error, 'error'),
+            (status.success, 'success'),
+            (status.warning, 'warning'),
+            (status.info, 'info'),
+            (scheme.primary, 'primary'),
+          ]) {
+            expectContrast(ink, ground, what: '$what on $ground');
+          }
+        }
+      });
+
+      test('a tinted StatusPill keeps its label legible', () {
+        final wash = name == 'dark'
+            ? AppOpacity.accentWashDark
+            : AppOpacity.accentWashLight;
+        for (final (ink, what) in [
+          (scheme.primary, 'primary'),
+          (scheme.secondary, 'accent'),
+        ]) {
+          expectContrast(
+            ink,
+            over(ink.withValues(alpha: wash), sheet),
+            what: '$what pill label',
+          );
+        }
+      });
+
+      test('the reader chrome holds its contrast', () {
+        final chrome = name == 'dark'
+            ? ReaderChromeColors.dark
+            : ReaderChromeColors.light;
+        // Icons: WCAG 1.4.11's 3:1 for interface components.
+        expectContrast(
+          over(chrome.inactive, chrome.surface),
+          chrome.surface,
+          what: 'an unselected nav icon',
+          minimum: 3,
+        );
+        expectContrast(
+          chrome.active,
+          chrome.surface,
+          what: 'the selected index row',
+          minimum: 3,
+        );
+        expectContrast(
+          scheme.primary,
+          chrome.surface,
+          what: 'the selected nav destination label',
+        );
+      });
+
+      test('filled controls, washes and the accent stay legible', () {
+        final tokens = theme.extension<AppColors>()!;
+        expectContrast(
+          tokens.onActionFill,
+          tokens.actionFill,
+          what: 'a filled button label',
+        );
+        expectContrast(tokens.onAccent, tokens.accent, what: 'a badge');
+        for (final (ink, what) in [
+          (scheme.onSurface, 'text'),
+          (scheme.primary, 'interactive ink'),
+        ]) {
+          expectContrast(ink, tokens.tint, what: '$what on a selected row');
+        }
+        // Interactive ink and the selection accent on every surface level.
+        for (final (ground, where) in [
+          (sheet, 'background'),
+          (scheme.surfaceContainerLowest, 'card'),
+          (scheme.surfaceContainerHigh, 'elevated sheet'),
+        ]) {
+          expectContrast(scheme.primary, ground, what: 'primary on $where');
+          expectContrast(
+            tokens.accent,
+            ground,
+            what: 'the accent on $where',
+            minimum: 3,
+          );
+        }
+      });
+
+      if (name == 'dark') {
+        test('the dark surfaces step up: background, card, elevated', () {
+          final steps = [
+            sheet,
+            scheme.surfaceContainerLowest,
+            scheme.surfaceContainerHigh,
+          ].map(luminance).toList();
+          expect(steps[0], lessThan(steps[1]));
+          expect(steps[1], lessThan(steps[2]));
+          // No pure black anywhere a person reads.
+          expect(sheet, isNot(const Color(0xFF000000)));
+          expect(mushaf.pageBackground, isNot(const Color(0xFF000000)));
+        });
+      }
+
+      test('the Mushaf script stays legible under every mark', () {
+        for (final (wash, what) in [
+          (mushaf.ayahHighlight, 'a selected ayah'),
+          (mushaf.playingHighlight, 'the recited ayah'),
+        ]) {
+          expectContrast(
+            mushaf.pageInk,
+            over(wash, mushaf.pageBackground),
+            what: 'script on $what',
+            minimum: 7,
+          );
+        }
+      });
+
+      test('the Hadith reader is legible', () {
+        final hadith = name == 'dark'
+            ? HadithReaderColors.dark
+            : HadithReaderColors.light;
+        for (final (ink, ground, what) in [
+          (hadith.onSurface, hadith.surface, 'hadith text'),
+          (hadith.onSurfaceMuted, hadith.surface, 'hadith secondary text'),
+          (hadith.narrator, hadith.surface, 'a narrator'),
+          (hadith.companion, hadith.surface, 'the Companion'),
+          (hadith.onButtonFill, hadith.buttonFill, 'a sheet button'),
+          (hadith.onChipFill, hadith.chipFill, 'a chapter pill'),
+        ]) {
+          expectContrast(ink, ground, what: what);
+        }
       });
     });
   }

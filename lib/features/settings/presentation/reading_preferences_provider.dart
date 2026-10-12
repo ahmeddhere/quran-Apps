@@ -21,12 +21,18 @@ class ReadingPreferencesProvider extends ChangeNotifier {
     required bool initialHighlightBookmarks,
     required bool initialVolumeKeyNavigation,
     required ScrollingMode initialScrollingMode,
+    required double initialAutoScrollSpeed,
+    bool initialKhatmaNotify = false,
+    int initialKhatmaNotifyMinutes = 20 * 60,
   }) : _pageType = initialPageType,
        _showPageInfo = initialShowPageInfo,
        _displayMarkerPopups = initialDisplayMarkerPopups,
        _highlightBookmarks = initialHighlightBookmarks,
        _volumeKeyNavigation = initialVolumeKeyNavigation,
-       _scrollingMode = initialScrollingMode;
+       _scrollingMode = initialScrollingMode,
+       _autoScrollSpeed = initialAutoScrollSpeed,
+       _khatmaNotify = initialKhatmaNotify,
+       _khatmaNotifyMinutes = initialKhatmaNotifyMinutes;
 
   MushafPageType _pageType;
   bool _showPageInfo;
@@ -34,6 +40,9 @@ class ReadingPreferencesProvider extends ChangeNotifier {
   bool _highlightBookmarks;
   bool _volumeKeyNavigation;
   ScrollingMode _scrollingMode;
+  double _autoScrollSpeed;
+  bool _khatmaNotify;
+  int _khatmaNotifyMinutes;
 
   MushafPageType get pageType => _pageType;
   bool get showPageInfo => _showPageInfo;
@@ -41,10 +50,22 @@ class ReadingPreferencesProvider extends ChangeNotifier {
   bool get highlightBookmarks => _highlightBookmarks;
   bool get volumeKeyNavigation => _volumeKeyNavigation;
 
-  /// The unit the reader moves through the Mushaf by. The reader watches this
-  /// and re-seats itself on the new unit's boundary when it changes — see
-  /// `QuranReaderScreen`.
+  /// The Khatma unit the reader moves through the Mushaf by. The reader
+  /// watches this and re-seats itself on the new unit's boundary when it
+  /// changes — see `QuranReaderScreen`.
   ScrollingMode get scrollingMode => _scrollingMode;
+
+  /// Auto Scroll's pace, as a multiplier of its baseline speed — seeded once
+  /// into `QuranReaderScreen`'s own copy at the start of a session rather
+  /// than watched live, the same as [scrollingMode].
+  double get autoScrollSpeed => _autoScrollSpeed;
+
+  /// Whether the reader is reminded, once a day, that they haven't read their
+  /// Khatma yet — independent of [scrollingMode] itself.
+  bool get khatmaNotify => _khatmaNotify;
+
+  /// The reminder's time of day, as minutes since midnight (0..1439).
+  int get khatmaNotifyMinutes => _khatmaNotifyMinutes;
 
   Future<void> setPageType(MushafPageType type) async {
     if (type == _pageType) return;
@@ -86,5 +107,26 @@ class ReadingPreferencesProvider extends ChangeNotifier {
     _scrollingMode = mode;
     notifyListeners();
     await _repository.setScrollingMode(mode);
+  }
+
+  Future<void> setAutoScrollSpeed(double multiplier) async {
+    if (multiplier == _autoScrollSpeed) return;
+    _autoScrollSpeed = multiplier;
+    notifyListeners();
+    await _repository.setAutoScrollSpeed(multiplier);
+  }
+
+  Future<void> setKhatmaNotify({required bool value}) async {
+    if (value == _khatmaNotify) return;
+    _khatmaNotify = value;
+    notifyListeners();
+    await _repository.setKhatmaNotify(value: value);
+  }
+
+  Future<void> setKhatmaNotifyMinutes(int minutes) async {
+    if (minutes == _khatmaNotifyMinutes) return;
+    _khatmaNotifyMinutes = minutes;
+    notifyListeners();
+    await _repository.setKhatmaNotifyMinutes(minutes);
   }
 }

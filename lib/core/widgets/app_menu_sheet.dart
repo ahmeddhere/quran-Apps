@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_remix/flutter_remix.dart';
 
 import '../theme/app_tokens.dart';
+import '../theme/directional_icons.dart';
 import 'accent_tile.dart';
 
 /// One row of an [showAppMenu] sheet.
@@ -163,10 +163,9 @@ class _StaggeredItem extends StatefulWidget {
 }
 
 class _StaggeredItemState extends State<_StaggeredItem> {
-  /// 40ms between rows, capped so a long menu's last row is not left trailing
-  /// far behind the sheet.
-  static Duration _delayFor(int index) =>
-      Duration(milliseconds: (40 * index).clamp(0, 160));
+  /// [AppMotion.stagger] between rows, capped so a long menu's last row is
+  /// not left trailing far behind the sheet.
+  static Duration _delayFor(int index) => AppMotion.staggerDelay(index);
 
   bool _shown = false;
 
@@ -245,12 +244,10 @@ class _SectionHeader extends StatelessWidget {
         ),
         child: Text(
           title,
-          style: theme.textTheme.labelMedium?.copyWith(
+          // The same quiet label as every [SectionHeader] in the app, so a
+          // menu's groups read like any list's.
+          style: theme.textTheme.titleSmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
-            // Smaller than a row label and set on wide tracking: the heading
-            // reads as a signpost the eye skips past, not as one more option.
-            letterSpacing: 1.1,
-            fontWeight: FontWeight.w600,
           ),
         ),
       ),
@@ -304,7 +301,11 @@ class _MenuRow extends StatelessWidget {
               child: Row(
                 children: [
                   AccentTile(
-                    child: Icon(entry.icon, size: 20, color: scheme.primary),
+                    child: Icon(
+                      entry.icon,
+                      size: AppIconSize.listInline,
+                      color: scheme.primary,
+                    ),
                   ),
                   const SizedBox(width: AppSpacing.lg),
                   Expanded(
@@ -349,8 +350,8 @@ class _MenuRow extends StatelessWidget {
 
 /// A switch for a setting, a chevron for an action.
 ///
-/// The chevron is [FlutterRemix.arrow_right_s_line] resolved *directionally*, so it points
-/// the way the sheet will move — leftward in an RTL layout. It is kept faint:
+/// The chevron is [DirectionalIcons.forwardChevron], mirrored in an RTL
+/// layout so it always points the way reading continues. It is kept faint:
 /// it is a hint that the row leads somewhere, not something to look at.
 class _Trailing extends StatelessWidget {
   final AppMenuEntry entry;
@@ -372,8 +373,8 @@ class _Trailing extends StatelessWidget {
     }
 
     return Icon(
-      FlutterRemix.arrow_right_s_line,
-      size: 18,
+      DirectionalIcons.forwardChevron,
+      size: AppIconSize.small,
       color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
     );
   }

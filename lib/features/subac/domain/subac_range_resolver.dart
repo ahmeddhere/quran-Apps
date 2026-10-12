@@ -46,6 +46,24 @@ class SubacRangeResolver {
     return _ordered(start, end);
   }
 
+  /// The range a Subac session starting at [start] — an ayah picked directly
+  /// rather than resolved from the saved start-position choice — runs over.
+  /// [mode] still decides the **end** exactly as [forStart] does; only where
+  /// the session begins differs. Used by the ayah hold menu's own Subac
+  /// tile, where the reader has already picked the start by holding a
+  /// specific ayah.
+  ///
+  /// Null when the metadata needed for the chosen mode is unavailable.
+  SubacRangeBounds? forAyah(
+    SubacRangeMode mode,
+    AyahPosition start,
+    int currentPage,
+  ) {
+    final end = _endForMode(mode, currentPage);
+    if (end == null) return null;
+    return _ordered(start, end);
+  }
+
   /// Where a session begins, for the saved [startFrom] / [mode] on [currentPage].
   AyahPosition? _startFor(
     SubacRangeMode mode,

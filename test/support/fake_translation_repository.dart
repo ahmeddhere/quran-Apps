@@ -55,4 +55,20 @@ class FakeTranslationRepository implements TranslationRepository {
           ),
         ];
   }
+
+  @override
+  Future<Map<String, int>> cachedSuraCounts() async => const {};
+
+  @override
+  Future<void> downloadEdition(
+    String editionKey, {
+    void Function(int done, int total)? onProgress,
+  }) async {
+    if (offline) {
+      throw const TranslationUnavailable('offline');
+    }
+    for (var surah = 1; surah <= kTranslationSurahCount; surah++) {
+      onProgress?.call(surah, kTranslationSurahCount);
+    }
+  }
 }

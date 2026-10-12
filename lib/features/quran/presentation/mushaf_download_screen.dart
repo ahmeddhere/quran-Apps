@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/mushaf_colors.dart';
 import '../../../core/utils/keep_screen_awake.dart';
+import '../../../l10n/l10n.dart';
 import '../data/mushaf_download_controller.dart';
 
 /// The first-run gate: while every Mushaf page is being downloaded from the
@@ -59,7 +60,7 @@ class MushafDownloadScreen extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'The Noble Qur’an',
+                      context.l10n.mushafDownloadTitle,
                       style: theme.textTheme.titleLarge?.copyWith(
                         color: colors.pageInk,
                       ),
@@ -70,7 +71,7 @@ class MushafDownloadScreen extends StatelessWidget {
                     AnimatedSwitcher(
                       duration: AppMotion.duration(context, AppMotion.standard),
                       child: Text(
-                        _subtitle(download.status),
+                        _subtitle(context.l10n, download.status),
                         key: ValueKey(download.status),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: scheme.onSurfaceVariant,
@@ -122,8 +123,8 @@ class MushafDownloadScreen extends StatelessWidget {
                     AnimatedSwitcher(
                       duration: AppMotion.duration(context, AppMotion.fast),
                       child: Text(
-                        _detail(download),
-                        key: ValueKey(_detail(download)),
+                        _detail(context.l10n, download),
+                        key: ValueKey(_detail(context.l10n, download)),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: scheme.onSurfaceVariant,
                           fontFeatures: const [FontFeature.tabularFigures()],
@@ -143,7 +144,7 @@ class MushafDownloadScreen extends StatelessWidget {
                                 key: const ValueKey('retry'),
                                 onPressed: download.start,
                                 icon: const Icon(FlutterRemix.refresh_line),
-                                label: const Text('Retry'),
+                                label: Text(context.l10n.commonRetry),
                               )
                             : const SizedBox.shrink(key: ValueKey('none')),
                       ),
@@ -158,37 +159,39 @@ class MushafDownloadScreen extends StatelessWidget {
     );
   }
 
-  String _subtitle(MushafDownloadStatus status) {
+  String _subtitle(AppLocalizations l10n, MushafDownloadStatus status) {
     switch (status) {
       case MushafDownloadStatus.checking:
-        return 'Preparing…';
+        return l10n.commonPreparing;
       case MushafDownloadStatus.downloading:
-        return 'Downloading every page for offline reading. This happens once.';
+        return l10n.mushafDownloadDownloading;
       case MushafDownloadStatus.verifying:
-        return 'Processing…';
+        return l10n.mushafDownloadProcessing;
       case MushafDownloadStatus.failed:
-        return 'The connection dropped. Your progress is saved.';
+        return l10n.mushafDownloadFailed;
       case MushafDownloadStatus.complete:
-        return 'Ready.';
+        return l10n.mushafDownloadReady;
     }
   }
 
   /// The count under the bar — always an `N / 604 pages` line so its shape
   /// never changes, with a short trailing clause where one is worth having.
-  String _detail(MushafDownloadController download) {
+  String _detail(AppLocalizations l10n, MushafDownloadController download) {
     final total = download.totalPages;
     switch (download.status) {
       case MushafDownloadStatus.checking:
-        return '0 / $total pages';
+        return l10n.mushafPagesProgress(0, total);
       case MushafDownloadStatus.downloading:
-        return '${download.downloadedPages} / $total pages';
+        return l10n.mushafPagesProgress(download.downloadedPages, total);
       case MushafDownloadStatus.verifying:
-        return '${download.verifiedPages} / $total pages checked';
+        return l10n.mushafPagesChecked(download.verifiedPages, total);
       case MushafDownloadStatus.failed:
-        return '${download.downloadedPages} / $total pages saved · '
-            'reconnecting…';
+        return l10n.mushafPagesSavedReconnecting(
+          download.downloadedPages,
+          total,
+        );
       case MushafDownloadStatus.complete:
-        return '$total / $total pages';
+        return l10n.mushafPagesProgress(total, total);
     }
   }
 }

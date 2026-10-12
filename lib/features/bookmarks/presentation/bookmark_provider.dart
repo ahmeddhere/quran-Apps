@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../l10n/l10n.dart';
 import '../domain/bookmark.dart';
 import '../domain/bookmark_repository.dart';
 
@@ -31,7 +32,9 @@ class BookmarkProvider extends ChangeNotifier {
   /// answers in constant time where scanning the list does not.
   late Set<int> _pages;
 
-  String? _errorMessage;
+  /// Builds the message for the last write that failed, in whatever
+  /// language the UI reading it is in; null when nothing has failed.
+  String Function(AppLocalizations l10n)? _error;
 
   /// Saved bookmarks, newest first.
   List<Bookmark> get bookmarks => List.unmodifiable(_bookmarks);
@@ -42,7 +45,7 @@ class BookmarkProvider extends ChangeNotifier {
 
   /// Set when a write failed and the change was rolled back. The UI shows it
   /// once and calls [clearError].
-  String? get errorMessage => _errorMessage;
+  String? errorMessage(AppLocalizations l10n) => _error?.call(l10n);
 
   bool isBookmarked(int pageNumber) => _pages.contains(pageNumber);
 
@@ -79,7 +82,7 @@ class BookmarkProvider extends ChangeNotifier {
         _apply([saved, ..._bookmarks.where((b) => b != saved)]);
       },
       onFailure: previous,
-      what: 'save this bookmark',
+      message: (l10n) => l10n.bookmarkSaveFailed,
     );
   }
 
@@ -90,7 +93,7 @@ class BookmarkProvider extends ChangeNotifier {
     await _persist(
       () => _repository.removeBookmark(pageNumber),
       onFailure: previous,
-      what: 'remove this bookmark',
+      message: (l10n) => l10n.bookmarkRemoveFailed,
     );
   }
 
@@ -108,7 +111,7 @@ class BookmarkProvider extends ChangeNotifier {
     await _persist(
       () => _repository.clearBookmarks(),
       onFailure: previous,
-      what: 'clear your bookmarks',
+      message: (l10n) => l10n.bookmarkClearFailed,
     );
   }
 
@@ -125,24 +128,13 @@ class BookmarkProvider extends ChangeNotifier {
         _apply(await _repository.getBookmarks());
       },
       onFailure: previous,
-      what: 'restore your bookmarks',
+      message: (l10n) => l10n.bookmarkRestoreFailed,
     );
   }
 
-  /// Re-reads the list from storage. Not needed in normal use — the provider
-  /// is the only writer — but it is how the import that runs at startup and any
-  /// future external change are picked up.
-  Future<void> refresh() async {
-    try {
-      _apply(await _repository.getBookmarks());
-    } catch (error) {
-      _fail('load your bookmarks', error);
-    }
-  }
-
   void clearError() {
-    if (_errorMessage == null) return;
-    _errorMessage = null;
+    if (_error == null) return;
+    _error = null;
     notifyListeners();
   }
 
@@ -161,20 +153,20 @@ class BookmarkProvider extends ChangeNotifier {
   Future<void> _persist(
     Future<void> Function() write, {
     required List<Bookmark> onFailure,
-    required String what,
+    required String Function(AppLocalizations l10n) message,
   }) async {
     try {
       await write();
-      if (_errorMessage != null) clearError();
+      if (_error != null) clearError();
     } catch (error) {
       _apply(onFailure);
-      _fail(what, error);
+      _fail(message, error);
     }
   }
 
-  void _fail(String what, Object error) {
-    debugPrint('BookmarkProvider: failed to $what — $error');
-    _errorMessage = "Couldn't $what. Please try again.";
+  void _fail(String Function(AppLocalizations l10n) message, Object error) {
+    debugPrint('BookmarkProvider: write failed — $error');
+    _error = message;
     notifyListeners();
   }
 

@@ -1,13 +1,6 @@
-enum RevelationType {
-  meccan,
-  medinan;
-
-  /// Label as used in the Mushaf.
-  String get label => switch (this) {
-    RevelationType.meccan => 'Makki',
-    RevelationType.medinan => 'Madani',
-  };
-}
+/// Labelled in the interface language by `RevelationTypeText`
+/// (quran_labels.dart).
+enum RevelationType { meccan, medinan }
 
 /// A single Surah (chapter) of the Quran.
 class Surah {
@@ -43,6 +36,6 @@ class Surah {
     required this.startPage,
   });
 
-  /// Display title used in lists, e.g. "Surah Al-Faatiha".
-  String get displayTitle => 'Surah $transliteration';
+  // The "Surah …" display title is UI text: see `SurahText.displayTitle`
+  // in quran_labels.dart.
 }

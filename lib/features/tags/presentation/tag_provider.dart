@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../l10n/l10n.dart';
 import '../domain/tag.dart';
 import '../domain/tag_repository.dart';
 
@@ -19,7 +20,9 @@ class TagProvider extends ChangeNotifier {
 
   List<Tag> _tags;
 
-  String? _errorMessage;
+  /// Builds the message for the last write that failed, in whatever
+  /// language the UI reading it is in; null when nothing has failed.
+  String Function(AppLocalizations l10n)? _error;
 
   /// All tags, alphabetical by name.
   List<Tag> get tags => List.unmodifiable(_tags);
@@ -28,7 +31,7 @@ class TagProvider extends ChangeNotifier {
 
   /// Set when a write failed and the change was rolled back. The UI shows it
   /// once and calls [clearError].
-  String? get errorMessage => _errorMessage;
+  String? errorMessage(AppLocalizations l10n) => _error?.call(l10n);
 
   /// Creates [name], or returns the tag that name already belongs to.
   Future<Tag> createTag(String name) async {
@@ -49,7 +52,7 @@ class TagProvider extends ChangeNotifier {
         _apply([..._tags.where((tag) => tag != optimistic), stored]);
       },
       onFailure: previous,
-      what: 'save this tag',
+      message: (l10n) => l10n.tagSaveFailed,
     );
     return stored;
   }
@@ -61,13 +64,13 @@ class TagProvider extends ChangeNotifier {
     await _persist(
       () => _repository.deleteTag(tagId),
       onFailure: previous,
-      what: 'delete this tag',
+      message: (l10n) => l10n.tagDeleteFailed,
     );
   }
 
   void clearError() {
-    if (_errorMessage == null) return;
-    _errorMessage = null;
+    if (_error == null) return;
+    _error = null;
     notifyListeners();
   }
 
@@ -83,20 +86,20 @@ class TagProvider extends ChangeNotifier {
   Future<void> _persist(
     Future<void> Function() write, {
     required List<Tag> onFailure,
-    required String what,
+    required String Function(AppLocalizations l10n) message,
   }) async {
     try {
       await write();
-      if (_errorMessage != null) clearError();
+      if (_error != null) clearError();
     } catch (error) {
       _apply(onFailure);
-      _fail(what, error);
+      _fail(message, error);
     }
   }
 
-  void _fail(String what, Object error) {
-    debugPrint('TagProvider: failed to $what — $error');
-    _errorMessage = "Couldn't $what. Please try again.";
+  void _fail(String Function(AppLocalizations l10n) message, Object error) {
+    debugPrint('TagProvider: write failed — $error');
+    _error = message;
     notifyListeners();
   }
 

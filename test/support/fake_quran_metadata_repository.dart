@@ -1,4 +1,5 @@
 import 'package:quran_app/features/quran/domain/ayah.dart';
+import 'package:quran_app/features/quran/domain/hizb.dart';
 import 'package:quran_app/features/quran/domain/jalad.dart';
 import 'package:quran_app/features/quran/domain/juz.dart';
 import 'package:quran_app/features/quran/domain/maqra.dart';
@@ -39,6 +40,9 @@ class FakeQuranMetadataRepository implements QuranMetadataRepository {
 
   @override
   List<Maqra> getMaqraList() => throw UnimplementedError();
+
+  @override
+  List<Hizb> getHizbList() => throw UnimplementedError();
 
   @override
   List<Maqra> getMaqraForJuz(int juzNumber) => throw UnimplementedError();

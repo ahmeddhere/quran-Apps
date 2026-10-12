@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/mushaf_colors.dart';
+import '../../../../l10n/l10n.dart';
 import '../../../subac/data/subac_controller.dart';
 import '../../../subac/domain/subac_phase.dart';
 import '../../data/audio_download_controller.dart';
@@ -48,16 +50,15 @@ class ReaderReciterBar extends StatelessWidget {
       await context.read<AudioDownloadController>().playCurrentPage(pageNumber);
     } catch (error) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(audioDownloadErrorMessage(error))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(audioDownloadErrorMessage(context.l10n, error))),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = MushafColors.of(context);
-    final scheme = Theme.of(context).colorScheme;
     final onBar = colors.onReaderBar;
     final status = context.watch<PlaybackStateRepository>().value;
     final progress = context.watch<AudioDownloadController>().progress;
@@ -116,14 +117,16 @@ class ReaderReciterBar extends StatelessWidget {
                           : null,
                       size: _buttonSize,
                       iconSize: 16,
-                      iconColor: scheme.onPrimary,
-                      fillColor: scheme.primary,
-                      ringColor: scheme.primary,
+                      iconColor: AppColors.of(context).onActionFill,
+                      fillColor: AppColors.of(context).actionFill,
+                      ringColor: AppColors.of(context).actionFill,
                       tooltip: subacActive
-                          ? (subac.isPaused ? 'Resume Subac' : 'Pause Subac')
+                          ? (subac.isPaused
+                                ? context.l10n.subacResume
+                                : context.l10n.subacPause)
                           : status.state == PlaybackState.playing
-                          ? 'Pause'
-                          : 'Play',
+                          ? context.l10n.commonPause
+                          : context.l10n.commonPlay,
                       onTap: subacActive
                           ? () => unawaited(subac.togglePauseResume())
                           : () => _togglePlayPause(context),
@@ -140,7 +143,8 @@ class ReaderReciterBar extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          status.reciter?.name ?? 'Select a reciter',
+                          status.reciter?.name ??
+                              context.l10n.audioSelectReciter,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(
@@ -153,8 +157,9 @@ class ReaderReciterBar extends StatelessWidget {
                             Flexible(
                               child: Text(
                                 subacActive
-                                    ? _subacStatusText(subac)
+                                    ? _subacStatusText(context.l10n, subac)
                                     : _statusText(
+                                        context.l10n,
                                         status,
                                         isThisReciterDownloading
                                             ? progress
@@ -202,7 +207,7 @@ class ReaderReciterBar extends StatelessWidget {
                     ),
                     child: Icon(
                       FlutterRemix.arrow_up_s_line,
-                      size: 18,
+                      size: AppIconSize.small,
                       color: onBar.withValues(alpha: 0.7),
                     ),
                   ),
@@ -215,20 +220,21 @@ class ReaderReciterBar extends StatelessWidget {
   }
 
   static String _statusText(
+    AppLocalizations l10n,
     PlaybackStatus status,
     AudioDownloadProgress? progress,
   ) {
     if (progress != null) {
-      return 'Downloading ${progress.completed}/${progress.total}';
+      return l10n.audioDownloadingProgress(progress.completed, progress.total);
     }
-    if (status.reciter == null) return 'Tap to choose a reciter';
+    if (status.reciter == null) return l10n.audioTapToChooseReciter;
     // The speed, when it is off 1×, is shown as its own badge beside this
     // text (see [_SpeedBadge] in `build`) rather than appended here.
     return switch (status.state) {
-      PlaybackState.playing => 'Playing',
-      PlaybackState.paused => 'Paused',
-      PlaybackState.preparing => 'Preparing…',
-      PlaybackState.stopped => 'Ready to play',
+      PlaybackState.playing => l10n.audioPlaying,
+      PlaybackState.paused => l10n.audioPaused,
+      PlaybackState.preparing => l10n.commonPreparing,
+      PlaybackState.stopped => l10n.audioReadyToPlay,
     };
   }
 
@@ -236,14 +242,14 @@ class ReaderReciterBar extends StatelessWidget {
       ? speed.toStringAsFixed(0)
       : speed.toString();
 
-  static String _subacStatusText(SubacController subac) {
-    if (subac.isPaused) return 'Subac paused';
+  static String _subacStatusText(AppLocalizations l10n, SubacController subac) {
+    if (subac.isPaused) return l10n.subacStatusPaused;
     return switch (subac.phase) {
-      SubacPhase.reciterPlaying => 'Subac — listen',
-      SubacPhase.userReading => 'Subac — your turn',
-      SubacPhase.userReview => 'Subac — review',
-      SubacPhase.completed => 'Subac complete',
-      null => 'Subac',
+      SubacPhase.reciterPlaying => l10n.subacStatusListen,
+      SubacPhase.userReading => l10n.subacStatusYourTurn,
+      SubacPhase.userReview => l10n.subacStatusReview,
+      SubacPhase.completed => l10n.subacStatusComplete,
+      null => l10n.subacName,
     };
   }
 }
@@ -264,7 +270,7 @@ class _SpeedBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: AppRadius.small,
       ),
       child: Text(
         label,

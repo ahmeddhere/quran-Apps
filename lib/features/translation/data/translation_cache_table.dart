@@ -7,7 +7,7 @@ import '../../../core/database/app_database.dart';
 /// See `BookmarkTable` for why a feature owns its own DDL. This started at
 /// schema version 5 — `word_notes` took the app to 4. Version 6 drops the old
 /// QuranEnc Somali edition (`somali_yacob`) now that Somali is served from the
-/// bundled Abduh asset (see `BundledSomaliTranslation`), so the dead payloads
+/// bundled Abduh table in `quran.db` (see `BundledSomaliTranslation`), so the dead payloads
 /// don't linger.
 class TranslationCacheTable {
   const TranslationCacheTable._();

@@ -1,6 +1,6 @@
 // Reader behaviour: RTL navigation with the page sequence intact (1 -> 604),
 // the "page n" indicator, the flat top bar with no arrow controls, and the
-// index menu's Search / Go To Page / Bookmarks / Dark Mode actions.
+// index menu's Search / Go To Page / Tools / Dark Mode actions.
 
 import 'dart:io';
 
@@ -21,11 +21,8 @@ import 'package:quran_app/features/quran/data/quran_metadata_repository_impl.dar
 import 'package:quran_app/features/quran/domain/quran_metadata_repository.dart';
 import 'package:quran_app/features/quran/domain/surah.dart';
 import 'package:quran_app/features/quran/presentation/quran_reader_screen.dart';
-import 'package:quran_app/features/quran/presentation/quran_search_screen.dart';
 import 'package:quran_app/features/quran/presentation/widgets/go_to_page_dialog.dart';
-import 'package:quran_app/features/quran/presentation/widgets/page_picker_sheet.dart';
 import 'package:quran_app/features/quran/presentation/widgets/quran_search_results.dart';
-import 'package:quran_app/features/quran/presentation/widgets/reader_chrome_controller.dart';
 import 'package:quran_app/features/quran/presentation/widgets/reader_top_bar.dart';
 import 'package:quran_app/features/reading_progress/data/reading_progress_repository_impl.dart';
 import 'package:quran_app/features/reading_progress/presentation/reading_progress_provider.dart';
@@ -37,6 +34,7 @@ import 'package:quran_app/features/settings/presentation/reading_preferences_pro
 import 'package:quran_app/features/settings/presentation/theme_provider.dart';
 import 'package:quran_app/features/tags/domain/tag_repository.dart';
 import 'package:quran_app/features/translation/presentation/translation_provider.dart';
+import 'package:quran_app/l10n/l10n.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -65,7 +63,7 @@ void main() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
     db = await databaseFactory.openDatabase(
-      File('assets/quran.db').absolute.path,
+      File('assets/quran_app.db').absolute.path,
       options: OpenDatabaseOptions(readOnly: true),
     );
     metadataRepository = QuranMetadataRepositoryImpl(
@@ -82,6 +80,7 @@ void main() {
   Future<void> pumpReader(
     WidgetTester tester, {
     required int initialPage,
+    Locale? locale,
   }) async {
     // Landscape now hides the app bar and reciter bar until a side-strip tap
     // (see `_landscapeManualBars`); these tests reach the reader's chrome
@@ -155,6 +154,7 @@ void main() {
                 initialHighlightBookmarks: repository.getHighlightBookmarks(),
                 initialVolumeKeyNavigation: repository.getVolumeKeyNavigation(),
                 initialScrollingMode: repository.getScrollingMode(),
+                initialAutoScrollSpeed: repository.getAutoScrollSpeed(),
               );
             },
           ),
@@ -164,6 +164,9 @@ void main() {
             themeMode: theme.themeMode,
             theme: AppTheme.light,
             darkTheme: AppTheme.dark,
+            locale: locale,
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
             // Distinct key per starting page: without it a second pumpWidget
             // in the same test would reuse the State and skip initState.
             home: QuranReaderScreen(
@@ -188,7 +191,7 @@ void main() {
   }
 
   /// Opens the Index sheet — the hamburger's own destination now (see
-  /// `showReaderIndexSheet`). The reader's Search/Go To Page/Bookmarks/Dark
+  /// `showReaderIndexSheet`). The reader's Search/Go To Page/Tools/Dark
   /// Mode/Auto Scroll/Translation menu moved behind its "More options"
   /// button; [openMenu] reaches that in one step for tests that only care
   /// about it.
@@ -198,37 +201,9 @@ void main() {
   }
 
   Future<void> openMenu(WidgetTester tester) async {
-    await openIndexSheet(tester);
     await tester.tap(find.byTooltip('More options'));
     await tester.pumpAndSettle();
   }
-
-  /// A labelled row *of the open sheet*.
-  ///
-  /// Bare text finders no longer do: "Bookmarks" is a menu row and a bottom
-  /// nav destination at the same time, and "Search" is a row and the top
-  /// bar's own action label. Everything that means "the menu's row" says so.
-  Finder menuRow(String label) =>
-      find.descendant(of: find.byType(BottomSheet), matching: find.text(label));
-
-  /// Taps a row of the open menu, scrolling the sheet to it first.
-  ///
-  /// The sheet is capped at a fraction of the screen and scrolls when its rows
-  /// do not all fit, which on this viewport the lower ones do not.
-  Future<void> tapMenuRow(WidgetTester tester, String label) async {
-    await tester.ensureVisible(menuRow(label));
-    await tester.pumpAndSettle();
-    await tester.tap(menuRow(label));
-    await tester.pumpAndSettle();
-  }
-
-  /// The Material that paints the open menu sheet.
-  Finder menuSurfaceFinder() => find
-      .descendant(of: find.byType(BottomSheet), matching: find.byType(Material))
-      .first;
-
-  Material menuSurface(WidgetTester tester) =>
-      tester.widget<Material>(menuSurfaceFinder());
 
   // ---- indicator & chrome ------------------------------------------------
 
@@ -317,9 +292,9 @@ void main() {
     final bar = find.byType(ReaderTopBar);
     for (final label in [
       'Index and menu',
-      'Search the Mushaf',
       'Add bookmark',
-      'Settings',
+      // AI Search, Go To Page and Settings live behind this one button now.
+      'More options',
       // Light is the default theme, so this is the switch's label at rest.
       'Switch to dark mode',
     ]) {
@@ -329,13 +304,21 @@ void main() {
         reason: '"$label" missing from the bar',
       );
     }
-    // Menu, bookmark, the theme switch and settings are all ReaderBarButton,
-    // equal weight; the search pill is its own control, not a fifth one of
-    // these.
+    // The search pill already carries its label as visible text, so unlike
+    // its icon-only neighbours it has no separate long-press Tooltip.
+    expect(
+      find.descendant(of: bar, matching: find.text('Search the Mushaf')),
+      findsOneWidget,
+      reason: '"Search the Mushaf" missing from the bar',
+    );
+    // Menu, bookmark and the theme switch are all ReaderBarButton, equal
+    // weight; the search pill and the "More options" overflow are each
+    // their own control, not a fourth and fifth one of these.
     expect(
       find.descendant(of: bar, matching: find.byType(ReaderBarButton)),
-      findsNWidgets(4),
-      reason: 'a fifth ReaderBarButton means the bar has started growing again',
+      findsNWidgets(3),
+      reason:
+          'a fourth ReaderBarButton means the bar has started growing again',
     );
   });
 
@@ -349,7 +332,7 @@ void main() {
       'Index and menu',
       'Search the Mushaf',
       'Add bookmark',
-      'Settings',
+      'More options',
       'Switch to dark mode',
     ]) {
       expect(
@@ -374,6 +357,34 @@ void main() {
 
     await swipeRight(tester);
     expect(find.text('page 3'), findsOneWidget);
+  });
+
+  // An Arabic interface lays every screen out right-to-left; the Mushaf's own
+  // page order is right-to-left already and must not be mirrored a second
+  // time by it.
+  testWidgets('Arabic interface: the reader is right-to-left, opens on the '
+      'requested page, and dragging toward the right still advances', (
+    tester,
+  ) async {
+    await pumpReader(tester, initialPage: 5, locale: const Locale('ar'));
+    expect(find.text('page 5'), findsOneWidget);
+    // The reader's bars follow the Arabic interface right-to-left; only the
+    // swipe axis stays pinned, so the page order is not flipped twice.
+    expect(
+      Directionality.of(tester.element(find.byType(Scaffold).first)),
+      TextDirection.rtl,
+    );
+    expect(
+      Directionality.of(tester.element(find.byType(PageView))),
+      TextDirection.ltr,
+    );
+
+    await swipeRight(tester);
+    expect(find.text('page 6'), findsOneWidget);
+
+    await swipeLeft(tester);
+    await swipeLeft(tester);
+    expect(find.text('page 4'), findsOneWidget);
   });
 
   testWidgets('RTL: dragging toward the left goes back a page', (tester) async {
@@ -437,66 +448,25 @@ void main() {
 
   // ---- overflow menu ------------------------------------------------------
 
-  testWidgets('menu offers the reader actions only', (tester) async {
-    await pumpReader(tester, initialPage: 1);
-    await openMenu(tester);
-
-    expect(menuRow('Search'), findsOneWidget);
-    expect(menuRow('Go To Page'), findsOneWidget);
-    expect(menuRow('Bookmarks'), findsOneWidget);
-    expect(menuRow('Dark Mode'), findsOneWidget);
-    expect(menuRow('Controls'), findsNothing);
-
-    // The reading modes the top bar shed when it was cut to four actions.
-    expect(menuRow('Auto Scroll'), findsOneWidget);
-    expect(menuRow('Translation'), findsOneWidget);
-  });
-
-  testWidgets('menu follows the theme in both modes', (tester) async {
-    await pumpReader(tester, initialPage: 1);
-
-    await openMenu(tester);
-    final light = menuSurface(tester).color;
-    expect(light, AppTheme.light.bottomSheetTheme.modalBackgroundColor);
-
-    // Toggling closes the sheet like every other row; reopen it to see the
-    // change reflected.
-    await tapMenuRow(tester, 'Dark Mode');
-    await openMenu(tester);
-
-    final dark = menuSurface(tester).color;
-    expect(dark, AppTheme.dark.bottomSheetTheme.modalBackgroundColor);
-    expect(
-      dark,
-      isNot(light),
-      reason: 'menu must actually change between light and dark',
-    );
-  });
-
-  testWidgets('menu opens against the bottom edge, clear of the top bar', (
+  testWidgets('menu offers only what has no destination of its own', (
     tester,
   ) async {
     await pumpReader(tester, initialPage: 1);
-    final bar = tester.getRect(find.byType(ReaderTopBar));
-
     await openMenu(tester);
-    final menu = tester.getRect(menuSurfaceFinder());
-    final screen = tester.getRect(find.byType(MaterialApp));
 
-    expect(menu.bottom, closeTo(screen.bottom, 1));
-    expect(
-      menu.top,
-      greaterThan(bar.bottom),
-      reason: 'the menu must never cover the reader chrome it was opened from',
-    );
-    // The sheet's mass, not its top edge: on a short viewport Material caps
-    // the sheet at 9/16 of the height, which pushes its top edge above the
-    // middle while the sheet itself still sits in the lower half.
-    expect(
-      menu.center.dy,
-      greaterThan(screen.center.dy),
-      reason: 'the menu belongs under the thumb, not across the page',
-    );
+    // AI Search, Go To Page and Settings: the three actions with nowhere
+    // else to live once the bar was cut to four buttons.
+    expect(find.text('AI Search'), findsOneWidget);
+    expect(find.text('Go To Page'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
+
+    // Everything else already has its own real destination elsewhere —
+    // Dark Mode on the bar itself, Auto Scroll/Audio as floating buttons,
+    // Translation and Subac under Tools — so none of it is duplicated here.
+    expect(find.text('Tools'), findsNothing);
+    expect(find.text('Dark Mode'), findsNothing);
+    expect(find.text('Auto Scroll'), findsNothing);
+    expect(find.text('Translation'), findsNothing);
   });
 
   testWidgets('tapping outside closes the menu and nothing else', (
@@ -527,11 +497,11 @@ void main() {
     await pumpReader(tester, initialPage: 1);
     await openMenu(tester);
 
-    for (final label in ['Search', 'Go To Page', 'Bookmarks', 'Dark Mode']) {
-      await tester.ensureVisible(menuRow(label));
-      await tester.pumpAndSettle();
+    for (final label in ['AI Search', 'Go To Page', 'Settings']) {
       final row = tester.getRect(
-        find.ancestor(of: menuRow(label), matching: find.byType(InkWell)).first,
+        find
+            .ancestor(of: find.text(label), matching: find.byType(InkWell))
+            .first,
       );
       expect(
         row.height,
@@ -560,35 +530,45 @@ void main() {
     expect(find.textContaining('Al-Faatiha'), findsWidgets);
   });
 
-  testWidgets('the top bar keeps hiding and returning on its own timer', (
-    tester,
-  ) async {
-    await pumpReader(tester, initialPage: 5);
-    await tester.pumpAndSettle();
+  testWidgets(
+    'the top bar stays up until explicitly hidden — no auto-hide timer',
+    (tester) async {
+      await pumpReader(tester, initialPage: 5);
+      await tester.pumpAndSettle();
 
-    bool inFrame() =>
-        tester
-            .widgetList<AnimatedSlide>(
-              find.descendant(
-                of: find.byType(ReaderTopBar),
-                matching: find.byType(AnimatedSlide),
-              ),
-            )
-            .first
-            .offset ==
-        Offset.zero;
+      bool inFrame() =>
+          tester
+              .widgetList<AnimatedSlide>(
+                find.descendant(
+                  of: find.byType(ReaderTopBar),
+                  matching: find.byType(AnimatedSlide),
+                ),
+              )
+              .first
+              .offset ==
+          Offset.zero;
 
-    expect(inFrame(), isTrue);
+      expect(inFrame(), isTrue);
 
-    await tester.pump(
-      ReaderChromeController.autoHideDelay + const Duration(seconds: 1),
-    );
-    await tester.pumpAndSettle();
-    expect(inFrame(), isFalse);
+      // No countdown left to time it out — waiting well past what used to
+      // be the auto-hide delay changes nothing.
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+      expect(inFrame(), isTrue);
 
-    await swipeRight(tester);
-    expect(inFrame(), isTrue);
-  });
+      // An explicit tap in the middle of the page is what hides it now.
+      final size = tester.view.physicalSize / tester.view.devicePixelRatio;
+      await tester.tapAt(Offset(size.width / 2, size.height / 2));
+      await tester.pumpAndSettle();
+      expect(inFrame(), isFalse);
+
+      // A swipe/page turn must never touch chrome visibility either way —
+      // see `_onPageChanged` — only a direct tap does, which is the one
+      // thing this whole test is about.
+      await swipeRight(tester);
+      expect(inFrame(), isFalse);
+    },
+  );
 
   // ---- search ------------------------------------------------------------
   //
@@ -604,35 +584,26 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the search icon pushes a focused full-screen route', (
+  testWidgets('the search icon activates a focused inline field in the bar', (
     tester,
   ) async {
     await pumpReader(tester, initialPage: 5);
     await openSearch(tester);
 
-    expect(find.byType(QuranSearchScreen), findsOneWidget);
-
-    final field = find.widgetWithText(TextField, 'Search the Quran');
-    expect(field, findsOneWidget, reason: 'hint should be "Search the Quran"');
-
-    // Focused, so the soft keyboard opens.
+    final field = find.byType(TextField);
+    expect(field, findsOneWidget);
     expect(
-      tester.widget<TextField>(find.byType(TextField)).focusNode?.hasFocus,
-      isTrue,
+      tester.widget<TextField>(field).decoration?.hintText,
+      'Search the Mushaf',
     );
 
-    // The reader is pushed over, not torn down — its position survives.
-    // skipOffstage: an opaque route takes the one below it off stage, which
-    // is exactly the state being asserted: still mounted, just not painted.
-    expect(find.byType(QuranReaderScreen, skipOffstage: false), findsOneWidget);
-  });
+    // Focused, so the soft keyboard opens.
+    expect(tester.widget<TextField>(field).focusNode?.hasFocus, isTrue);
 
-  testWidgets('the menu reaches the same route as the icon', (tester) async {
-    await pumpReader(tester, initialPage: 5);
-    await openMenu(tester);
-    await tapMenuRow(tester, 'Search');
-
-    expect(find.byType(QuranSearchScreen), findsOneWidget);
+    // Inline, not a pushed route — the reader stays the one screen, the
+    // Mushaf still mounted underneath the field.
+    expect(find.byType(QuranReaderScreen), findsOneWidget);
+    expect(find.byType(PageView), findsOneWidget);
   });
 
   testWidgets('searching lists matching verses and jumps to the page', (
@@ -652,19 +623,18 @@ void main() {
     await tester.pumpAndSettle();
 
     // The route popped and the reader — the same one — is showing again.
-    expect(find.byType(QuranSearchScreen), findsNothing);
     expect(find.byType(QuranReaderScreen), findsOneWidget);
     expect(find.byType(PageView), findsOneWidget);
   });
 
-  testWidgets('the results get the whole screen, not a capped panel', (
+  testWidgets('the results drop down capped, with the Mushaf visible beneath', (
     tester,
   ) async {
     await pumpReader(tester, initialPage: 5);
     await openSearch(tester);
 
-    // Nothing is reported for an empty query: the field has only just been
-    // focused.
+    // Nothing is reported for an empty query: the field has only just
+    // been focused.
     expect(find.byType(QuranSearchResults), findsNothing);
 
     await tester.enterText(find.byType(TextField), 'الرحمن');
@@ -674,51 +644,55 @@ void main() {
     final results = find.byType(QuranSearchResults);
     expect(results, findsOneWidget);
 
-    // Down to the bottom of the screen — the old panel stopped at 45% of it.
+    // Capped at half the screen — the Mushaf underneath stays visible and
+    // reachable, unlike the old full-screen results route.
     final screen = tester.getRect(find.byType(MaterialApp));
-    expect(tester.getRect(results).bottom, closeTo(screen.bottom, 1));
+    expect(tester.getRect(results).bottom, lessThan(screen.bottom));
+    expect(find.byType(PageView), findsOneWidget);
   });
 
-  testWidgets('the reader bar is unchanged by search existing', (tester) async {
-    await pumpReader(tester, initialPage: 5);
-    final before = tester.getRect(find.byType(ReaderTopBar));
+  testWidgets(
+    'the reader bar returns to its resting state once search closes',
+    (tester) async {
+      await pumpReader(tester, initialPage: 5);
+      final before = tester.getRect(find.byType(ReaderTopBar));
 
-    await openSearch(tester);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
+      await openSearch(tester);
+      await tester.tap(find.byTooltip('Close search'));
+      await tester.pumpAndSettle();
 
-    expect(tester.getRect(find.byType(ReaderTopBar)), before);
-    for (final label in [
-      'Index and menu',
-      'Search the Mushaf',
-      'Add bookmark',
-      'Settings',
-    ]) {
+      expect(tester.getRect(find.byType(ReaderTopBar)), before);
+      for (final label in ['Index and menu', 'Add bookmark', 'More options']) {
+        expect(
+          find.descendant(
+            of: find.byType(ReaderTopBar),
+            matching: find.byTooltip(label),
+          ),
+          findsOneWidget,
+        );
+      }
       expect(
         find.descendant(
           of: find.byType(ReaderTopBar),
-          matching: find.byTooltip(label),
+          matching: find.text('Search the Mushaf'),
         ),
         findsOneWidget,
       );
-    }
-  });
+    },
+  );
 
-  testWidgets('backing out of search leaves the reader where it was', (
-    tester,
-  ) async {
+  testWidgets('closing search leaves the reader where it was', (tester) async {
     await pumpReader(tester, initialPage: 7);
     await openSearch(tester);
     await tester.enterText(find.byType(TextField), 'الرحمن');
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
 
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Close search'));
     await tester.pumpAndSettle();
 
     expect(find.byType(QuranReaderScreen), findsOneWidget);
-    expect(find.byType(QuranSearchScreen), findsNothing);
-    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(QuranSearchResults), findsNothing);
     expect(find.text('page 7'), findsOneWidget);
   });
 
@@ -732,7 +706,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(QuranReaderScreen), findsOneWidget);
-    expect(find.byType(QuranSearchScreen), findsNothing);
     expect(find.text('page 7'), findsOneWidget);
   });
 
@@ -761,79 +734,23 @@ void main() {
 
   // ---- go to page ---------------------------------------------------------
   //
-  // "Go To Page" opens the quick page-picker sheet now (see
-  // `PagePickerSheet`) rather than the field-based dialog directly — its own
-  // "Go to a page, Surah or verse" row is what reaches that dialog, so every
-  // test below drills one step further in than it used to.
+  // "Go To Page" opens the field-based [GoToPageDialog] directly — there is
+  // no intermediate quick-picker sheet to drill through first.
 
   Future<void> openGoToPageDialog(WidgetTester tester) async {
     await openMenu(tester);
     await tester.tap(find.text('Go To Page'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Go to a page, Surah or verse'));
-    await tester.pumpAndSettle();
   }
 
-  testWidgets('Go To Page opens the quick page-picker sheet', (tester) async {
-    await pumpReader(tester, initialPage: 1);
-    await openMenu(tester);
-    await tester.tap(find.text('Go To Page'));
-    await tester.pumpAndSettle();
-
-    final sheet = find.byType(PagePickerSheet);
-    expect(sheet, findsOneWidget);
-    // The header: Surah, current ayah, and a way through to the precise
-    // dialog — not the field-based form itself. Scoped to the sheet: the
-    // reader's own page margin prints the Surah name too, behind it.
-    expect(
-      find.descendant(of: sheet, matching: find.text('Al-Faatiha')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: sheet, matching: find.textContaining('aya')),
-      findsOneWidget,
-    );
-    expect(find.text('Go to a page, Surah or verse'), findsOneWidget);
-    expect(find.byKey(GoToPageDialog.pageFieldKey), findsNothing);
-  });
-
-  testWidgets('the page-picker strip jumps to a tapped nearby page', (
+  testWidgets('Go To Page opens the field-based dialog directly', (
     tester,
   ) async {
-    await pumpReader(tester, initialPage: 100);
-    await openMenu(tester);
-    await tester.tap(find.text('Go To Page'));
-    await tester.pumpAndSettle();
+    await pumpReader(tester, initialPage: 1);
+    await openGoToPageDialog(tester);
 
-    await tester.tap(find.text('102'));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(PagePickerSheet), findsNothing);
-    expect(find.text('page 102'), findsOneWidget);
-  });
-
-  testWidgets('dragging the page-picker progress bar scrubs the strip without '
-      'navigating', (tester) async {
-    await pumpReader(tester, initialPage: 100);
-    await openMenu(tester);
-    await tester.tap(find.text('Go To Page'));
-    await tester.pumpAndSettle();
-
-    final sheet = find.byType(PagePickerSheet);
-    final bar = find.byKey(const ValueKey('page-picker-scrubber'));
-    // Comfortably past touch slop, and back near the very start of the
-    // Mushaf — a drag this size against an 800px-wide bar could not land
-    // anywhere near page 100 again by chance.
-    await tester.dragFrom(tester.getTopLeft(bar), const Offset(200, 0));
-    await tester.pumpAndSettle();
-
-    // Still open — dragging only previews, it never navigates on its own.
-    expect(sheet, findsOneWidget);
-    expect(
-      find.descendant(of: sheet, matching: find.text('100')),
-      findsNothing,
-      reason: 'the strip recentred',
-    );
+    expect(find.byType(GoToPageDialog), findsOneWidget);
+    expect(find.byKey(GoToPageDialog.pageFieldKey), findsOneWidget);
   });
 
   testWidgets('Go to Page modal exposes Page, Verse, Surah and Go', (
@@ -1002,40 +919,48 @@ void main() {
     await tester.tap(find.byIcon(FlutterRemix.bookmark_line));
     await tester.pumpAndSettle();
 
-    // Portrait to landscape — the reader's State is kept across the
-    // relayout, so both the page and its mark have to come through
-    // unchanged. (The mark rides the app bar, which landscape fades out
-    // behind the page but keeps mounted, so `find.byIcon` still sees it.)
+    // Portrait to landscape and back — the reader's State is kept across
+    // the relayout, so both the page and its mark have to come through
+    // unchanged. Landscape's reduced chrome leaves the top bar (and the
+    // mark riding it) out of the tree entirely, so the round trip back to
+    // portrait is what proves the state survived it, not a mid-rotation
+    // check.
     tester.view.physicalSize = const Size(1000, 700);
     addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpAndSettle();
+    expect(find.text('page 42'), findsOneWidget);
+
+    tester.view.physicalSize = const Size(700, 1000);
     await tester.pumpAndSettle();
 
     expect(find.text('page 42'), findsOneWidget);
     expect(find.byIcon(FlutterRemix.bookmark_fill), findsOneWidget);
   });
 
-  testWidgets('a bookmark opened from the menu turns this reader to its page', (
-    tester,
-  ) async {
-    await pumpReader(tester, initialPage: 42);
+  testWidgets(
+    'a bookmark opened from the Index sheet turns this reader to its page',
+    (tester) async {
+      await pumpReader(tester, initialPage: 42);
 
-    await tester.tap(find.byIcon(FlutterRemix.bookmark_line));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(FlutterRemix.bookmark_line));
+      await tester.pumpAndSettle();
 
-    // Move away, then follow the bookmark back from the menu.
-    await swipeRight(tester);
-    expect(find.text('page 43'), findsOneWidget);
+      // Move away, then follow the bookmark back from its own tab of the
+      // Index sheet — Surahs, Parts and Bookmarks all live there now.
+      await swipeRight(tester);
+      expect(find.text('page 43'), findsOneWidget);
 
-    await openMenu(tester);
-    await tapMenuRow(tester, 'Bookmarks');
+      await openIndexSheet(tester);
+      await tester.tap(find.text('Bookmarks'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Page 42'));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Page 42'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('page 42'), findsOneWidget);
-    // Back on the reader that was already open, not a second copy of it.
-    expect(find.byType(QuranReaderScreen), findsOneWidget);
-  });
+      expect(find.text('page 42'), findsOneWidget);
+      // Back on the reader that was already open, not a second copy of it.
+      expect(find.byType(QuranReaderScreen), findsOneWidget);
+    },
+  );
 
   // ---- dark mode ----------------------------------------------------------
 
@@ -1046,8 +971,9 @@ void main() {
       Brightness.light,
     );
 
-    await openMenu(tester);
-    await tapMenuRow(tester, 'Dark Mode');
+    // The top bar's own sun/moon switch — Dark Mode's one real destination.
+    await tester.tap(find.byTooltip('Switch to dark mode'));
+    await tester.pumpAndSettle();
 
     expect(
       Theme.of(tester.element(find.byType(Scaffold))).brightness,

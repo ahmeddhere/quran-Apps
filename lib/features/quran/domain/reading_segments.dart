@@ -3,10 +3,10 @@ import '../../settings/domain/scrolling_mode.dart';
 import 'quran_metadata_repository.dart';
 
 /// One unit of the Mushaf under some [ScrollingMode] — a volume, a Juz', a
-/// Hizb, a Maqra' or a Surah — reduced to the only thing the reader needs
-/// from it: where it begins.
+/// Xisbi or a group of Juz' — reduced to the only thing the reader needs from
+/// it: where it begins.
 class ReadingSegment {
-  /// Position among its own kind, 1-based: Juz' 7, Hizb 14, Surah 36.
+  /// Position among its own kind, 1-based: Juz' 7, Xisbi 14, Sedex Juz 3.
   final int number;
 
   /// Label for the unit, e.g. "Juz' 7" or "Jalad Sabti".
@@ -17,8 +17,7 @@ class ReadingSegment {
   /// Last page of the unit.
   ///
   /// Informational only — segments of some units share a page with their
-  /// neighbour (a Surah opens partway down the page the one before it ends
-  /// on), so [ReadingSegments.containing] resolves a reading position by
+  /// neighbour, so [ReadingSegments.containing] resolves a reading position by
   /// start page rather than by testing this range.
   final int endPage;
 
@@ -38,20 +37,14 @@ class ReadingSegment {
 ///
 ///  * Jalad — the `jalad` table (7 rows), page range and volume name.
 ///  * Juz'   — the `juz` table (30 rows).
-///  * Maqra' — the `maqra` table (240 rows).
-///  * Surah  — `surahs.start_page` (114 rows).
-///  * Hizb   — `assets/quran.db` currently holds six tables (`surahs`, `pages`,
-///    `juz`, `maqra`, `jalad`, `quran_text`) and none of them is a `hizb`
-///    table, so the 60 boundaries are *derived* from the Maqra' rows: a Hizb
-///    is four consecutive Maqra' (240 Maqra' = 60 Hizb × 4), and the database
-///    holds exactly eight Maqra' per Juz', so every Hizb boundary lands on a
-///    Maqra' boundary and the arithmetic is exact. When the upstream
-///    `assets/Database.sql` dump's own hizb rows are carried through
-///    `tool/build_quran_db.py` into a `hizb` table, read it here instead of
-///    deriving.
+///  * Thuluth, Sedex Juz, Laba Juz — groups of 10, 3 and 2 consecutive Juz'
+///    rows respectively (3, 10 and 15 segments).
+///  * Xisbi — the `hizb` table (60 rows).
 class ReadingSegments {
-  /// Maqra' per Hizb — see the derivation note above.
-  static const int _maqraPerHizb = 4;
+  /// Juz' grouped per Thuluth, Sedex Juz and Laba Juz respectively.
+  static const int _juzPerThuluth = 10;
+  static const int _juzPerSedexJuz = 3;
+  static const int _juzPerLabaJuz = 2;
 
   /// In ascending page order, and never empty for a snapping mode: a database
   /// missing the rows for a unit degrades to one segment covering the whole
@@ -60,8 +53,7 @@ class ReadingSegments {
 
   const ReadingSegments(this.segments);
 
-  /// Empty of boundaries — what [ScrollingMode.continuous] resolves to, and
-  /// what [containing] returns nothing from.
+  /// Empty of boundaries — the starting point before a mode has resolved any.
   static const ReadingSegments none = ReadingSegments(<ReadingSegment>[]);
 
   static ReadingSegments forMode(
@@ -69,7 +61,11 @@ class ReadingSegments {
     ScrollingMode mode,
   ) {
     final segments = switch (mode) {
-      ScrollingMode.continuous => const <ReadingSegment>[],
+      ScrollingMode.thuluth => _groupedJuzSegments(
+        repository,
+        juzPerGroup: _juzPerThuluth,
+        label: 'Thuluth',
+      ),
       ScrollingMode.jalad => [
         for (final jalad in repository.getJaladList())
           ReadingSegment(
@@ -79,6 +75,16 @@ class ReadingSegments {
             endPage: jalad.endPage,
           ),
       ],
+      ScrollingMode.sedexJuz => _groupedJuzSegments(
+        repository,
+        juzPerGroup: _juzPerSedexJuz,
+        label: 'Sedex Juz',
+      ),
+      ScrollingMode.labaJuz => _groupedJuzSegments(
+        repository,
+        juzPerGroup: _juzPerLabaJuz,
+        label: 'Laba Juz',
+      ),
       ScrollingMode.juz => [
         for (final juz in repository.getJuzList())
           ReadingSegment(
@@ -88,21 +94,15 @@ class ReadingSegments {
             endPage: juz.endPage,
           ),
       ],
-      ScrollingMode.hizb => _deriveHizb(repository),
-      ScrollingMode.maqra => [
-        for (final maqra in repository.getMaqraList())
+      ScrollingMode.xisbi => [
+        for (final hizb in repository.getHizbList())
           ReadingSegment(
-            number: maqra.number,
-            // Stated within its own Juz' (1..8), the way the index and the
-            // marker popup already label a Maqra' — see `readerMarkerLabelFor`.
-            label:
-                "Maqra' "
-                '${_positionInJuz(repository, maqra.juzNumber, maqra.number)}',
-            startPage: maqra.startPage,
-            endPage: maqra.endPage,
+            number: hizb.number,
+            label: 'Xisbi ${hizb.number}',
+            startPage: hizb.startPage,
+            endPage: hizb.endPage,
           ),
       ],
-      ScrollingMode.surah => _surahSegments(repository),
     };
 
     if (mode.snapsToBoundaries && segments.isEmpty) {
@@ -120,8 +120,8 @@ class ReadingSegments {
   }
 
   /// The segment [page] is being read in: the last one that opens at or before
-  /// it. Null when there are no boundaries at all ([ScrollingMode.continuous]),
-  /// or when [page] falls before the first one.
+  /// it. Null when there are no boundaries at all, or when [page] falls
+  /// before the first one.
   ///
   /// Resolved by start page rather than by testing a page range because
   /// neighbouring segments of some units share a page — a Surah opens partway
@@ -161,54 +161,28 @@ class ReadingSegments {
     return segment.startPage;
   }
 
-  static List<ReadingSegment> _deriveHizb(QuranMetadataRepository repository) {
-    final maqraList = repository.getMaqraList();
-    if (maqraList.isEmpty) return const <ReadingSegment>[];
+  /// [juzPerGroup] consecutive Juz' collapsed into one segment, labelled
+  /// "[label] N" — what Thuluth (10 Juz' a group), Sedex Juz (3) and Laba Juz
+  /// (2) all are, at different group sizes.
+  static List<ReadingSegment> _groupedJuzSegments(
+    QuranMetadataRepository repository, {
+    required int juzPerGroup,
+    required String label,
+  }) {
+    final juzList = repository.getJuzList();
+    if (juzList.isEmpty) return const <ReadingSegment>[];
 
     return [
-      for (var i = 0; i < maqraList.length; i += _maqraPerHizb)
+      for (var i = 0; i < juzList.length; i += juzPerGroup)
         ReadingSegment(
-          number: (i ~/ _maqraPerHizb) + 1,
-          label: 'Hizb ${(i ~/ _maqraPerHizb) + 1}',
-          startPage: maqraList[i].startPage,
-          // The last group can be short of four if the table is incomplete —
-          // end on whatever Maqra' actually closes it.
-          endPage:
-              maqraList[(i + _maqraPerHizb - 1).clamp(0, maqraList.length - 1)]
-                  .endPage,
+          number: (i ~/ juzPerGroup) + 1,
+          label: '$label ${(i ~/ juzPerGroup) + 1}',
+          startPage: juzList[i].startPage,
+          // The last group can be short if the table doesn't divide evenly —
+          // end on whatever Juz' actually closes it.
+          endPage: juzList[(i + juzPerGroup - 1).clamp(0, juzList.length - 1)]
+              .endPage,
         ),
     ];
-  }
-
-  static List<ReadingSegment> _surahSegments(
-    QuranMetadataRepository repository,
-  ) {
-    final surahs = repository.getSurahs();
-    return [
-      for (var i = 0; i < surahs.length; i++)
-        ReadingSegment(
-          number: surahs[i].number,
-          label: surahs[i].displayTitle,
-          startPage: surahs[i].startPage,
-          // A Surah runs up to the page the next one opens on — the two share
-          // that page whenever the boundary falls mid-page, which is the usual
-          // case.
-          endPage: i + 1 < surahs.length
-              ? surahs[i + 1].startPage
-              : Mushaf.lastPage,
-        ),
-    ];
-  }
-
-  /// A Maqra's place inside its own Juz', 1..8. Falls back to its Mushaf-wide
-  /// number if the grouping has no row for it.
-  static int _positionInJuz(
-    QuranMetadataRepository repository,
-    int juzNumber,
-    int maqraNumber,
-  ) {
-    final ofJuz = repository.getMaqraForJuz(juzNumber);
-    final index = ofJuz.indexWhere((maqra) => maqra.number == maqraNumber);
-    return index < 0 ? maqraNumber : index + 1;
   }
 }

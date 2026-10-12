@@ -56,21 +56,20 @@ void _sizeTo(
   tester.view.devicePixelRatio = 1;
   tester.view.display.size = screen;
   tester.view.display.devicePixelRatio = 1;
-  tester.view.viewPadding = FakeViewPadding(
-    top: topInset,
-    bottom: bottomInset,
-  );
+  tester.view.viewPadding = FakeViewPadding(top: topInset, bottom: bottomInset);
   tester.view.padding = FakeViewPadding(top: topInset, bottom: bottomInset);
   addTearDown(tester.view.reset);
   addTearDown(tester.view.display.reset);
 }
 
 /// The reader's two floating bars, as the page has to allow for them.
-/// [_topBarHeight] is `ReaderChromeSizes.capsuleHeight` and
+/// [_topBarHeight] is `ReaderChromeSizes.capsuleHeight` plus
+/// `ReaderChromeSizes.capsuleGap` (the capsule's own lead-in gap, which
+/// pushes its bottom edge that much further down than its bare height) and
 /// [_reciterBarHeight] is `ReaderReciterBar.height`, both restated here so
 /// this test fails if either one or `QuranPageMetadata`'s own copy of it
 /// moves alone.
-const double _topBarHeight = 48;
+const double _topBarHeight = 56;
 const double _reciterBarHeight = 48;
 
 /// The server's aspect ladder, and its snap-down rule. Restated rather than
@@ -188,7 +187,10 @@ void main() {
     // change that fixes one by hand usually breaks the other.
     final laid = await _layOutPage(tester, const Size(834, 1194));
 
-    expect(laid.page.height, moreOrLessEquals(laid.window.height, epsilon: 0.01));
+    expect(
+      laid.page.height,
+      moreOrLessEquals(laid.window.height, epsilon: 0.01),
+    );
     expect(laid.page.width, lessThan(laid.window.width));
     expect(
       laid.page.left - laid.window.left,
@@ -316,9 +318,10 @@ void main() {
 
     final asked = QuranPageMetadata.readingAspectForDisplay();
     // 891 box -> 792.16 after the two bands and the gesture inset the bottom
-    // one carries -> 771.0 after twice the 10.58 either bar needs beyond its
-    // band -> / 412.
-    expect(asked, moreOrLessEquals(771.0 / 412, epsilon: 0.01));
+    // one carries -> 755.0 after twice the 18.58 either bar needs beyond its
+    // band (both ends reserve the *top* bar's own 56, being the taller of
+    // the two) -> / 412.
+    expect(asked, moreOrLessEquals(755.0 / 412, epsilon: 0.01));
 
     final laid = await _layOutPage(
       tester,
@@ -332,7 +335,8 @@ void main() {
     // The page is shorter than its window by exactly the room kept for the
     // bars, and by nothing else. Stated as that subtraction rather than as a
     // number, so the test says *why* the page stops where it does: the band on
-    // this box is 37.42, both bars are 48, so 10.58 comes out at each end.
+    // this box is 37.42, the taller (top) bar needs 56, so 18.58 comes out at
+    // each end.
     const band = 891 * 0.042; // 37.42, inside the 22..40 clamp
     const allowance = _topBarHeight - band;
     expect(

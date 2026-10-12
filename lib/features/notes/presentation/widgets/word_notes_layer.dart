@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/mushaf_colors.dart';
 import '../../../quran/domain/page_layout.dart';
+import '../../../quran/presentation/page_fit.dart';
 import '../../domain/word_note.dart';
 
 /// Paints a reader's interlinear word notes over a Mushaf page — the digital
@@ -44,15 +45,12 @@ class WordNotesLayer extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    final scaleX = renderedSize.width / layout.width;
-    final scaleY = renderedSize.height / layout.height;
-    // The page keeps its aspect ratio, but against the book's *shared*
-    // narrowest ratio — so a page with a slightly taller native ratio is drawn
-    // with scaleY > scaleX. A wash rides that out (it just follows glyph
-    // boxes); a line of text has one size and would balloon on those pages if
-    // sized off scaleY. Size it off the smaller axis instead: identical weight
-    // on every device and page, and it never outgrows the interline gap.
-    final textScale = math.min(scaleX, scaleY);
+    // The same rect the page image is drawn into (see [fitPageRect]): one
+    // uniform scale, never stretched, so a note sits over its word and its
+    // text has the same weight on every device and page.
+    final page = fitPageRect(renderedSize, layout.width, layout.height);
+    final scale = page.width / layout.width;
+    final textScale = scale;
     final noteInk = MushafColors.of(context).noteInk;
 
     // Every line that carries text, as a sorted list of line numbers, plus the
@@ -73,13 +71,14 @@ class WordNotesLayer extends StatelessWidget {
       double gapTopPx = 0;
       for (final ln in lineNumbers) {
         if (ln >= anchorLine) break;
-        gapTopPx = lineBounds[ln]!.$2 * scaleY;
+        gapTopPx = lineBounds[ln]!.$2 * scale;
       }
-      final wordTopPx = band.$1 * scaleY;
+      gapTopPx += page.top;
+      final wordTopPx = page.top + band.$1 * scale;
       // Uniform-scaled line height — drives the note's text size only, so it
       // stays even across pages and devices (see [textScale]).
       final lineExtentPx = (band.$2 - band.$1) * textScale;
-      final centerXPx = ((box.minX + box.maxX) / 2) * scaleX;
+      final centerXPx = page.left + ((box.minX + box.maxX) / 2) * scale;
 
       placed.add(
         _PlacedNote(

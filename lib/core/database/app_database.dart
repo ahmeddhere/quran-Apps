@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -17,7 +19,33 @@ class SchemaMigration {
   /// Statements applied, in order, to reach [version].
   final List<String> statements;
 
-  const SchemaMigration({required this.version, required this.statements});
+  /// Runs after [statements], for a step that has to look at the schema
+  /// first — see [addColumnIfMissing].
+  final Future<void> Function(DatabaseExecutor db)? run;
+
+  const SchemaMigration({
+    required this.version,
+    this.statements = const [],
+    this.run,
+  });
+
+  /// Adds [column] to [table] unless it is already there, plus an index on
+  /// it. For repairing databases that skipped a column's original step —
+  /// a plain `ALTER TABLE ... ADD COLUMN` fails on every install that has it.
+  static Future<void> addColumnIfMissing(
+    DatabaseExecutor db, {
+    required String table,
+    required String column,
+    required String type,
+  }) async {
+    final columns = await db.rawQuery('PRAGMA table_info($table)');
+    if (!columns.any((c) => c['name'] == column)) {
+      await db.execute('ALTER TABLE $table ADD COLUMN $column $type');
+    }
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_${table}_$column ON $table ($column)',
+    );
+  }
 }
 
 /// Raised when the user database cannot be opened, read or written.
@@ -78,6 +106,7 @@ class AppDatabase {
       ..sort((a, b) => a.version.compareTo(b.version));
 
     final dbPath = path ?? p.join(await _documentsPath(), fileName);
+    await _backupBeforeUpgrade(dbPath, to: ordered.last.version);
 
     try {
       return await openDatabase(
@@ -119,15 +148,49 @@ class AppDatabase {
     required int from,
     required int to,
   }) async {
-    final batch = db.batch();
+    var batch = db.batch();
     for (final migration in migrations) {
       if (migration.version <= from || migration.version > to) continue;
       for (final statement in migration.statements) {
         batch.execute(statement);
       }
+      final run = migration.run;
+      if (run != null) {
+        // it reads the schema, so everything before it has to be applied
+        await batch.commit(noResult: true);
+        await run(db);
+        batch = db.batch();
+      }
     }
     await batch.commit(noResult: true);
     debugPrint('AppDatabase: schema migrated from v$from to v$to');
+  }
+
+  /// Copies the on-device file to `quran_user.db.v<N>.bak` before it is
+  /// migrated from version N — backup → migrate, so a migration that went
+  /// wrong never costs the reader their notes, tags or sessions. One copy
+  /// per version reached, never overwritten. A failed backup is logged and
+  /// the (transactional) migration still runs: refusing to open would lose
+  /// access to everything, which is worse.
+  static Future<void> _backupBeforeUpgrade(
+    String dbPath, {
+    required int to,
+  }) async {
+    if (dbPath == inMemoryDatabasePath) return;
+    final file = File(dbPath);
+    if (!file.existsSync()) return;
+    try {
+      final probe = await openReadOnlyDatabase(dbPath);
+      final from = await probe.getVersion();
+      await probe.close();
+      if (from <= 0 || from >= to) return;
+      final backup = File('$dbPath.v$from.bak');
+      if (backup.existsSync()) return;
+      await file.copy(backup.path);
+      debugPrint('AppDatabase: backed up v$from to ${backup.path}');
+    } catch (error) {
+      debugPrint('AppDatabase: pre-migration backup failed ($error)');
+    }
   }
 
   static Future<String> _documentsPath() async {

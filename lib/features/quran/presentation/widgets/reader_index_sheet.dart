@@ -2,16 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
+import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/mushaf_colors.dart';
 import '../../../../core/theme/reader_chrome_tokens.dart';
 import '../../../../core/widgets/empty_state.dart';
+import '../../../../l10n/l10n.dart';
 import '../../../home/presentation/widgets/bookmarks_tab.dart';
 import '../../domain/ayah.dart';
 import '../../domain/maqra.dart';
 import '../../domain/quran_metadata_repository.dart';
 import '../../domain/surah.dart';
+import '../quran_labels.dart';
 
 /// Opens the reader's Index — Surah, Parts and Bookmarks in one tabbed sheet
 /// — reached from the top bar's hamburger button.
@@ -23,29 +27,37 @@ Future<void> showReaderIndexSheet(
   BuildContext context, {
   required int currentPage,
   required ValueChanged<int> onOpenPage,
-  VoidCallback? onMoreOptions,
 }) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (context) => _ReaderIndexSheet(
-      currentPage: currentPage,
-      onOpenPage: onOpenPage,
-      onMoreOptions: onMoreOptions,
-    ),
+    // The Material 3 default caps a modal bottom sheet at 640 logical
+    // pixels — meant for a phone held sideways or a tablet, but on a wide
+    // window (the Windows build above all) it leaves the Index sheet
+    // floating in the middle with bare space either side. This sheet is
+    // meant to span whatever width it opens in.
+    constraints: const BoxConstraints(),
+    // The default swipe-to-dismiss drag recognizer spans the whole sheet,
+    // including the floating tab bar sitting right above the bottom edge —
+    // a tap there that carries even a slight vertical wobble (normal for a
+    // real touch, more so on a bar this close to the edge) can lose the
+    // gesture arena to that recognizer instead of registering as a tap,
+    // which is what a "tap doesn't register, try again" feel usually is.
+    // The header's own [X] is the sheet's one way to dismiss now.
+    enableDrag: false,
+    builder: (context) =>
+        _ReaderIndexSheet(currentPage: currentPage, onOpenPage: onOpenPage),
   );
 }
 
 class _ReaderIndexSheet extends StatefulWidget {
   final int currentPage;
   final ValueChanged<int> onOpenPage;
-  final VoidCallback? onMoreOptions;
 
   const _ReaderIndexSheet({
     required this.currentPage,
     required this.onOpenPage,
-    this.onMoreOptions,
   });
 
   @override
@@ -57,8 +69,22 @@ class _ReaderIndexSheetState extends State<_ReaderIndexSheet>
   late final TabController _tabController = TabController(
     length: 3,
     vsync: this,
-  )..addListener(() => setState(() {}));
+  )..addListener(_onTabControllerChanged);
   final TextEditingController _search = TextEditingController();
+
+  /// [TabController] notifies on every frame of the swipe/animateTo
+  /// animation, not just when the settled tab actually changes — a bare
+  /// `setState` on every tick rebuilds the header, the search field and the
+  /// whole [TabBarView] tree once per frame of a transition that is trying to
+  /// look smooth, which is exactly what made it not. Tracking the index here
+  /// and only calling `setState` when it has actually moved cuts that back to
+  /// the one rebuild each tab switch needs.
+  int _lastTabIndex = 0;
+
+  void _onTabControllerChanged() {
+    if (_tabController.index == _lastTabIndex) return;
+    setState(() => _lastTabIndex = _tabController.index);
+  }
 
   @override
   void dispose() {
@@ -93,14 +119,11 @@ class _ReaderIndexSheetState extends State<_ReaderIndexSheet>
           child: Column(
             children: [
               _Header(
-                title: _IndexBottomTabBar._destinations[_tabController.index].label,
+                title: _IndexBottomTabBar._label(
+                  context.l10n,
+                  _tabController.index,
+                ),
                 onClose: () => Navigator.of(context).pop(),
-                onMoreOptions: widget.onMoreOptions == null
-                    ? null
-                    : () {
-                        Navigator.of(context).pop();
-                        widget.onMoreOptions!();
-                      },
               ),
               if (_tabController.index == 0)
                 Padding(
@@ -138,10 +161,10 @@ class _ReaderIndexSheetState extends State<_ReaderIndexSheet>
   }
 }
 
-/// The sheet's own tab switcher, pinned to its foot rather than under the
-/// header — an icon-and-label destination bar in the same shape as
-/// [ReaderBottomNav], the bar this sheet replaced, so the reader lands on a
-/// familiar control instead of a Material [TabBar]'s unrelated theme colour.
+/// The sheet's own tab switcher — a floating bar lifted clear of the
+/// sheet's own bottom edge (and the gesture inset below it), the same way
+/// [ReaderBottomNav] floats clear of the screen's, rather than a
+/// conventional bottom-nav sitting flush against it.
 ///
 /// Every glyph is one of the app's own `assets/icon/` SVGs rather than a mix
 /// of icon-font glyphs, and every glyph is drawn in the same flat black
@@ -155,20 +178,35 @@ class _IndexBottomTabBar extends StatelessWidget {
   const _IndexBottomTabBar({required this.controller, required this.colors});
 
   static const _destinations = [
-    (label: 'Index', asset: 'assets/icon/menu.svg'),
-    (label: 'Parts', asset: 'assets/icon/layout-dashboard.svg'),
-    (label: 'Bookmarks', asset: 'assets/icon/bookmark-fill.svg'),
+    'assets/icon/menu.svg',
+    'assets/icon/page.svg',
+    'assets/icon/bookmark-fill.svg',
   ];
+
+  /// The tab's name — Index, Parts, Bookmarks — for [_destinations]' [index].
+  static String _label(AppLocalizations l10n, int index) => switch (index) {
+    0 => l10n.indexTabIndex,
+    1 => l10n.indexTabParts,
+    _ => l10n.indexTabBookmarks,
+  };
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: MushafColors.of(context).juzBand,
-        border: Border(top: BorderSide(color: colors.hairline)),
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        0,
+        AppSpacing.lg,
+        bottomInset + AppSpacing.sm,
       ),
-      child: SafeArea(
-        top: false,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: MushafColors.of(context).juzBand,
+          borderRadius: AppRadius.large,
+          border: Border.all(color: colors.hairline),
+        ),
         child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.xs,
@@ -179,8 +217,8 @@ class _IndexBottomTabBar extends StatelessWidget {
               for (var i = 0; i < _destinations.length; i++)
                 Expanded(
                   child: _IndexTabButton(
-                    label: _destinations[i].label,
-                    asset: _destinations[i].asset,
+                    label: _label(context.l10n, i),
+                    asset: _destinations[i],
                     isSelected: controller.index == i,
                     onTap: () => controller.animateTo(i),
                   ),
@@ -209,35 +247,28 @@ class _IndexTabButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    // Ink and muted ink only — weight and shade carry the selected state, not
+    // a filled circle behind the glyph, so the bar reads as one flat, minimal
+    // set of controls rather than a row of little colour swatches. The
+    // scheme's own inks rather than fixed black and grey, which left the
+    // selected tab black-on-black in dark mode.
+    final ink = isSelected ? scheme.onSurface : scheme.onSurfaceVariant;
 
-    // A fixed-size circle around the glyph alone, present (transparent) or
-    // not: every destination reserves the exact same height whether or not
-    // it is the selected one, so the row of four never shifts as the reader
-    // taps between them — the hamburger sits at the same height as every
-    // other icon here, selected or not.
     return InkResponse(
       onTap: onTap,
       containedInkWell: true,
       highlightShape: BoxShape.rectangle,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm - 2),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CircleAvatar(
-              radius: 16,
-              backgroundColor: isSelected
-                  ? Colors.black
-                  : Colors.transparent,
-              child: SvgPicture.asset(
-                asset,
-                width: 18,
-                height: 18,
-                colorFilter: ColorFilter.mode(
-                  isSelected ? Colors.white : Colors.black,
-                  BlendMode.srcIn,
-                ),
-              ),
+            SvgPicture.asset(
+              asset,
+              width: 20,
+              height: 20,
+              colorFilter: ColorFilter.mode(ink, BlendMode.srcIn),
             ),
             const SizedBox(height: 3),
             Text(
@@ -245,7 +276,7 @@ class _IndexTabButton extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelSmall?.copyWith(
-                color: Colors.black,
+                color: ink,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w400,
               ),
             ),
@@ -259,13 +290,8 @@ class _IndexTabButton extends StatelessWidget {
 class _Header extends StatelessWidget {
   final String title;
   final VoidCallback onClose;
-  final VoidCallback? onMoreOptions;
 
-  const _Header({
-    required this.title,
-    required this.onClose,
-    this.onMoreOptions,
-  });
+  const _Header({required this.title, required this.onClose});
 
   @override
   Widget build(BuildContext context) {
@@ -290,16 +316,9 @@ class _Header extends StatelessWidget {
               ),
             ),
           ),
-          if (onMoreOptions != null)
-            _CircleButton(
-              icon: FlutterRemix.more_line,
-              tooltip: 'More options',
-              onPressed: onMoreOptions!,
-            ),
-          const SizedBox(width: AppSpacing.sm),
           _CircleButton(
             icon: FlutterRemix.close_line,
-            tooltip: 'Close',
+            tooltip: context.l10n.commonClose,
             onPressed: onClose,
           ),
         ],
@@ -324,7 +343,7 @@ class _CircleButton extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
 
     return IconButton(
-      icon: Icon(icon, color: scheme.onSurface, size: 18),
+      icon: Icon(icon, color: scheme.onSurface, size: AppIconSize.small),
       tooltip: tooltip,
       onPressed: onPressed,
       visualDensity: VisualDensity.compact,
@@ -349,7 +368,7 @@ class _SearchField extends StatelessWidget {
       controller: controller,
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
-        hintText: 'Search in Sorah(s) names',
+        hintText: context.l10n.indexSearchSurahNames,
         prefixIcon: const Icon(FlutterRemix.search_line),
         filled: true,
         fillColor: scheme.surface,
@@ -363,8 +382,8 @@ class _SearchField extends StatelessWidget {
   }
 }
 
-/// A "Part N" band above the first Surah of a new Juz' — the same grouping
-/// [JuzTab] lists explicitly, seen here from the Surah side instead.
+/// A "Juz N" band above the first Surah of a new Juz' — the same grouping
+/// [_PartsTab] lists explicitly, seen here from the Surah side instead.
 class _PartHeader extends StatelessWidget {
   final int number;
 
@@ -387,7 +406,7 @@ class _PartHeader extends StatelessWidget {
           Container(width: 3, height: 12, color: colors.active),
           const SizedBox(width: AppSpacing.xs),
           Text(
-            'Part $number',
+            context.l10n.commonJuzPlain(number),
             style: theme.textTheme.labelLarge?.copyWith(
               color: colors.active,
               fontWeight: FontWeight.w700,
@@ -414,6 +433,7 @@ class _IndexRow extends StatelessWidget {
   final VoidCallback onTap;
 
   const _IndexRow({
+    super.key,
     required this.leadingNumber,
     required this.title,
     required this.subtitle,
@@ -493,7 +513,7 @@ class _IndexRow extends StatelessWidget {
                       : scheme.surface,
                   child: Text(
                     trailing,
-                    style: TextStyle(color: ink, fontSize: 10),
+                    style: theme.textTheme.labelSmall?.copyWith(color: ink),
                   ),
                 ),
               ],
@@ -521,11 +541,13 @@ class _SurahTab extends StatefulWidget {
 }
 
 class _SurahTabState extends State<_SurahTab> {
-  final Map<int, GlobalKey> _rowKeys = {};
-
-  /// Runs once: after that the reader may have scrolled on purpose, and a
-  /// later rebuild (e.g. from typing in search) must not snap them back.
-  bool _didAutoScroll = false;
+  // [ScrollablePositionedList] (not a plain [ListView]) because its
+  // `initialScrollIndex` can land on a row before that row has ever been
+  // laid out — a plain [ListView]'s [GlobalKey]-based `ensureVisible` this
+  // replaced only worked for rows already built within the initial viewport
+  // + cache extent, so a current Surah anywhere past the first screenful
+  // (most of them) silently failed to focus at all.
+  final ItemScrollController _scrollController = ItemScrollController();
 
   @override
   void initState() {
@@ -540,22 +562,6 @@ class _SurahTabState extends State<_SurahTab> {
   }
 
   void _onSearchChanged() => setState(() {});
-
-  GlobalKey _keyFor(int surahNumber) =>
-      _rowKeys.putIfAbsent(surahNumber, () => GlobalKey());
-
-  void _autoScrollToCurrent() {
-    if (_didAutoScroll || widget.search.text.trim().isNotEmpty) return;
-    final rowContext = _rowKeys[widget.currentSurahNumber]?.currentContext;
-    if (rowContext == null) return;
-    _didAutoScroll = true;
-    Scrollable.ensureVisible(
-      rowContext,
-      alignment: 0.3,
-      duration: AppMotion.duration(context, AppMotion.standard),
-      curve: AppMotion.enter,
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -575,48 +581,55 @@ class _SurahTabState extends State<_SurahTab> {
 
     final items = <Widget>[];
     int? lastPart;
+    var currentIndex = 0;
     for (final surah in surahs) {
       final part = metadata.getPage(surah.startPage).juzNumber;
       if (query.isEmpty && part != lastPart) {
         items.add(_PartHeader(key: ValueKey('part_$part'), number: part));
         lastPart = part;
       }
+      if (surah.number == widget.currentSurahNumber) {
+        currentIndex = items.length;
+      }
       items.add(
-        KeyedSubtree(
-          key: _keyFor(surah.number),
-          child: _IndexRow(
-            leadingNumber: surah.number,
-            title: surah.transliteration,
-            subtitle: 'verse ${surah.ayahCount} - ${surah.revelationType.label}',
-            trailing: '${surah.startPage}',
-            isActive: surah.number == widget.currentSurahNumber,
-            onTap: () => widget.onOpenSurah(surah),
+        _IndexRow(
+          key: ValueKey('surah_${surah.number}'),
+          leadingNumber: surah.number,
+          title: surah.transliteration,
+          subtitle: context.l10n.indexSurahSubtitle(
+            surah.ayahCount,
+            surah.revelationType.label(context.l10n),
           ),
+          trailing: '${surah.startPage}',
+          isActive: surah.number == widget.currentSurahNumber,
+          onTap: () => widget.onOpenSurah(surah),
         ),
       );
     }
 
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _autoScrollToCurrent(),
-    );
-
     if (items.isEmpty) {
-      return const EmptyState(
+      return EmptyState(
         icon: FlutterRemix.search_line,
-        title: 'No Surah matches',
+        title: context.l10n.indexNoSurahMatches,
       );
     }
 
-    return ListView(
+    return ScrollablePositionedList.builder(
+      itemScrollController: _scrollController,
+      // Only honoured on this list's first build (later rebuilds, e.g. from
+      // typing in search, don't re-jump) — the same "run once" behaviour the
+      // old `_didAutoScroll` flag tracked by hand.
+      initialScrollIndex: currentIndex,
+      initialAlignment: 0.5,
       padding: const EdgeInsets.only(top: AppSpacing.sm),
-      children: items,
+      itemCount: items.length,
+      itemBuilder: (context, index) => items[index],
     );
   }
 }
 
 /// Where one Maqra' falls in the Hizb structure — four consecutive Maqra' to
-/// a Hizb (240 Maqra' = 60 Hizb × 4), the same derivation
-/// [ReadingSegments._deriveHizb] uses. The first of the four opens the Hizb
+/// a Hizb (240 Maqra' = 60 Hizb × 4). The first of the four opens the Hizb
 /// itself, so it carries the Hizb's own number rather than a fraction; the
 /// three after it are the ¼, ½ and ¾ quarter marks a Mushaf margin prints.
 typedef _HizbMark = ({int hizbNumber, String badge, bool opensHizb});
@@ -636,16 +649,17 @@ _HizbMark _hizbMarkFor(int mushafWideMaqraNumber) {
   );
 }
 
-/// Every Maqra' in the Mushaf, in order, as the quarter-Hizb markers a Mushaf
-/// margin prints — each one the ayah it opens with, a page number, and its
-/// place in the Hizb it belongs to. A "Juz' N" band ([_PartHeader], the same
-/// one the Surah tab groups by) opens every run of eight, since a Juz' is
-/// exactly eight Maqra'.
+/// Every Juz', each its own card holding the quarter-Hizb markers a Mushaf
+/// margin prints for its eight Maqra' — the ayah each one opens with, a page
+/// number, and its place in the Hizb it belongs to. The "Juz N" title
+/// ([_PartHeader], the same one the Surah tab groups by) sits at the top of
+/// the card rather than as a bare divider between runs, so each Juz' reads
+/// as its own unit the way the Surah tab's rows already do.
 ///
-/// [ListView.builder] and a per-row [FutureBuilder] rather than loading all
-/// 240 ayahs up front: only the handful of rows on screen ever ask
-/// [QuranMetadataRepository.getAyah] for their text, so scrolling past the
-/// other hundreds stays as smooth as scrolling the Surah tab's plain list.
+/// [ListView.builder] over the 30 Juz' — not the 240 Maqra' — with a per-row
+/// [FutureBuilder] for each card's own eight: only the Juz' cards actually on
+/// screen ever ask [QuranMetadataRepository.getAyah] for their eight ayahs,
+/// so scrolling past the other hundreds stays smooth.
 class _PartsTab extends StatefulWidget {
   final int currentPage;
   final ValueChanged<int> onOpenPage;
@@ -657,8 +671,6 @@ class _PartsTab extends StatefulWidget {
 }
 
 class _PartsTabState extends State<_PartsTab> {
-  static const _maqraPerJuz = 8;
-
   final Map<int, GlobalKey> _rowKeys = {};
   final Map<int, Future<Ayah>> _ayahCache = {};
   bool _didAutoScroll = false;
@@ -689,9 +701,11 @@ class _PartsTabState extends State<_PartsTab> {
   @override
   Widget build(BuildContext context) {
     final metadata = context.read<QuranMetadataRepository>();
+    final juzList = metadata.getJuzList();
     final maqraList = metadata.getMaqraList();
     final surahNames = {
-      for (final surah in metadata.getSurahs()) surah.number: surah.transliteration,
+      for (final surah in metadata.getSurahs())
+        surah.number: surah.transliteration,
     };
 
     Maqra? current;
@@ -709,29 +723,85 @@ class _PartsTabState extends State<_PartsTab> {
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-      itemCount: maqraList.length,
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.sm,
+        AppSpacing.lg,
+        AppSpacing.sm,
+      ),
+      itemCount: juzList.length,
       itemBuilder: (context, index) {
-        final maqra = maqraList[index];
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (index % _maqraPerJuz == 0)
-              _PartHeader(number: maqra.juzNumber),
+        final juz = juzList[index];
+        return Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Outside the card, the same divider the Surah tab groups by —
+              // a Juz' is a heading over a card, not part of the card itself.
+              _PartHeader(number: juz.number),
+              _JuzMarkerCard(
+                maqraList: metadata.getMaqraForJuz(juz.number),
+                surahNames: surahNames,
+                currentMaqraNumber: currentMaqraNumber,
+                ayahFor: (maqra) => _ayahFor(metadata, maqra),
+                keyFor: _keyFor,
+                onOpenPage: widget.onOpenPage,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// One Juz's eight Maqra', listed as quarter-Hizb marker rows inside one
+/// plain white card — the "Juz N" title itself sits above the card, not in
+/// it (see [_PartsTabState.build]).
+class _JuzMarkerCard extends StatelessWidget {
+  final List<Maqra> maqraList;
+  final Map<int, String> surahNames;
+  final int? currentMaqraNumber;
+  final Future<Ayah> Function(Maqra maqra) ayahFor;
+  final GlobalKey Function(int maqraNumber) keyFor;
+  final ValueChanged<int> onOpenPage;
+
+  const _JuzMarkerCard({
+    required this.maqraList,
+    required this.surahNames,
+    required this.currentMaqraNumber,
+    required this.ayahFor,
+    required this.keyFor,
+    required this.onOpenPage,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Material(
+      color: scheme.surface,
+      borderRadius: AppRadius.medium,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final maqra in maqraList)
             KeyedSubtree(
-              key: _keyFor(maqra.number),
+              key: keyFor(maqra.number),
               child: _MaqraMarkerRow(
                 maqra: maqra,
                 mark: _hizbMarkFor(maqra.number),
                 surahName: surahNames[maqra.startSurahId] ?? '',
-                ayahFuture: _ayahFor(metadata, maqra),
+                ayahFuture: ayahFor(maqra),
                 isActive: maqra.number == currentMaqraNumber,
-                onTap: () => widget.onOpenPage(maqra.startPage),
+                onTap: () => onOpenPage(maqra.startPage),
               ),
             ),
-          ],
-        );
-      },
+        ],
+      ),
     );
   }
 }
@@ -768,9 +838,24 @@ class _MaqraMarkerRow extends StatelessWidget {
     final badgeFill = isActive
         ? scheme.surface.withValues(alpha: 0.2)
         : MushafColors.of(context).juzBand;
+    // The Hizb-opening marker (a whole Hizb number — and so every Juz'
+    // start too) is filled navy, the app's action fill, with white ink — not
+    // the band tone every ¼/½/¾ badge and the page-number badge share — so
+    // it reads as a different *kind* of number at a glance. `actionFill` is
+    // the brand navy by day and the lighter active navy at night, where the
+    // brand navy would vanish. On the active row, whose own fill is already
+    // the strong tone, it falls back to the shared badge so it stays
+    // visible.
+    final appColors = AppColors.of(context);
+    final hizbBadgeFill = mark.opensHizb && !isActive
+        ? appColors.actionFill
+        : badgeFill;
+    final hizbBadgeInk = mark.opensHizb && !isActive
+        ? appColors.onActionFill
+        : ink;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs - 1),
       child: Material(
         color: isActive ? colors.active : Colors.transparent,
         borderRadius: AppRadius.medium,
@@ -786,11 +871,11 @@ class _MaqraMarkerRow extends StatelessWidget {
               children: [
                 CircleAvatar(
                   radius: 16,
-                  backgroundColor: badgeFill,
+                  backgroundColor: hizbBadgeFill,
                   child: Text(
                     mark.badge,
                     style: theme.textTheme.labelMedium?.copyWith(
-                      color: ink,
+                      color: hizbBadgeInk,
                       fontWeight: mark.opensHizb
                           ? FontWeight.w700
                           : FontWeight.w500,
@@ -822,8 +907,11 @@ class _MaqraMarkerRow extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Hizb ${mark.hizbNumber} · $surahName: '
-                        '${maqra.startAyahNumber}',
+                        context.l10n.indexHizbLine(
+                          mark.hizbNumber,
+                          surahName,
+                          maqra.startAyahNumber,
+                        ),
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: muted,
                         ),
@@ -837,7 +925,7 @@ class _MaqraMarkerRow extends StatelessWidget {
                   backgroundColor: badgeFill,
                   child: Text(
                     '${maqra.startPage}',
-                    style: TextStyle(color: ink, fontSize: 10),
+                    style: theme.textTheme.labelSmall?.copyWith(color: ink),
                   ),
                 ),
               ],
@@ -848,5 +936,3 @@ class _MaqraMarkerRow extends StatelessWidget {
     );
   }
 }
-
-

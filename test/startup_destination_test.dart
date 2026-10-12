@@ -1,11 +1,8 @@
 // Where the app opens, and in which theme.
 //
-// Two rules, and they hinge on the same fact — whether this device has ever
-// read a page:
-//
-//   * never  -> the index, in light. Nothing has been chosen yet, so nothing
-//               is assumed: not a page, and not the phone's own dark chrome.
-//   * before -> that page, with the index beneath it, so back is still back.
+// One rule now: the app always opens straight into the Mushaf reader — page 1
+// on a device that has never read a page, or the page it left off on. There
+// is no index screen underneath it to return to.
 //
 // Exercised through the real QuranApp and the real repositories over mock
 // preferences, because the rule lives in how the two are wired together — the
@@ -19,7 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:quran_app/app/app.dart';
 import 'package:quran_app/app/dependencies.dart';
 import 'package:quran_app/features/audio/data/playback_state_repository.dart';
-import 'package:quran_app/features/home/presentation/home_screen.dart';
+import 'package:quran_app/features/hijri_calendar/data/calendar_note_repository_impl.dart';
 import 'package:quran_app/features/quran/data/mushaf_page_store.dart';
 import 'package:quran_app/features/quran/data/quran_database_data_source.dart';
 import 'package:quran_app/features/quran/data/quran_metadata_repository_impl.dart';
@@ -30,6 +27,7 @@ import 'package:quran_app/features/settings/data/app_settings.dart';
 import 'package:quran_app/features/settings/data/reading_preferences_repository_impl.dart';
 import 'package:quran_app/features/settings/data/settings_repository_impl.dart';
 import 'package:quran_app/features/settings/domain/settings_repository.dart';
+import 'package:quran_app/features/tasbih/data/tasbih_repository_impl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -51,7 +49,7 @@ void main() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
     db = await databaseFactory.openDatabase(
-      File('assets/quran.db').absolute.path,
+      File('assets/quran_app.db').absolute.path,
       options: OpenDatabaseOptions(readOnly: true),
     );
     metadata = QuranMetadataRepositoryImpl(QuranDatabaseDataSource(db));
@@ -68,7 +66,12 @@ void main() {
     Map<String, Object> preferences = const {},
     MushafPageStore? pages,
   }) async {
-    SharedPreferences.setMockInitialValues(preferences);
+    // A language is already chosen: these tests are about the reader, not the
+    // first-launch language step (see onboarding_flow_test.dart).
+    SharedPreferences.setMockInitialValues({
+      SettingsRepositoryImpl.appLanguageKey: 'en',
+      ...preferences,
+    });
     final prefs = await SharedPreferences.getInstance();
     final playback = buildTestAudioPlaybackService(metadata);
 
@@ -81,6 +84,8 @@ void main() {
       wordNotes: FakeWordNoteRepository(),
       readingProgress: ReadingProgressRepositoryImpl(prefs),
       settings: SettingsRepositoryImpl(prefs),
+      tasbih: TasbihRepositoryImpl(prefs),
+      calendarNotes: CalendarNoteRepositoryImpl(prefs),
       appSettings: AppSettings(prefs),
       readingPreferences: ReadingPreferencesRepositoryImpl(prefs),
       playback: playback,
@@ -96,13 +101,16 @@ void main() {
   }
 
   group('a device that has never read a page', () {
-    testWidgets('opens on the index, not on a Mushaf page', (tester) async {
+    testWidgets('opens straight on page 1 of the Mushaf', (tester) async {
       await pumpApp(tester);
 
-      expect(find.byType(HomeScreen), findsOneWidget);
-      expect(find.byType(QuranReaderScreen), findsNothing);
-      // The index's own tabs, so this is the real screen and not a shell.
-      expect(find.text('SURAHS'), findsOneWidget);
+      final reader = tester.widget<QuranReaderScreen>(
+        find.byType(QuranReaderScreen),
+      );
+      expect(reader.initialPage, 1);
+
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      expect(navigator.canPop(), isFalse);
     });
 
     testWidgets('opens light, whatever the platform is set to', (tester) async {
@@ -116,7 +124,7 @@ void main() {
       final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
       expect(app.themeMode, ThemeMode.light);
       expect(
-        Theme.of(tester.element(find.byType(HomeScreen))).brightness,
+        Theme.of(tester.element(find.byType(QuranReaderScreen))).brightness,
         Brightness.light,
       );
     });
@@ -132,34 +140,6 @@ void main() {
         find.byType(QuranReaderScreen),
       );
       expect(reader.initialPage, 42);
-    });
-
-    testWidgets('leaves the index underneath, so back is still back', (
-      tester,
-    ) async {
-      await pumpApp(tester, preferences: stored);
-      expect(find.byType(QuranReaderScreen), findsOneWidget);
-
-      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
-      expect(navigator.canPop(), isTrue);
-
-      navigator.pop();
-      await tester.pumpAndSettle();
-
-      expect(find.byType(QuranReaderScreen), findsNothing);
-      expect(find.byType(HomeScreen), findsOneWidget);
-    });
-
-    testWidgets('a stored page outside the Mushaf is not read as progress', (
-      tester,
-    ) async {
-      await pumpApp(
-        tester,
-        preferences: {ReadingProgressRepositoryImpl.lastReadPageKey: 9999},
-      );
-
-      expect(find.byType(QuranReaderScreen), findsNothing);
-      expect(find.byType(HomeScreen), findsOneWidget);
     });
 
     testWidgets('a stored theme still wins over the light default', (
@@ -196,21 +176,21 @@ void main() {
   group('the first-run download gate', () {
     testWidgets(
       'blocks the app on the download screen until every page is cached, '
-      'then opens the index',
+      'then opens the reader',
       (tester) async {
         final store = _GatePagesStore();
 
         await pumpApp(tester, pages: store);
 
-        // Downloading — the reader (and the index) are unreachable.
+        // Downloading — the reader is unreachable.
         expect(find.byType(MushafDownloadScreen), findsOneWidget);
-        expect(find.byType(HomeScreen), findsNothing);
+        expect(find.byType(QuranReaderScreen), findsNothing);
 
         store.releaseAll();
         await tester.pumpAndSettle();
 
         expect(find.byType(MushafDownloadScreen), findsNothing);
-        expect(find.byType(HomeScreen), findsOneWidget);
+        expect(find.byType(QuranReaderScreen), findsOneWidget);
       },
     );
   });
@@ -230,9 +210,6 @@ class _GatePagesStore extends MushafPageStore {
 
   @override
   bool get isConfigured => true;
-
-  @override
-  String get assetVersion => 'v1';
 
   @override
   bool isPageCached(int pageNumber) => _onDisk.contains(pageNumber);

@@ -3,6 +3,7 @@ import 'package:flutter_remix/flutter_remix.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/mushaf_colors.dart';
+import '../../../../l10n/l10n.dart';
 import '../../domain/ayah.dart';
 import '../../domain/surah.dart';
 
@@ -103,7 +104,7 @@ class _ResultList extends StatelessWidget {
             ),
           ),
           subtitle: Text(
-            '${surah?.transliteration ?? 'Surah ${ayah.surahId}'}'
+            '${surah?.transliteration ?? context.l10n.commonSurahTitle('${ayah.surahId}')}'
             ' · ${ayah.surahId}:${ayah.ayahNumber}',
             style: theme.textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,
@@ -134,7 +135,7 @@ class _NoMatches extends StatelessWidget {
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Text(
-              'No matching verses',
+              context.l10n.searchNoMatchingVerses,
               style: theme.textTheme.bodyMedium?.copyWith(color: muted),
             ),
           ),

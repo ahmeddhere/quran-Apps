@@ -107,4 +107,11 @@ class AppSettings {
 
   Future<void> setSubacReviewMode(SubacReviewMode mode) =>
       _prefs.setString(PreferenceKeys.subacReviewMode, mode.name);
+
+  /// Whether the first-launch permission step is finished. Defaults to false.
+  bool getPermissionsOnboarded() =>
+      _prefs.getBool(PreferenceKeys.permissionsOnboarded) ?? false;
+
+  Future<void> setPermissionsOnboarded() =>
+      _prefs.setBool(PreferenceKeys.permissionsOnboarded, true);
 }

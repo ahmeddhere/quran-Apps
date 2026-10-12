@@ -1,6 +1,6 @@
-"""Build assets/translations/somali_abduh.json — the Somali translation of the
-Quran's meaning by Mahmud Muhammad Abduh, as published by Quran Uni
-(https://quran-uni.com/mos-haf/translations/so).
+"""Add the `somali_translation` table to assets/quran.db — the Somali
+translation of the Quran's meaning by Mahmud Muhammad Abduh, as published by
+Quran Uni (https://quran-uni.com/mos-haf/translations/so).
 
 Quran Uni renders the translation one surah per HTML page; each verse sits in a
 predictable block:
@@ -17,19 +17,20 @@ Quran Uni's pages. They are filled from api.alquran.cloud edition `so.abduh`,
 which is the same translation — this script verifies the two agree on every
 verse they share before writing anything.
 
-Run offline at build time:  python tool/build_somali_translation.py
+Run after tool/build_quran_db.py, which must have already created assets/quran.db:
+  python tool/build_somali_translation.py
 """
 
 import html
-import json
 import os
 import re
+import sqlite3
 import sys
 import time
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, os.pardir, "assets", "translations", "somali_abduh.json")
+DB = os.path.join(HERE, os.pardir, "assets", "quran.db")
 
 SURAH_URL = "https://quran-uni.com/mos-haf/translations/so/{}"
 ABDUH_URL = "https://api.alquran.cloud/v1/quran/so.abduh"
@@ -83,14 +84,16 @@ def _scrape_surah(surah, page):
 
 
 def main():
+    if not os.path.exists(DB):
+        raise SystemExit(f"{DB} not found — run tool/build_quran_db.py first")
+
     abduh = _load_abduh()
-    result = {}
+    rows = []
     gaps = []
     compared = identical = 0
 
     for surah, count in enumerate(AYAH_COUNTS, start=1):
         scraped = _scrape_surah(surah, _get(SURAH_URL.format(surah)))
-        verses = []
         for ayah in range(1, count + 1):
             text = scraped.get(ayah, "").strip()
             if not text:
@@ -99,24 +102,41 @@ def main():
             elif abduh.get(surah, {}).get(ayah):
                 compared += 1
                 identical += _norm(text) == _norm(abduh[surah][ayah])
-            verses.append(text)
-        result[str(surah)] = verses
-        print(f"surah {surah:3d}: {len(verses):3d} ayahs")
+            rows.append((surah, ayah, text))
+        print(f"surah {surah:3d}: {count:3d} ayahs")
         time.sleep(0.35)
 
-    total = sum(len(v) for v in result.values())
-    if total != 6236:
-        raise SystemExit(f"expected 6236 ayahs, got {total}")
+    if len(rows) != 6236:
+        raise SystemExit(f"expected 6236 ayahs, got {len(rows)}")
     if identical != compared:
         raise SystemExit(
             f"Quran Uni and so.abduh disagree on {compared - identical} verses"
         )
 
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    with open(OUT, "w", encoding="utf-8") as handle:
-        json.dump(result, handle, ensure_ascii=False, separators=(",", ":"))
+    db = sqlite3.connect(DB)
+    c = db.cursor()
+    c.executescript(
+        """
+        DROP TABLE IF EXISTS somali_translation;
+        CREATE TABLE somali_translation (
+            id          INTEGER PRIMARY KEY,
+            surah_id    INTEGER NOT NULL,
+            ayah_number INTEGER NOT NULL,
+            text        TEXT NOT NULL
+        );
+        CREATE INDEX idx_somali_surah_ayah
+            ON somali_translation(surah_id, ayah_number);
+        """
+    )
+    c.executemany(
+        "INSERT INTO somali_translation (surah_id, ayah_number, text) "
+        "VALUES (?,?,?)",
+        rows,
+    )
+    db.commit()
+    db.close()
 
-    print(f"\nwrote {os.path.normpath(OUT)}  ({total} ayahs)")
+    print(f"\nwrote {len(rows)} rows to somali_translation in {os.path.normpath(DB)}")
     print(f"verified {identical}/{compared} shared verses identical to so.abduh")
     print(f"filled {len(gaps)} verse(s) missing from Quran Uni: {gaps}")
 

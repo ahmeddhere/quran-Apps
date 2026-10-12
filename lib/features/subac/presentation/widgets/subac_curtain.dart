@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_tokens.dart';
+import '../../../quran/presentation/page_fit.dart';
 
 /// The page-coloured cover drawn over every ayah in a Subac range whose turn
 /// has not yet come — one opaque strip per line, covering the ayah's words
@@ -66,8 +67,14 @@ class _SubacCurtainState extends State<SubacCurtain> {
     if (widget.pageWidth <= 0 || widget.pageHeight <= 0) {
       return const SizedBox.shrink();
     }
-    final scaleX = widget.renderedSize.width / widget.pageWidth;
-    final scaleY = widget.renderedSize.height / widget.pageHeight;
+    // The same rect the page image is drawn into (see [fitPageRect]), so a
+    // strip covers exactly the words it hides.
+    final page = fitPageRect(
+      widget.renderedSize,
+      widget.pageWidth,
+      widget.pageHeight,
+    );
+    final scale = page.width / widget.pageWidth;
 
     final tiles = <Widget>[];
     void addTiles((int, int) key, List<Rect> rects, {required bool covered}) {
@@ -76,10 +83,10 @@ class _SubacCurtainState extends State<SubacCurtain> {
         tiles.add(
           Positioned(
             key: ValueKey((key, i)),
-            left: rect.left * scaleX,
-            top: rect.top * scaleY,
-            width: rect.width * scaleX,
-            height: rect.height * scaleY,
+            left: page.left + rect.left * scale,
+            top: page.top + rect.top * scale,
+            width: rect.width * scale,
+            height: rect.height * scale,
             child: IgnorePointer(
               child: AnimatedOpacity(
                 opacity: covered ? 1 : 0,

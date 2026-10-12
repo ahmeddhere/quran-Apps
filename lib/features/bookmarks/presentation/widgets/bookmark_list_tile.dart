@@ -4,6 +4,7 @@ import 'package:flutter_remix/flutter_remix.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/utils/relative_time.dart';
 import '../../../../core/widgets/accent_tile.dart';
+import '../../../../l10n/l10n.dart';
 import '../../../quran/domain/surah.dart';
 import '../../domain/bookmark.dart';
 
@@ -46,11 +47,12 @@ class BookmarkListTile extends StatelessWidget {
   /// The Latin title of the row: the Surah's transliteration, falling back to
   /// the label stored with the bookmark and then to the page itself, so a row
   /// is never blank whatever the lookup returns.
-  String get _title => surah?.transliteration.isNotEmpty == true
+  String _title(AppLocalizations l10n) =>
+      surah?.transliteration.isNotEmpty == true
       ? surah!.transliteration
       : (bookmark.label?.isNotEmpty == true
             ? bookmark.label!
-            : 'Page ${bookmark.pageNumber}');
+            : l10n.commonPageNumber(bookmark.pageNumber));
 
   @override
   Widget build(BuildContext context) {
@@ -91,7 +93,7 @@ class BookmarkListTile extends StatelessWidget {
                     AccentTile(
                       child: Icon(
                         FlutterRemix.bookmark_fill,
-                        size: 20,
+                        size: AppIconSize.listInline,
                         color: scheme.primary,
                       ),
                     ),
@@ -103,16 +105,21 @@ class BookmarkListTile extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              _title,
+                              _title(context.l10n),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: title?.copyWith(color: scheme.onSurface),
                             ),
                             const SizedBox(height: AppSpacing.xs),
                             Text(
-                              "Ayah ${bookmark.ayahNumber} · Juz' "
-                              '${bookmark.juzNumber} · '
-                              '${RelativeTime.format(bookmark.createdAt)}',
+                              context.l10n.bookmarkAyahJuzAge(
+                                bookmark.ayahNumber,
+                                bookmark.juzNumber,
+                                RelativeTime.format(
+                                  context.l10n,
+                                  bookmark.createdAt,
+                                ),
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: muted,
@@ -139,7 +146,10 @@ class BookmarkListTile extends StatelessWidget {
                               style: title?.copyWith(color: scheme.onSurface),
                             ),
                           const SizedBox(height: AppSpacing.xs),
-                          Text('Page ${bookmark.pageNumber}', style: muted),
+                          Text(
+                            context.l10n.commonPageNumber(bookmark.pageNumber),
+                            style: muted,
+                          ),
                         ],
                       ),
                     ),
@@ -148,8 +158,8 @@ class BookmarkListTile extends StatelessWidget {
                     // icon sitting in the row's ink.
                     IconButton(
                       icon: const Icon(FlutterRemix.close_line),
-                      iconSize: 20,
-                      tooltip: 'Remove bookmark',
+                      iconSize: AppIconSize.listInline,
+                      tooltip: context.l10n.bookmarkRemove,
                       color: scheme.onSurfaceVariant,
                       onPressed: onRemove,
                     ),
@@ -187,7 +197,7 @@ class _DismissBackground extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
             Text(
-              'Delete',
+              context.l10n.commonDelete,
               style: Theme.of(
                 context,
               ).textTheme.labelLarge?.copyWith(color: scheme.onErrorContainer),

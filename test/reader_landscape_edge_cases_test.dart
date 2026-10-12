@@ -51,7 +51,7 @@ void main() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
     db = await databaseFactory.openDatabase(
-      File('assets/quran.db').absolute.path,
+      File('assets/quran_app.db').absolute.path,
       options: OpenDatabaseOptions(readOnly: true),
     );
     repository = QuranMetadataRepositoryImpl(QuranDatabaseDataSource(db));
@@ -132,6 +132,7 @@ void main() {
                 initialHighlightBookmarks: repository.getHighlightBookmarks(),
                 initialVolumeKeyNavigation: repository.getVolumeKeyNavigation(),
                 initialScrollingMode: repository.getScrollingMode(),
+                initialAutoScrollSpeed: repository.getAutoScrollSpeed(),
               );
             },
           ),
@@ -168,6 +169,17 @@ void main() {
       .position
       .pixels;
 
+  // The floating auto-scroll button, whichever of its two states
+  // (`ImmersiveQuickActions`'s tooltip reads "Auto-scroll" when idle and
+  // "Stop auto-scroll" once a session is running) is currently on screen —
+  // so one finder starts a session and ends it.
+  Finder autoScrollButtonFinder() => find.byWidgetPredicate(
+    (widget) =>
+        widget is Tooltip &&
+        (widget.message == 'Auto-scroll' ||
+            widget.message == 'Stop auto-scroll'),
+  );
+
   // Both bars slide together off the same controller in Auto Scroll and in
   // all of landscape, so the top bar's own travelled position stands in for
   // the pair.
@@ -177,16 +189,33 @@ void main() {
   // node, and a translation node's own rect is reported before its own
   // offset is applied — only a descendant painted inside it shows the true,
   // travelled position.
-  bool barInFrame(WidgetTester tester) =>
-      tester
-          .getRect(
-            find.descendant(
-              of: find.byType(ReaderTopBar),
-              matching: find.byTooltip('Index and menu'),
-            ),
-          )
-          .top >=
-      0;
+  //
+  // Landscape carries no `ReaderTopBar` at all (its chrome is the floating
+  // quick-action buttons alone) — there, visibility is read off whether the
+  // auto-scroll button can still be tapped instead.
+  bool barInFrame(WidgetTester tester) {
+    if (find.byType(ReaderTopBar).evaluate().isNotEmpty) {
+      return tester
+              .getRect(
+                find.descendant(
+                  of: find.byType(ReaderTopBar),
+                  matching: find.byTooltip('Index and menu'),
+                ),
+              )
+              .top >=
+          0;
+    }
+    return !tester
+        .widget<IgnorePointer>(
+          find
+              .ancestor(
+                of: autoScrollButtonFinder(),
+                matching: find.byType(IgnorePointer),
+              )
+              .first,
+        )
+        .ignoring;
+  }
 
   // A single tap deep inside the left edge strip. In paginated reading this
   // turns the page; in Auto Scroll's landscape view it toggles both bars
@@ -230,38 +259,14 @@ void main() {
     }
   }
 
-  /// Long enough for the menu sheet to open or close and its rows to finish
-  /// staggering in. Fixed pumps rather than `pumpAndSettle`: a running Auto
-  /// Scroll session drives a ticker that never settles.
-  const sheetTransition = Duration(milliseconds: 500);
-
-  Finder menuRow(String label) => find.descendant(
-    of: find.byType(BottomSheet),
-    matching: find.textContaining(label),
-  );
-
-  Future<void> openReaderMenu(WidgetTester tester) async {
-    await revealBarsIfHidden(tester);
-    await tester.tap(find.byTooltip('Index and menu'));
-    await tester.pump();
-    await tester.pump(sheetTransition);
-  }
-
-  Future<void> tapMenuRow(WidgetTester tester, String label) async {
-    await tester.ensureVisible(menuRow(label));
-    await tester.pump();
-    await tester.tap(menuRow(label));
-    await tester.pump();
-    await tester.pump(sheetTransition);
-    await tester.pump(const Duration(milliseconds: 300));
-  }
-
-  /// The reader's one Auto Scroll control. It used to be an icon in the top
-  /// bar; it is a switch row in the index menu now, which both starts and
-  /// ends a session exactly as the icon did.
+  /// The reader's one Auto Scroll control — the floating button bottom-right
+  /// of the page (see `ImmersiveQuickActions`), which both starts and ends a
+  /// session with the same tap.
   Future<void> tapAutoScrollButton(WidgetTester tester) async {
-    await openReaderMenu(tester);
-    await tapMenuRow(tester, 'Auto Scroll');
+    await revealBarsIfHidden(tester);
+    await tester.tap(autoScrollButtonFinder());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
   }
 
   testWidgets(
@@ -366,15 +371,16 @@ void main() {
         fail('no page number found');
       }
 
-      // Opens with a reveal, the same as a rotation gets elsewhere, then
-      // fades on its own after the usual delay.
+      // Opens with a reveal, the same as a rotation gets elsewhere — and,
+      // with no auto-hide any more (see `ReaderChromeController`), stays up
+      // until the reader puts it away.
       expect(currentPage(), 10);
-      expect(barInFrame(tester),
-        isTrue);
+      expect(barInFrame(tester), isTrue);
       await tester.pump(const Duration(seconds: 4));
       await tester.pumpAndSettle();
-      expect(barInFrame(tester),
-        isFalse, reason: 'and fades on its own');
+      expect(barInFrame(tester), isTrue, reason: 'no countdown hides them');
+      await tapCentre(tester);
+      expect(barInFrame(tester), isFalse, reason: 'a middle tap does');
 
       // Every side strip is the bars' toggle now, reading included — see
       // `_edgeTapTogglesBars` ("Auto Scroll's landscape view always worked
@@ -393,8 +399,11 @@ void main() {
       await tester.tapAt(const Offset(20, 200));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      expect(barInFrame(tester),
-        isFalse, reason: 'the left edge hides them again');
+      expect(
+        barInFrame(tester),
+        isFalse,
+        reason: 'the left edge hides them again',
+      );
       expect(currentPage(), 10);
 
       // A tap in the middle of the page works the same toggle once it has
@@ -483,15 +492,17 @@ void main() {
       await pumpReader(tester, initialPage: 10, size: landscape);
       await tapAutoScrollButton(tester);
       await tester.pump(const Duration(milliseconds: 300));
-      expect(barInFrame(tester),
-        isTrue, reason: 'the session opens showing them');
+      expect(
+        barInFrame(tester),
+        isTrue,
+        reason: 'the session opens showing them',
+      );
 
       // A running session carries the reader's own place onward with no tap
       // to bring the indicators back if they faded, so nothing hides them
       // while it keeps moving.
       await tester.pump(const Duration(seconds: 5));
-      expect(barInFrame(tester),
-        isTrue);
+      expect(barInFrame(tester), isTrue);
     },
   );
 
@@ -502,18 +513,19 @@ void main() {
       await pumpReader(tester, initialPage: 10, size: landscape);
       await tapAutoScrollButton(tester);
       await tester.pump(const Duration(milliseconds: 300));
-      expect(barInFrame(tester),
-        isTrue, reason: 'the session opens showing them');
+      expect(
+        barInFrame(tester),
+        isTrue,
+        reason: 'the session opens showing them',
+      );
 
       await tapLeftEdge(tester);
       await tester.pump(const Duration(milliseconds: 300));
-      expect(barInFrame(tester),
-        isFalse, reason: 'a side tap can hide them');
+      expect(barInFrame(tester), isFalse, reason: 'a side tap can hide them');
 
       // Once hidden by hand, nothing brings them back on its own.
       await tester.pump(const Duration(seconds: 5));
-      expect(barInFrame(tester),
-        isFalse);
+      expect(barInFrame(tester), isFalse);
 
       await tapLeftEdge(tester);
       await tester.pump(const Duration(milliseconds: 300));
@@ -526,21 +538,19 @@ void main() {
       // And the session, still running, keeps them up rather than fading
       // them again on the usual countdown.
       await tester.pump(const Duration(seconds: 5));
-      expect(barInFrame(tester),
-        isTrue);
+      expect(barInFrame(tester), isTrue);
     },
   );
 
   testWidgets(
-    'landscape + Auto Scroll: the middle still pauses, and the bars then '
-    'fade on the usual countdown',
+    'landscape + Auto Scroll: the middle still pauses, and the bars stay '
+    'up until put away',
     (tester) async {
       await pumpReader(tester, initialPage: 10, size: landscape);
       await tapAutoScrollButton(tester);
       await tester.pump(const Duration(seconds: 1));
       // The session already opened with the bars showing.
-      expect(barInFrame(tester),
-        isTrue);
+      expect(barInFrame(tester), isTrue);
 
       final before = offset(tester);
       await tester.tapAt(const Offset(400, 200));
@@ -554,12 +564,14 @@ void main() {
         reason: 'pausing does not hide the bars outright',
       );
 
-      // Paused, nothing holds them open any longer, so they fade on the same
-      // countdown idle reading uses.
+      // Paused, they still stay: there is no countdown to fade them on any
+      // more (see `ReaderChromeController`), only the reader's own tap.
       await tester.pump(const Duration(seconds: 4));
-      await tester.pumpAndSettle();
-      expect(barInFrame(tester),
-        isFalse, reason: 'and fade once actually paused');
+      expect(
+        barInFrame(tester),
+        isTrue,
+        reason: 'and stay once actually paused',
+      );
     },
   );
 
@@ -588,8 +600,7 @@ void main() {
 
       await rotateTo(tester, portrait);
       await tester.pump(const Duration(milliseconds: 300));
-      expect(barInFrame(tester),
-        isTrue);
+      expect(barInFrame(tester), isTrue);
     },
   );
 
@@ -600,8 +611,7 @@ void main() {
     await tapAutoScrollButton(tester);
     await tester.pump(const Duration(seconds: 5));
 
-    expect(barInFrame(tester),
-        isTrue);
+    expect(barInFrame(tester), isTrue);
   });
 
   testWidgets(
@@ -622,13 +632,14 @@ void main() {
       }
 
       expect(currentPage(), 10);
-      // Opens with a reveal, then fades on its own after the usual delay.
-      expect(barInFrame(tester),
-        isTrue);
+      // Opens with a reveal, which stays until the reader puts it away (see
+      // `ReaderChromeController`) — here with a middle tap.
+      expect(barInFrame(tester), isTrue);
       await tester.pump(const Duration(seconds: 4));
       await tester.pumpAndSettle();
-      expect(barInFrame(tester),
-        isFalse);
+      expect(barInFrame(tester), isTrue, reason: 'no countdown hides them');
+      await tapCentre(tester);
+      expect(barInFrame(tester), isFalse);
 
       // Deep inside the true 40px right inset — the gap catcher there still
       // reaches the bars' toggle under a real inset, and still never turns

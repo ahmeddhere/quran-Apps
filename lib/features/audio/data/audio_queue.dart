@@ -44,7 +44,46 @@ class AudioQueue {
   /// Surah 114's last ayah with a repeat still remaining loops back to
   /// [startAyah] (Surah 1 Ayah 1), the same way the printed Mushaf itself
   /// cycles from An-Nas back to Al-Fatihah.
-  final int rangeRepeatCount;
+  int rangeRepeatCount;
+
+  /// The reader-selected span (the mini player's range button), or null for
+  /// none. While set, [playNextAyah] and [playPreviousAyah] stay inside it
+  /// instead of `[startAyah, endAyah]`; tafsir reads it too, so one selection
+  /// bounds both. Survives a reciter switch via [AudioPlaybackService.switchQueue].
+  AyahPosition? rangeFirst;
+  AyahPosition? rangeLast;
+
+  AyahPosition get _first => rangeFirst ?? startAyah;
+  AyahPosition get _last => rangeLast ?? endAyah;
+
+  /// Limits playback to [first]..[last] and jumps to [first].
+  ///
+  /// [setRepeat] is how many times to play the whole range ([infiniteRepeat]
+  /// for forever).
+  void setRange(AyahPosition first, AyahPosition last, {int setRepeat = 1}) {
+    rangeFirst = first;
+    rangeLast = last;
+    rangeRepeatCount = setRepeat;
+    playAt(first.surah, first.ayah);
+  }
+
+  void clearRange() {
+    rangeFirst = null;
+    rangeLast = null;
+    rangeRepeatCount = 1;
+  }
+
+  /// Tafsir's counterpart of the loop in [playNextAyah]: true when the range
+  /// has another pass left, using one up.
+  bool takeRangeRepeat() {
+    if (rangeFirst == null) return false;
+    if (rangeRepeatCount == infiniteRepeat) return true;
+    if (_rangeRepeatsRemaining > 1) {
+      _rangeRepeatsRemaining--;
+      return true;
+    }
+    return false;
+  }
 
   AyahPosition _current;
 
@@ -150,11 +189,11 @@ class AudioQueue {
       return;
     }
 
-    if (_current == endAyah) {
-      if (_rangeRepeatsRemaining > 1) {
-        _rangeRepeatsRemaining--;
+    if (_current == _last) {
+      if (rangeRepeatCount == infiniteRepeat || _rangeRepeatsRemaining > 1) {
+        if (rangeRepeatCount != infiniteRepeat) _rangeRepeatsRemaining--;
         _ayahRepeatsRemaining = ayahRepeatCount;
-        _moveTo(startAyah);
+        _moveTo(_first);
         return;
       }
       _outOfBounds = true;
@@ -170,11 +209,11 @@ class AudioQueue {
   void playPreviousAyah() {
     if (_outOfBounds) return;
 
-    if (_current == startAyah) {
-      if (_rangeRepeatsRemaining > 1) {
-        _rangeRepeatsRemaining--;
+    if (_current == _first) {
+      if (rangeRepeatCount == infiniteRepeat || _rangeRepeatsRemaining > 1) {
+        if (rangeRepeatCount != infiniteRepeat) _rangeRepeatsRemaining--;
         _ayahRepeatsRemaining = ayahRepeatCount;
-        _moveTo(endAyah);
+        _moveTo(_last);
         return;
       }
       _outOfBounds = true;

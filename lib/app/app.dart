@@ -4,35 +4,69 @@ import 'package:provider/provider.dart';
 import '../core/constants/mushaf.dart';
 import '../core/theme/app_theme.dart';
 import '../core/theme/app_tokens.dart';
+import '../core/theme/app_transitions.dart';
 import '../core/theme/mushaf_colors.dart';
+import '../features/adkar/presentation/adkar_provider.dart';
 import '../features/audio/data/audio_download_controller.dart';
 import '../features/audio/data/audio_manager_controller.dart';
 import '../features/audio/data/playback_state_repository.dart';
+import '../features/audio/data/quran_audio_handler.dart';
 import '../features/audio/data/reciter_selection_controller.dart';
+import '../features/audio/data/tafsir_download_manager.dart';
+import '../features/audio/data/tafsir_playback_controller.dart';
 import '../features/bookmarks/presentation/bookmark_provider.dart';
-import '../features/home/presentation/home_screen.dart';
+import '../features/hadith/domain/hadith_note_repository.dart';
+import '../features/hadith/presentation/hadith_provider.dart';
+import '../features/hijri_calendar/presentation/hijri_calendar_provider.dart';
 import '../features/notes/domain/word_note_repository.dart';
+import '../features/onboarding/data/notification_permission.dart';
+import '../features/onboarding/presentation/language_step_screen.dart';
+import '../features/onboarding/presentation/onboarding_controller.dart';
+import '../features/onboarding/presentation/permissions_step_screen.dart';
 import '../features/quran/data/mushaf_download_controller.dart';
 import '../features/quran/data/mushaf_page_store.dart';
 import '../features/quran/domain/quran_metadata_repository.dart';
 import '../features/quran/presentation/mushaf_download_screen.dart';
 import '../features/quran/presentation/quran_reader_screen.dart';
 import '../features/reading_progress/presentation/reading_progress_provider.dart';
+import '../features/sessions/presentation/reading_session_provider.dart';
 import '../features/settings/data/app_settings.dart';
+import '../features/settings/data/khatma_reminder_service.dart';
+import '../features/settings/presentation/locale_provider.dart';
 import '../features/settings/presentation/reading_preferences_provider.dart';
 import '../features/settings/presentation/theme_provider.dart';
+import '../features/tags/domain/hadith_tag_repository.dart';
 import '../features/tags/domain/tag_repository.dart';
 import '../features/tags/presentation/tag_provider.dart';
+import '../features/tasbih/presentation/tasbih_provider.dart';
 import '../features/translation/presentation/translation_provider.dart';
+import '../l10n/l10n.dart';
+import '../l10n/somali_fallback_localizations.dart';
 import 'dependencies.dart';
+import 'khatma_reminder_coordinator.dart';
 
-/// Publishes the app's repositories and providers, then hands off to the
-/// Mushaf index — or, for a reader who has been here before, straight to the
-/// page they left off on.
+enum _Stage { download, language, permissions, reader }
+
+/// Publishes the app's repositories and providers, then hands off straight
+/// to the Mushaf reader — page 1 on a first launch, or the page a returning
+/// reader left off on.
 class QuranApp extends StatelessWidget {
   final AppDependencies dependencies;
 
-  const QuranApp({super.key, required this.dependencies});
+  /// The system media controls over [AppDependencies.playback] — null where
+  /// the platform has none (tests, desktop). Only held here to keep its
+  /// notification in the interface language; see [BackgroundAudioLocaleBinding].
+  final QuranAudioHandler? backgroundAudio;
+
+  /// Overridable so tests can stand in for the system permission prompt.
+  final NotificationPermission? notificationPermission;
+
+  const QuranApp({
+    super.key,
+    required this.dependencies,
+    this.backgroundAudio,
+    this.notificationPermission,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -78,6 +112,27 @@ class QuranApp extends StatelessWidget {
         ChangeNotifierProvider<AudioDownloadController>.value(
           value: dependencies.audioDownloadController,
         ),
+        // What the ayah action sheet's Tafsiir button calls — see
+        // [TafsirPlaybackController]. Nullable, and provided even when null, so
+        // a build without a user database still resolves it and can say tafsir
+        // is unavailable rather than throwing a provider-not-found.
+        //
+        // ChangeNotifierProvider, not plain Provider: the controller extends
+        // ChangeNotifier (so `isActive`/`currentTiming` changes can be
+        // listened to), and handing a Listenable to plain Provider is exactly
+        // what `Provider.debugCheckInvalidValueType` exists to catch — it
+        // would neither rebuild dependents on notifyListeners nor dispose the
+        // controller.
+        ChangeNotifierProvider<TafsirPlaybackController?>.value(
+          value: dependencies.tafsirPlayback,
+        ),
+        // The Tafsiir downloads screen and its Audio Manager row — see
+        // [TafsirDownloadManager]. Nullable for the same reason as above, and
+        // `.value` because it lives as long as the app, so a download keeps
+        // going when its screen is closed.
+        ChangeNotifierProvider<TafsirDownloadManager?>.value(
+          value: dependencies.tafsirDownloads,
+        ),
         ChangeNotifierProvider(
           create: (_) => BookmarkProvider(
             dependencies.bookmarks,
@@ -91,10 +146,44 @@ class QuranApp extends StatelessWidget {
         // Read per-page by the reader's highlight layer to render a reader's
         // interlinear word notes — like tag membership, not held reactively.
         Provider<WordNoteRepository>.value(value: dependencies.wordNotes),
+        Provider<HadithNoteRepository>.value(value: dependencies.hadithNotes),
+        Provider<HadithTagRepository>.value(value: dependencies.hadithTags),
         ChangeNotifierProvider(
           create: (_) => TagProvider(
             dependencies.tags,
             initialTags: dependencies.initialTags,
+          ),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => TasbihProvider(dependencies.tasbih),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => HijriCalendarProvider(dependencies.calendarNotes),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => AdkarProvider(
+            dependencies.adkar,
+            categories: dependencies.initialAdkarCategories,
+          ),
+        ),
+        // Above [HadithProvider], which reads it to keep each book's Hadith
+        // session up to date.
+        ChangeNotifierProvider(
+          create: (_) => ReadingSessionProvider(
+            dependencies.readingSessions,
+            initialSessions: dependencies.initialReadingSessions,
+          ),
+        ),
+        ChangeNotifierProvider(
+          create: (context) => HadithProvider(
+            dependencies.hadith,
+            books: dependencies.initialHadithBooks,
+            progress: dependencies.hadithProgress,
+            sessions: context.read<ReadingSessionProvider>(),
+            // Unlike the Mushaf's page, this has no stand-in default: a
+            // reader who has never opened a hadith has no position to
+            // restore, and should get the normal chapter list.
+            initialPosition: dependencies.lastHadithPosition,
           ),
         ),
         ChangeNotifierProvider(
@@ -109,6 +198,20 @@ class QuranApp extends StatelessWidget {
           create: (_) => ThemeProvider(
             dependencies.settings,
             initialMode: dependencies.initialThemeMode,
+          ),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => LocaleProvider(
+            dependencies.settings,
+            initialLanguage: dependencies.initialLanguage,
+          ),
+        ),
+        // First-launch permission step; the language step needs no state of
+        // its own (it is done once LocaleProvider.language is set).
+        ChangeNotifierProvider(
+          create: (_) => OnboardingController(
+            dependencies.appSettings,
+            notificationPermission ?? PluginNotificationPermission(),
           ),
         ),
         ChangeNotifierProvider(
@@ -133,67 +236,146 @@ class QuranApp extends StatelessWidget {
                 .getVolumeKeyNavigation(),
             initialScrollingMode: dependencies.readingPreferences
                 .getScrollingMode(),
+            initialAutoScrollSpeed: dependencies.readingPreferences
+                .getAutoScrollSpeed(),
+            initialKhatmaNotify: dependencies.readingPreferences
+                .getKhatmaNotify(),
+            initialKhatmaNotifyMinutes: dependencies.readingPreferences
+                .getKhatmaNotifyMinutes(),
           ),
         ),
       ],
-      child: Consumer2<ThemeProvider, MushafDownloadController>(
-        builder: (context, themeProvider, download, _) {
-          // Until every page is on disk the app is nothing but the download
-          // screen — the reader is unreachable. The `key` forces the
-          // Navigator to rebuild its initial stack the moment the download
-          // finishes, swapping the loading route out for the real one.
-          final ready = download.isComplete;
-          return MaterialApp(
-            key: ValueKey(ready),
-            title: 'Quran',
-            debugShowCheckedModeBanner: false,
-            theme: AppTheme.light,
-            darkTheme: AppTheme.dark,
-            themeMode: themeProvider.themeMode,
-            // Flipping to dark mode repaints every colour on screen at once.
-            // Easing that over a beat, rather than Material's default snap,
-            // keeps the change from reading as a flash while reading.
-            themeAnimationDuration: AppMotion.slow,
-            themeAnimationCurve: AppMotion.enter,
-            // Paints the Mushaf ground behind the navigator, so route
-            // transitions reveal paper rather than bare black.
-            builder: (context, child) => ColoredBox(
-              color: MushafColors.of(context).pageBackground,
-              child: child!,
-            ),
-            // While downloading, one route and no way past it. Once ready:
-            // two routes rather than one, when there is somewhere to return
-            // to — the index underneath and the reader on top of it. Building
-            // the stack here rather than pushing from the index's own
-            // initState is what makes the reader the *first* thing painted —
-            // pushing after the fact would show the index for a frame and
-            // then animate away from it, on every single launch.
-            //
-            // Back from the reader therefore lands on the index, exactly as
-            // it does when the reader is opened by hand.
-            onGenerateInitialRoutes: (_) => ready
-                ? [
-                    MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
-                    if (dependencies.lastReadPage case final int page)
-                      MaterialPageRoute<void>(
-                        builder: (_) => QuranReaderScreen(initialPage: page),
-                      ),
-                  ]
-                : [
-                    MaterialPageRoute<void>(
-                      builder: (_) => const MushafDownloadScreen(),
-                    ),
+      child: _KhatmaReminderBinding(
+        child:
+            Consumer4<
+              ThemeProvider,
+              LocaleProvider,
+              MushafDownloadController,
+              OnboardingController
+            >(
+              builder: (context, themeProvider, localeProvider, download, onboarding, _) {
+                // First launch, in order: download every page → choose a language
+                // → permissions → the reader. Each step is decided from what is
+                // already saved, so a finished step never comes back. Until every
+                // page is on disk the app is nothing but the download screen. The
+                // `key` forces the Navigator to rebuild its initial stack the
+                // moment the stage changes.
+                final downloaded = download.isComplete;
+                final stage = !downloaded
+                    ? _Stage.download
+                    : localeProvider.language == null
+                    ? _Stage.language
+                    : !onboarding.permissionsDone
+                    ? _Stage.permissions
+                    : _Stage.reader;
+                final ready = stage == _Stage.reader;
+                Widget root() => switch (stage) {
+                  _Stage.download => const MushafDownloadScreen(),
+                  _Stage.language => const LanguageStepScreen(),
+                  _Stage.permissions => const PermissionsStepScreen(),
+                  _Stage.reader => QuranReaderScreen(
+                    initialPage: dependencies.lastReadPage ?? Mushaf.firstPage,
+                  ),
+                };
+                return MaterialApp(
+                  key: ValueKey(stage),
+                  onGenerateTitle: (context) => context.l10n.appTitle,
+                  debugShowCheckedModeBanner: false,
+                  // The interface language. It changes the words on screen only —
+                  // see `builder` below for why the layout does not follow it.
+                  locale: localeProvider.locale,
+                  supportedLocales: AppLocalizations.supportedLocales,
+                  localizationsDelegates: const [
+                    ...AppLocalizations.localizationsDelegates,
+                    ...somaliFallbackDelegates,
                   ],
-            // Nothing pushes by name — the index builds its routes itself —
-            // but one of these has to be given, and this is the honest answer
-            // to "what is at the root".
-            onGenerateRoute: (_) => MaterialPageRoute<void>(
-              builder: (_) =>
-                  ready ? const HomeScreen() : const MushafDownloadScreen(),
+                  localeListResolutionCallback: (locales, _) =>
+                      resolveAppLocale(locales),
+                  theme: AppTheme.light,
+                  darkTheme: AppTheme.dark,
+                  themeMode: themeProvider.themeMode,
+                  // Flipping to dark mode repaints every colour on screen at once.
+                  // Easing that over a beat, rather than Material's default snap,
+                  // keeps the change from reading as a flash while reading.
+                  themeAnimationDuration: AppMotion.slow,
+                  themeAnimationCurve: AppMotion.enter,
+                  // What lets a bottom-nav switch read as one fade wherever it
+                  // starts from — see [TabSwitcher]. Only once the reader exists:
+                  // the download screen has no destinations to switch between,
+                  // and an observer may only watch one navigator at a time.
+                  navigatorObservers: ready
+                      ? [TabSwitcher.instance]
+                      : const <NavigatorObserver>[],
+                  // Paints the Mushaf ground behind the navigator, so route
+                  // transitions reveal paper rather than bare black.
+                  //
+                  // No Directionality override here: Flutter derives it from the
+                  // locale, so choosing Arabic lays the whole app out
+                  // right-to-left — the AppBar's back button, search fields,
+                  // list rows, the reader's bars — same as any other RTL app.
+                  // Somali and English stay left-to-right. The Hadith screens are
+                  // right-to-left in every language regardless (see their own
+                  // `Directionality`), and the Mushaf's page swipe keeps its own
+                  // order (see `_paginatedBody`). [ReaderBottomNav] pins its own
+                  // internal layout so it reads the same wherever it appears —
+                  // see its doc comment for why.
+                  builder: (context, child) => BackgroundAudioLocaleBinding(
+                    handler: backgroundAudio,
+                    child: ColoredBox(
+                      color: MushafColors.of(context).pageBackground,
+                      child: child!,
+                    ),
+                  ),
+                  // While downloading, one route and no way past it. Once ready,
+                  // the reader itself is the app's only route — there is no index
+                  // screen underneath it to return to.
+                  onGenerateInitialRoutes: (_) => [
+                    MaterialPageRoute<void>(builder: (_) => root()),
+                  ],
+                  // Nothing pushes by name, but one of these has to be given, and
+                  // this is the honest answer to "what is at the root".
+                  onGenerateRoute: (_) =>
+                      MaterialPageRoute<void>(builder: (_) => root()),
+                );
+              },
             ),
-          );
-        },
       ),
     );
   }
+}
+
+/// Creates [KhatmaReminderCoordinator] once both the providers it watches
+/// exist, and keeps it alive for as long as this subtree does — which, since
+/// [QuranApp] never rebuilds it away, is the app's whole life.
+class _KhatmaReminderBinding extends StatefulWidget {
+  final Widget child;
+
+  const _KhatmaReminderBinding({required this.child});
+
+  @override
+  State<_KhatmaReminderBinding> createState() => _KhatmaReminderBindingState();
+}
+
+class _KhatmaReminderBindingState extends State<_KhatmaReminderBinding> {
+  late final KhatmaReminderCoordinator _coordinator;
+
+  @override
+  void initState() {
+    super.initState();
+    _coordinator = KhatmaReminderCoordinator(
+      KhatmaReminderService(),
+      context.read<ReadingPreferencesProvider>(),
+      context.read<ReadingSessionProvider>(),
+      context.read<LocaleProvider>(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _coordinator.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

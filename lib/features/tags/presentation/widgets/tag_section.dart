@@ -3,6 +3,7 @@ import 'package:flutter_remix/flutter_remix.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/accent_tile.dart';
+import '../../../../l10n/l10n.dart';
 import '../../../bookmarks/domain/page_bookmark_factory.dart';
 import '../../../quran/domain/quran_metadata_repository.dart';
 import '../../domain/ayah_tag.dart';
@@ -37,9 +38,9 @@ class TagSection extends StatelessWidget {
     required this.onDeleteTag,
   });
 
-  String get _subtitle {
-    if (ayahs.isEmpty) return 'No ayahs yet';
-    return ayahs.length == 1 ? '1 ayah' : '${ayahs.length} ayahs';
+  String _subtitle(AppLocalizations l10n) {
+    if (ayahs.isEmpty) return l10n.tagsNoAyahsYet;
+    return l10n.tagsAyahCount(ayahs.length);
   }
 
   @override
@@ -56,11 +57,15 @@ class TagSection extends StatelessWidget {
         // 48dp — AppSizes.minTapTarget — clears the row itself; the header
         // as a whole is comfortably past it already via its own padding.
         leading: AccentTile(
-          child: Icon(FlutterRemix.price_tag_3_line, size: 20, color: scheme.primary),
+          child: Icon(
+            FlutterRemix.price_tag_3_line,
+            size: AppIconSize.listInline,
+            color: scheme.primary,
+          ),
         ),
         title: Text(tag.name, style: theme.textTheme.titleMedium),
         subtitle: Text(
-          _subtitle,
+          _subtitle(context.l10n),
           style: theme.textTheme.bodySmall?.copyWith(
             color: scheme.onSurfaceVariant,
           ),
@@ -76,7 +81,7 @@ class TagSection extends StatelessWidget {
                 AppSpacing.md,
               ),
               child: Text(
-                'No ayahs tagged yet.',
+                context.l10n.tagsNoAyahsTagged,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
@@ -104,8 +109,11 @@ class TagSection extends StatelessWidget {
               alignment: AlignmentDirectional.centerEnd,
               child: TextButton.icon(
                 onPressed: onDeleteTag,
-                icon: const Icon(FlutterRemix.delete_bin_line, size: 18),
-                label: const Text('Delete tag'),
+                icon: const Icon(
+                  FlutterRemix.delete_bin_line,
+                  size: AppIconSize.small,
+                ),
+                label: Text(context.l10n.tagsDeleteTag),
                 style: TextButton.styleFrom(foregroundColor: scheme.error),
               ),
             ),

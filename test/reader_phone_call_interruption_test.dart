@@ -1,16 +1,16 @@
-// A phone call arriving mid-session must freeze exactly what is on screen —
-// recitation audio, Auto Scroll's travel, a running Subac turn — and leave it
-// frozen until the reader deliberately resumes it, never on its own the
-// moment the call ends. `_QuranReaderScreenState` reacts to this the same way
-// it would to any app-backgrounding lifecycle change (a call's own UI takes
-// the app out of the foreground on both platforms), which is what
-// `tester.binding.handleAppLifecycleStateChanged` simulates here — see
-// `keep_screen_awake_test.dart` for the same technique.
+// Leaving the reader — the notification shade pulled down, another app
+// opened, the phone locked — must not cut off recitation or a running Subac:
+// they carry on in the background behind the system media notification. A
+// real phone call is told apart by the audio focus it takes, not by the app
+// leaving the foreground; that pause is `QuranAudioHandler`'s, and is tested
+// in `quran_audio_handler_test.dart`. What backgrounding still freezes here is
+// Auto Scroll's constant-pace travel — purely visual, with no one watching.
+// `tester.binding.handleAppLifecycleStateChanged` simulates the lifecycle —
+// see `keep_screen_awake_test.dart` for the same technique.
 
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_remix/flutter_remix.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:quran_app/core/constants/mushaf.dart';
@@ -69,7 +69,7 @@ void main() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
     db = await databaseFactory.openDatabase(
-      File('assets/quran.db').absolute.path,
+      File('assets/quran_app.db').absolute.path,
       options: OpenDatabaseOptions(readOnly: true),
     );
     metadataRepository = QuranMetadataRepositoryImpl(
@@ -102,6 +102,7 @@ void main() {
   Future<(AudioPlaybackService, AudioDownloadController)> pumpReader(
     WidgetTester tester, {
     int initialPage = 1,
+    SubacSetup? subacSetup,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(800, 1000);
@@ -185,6 +186,7 @@ void main() {
                 initialHighlightBookmarks: repository.getHighlightBookmarks(),
                 initialVolumeKeyNavigation: repository.getVolumeKeyNavigation(),
                 initialScrollingMode: repository.getScrollingMode(),
+                initialAutoScrollSpeed: repository.getAutoScrollSpeed(),
               );
             },
           ),
@@ -194,7 +196,10 @@ void main() {
             themeMode: theme.themeMode,
             theme: AppTheme.light,
             darkTheme: AppTheme.dark,
-            home: QuranReaderScreen(initialPage: initialPage),
+            home: QuranReaderScreen(
+              initialPage: initialPage,
+              initialSubacSetup: subacSetup,
+            ),
           ),
         ),
       ),
@@ -216,29 +221,11 @@ void main() {
       .position
       .pixels;
 
-  /// Long enough for the menu sheet to open or close and its rows to finish
-  /// staggering in. Fixed pumps rather than `pumpAndSettle`: a running Auto
-  /// Scroll session drives a ticker that never settles.
-  const sheetTransition = Duration(milliseconds: 500);
-
-  Finder menuRow(String label) => find.descendant(
-    of: find.byType(BottomSheet),
-    matching: find.textContaining(label),
-  );
-
-  /// The reader's one Auto Scroll control. It used to be an icon in the top
-  /// bar; it is a switch row in the index menu now, which both starts and
-  /// ends a session exactly as the icon did.
+  /// The floating Auto Scroll button (see `ImmersiveQuickActions`) — the
+  /// reader's one Auto Scroll control, which both starts and ends a session.
   Future<void> tapAutoScrollButton(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('Index and menu'));
+    await tester.tap(find.byTooltip('Auto-scroll'));
     await tester.pump();
-    await tester.pump(sheetTransition);
-    final row = menuRow('Auto Scroll');
-    await tester.ensureVisible(row);
-    await tester.pump();
-    await tester.tap(row);
-    await tester.pump();
-    await tester.pump(sheetTransition);
     await tester.pump(const Duration(milliseconds: 300));
   }
 
@@ -258,11 +245,17 @@ void main() {
     return out;
   }
 
-  /// Taps the Subac icon and returns the reader's [SubacController] once the
-  /// session is running, with the range's audio (and the shared Bismillah
-  /// opener) pre-written so the tap's download resolves with no real disk
-  /// I/O.
-  Future<SubacController> startSubacFromIcon(
+  /// Opens the reader on a running Subac session over [bounds] and returns
+  /// its [SubacController], with the range's audio (and the shared Bismillah
+  /// opener) pre-written so the session's download resolves with no real
+  /// disk I/O.
+  ///
+  /// Started the one way the reader still offers — handed a [SubacSetup] on
+  /// open (`QuranReaderScreen.initialSubacSetup`), built from the range
+  /// exactly as the reader's own start does, with a fresh install's Subac
+  /// options. The in-reader Memorize control is no longer surfaced anywhere
+  /// (see `ToolsScreen`).
+  Future<SubacController> startSubac(
     WidgetTester tester,
     SubacRangeBounds bounds,
   ) async {
@@ -274,14 +267,15 @@ void main() {
     }
     File('${audioDirectory.path}/bismillah.mp3').writeAsBytesSync([1]);
 
-    // Subac is reached from the reader's hamburger menu now: the hamburger
-    // opens the Index sheet, whose "More options" button opens the same
-    // options sheet the old bottom nav's Memorize destination used to.
-    await tester.tap(find.byTooltip('Index and menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('More options'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Memorize').last);
+    await pumpReader(
+      tester,
+      subacSetup: SubacSetup(
+        start: bounds.start,
+        end: bounds.end,
+        reciterStarts: true,
+        reviewMode: SubacReviewMode.skip,
+      ),
+    );
     await tester.runAsync(() async {
       await Future<void>.delayed(const Duration(milliseconds: 200));
     });
@@ -290,8 +284,7 @@ void main() {
 
     // Any widget under the reader's own subtree reaches the same
     // `SubacController` — the top bar sits in the same `build()` as the
-    // since-removed bottom nav this used to read off, below where the
-    // provider is registered.
+    // provider is registered from.
     return Provider.of<SubacController>(
       tester.element(find.byType(ReaderTopBar)),
       listen: false,
@@ -301,8 +294,8 @@ void main() {
   // ---- plain recitation playback -----------------------------------------
 
   testWidgets(
-    'an incoming call pauses recitation playback and does not resume once '
-    'the call ends',
+    'recitation keeps playing through the shade, another app, and a locked '
+    'screen',
     (tester) async {
       final (playback, _) = await pumpReader(tester);
       // Al-Fatihah's own 7 ayahs, matching how the reciter-bar Play tests set
@@ -314,50 +307,54 @@ void main() {
         ).writeAsBytesSync([1]);
       }
 
-      await tester.tap(find.byIcon(FlutterRemix.play_fill));
+      // The floating quick action is the reader's Play control while the
+      // reciter bar is out of the tree (see `ImmersiveQuickActions`).
+      await tester.tap(find.byTooltip('Play recitation'));
       await tester.pumpAndSettle();
       expect(playback.state, PlaybackState.playing);
 
-      await setLifecycle(tester, AppLifecycleState.inactive);
-      expect(playback.state, PlaybackState.paused);
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]) {
+        await setLifecycle(tester, state);
+        expect(playback.state, PlaybackState.playing, reason: '$state');
+      }
 
-      // The call ends — nothing here ever asks it to resume on its own.
       await setLifecycle(tester, AppLifecycleState.resumed);
-      expect(playback.state, PlaybackState.paused);
+      expect(playback.state, PlaybackState.playing);
     },
   );
 
   // ---- Subac ---------------------------------------------------------------
 
   testWidgets(
-    'an incoming call pauses a running Subac session exactly where it '
-    'stands, and does not resume it once the call ends',
+    'a running Subac session carries on with the app in the background',
     (tester) async {
       final bounds = SubacRangeResolver(
         metadataRepository,
       ).forStart(SubacRangeMode.page, SubacStartFrom.currentPage, 1)!;
-      await pumpReader(tester);
-
-      final subac = await startSubacFromIcon(tester, bounds);
+      final subac = await startSubac(tester, bounds);
       expect(subac.isActive, isTrue);
       expect(subac.isPaused, isFalse);
-      final ayahBeforeCall = subac.currentAyah;
 
       await setLifecycle(tester, AppLifecycleState.inactive);
-      expect(subac.isPaused, isTrue);
-      // Exactly where it stood — no ayah skipped or lost by the freeze.
-      expect(subac.currentAyah, ayahBeforeCall);
+      await setLifecycle(tester, AppLifecycleState.hidden);
+      await setLifecycle(tester, AppLifecycleState.paused);
+      expect(subac.isActive, isTrue);
+      expect(subac.isPaused, isFalse);
 
       await setLifecycle(tester, AppLifecycleState.resumed);
-      expect(subac.isPaused, isTrue);
+      expect(subac.isPaused, isFalse);
     },
   );
 
   // ---- Auto Scroll -----------------------------------------------------
 
   testWidgets(
-    'an incoming call freezes Auto Scroll travel exactly where it stands, '
-    'and does not resume it once the call ends',
+    'leaving the app freezes Auto Scroll travel exactly where it stands, '
+    'and coming back does not resume it',
     (tester) async {
       await pumpReader(tester, initialPage: 10);
       await tapAutoScrollButton(tester);
@@ -370,12 +367,20 @@ void main() {
         reason: 'Auto Scroll should already be travelling',
       );
 
+      // Only a lost window focus (the shade, a dialog): the page is still
+      // on screen, and keeps moving.
       await setLifecycle(tester, AppLifecycleState.inactive);
+      final beforeShade = offset(tester);
+      await tester.pump(const Duration(seconds: 1));
+      expect(offset(tester), greaterThan(beforeShade));
+
+      await setLifecycle(tester, AppLifecycleState.hidden);
+      await setLifecycle(tester, AppLifecycleState.paused);
       final held = offset(tester);
       await tester.pump(const Duration(seconds: 2));
       expect(offset(tester), held);
 
-      // The call ends — the ticker stays stopped until the reader taps the
+      // Back in the app — the ticker stays stopped until the reader taps the
       // page themselves.
       await setLifecycle(tester, AppLifecycleState.resumed);
       await tester.pump(const Duration(seconds: 2));

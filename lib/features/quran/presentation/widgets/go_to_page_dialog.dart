@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../../../core/constants/mushaf.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../l10n/l10n.dart';
 import '../../domain/quran_metadata_repository.dart';
 import '../../domain/surah.dart';
 
@@ -103,7 +104,10 @@ class _GoToPageDialogState extends State<GoToPageDialog> {
       final verse = int.tryParse(verseText);
       if (verse == null || verse < 1 || verse > surah.ayahCount) {
         _showError(
-          'Surah ${surah.transliteration} has ${surah.ayahCount} verses',
+          context.l10n.goToPageSurahVerses(
+            surah.transliteration,
+            surah.ayahCount,
+          ),
         );
         return;
       }
@@ -121,7 +125,7 @@ class _GoToPageDialogState extends State<GoToPageDialog> {
     if (page != null) {
       if (!Mushaf.containsPage(page)) {
         _showError(
-          'Page must be between ${Mushaf.firstPage} and ${Mushaf.lastPage}',
+          context.l10n.goToPageRange(Mushaf.firstPage, Mushaf.lastPage),
         );
         return;
       }
@@ -134,7 +138,7 @@ class _GoToPageDialogState extends State<GoToPageDialog> {
       return;
     }
 
-    _showError('Enter a page or choose a surah');
+    _showError(context.l10n.goToPageEnterPageOrSurah);
   }
 
   void _showError(String message) => setState(() => _error = message);
@@ -169,7 +173,7 @@ class _GoToPageDialogState extends State<GoToPageDialog> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _Header(
-                    title: 'Go To Page',
+                    title: context.l10n.goToPageTitle,
                     color: scheme.primary,
                     onColor: scheme.onPrimary,
                   ),
@@ -184,7 +188,7 @@ class _GoToPageDialogState extends State<GoToPageDialog> {
                             Expanded(
                               child: _LabeledField(
                                 fieldKey: GoToPageDialog.pageFieldKey,
-                                label: 'Page',
+                                label: context.l10n.commonPage,
                                 controller: _pageField,
                                 autofocus: true,
                                 onSubmitted: _submit,
@@ -194,7 +198,7 @@ class _GoToPageDialogState extends State<GoToPageDialog> {
                             Expanded(
                               child: _LabeledField(
                                 fieldKey: GoToPageDialog.verseFieldKey,
-                                label: 'Verse',
+                                label: context.l10n.goToPageVerse,
                                 controller: _verseField,
                                 onSubmitted: _submit,
                               ),
@@ -212,17 +216,8 @@ class _GoToPageDialogState extends State<GoToPageDialog> {
                         SizedBox(
                           width: double.infinity,
                           child: FilledButton(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: scheme.primary,
-                              foregroundColor: scheme.onPrimary,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.md,
-                                ),
-                              ),
-                            ),
                             onPressed: _submit,
-                            child: const Text('Go'),
+                            child: Text(context.l10n.commonGo),
                           ),
                         ),
                       ],
@@ -293,7 +288,7 @@ class _ErrorLine extends StatelessWidget {
                 children: [
                   Icon(
                     FlutterRemix.error_warning_line,
-                    size: 18,
+                    size: AppIconSize.small,
                     color: theme.colorScheme.error,
                   ),
                   const SizedBox(width: AppSpacing.sm),
@@ -408,7 +403,7 @@ class _LabeledSurahField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Surah',
+          context.l10n.commonSurah,
           style: theme.textTheme.labelLarge?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),

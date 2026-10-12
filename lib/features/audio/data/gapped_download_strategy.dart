@@ -66,6 +66,13 @@ class GappedDownloadStrategy implements DownloadStrategy {
   /// downloaded — with the running count and [fileCount].
   final void Function(int completed, int total)? onProgress;
 
+  /// Polled before each file this run would otherwise fetch. Once it
+  /// answers true, [downloadFiles] stops without fetching anything more —
+  /// files already resolved before that point are left on disk, exactly as
+  /// a genuine failure partway through would. Left null (the default) to
+  /// never cancel.
+  final bool Function()? isCancelled;
+
   GappedDownloadStrategy({
     required this.startSurah,
     required this.startAyah,
@@ -78,6 +85,7 @@ class GappedDownloadStrategy implements DownloadStrategy {
     this.storageChecker,
     this.downloadRegistry,
     this.onProgress,
+    this.isCancelled,
     this.extension = 'mp3',
   }) : assert(allowedExtensions.contains(extension));
 
@@ -125,6 +133,7 @@ class GappedDownloadStrategy implements DownloadStrategy {
     final registry = downloadRegistry;
 
     for (final entry in _requiredFiles.entries) {
+      if (isCancelled?.call() ?? false) return false;
       if (!audioFileExists(destinationDirectory, entry.key)) {
         final Uint8List bytes;
         try {

@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 
+import '../page_fit.dart';
+
 /// One resolved wash: the rectangles to cover, in the page's own layout-pixel
 /// space, plus how much to soften them. [padding] and [radius] are applied in
 /// *rendered* pixels (after the page-to-screen scale), so a mark reads the same
@@ -56,17 +58,19 @@ class AyahHighlightPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (pageWidth <= 0 || pageHeight <= 0) return;
-    final scaleX = size.width / pageWidth;
-    final scaleY = size.height / pageHeight;
+    // The same rect the page image is drawn into (see [fitPageRect]), at one
+    // uniform scale, so a wash sits exactly on its words.
+    final page = fitPageRect(size, pageWidth, pageHeight);
+    final scale = page.width / pageWidth;
 
     for (final run in runs) {
       final paint = Paint()..color = run.color;
       for (final rect in run.rects) {
         final scaled = Rect.fromLTRB(
-          rect.left * scaleX - run.padding,
-          rect.top * scaleY - run.padding,
-          rect.right * scaleX + run.padding,
-          rect.bottom * scaleY + run.padding,
+          page.left + rect.left * scale - run.padding,
+          page.top + rect.top * scale - run.padding,
+          page.left + rect.right * scale + run.padding,
+          page.top + rect.bottom * scale + run.padding,
         );
         canvas.drawRRect(
           RRect.fromRectAndRadius(scaled, Radius.circular(run.radius)),

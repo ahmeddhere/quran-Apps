@@ -2,23 +2,19 @@
 // run. These check the parts that matter: it resumes (skips pages a prior run
 // already cached), retries a page that fails transiently, verifies every page
 // is readable and re-fetches one that is not, gives up with a [failed] status
-// when a page will not come at all, seals the store for offline reading, and
-// writes the completion flag so a second launch is instant.
+// when a page will not come at all, and — since there is no version flag at
+// all — decides completion purely from what is actually on disk.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quran_app/core/constants/mushaf.dart';
 import 'package:quran_app/features/quran/data/mushaf_download_controller.dart';
 import 'package:quran_app/features/quran/data/mushaf_page_store.dart';
 import 'package:quran_app/features/quran/data/quran_image_client.dart';
-import 'package:quran_app/features/settings/domain/preference_keys.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 /// A store with a "server" behind it that never touches the network: it just
 /// tracks which pages are "on disk" and how each [prefetchToDisk] should behave.
 class _FakeStore extends MushafPageStore {
-  _FakeStore({this.version = 'v1'}) : super.unavailable();
-
-  final String version;
+  _FakeStore() : super.unavailable();
 
   /// Pages already cached — [MushafDownloadController] must not re-fetch these.
   final Set<int> onDisk = <int>{};
@@ -42,25 +38,11 @@ class _FakeStore extends MushafPageStore {
 
   final Map<int, int> attempts = <int, int>{};
 
-  /// Set by [sealOffline] — the controller calls it once the run is complete.
-  bool sealed = false;
-
   @override
   bool get isConfigured => true;
 
   @override
-  String get assetVersion => version;
-
-  /// The fake "manifest" is always already known, so the controller never
-  /// needs to await [refreshManifest] before checking [assetVersion].
-  @override
-  bool get versionConfirmed => true;
-
-  @override
   bool isPageCached(int pageNumber) => onDisk.contains(pageNumber);
-
-  @override
-  void sealOffline() => sealed = true;
 
   @override
   Future<bool> verifyPageReadable(int pageNumber) async =>
@@ -91,91 +73,73 @@ class _FakeStore extends MushafPageStore {
   }
 }
 
-MushafDownloadController _controller(
-  _FakeStore store,
-  SharedPreferences prefs,
-) => MushafDownloadController(
-  store: store,
-  prefs: prefs,
-  retryBackoff: Duration.zero,
-  passBackoff: Duration.zero,
-  autoRetryBackoff: Duration.zero,
-);
+MushafDownloadController _controller(_FakeStore store) =>
+    MushafDownloadController(
+      store: store,
+      retryBackoff: Duration.zero,
+      passBackoff: Duration.zero,
+      autoRetryBackoff: Duration.zero,
+    );
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late SharedPreferences prefs;
-
-  setUp(() async {
-    SharedPreferences.setMockInitialValues({});
-    prefs = await SharedPreferences.getInstance();
-  });
-
   test('an unconfigured store (tests) is complete with nothing to do', () {
     final controller = MushafDownloadController(
       store: MushafPageStore.unavailable(),
-      prefs: prefs,
     );
     expect(controller.status, MushafDownloadStatus.complete);
     expect(controller.isComplete, isTrue);
     expect(controller.progress, 1.0);
   });
 
-  test(
-    'downloads every page, reports progress, then persists completion',
-    () async {
-      final store = _FakeStore();
-      final controller = _controller(store, prefs);
+  test('downloads every page and reports progress', () async {
+    final store = _FakeStore();
+    final controller = _controller(store);
 
-      final seen = <int>[];
-      controller.addListener(() => seen.add(controller.downloadedPages));
+    final seen = <int>[];
+    controller.addListener(() => seen.add(controller.downloadedPages));
 
-      await controller.start();
+    await controller.start();
 
-      expect(controller.status, MushafDownloadStatus.complete);
-      expect(store.onDisk.length, Mushaf.pageCount);
-      expect(store.attempts.keys.length, Mushaf.pageCount);
-      // Progress moved (not just 0 → 604 in one jump).
-      expect(seen.where((n) => n > 0 && n < Mushaf.pageCount), isNotEmpty);
-      expect(controller.progressPercent, 100);
-      expect(controller.verifiedPages, Mushaf.pageCount);
-      expect(store.sealed, isTrue);
-      expect(prefs.getString(PreferenceKeys.mushafDownloadedVersion), 'v1');
-    },
-  );
+    expect(controller.status, MushafDownloadStatus.complete);
+    expect(store.onDisk.length, Mushaf.pageCount);
+    expect(store.attempts.keys.length, Mushaf.pageCount);
+    // Progress moved (not just 0 → 604 in one jump).
+    expect(seen.where((n) => n > 0 && n < Mushaf.pageCount), isNotEmpty);
+    expect(controller.progressPercent, 100);
+    expect(controller.verifiedPages, Mushaf.pageCount);
+  });
 
-  test('a second launch with the flag set and pages on disk is instantly '
-      'complete — no fetches, and the store is sealed', () async {
-    await prefs.setString(PreferenceKeys.mushafDownloadedVersion, 'v1');
+  test('a second launch with every page already on disk is instantly complete '
+      '— no fetches at all', () async {
     final store = _FakeStore()
       ..onDisk.addAll(List.generate(Mushaf.pageCount, (i) => i + 1));
-    final controller = _controller(store, prefs);
+    final controller = _controller(store);
 
     expect(controller.status, MushafDownloadStatus.complete);
     await controller.start();
     expect(store.attempts, isEmpty);
-    expect(store.sealed, isTrue);
   });
 
   test(
-    'the flag is set but the disk was wiped — the pages are downloaded again',
+    'a page missing from disk is fetched even if every other page is there',
     () async {
-      await prefs.setString(PreferenceKeys.mushafDownloadedVersion, 'v1');
-      final store = _FakeStore(); // flag says done, nothing on disk
-      final controller = _controller(store, prefs);
+      final store = _FakeStore()
+        ..onDisk.addAll(List.generate(Mushaf.pageCount - 1, (i) => i + 1));
+      final controller = _controller(store);
 
       await controller.start();
 
       expect(controller.status, MushafDownloadStatus.complete);
       expect(store.onDisk.length, Mushaf.pageCount);
-      expect(store.attempts.keys.length, Mushaf.pageCount);
+      expect(store.attempts.keys.toSet(), {Mushaf.pageCount});
     },
   );
 
   test('re-fetches a page that lands unreadable, then completes', () async {
     final store = _FakeStore()..unreadable.add(7);
-    final controller = _controller(store, prefs);
+    final controller = _controller(store);
 
     await controller.start();
 
@@ -183,26 +147,20 @@ void main() {
     // Page 7 was fetched once, failed verification, evicted, fetched again.
     expect(store.attempts[7], 2);
     expect(store.onDisk.length, Mushaf.pageCount);
-    expect(store.sealed, isTrue);
   });
 
-  test(
-    'a page that never verifies ends the run in failed, flag unwritten',
-    () async {
-      final store = _FakeStore()..unreadableForever.add(7);
-      final controller = _controller(store, prefs);
+  test('a page that never verifies ends the run in failed', () async {
+    final store = _FakeStore()..unreadableForever.add(7);
+    final controller = _controller(store);
 
-      await controller.start();
+    await controller.start();
 
-      expect(controller.status, MushafDownloadStatus.failed);
-      expect(store.sealed, isFalse);
-      expect(prefs.getString(PreferenceKeys.mushafDownloadedVersion), isNull);
-    },
-  );
+    expect(controller.status, MushafDownloadStatus.failed);
+  });
 
   test('resumes — only the pages still missing are fetched', () async {
     final store = _FakeStore()..onDisk.addAll(List.generate(600, (i) => i + 1));
-    final controller = _controller(store, prefs);
+    final controller = _controller(store);
 
     await controller.start();
 
@@ -215,7 +173,7 @@ void main() {
     final store = _FakeStore()
       ..busyRetryAfter[3] = const Duration(milliseconds: 200);
     // retryBackoff is zero, so any measurable wait is the honoured Retry-After.
-    final controller = _controller(store, prefs);
+    final controller = _controller(store);
 
     final sw = Stopwatch()..start();
     await controller.start();
@@ -232,7 +190,7 @@ void main() {
 
   test('retries a page that fails transiently, then succeeds', () async {
     final store = _FakeStore()..transientFailures = 2;
-    final controller = _controller(store, prefs);
+    final controller = _controller(store);
 
     await controller.start();
 
@@ -245,7 +203,7 @@ void main() {
     'gives up with a failed status when a page will not come at all',
     () async {
       final store = _FakeStore()..failForever.addAll({100, 250});
-      final controller = _controller(store, prefs);
+      final controller = _controller(store);
 
       await controller.start();
 
@@ -253,13 +211,12 @@ void main() {
       expect(controller.isComplete, isFalse);
       // The 602 reachable pages still landed.
       expect(controller.downloadedPages, Mushaf.pageCount - 2);
-      expect(prefs.getString(PreferenceKeys.mushafDownloadedVersion), isNull);
     },
   );
 
   test('Retry after a failure resumes and can finish', () async {
     final store = _FakeStore()..failForever.add(42);
-    final controller = _controller(store, prefs);
+    final controller = _controller(store);
     await controller.start();
     expect(controller.status, MushafDownloadStatus.failed);
 
@@ -270,33 +227,4 @@ void main() {
     expect(controller.status, MushafDownloadStatus.complete);
     expect(store.onDisk.length, Mushaf.pageCount);
   });
-
-  test(
-    'an unknown asset version with pages still missing is a failure',
-    () async {
-      // Manifest never loaded and the disk is not already full.
-      final store = _FakeStore(version: 'unknown');
-      final controller = _controller(store, prefs);
-
-      await controller.start();
-
-      expect(controller.status, MushafDownloadStatus.failed);
-      expect(store.attempts, isEmpty); // never even tried without a version
-    },
-  );
-
-  test(
-    'an unknown asset version but every page already on disk is complete',
-    () async {
-      final store = _FakeStore(version: 'unknown')
-        ..onDisk.addAll(List.generate(Mushaf.pageCount, (i) => i + 1));
-      final controller = _controller(store, prefs);
-
-      await controller.start();
-
-      expect(controller.status, MushafDownloadStatus.complete);
-      // Nothing is persisted for an unverifiable version.
-      expect(prefs.getString(PreferenceKeys.mushafDownloadedVersion), isNull);
-    },
-  );
 }

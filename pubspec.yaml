@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0+1
+version: 1.0.0+2
 
 environment:
   sdk: ^3.12.2
@@ -54,6 +54,12 @@ dependencies:
   # via just_audio; promoted to a direct dependency here. See
   # lib/features/quran/presentation/quran_reader_screen.dart.
   audio_session: ^0.1.21
+  # Keeps recitation and Tafsiir playing with the app backgrounded, the phone
+  # locked or the activity closed: a foreground media service with the system
+  # notification, lock-screen and headset/Bluetooth controls. It wraps the
+  # existing AudioPlaybackService rather than replacing it — see
+  # lib/features/audio/data/quran_audio_handler.dart.
+  audio_service: ^0.18.19
   # Translation Mode's continuous verse list: lets the reader jump to an
   # arbitrary ayah that isn't currently mounted (initial position, audio
   # following across surahs) and report which verses are on screen (page
@@ -67,13 +73,37 @@ dependencies:
   clock: ^1.1.1
   flutter_remix: ^0.0.3
   flutter_svg: ^2.3.0
+  share_plus: ^13.3.0
+  flutter_local_notifications: ^22.3.1
+  timezone: ^0.11.1
+  # The Qibla tool's GPS fix and permission flow (denied/restricted/service
+  # disabled) — see lib/features/qibla/data/geolocator_qibla_location_source.dart.
+  geolocator: ^14.0.3
+  # The Qibla tool's live device heading and its calibration accuracy — see
+  # lib/features/qibla/data/flutter_compass_heading_source.dart.
+  flutter_compass: ^0.8.1
+  # App UI in Somali, Arabic and English — strings live in lib/l10n/*.arb and
+  # are generated into AppLocalizations (see l10n.yaml).
+  flutter_localizations:
+    sdk: flutter
+  intl: any
+  crypto: ^3.0.7
+  record: ^7.1.2
+  onnxruntime: ^1.4.1
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # On-device tests (integration_test/): the Hifz speech model run on a real
+  # phone — see integration_test/hifz_on_device_test.dart.
+  integration_test:
+    sdk: flutter
 
   # Steps SubacController's real Timers deterministically in subac_controller_test.
   fake_async: ^1.3.1
+
+  # Points path_provider at a temp dir in fiqh_all_levels_test.
+  path_provider_platform_interface: ^2.1.2
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is
@@ -119,6 +149,8 @@ flutter_launcher_icons:
 
 # The following section is specific to Flutter packages.
 flutter:
+  # Generates AppLocalizations from lib/l10n/*.arb on every build.
+  generate: true
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
@@ -130,36 +162,55 @@ flutter:
   #   - images/a_dot_burr.jpeg
   #   - images/a_dot_ham.jpeg
   # Database.sql is the upstream MySQL source and is deliberately NOT bundled;
-  # it is converted offline into assets/quran.db (see tool/build_quran_db.py).
+  # it is converted offline into the Quran tables (see tool/build_quran_db.py),
+  # which also carries the bundled Somali translation (Mahmud Muhammad Abduh)
+  # in its `somali_translation` table, added by tool/build_somali_translation.py.
+  # All other translations are still fetched on demand from QuranEnc; see
+  # lib/features/translation/.
   # Page images are not listed because there are none: every Mushaf page is
   # fetched from the quran-image server at run time and cached on disk.
   assets:
-    - assets/quran.db
-    # The Somali translation (Mahmud Muhammad Abduh) bundled for full offline
-    # use — every surah, every ayah. Built from Quran Uni by
-    # tool/build_somali_translation.py. All other translations are still fetched
-    # on demand from QuranEnc; see lib/features/translation/.
-    - assets/translations/somali_abduh.json
+    # The one bundled, read-only SQLite file: the Quran tables, the Nine Books
+    # (Hadith, scraped from sunnah.com) and the fiqh book sections, merged by
+    # tool/merge_databases.py from the outputs of tool/build_quran_db.py,
+    # tool/build_hadith_db.py and tool/build_fiqh_db.py — see BundledDatabase.
+    - assets/quran_app.db
+    # Hifz (recite-and-check): the small companions of the downloaded speech
+    # model — mel filterbank, normalisation constants, vocabulary, licence.
+    # Exported by tools/export_flutter_assets.py in the quran-Asr folder. The
+    # 132 MB model itself is downloaded on first use; see HifzModelStore.
+    - assets/hifz/mel_filterbank.f32
+    - assets/hifz/cmvn.json
+    - assets/hifz/vocab.json
+    - assets/hifz/MODEL_LICENSE.txt
     # The reader top bar's glyphs — see ReaderBarButton's svgAsset param in
     # reader_top_bar.dart. Listed individually rather than as `assets/icon/`
     # so the PNG sources flutter_launcher_icons reads from (icon.png and
     # friends) don't get bundled into the app itself.
     - assets/icon/humbarg.svg
-    - assets/icon/settings-5-fill.svg
     - assets/icon/sun-fill.svg
     - assets/icon/moon-fill.svg
-    # The reader bottom nav's glyphs — see ReaderDestination's svgAsset param
-    # in reader_bottom_nav.dart.
-    - assets/icon/tools.svg
-    - assets/icon/headphone-fill.svg
+    # The bottom nav's glyphs — see ReaderDestination's svgAsset/appIconAsset
+    # params in reader_bottom_nav.dart.
+    # A cropped, downscaled copy of the launcher's transparent-background
+    # layer, not the 1024x1024 launcher source itself (see the note above).
+    - assets/icon/quran-mark.png
     # The Index sheet's own bottom tab bar — see _IndexTabButton's asset
     # param in reader_index_sheet.dart.
     - assets/icon/menu.svg
-    - assets/icon/layout-dashboard.svg
+    - assets/icon/page.svg
     - assets/icon/bookmark-fill.svg
+    # The bottom nav's own Tools destination — see ReaderDestination's
+    # svgAsset param above.
+    - assets/icon/layout-dashboard.svg
     # The reader's immersive quick-action buttons (audio + auto-scroll) — see
     # ImmersiveQuickActions in immersive_quick_actions.dart.
+    - assets/icon/headphone-fill.svg
     - assets/icon/arrow-down-double-fill.svg
+    # The Qibla compass's Kaaba marker — its own multi-colour glyph (black
+    # cube, gold kiswah band), so it's drawn as-is rather than tinted the
+    # way the single-colour glyphs above are. See QiblaCompassDial.
+    - assets/icon/kaaba.svg
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

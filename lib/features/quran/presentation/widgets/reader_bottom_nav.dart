@@ -4,69 +4,77 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/reader_chrome_tokens.dart';
+import '../../../../core/widgets/nav_pill.dart';
+import '../../../../l10n/l10n.dart';
 import 'reader_glass_capsule.dart';
 
-/// Plain black in light mode, plain white in dark — the same flat,
-/// maximum-contrast ink [ReaderBarButton] draws the top bar's own glyphs
-/// with, rather than [ReaderChromeColors.inactive]'s warmer, lower-contrast
-/// one. The two bars are one sheet cut in half by the page (see
-/// [ReaderGlassCapsule]); an inactive destination down here has to read as
-/// the same ink as an action up there, not a softer cousin of it.
-Color _iconInk(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark
-    ? Colors.white
-    : Colors.black;
+/// An unselected destination's own ink — the chrome's muted
+/// [ReaderChromeColors.inactive] rather than the top bar's flat full-strength
+/// ink, so the bar reads as "one destination is active" instead of "every
+/// destination is the same weight and one happens to be green."
+///
+/// It used to be a fixed mid grey in both themes, which measured about
+/// 2.5:1 on the light bar's cream — under the 3:1 an icon has to hold. The
+/// chrome's own ink is warm like the paper it sits on and is held to that
+/// floor by `test/theme_contrast_test.dart`.
+Color _mutedInk(BuildContext context) =>
+    ReaderChromeColors.of(context).inactive;
 
 /// Where the bottom bar can take the reader.
 ///
-/// Five, and five is the ceiling: a sixth destination on a phone's width
-/// leaves each one too narrow to carry a label, and a bar where only some
-/// items are labelled is the bar this one replaced.
+/// Five, in the order they're declared and drawn: the Mushaf, Fiqh al-Shafi'i, the
+/// tool catalogue, saved reading Sessions, and Hadith — Tools sits in the
+/// middle slot as the one destination reached about as often as either
+/// neighbour, rather than pinned to an edge. Audio's own controls live in
+/// the floating mini player rather than a nav slot now that it has one;
+/// Surahs/Juz already open from the top bar's own index menu
+/// ([ReaderTopBar.onMenu]); Settings is a row inside [ReaderDestination.tools]
+/// rather than a slot of its own, and also still one tap away from the top
+/// bar itself ([ReaderTopBar.onSettings]).
 enum ReaderDestination {
   /// The Mushaf itself — the screen the bar is drawn on, and so the selected
   /// destination for as long as the reader is reading.
-  explore(
-    label: 'Explore',
-    // The _fill cut, not _line: the two glyphs already drawn from an asset
-    // (Tools, Audio) are solid shapes, and an outline glyph's thin stroke
-    // sits at a visibly lighter weight beside them even at the same ink —
-    // the bar needs one weight of mark, not two.
-    icon: FlutterRemix.compass_3_fill,
-    semanticLabel: 'Explore the Mushaf',
+  quran(
+    // The app's own launcher mark, not a glyph — a cropped, downscaled copy
+    // of `icon_foreground.png` (the launcher's transparent-background layer)
+    // kept as its own small asset rather than bundling the 1024×1024
+    // launcher source itself. Drawn flat black on the bar's own transparent
+    // glass rather than the launcher's black badge behind it, so it sits on
+    // the bar the way every other destination's glyph does instead of
+    // carrying its own opaque tile.
+    appIconAsset: 'assets/icon/quran-mark.png',
   ),
 
-  /// The Surah / Juz index.
-  surahs(
-    label: 'Surahs',
-    icon: FlutterRemix.book_2_fill,
-    semanticLabel: 'Surah and Juz index',
+  /// Fiqh al-Shafi'i — the curriculum's levels and their books, see
+  /// `FiqhScreen`.
+  fiqh(icon: FlutterRemix.quill_pen_line),
+
+  /// Maktabada, the Library — Duruus, Muxaadaraat and Adawaat (the tool
+  /// catalogue) plus the day's reminder, see `ToolsScreen`. One destination
+  /// rather than a slot per tool, which is what this bar had room for only
+  /// as long as the app had few enough tools to count on one hand.
+  tools(svgAsset: 'assets/icon/layout-dashboard.svg'),
+
+  /// Saved reading positions — see `ReadingSessionsScreen`.
+  sessions(
+    // stack_fill: the closest the icon font has to a "layers" mark — each
+    // saved session is its own stacked reading position, the way one layer
+    // sits behind another.
+    icon: FlutterRemix.stack_fill,
   ),
 
-  /// The tool catalogue — Bookmarks among them, alongside Search, Go to
-  /// Page, Reciters and Settings. One destination rather than a slot per
-  /// tool, which is what this bar had room for only as long as the app had
-  /// few enough tools to count on one hand.
-  tools(
-    label: 'Tools',
-    svgAsset: 'assets/icon/tools.svg',
-    semanticLabel: 'Bookmarks, search, reciters and more',
-  ),
+  /// The Hadith collections — see `HadithScreen`. A closed book: each of the
+  /// Nine Books is a collection to open, not a quote.
+  hadith(icon: FlutterRemix.book_line);
 
-  /// Reciters and downloaded recitation.
-  audio(
-    label: 'Audio',
-    svgAsset: 'assets/icon/headphone-fill.svg',
-    semanticLabel: 'Reciters and recitation',
-  ),
-
-  /// Subac — alternating recitation, the app's memorisation session.
-  memorize(
-    label: 'Memorize',
-    icon: FlutterRemix.repeat_2_fill,
-    semanticLabel: 'Memorisation session',
-  );
-
-  final String label;
+  /// The one word shown under the selected destination.
+  String label(AppLocalizations l10n) => switch (this) {
+    ReaderDestination.quran => l10n.appTitle,
+    ReaderDestination.fiqh => l10n.fiqhNavLabel,
+    ReaderDestination.tools => l10n.libraryTitle,
+    ReaderDestination.sessions => l10n.commonSessions,
+    ReaderDestination.hadith => l10n.commonHadith,
+  };
 
   /// The glyph, from the app's icon font. Exactly one of [icon] and
   /// [svgAsset] is given — the same rule [ReaderBarButton] draws the top
@@ -79,46 +87,67 @@ enum ReaderDestination {
   /// font's.
   final String? svgAsset;
 
+  /// The app's own launcher icon, as a small raster asset — for [quran]
+  /// alone. Unlike [icon]/[svgAsset], always tinted the flat full-strength ink rather than
+  /// [_mutedInk]/primary: it is the app's own mark, not a state indicator,
+  /// so it keeps one fixed colour whether selected or not.
+  final String? appIconAsset;
+
   /// What a screen reader announces. The visible [label] is one word because
   /// it has 11sp and a fifth of the screen to live in; the spoken label has
   /// no such budget and can say what the destination is.
-  final String semanticLabel;
+  String semanticLabel(AppLocalizations l10n) => switch (this) {
+    ReaderDestination.quran => l10n.navQuranSemantic,
+    ReaderDestination.fiqh => l10n.navFiqhSemantic,
+    ReaderDestination.tools => l10n.navToolsSemantic,
+    ReaderDestination.sessions => l10n.navSessionsSemantic,
+    ReaderDestination.hadith => l10n.navHadithSemantic,
+  };
 
-  const ReaderDestination({
-    required this.label,
-    this.icon,
-    this.svgAsset,
-    required this.semanticLabel,
-  }) : assert(
-         (icon == null) != (svgAsset == null),
-         'Give exactly one of icon or svgAsset.',
-       );
+  const ReaderDestination({this.icon, this.svgAsset, this.appIconAsset})
+    : assert(
+        (icon == null ? 0 : 1) +
+                (svgAsset == null ? 0 : 1) +
+                (appIconAsset == null ? 0 : 1) ==
+            1,
+        'Give exactly one of icon, svgAsset or appIconAsset.',
+      );
 }
 
 /// The reader's bottom navigation bar: the same floating glass capsule the
-/// top bar is — see [ReaderGlassCapsule] — with every destination labelled.
+/// top bar is — see [ReaderGlassCapsule] — with only the active destination
+/// labelled, its icon and label side by side in a pill (see [NavPillRow]);
+/// every other destination is a bare icon.
 ///
-/// Not a [NavigationBar]. Material 3's bar insists on a pill behind the
-/// selected item, an indicator animation that resizes it, and an 80dp height
-/// that a reading screen cannot spare. Here colour alone carries selection —
-/// gold against the same brown ink everything else in the chrome is drawn in
-/// — and nothing moves or changes size when the selection does.
+/// Not a [NavigationBar]. Material 3's bar insists on an indicator animation
+/// that resizes itself and an 80dp height that a reading screen cannot
+/// spare. Here selection is the chrome's accent — a soft pill holding the
+/// icon and its label inline — against a muted, icon-only mark for every
+/// other destination; the pill's cell eases wider as the selection moves. Showing a label only where it matters, rather than under
+/// every glyph, is what lets [ReaderChromeSizes.bottomCapsuleHeight] sit as
+/// close to the top bar's own height as it does.
 ///
-/// The bar rides the same [visible] flag the top bar does so the two leave
-/// and return together; it slides down off its own edge rather than up.
+/// Reads in the *interface language's* direction (see
+/// [AppLocalizationsContext.interfaceDirection]) rather than the ambient
+/// [Directionality]: it is the one bar shared across the Mushaf, Fiqh,
+/// Tools, Sessions and Hadith destinations, and it has to read the same way
+/// on all five — right-to-left together in Arabic, left-to-right together in
+/// Somali and English — or switching between them makes the destinations
+/// appear to swap sides. The Hadith screen's own body sets its own fixed
+/// right-to-left [Directionality] regardless of interface language (it's
+/// Arabic religious text), which is exactly the ambient direction this bar
+/// would otherwise wrongly inherit there.
 class ReaderBottomNav extends StatelessWidget {
   /// False slides the bar down and out of frame.
   final bool visible;
 
-  /// The destination whose glyph turns gold, or null while none applies.
+  /// The destination that turns primary green, or null while none applies.
   ///
-  /// Every destination but Explore opens somewhere else and leaves the
-  /// reader as it was, so tapping one is not "switching tabs" the way a
-  /// [NavigationBar] would read it — Explore is simply where the reader
-  /// already is, not a fourth destination reached by tapping it, and it
-  /// stays the same flat ink as the rest. Gold marks *state*, not position:
-  /// today that is only Memorize, and only once a Subac session is actually
-  /// running.
+  /// Most destinations open somewhere else and leave the reader as it was,
+  /// so tapping one is not "switching tabs" the way a [NavigationBar] would
+  /// read it — selection here marks *state*, not position: whichever screen
+  /// the reader is actually standing on (Tools, Settings) while it's open,
+  /// and otherwise nothing.
   final ReaderDestination? selected;
   final ValueChanged<ReaderDestination> onSelected;
 
@@ -145,35 +174,39 @@ class ReaderBottomNav extends StatelessWidget {
     final colors = ReaderChromeColors.of(context);
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
 
-    return AnimatedSlide(
-      offset: visible
-          ? ReaderChromeMotion.shown
-          : ReaderChromeMotion.hiddenDown,
-      duration: AppMotion.duration(context, ReaderChromeMotion.slide),
-      curve: ReaderChromeMotion.slideCurve,
-      child: IgnorePointer(
-        ignoring: !visible,
-        child: Padding(
-          padding: EdgeInsets.only(
-            left: ReaderChromeSizes.capsuleMargin,
-            right: ReaderChromeSizes.capsuleMargin,
-            bottom: bottomInset + ReaderChromeSizes.capsuleMargin,
-          ),
-          child: ReaderGlassCapsule(
-            colors: colors,
-            height: ReaderChromeSizes.bottomCapsuleHeight,
-            child: Row(
-              children: [
-                for (final destination in ReaderDestination.values)
-                  Expanded(
-                    child: _Destination(
-                      destination: destination,
-                      isSelected: destination == selected,
-                      colors: colors,
-                      onTap: () => onSelected(destination),
-                    ),
-                  ),
-              ],
+    // See the class doc: this bar reads in the interface language's own
+    // direction, whatever direction the screen it's drawn on is in.
+    return Directionality(
+      textDirection: context.interfaceDirection,
+      child: AnimatedSlide(
+        offset: visible
+            ? ReaderChromeMotion.shown
+            : ReaderChromeMotion.hiddenDown,
+        duration: AppMotion.duration(context, ReaderChromeMotion.slide),
+        curve: ReaderChromeMotion.slideCurve,
+        child: IgnorePointer(
+          ignoring: !visible,
+          child: Padding(
+            padding: EdgeInsets.only(
+              left: ReaderChromeSizes.capsuleMargin,
+              right: ReaderChromeSizes.capsuleMargin,
+              bottom: bottomInset + ReaderChromeSizes.capsuleMargin,
+            ),
+            child: ReaderGlassCapsule(
+              colors: colors,
+              height: ReaderChromeSizes.bottomCapsuleHeight,
+              child: NavPillRow(
+                count: ReaderDestination.values.length,
+                selectedIndex: selected?.index,
+                itemBuilder: (context, index) {
+                  final destination = ReaderDestination.values[index];
+                  return _Destination(
+                    destination: destination,
+                    isSelected: destination == selected,
+                    onTap: () => onSelected(destination),
+                  );
+                },
+              ),
             ),
           ),
         ),
@@ -185,134 +218,61 @@ class ReaderBottomNav extends StatelessWidget {
 class _Destination extends StatelessWidget {
   final ReaderDestination destination;
   final bool isSelected;
-  final ReaderChromeColors colors;
   final VoidCallback onTap;
 
   const _Destination({
     required this.destination,
     required this.isSelected,
-    required this.colors,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final ink = isSelected ? colors.active : _iconInk(context);
+    // The chrome's selection accent — navy by day, gold at night — marks
+    // the selected destination, with a soft pill of the same colour behind
+    // its icon; every other destination stays a muted, equal-weight ink.
+    final primary = ReaderChromeColors.of(context).active;
+    final ink = isSelected ? primary : _mutedInk(context);
 
-    final asset = destination.svgAsset;
-    final glyph = asset != null
-        ? SvgPicture.asset(
-            asset,
-            width: ReaderChromeSizes.bottomNavIcon,
-            height: ReaderChromeSizes.bottomNavIcon,
-            colorFilter: ColorFilter.mode(ink, BlendMode.srcIn),
-          )
-        : Icon(
-            destination.icon,
-            size: ReaderChromeSizes.bottomNavIcon,
-            color: ink,
-          );
+    final appIconAsset = destination.appIconAsset;
+    final svgAsset = destination.svgAsset;
+    final Widget glyph;
+    if (appIconAsset != null) {
+      // Flat full-strength ink, not tinted to [ink] — the app's own mark
+      // keeps one colour rather than switching with selection, the same way
+      // a launcher icon itself never changes colour. The scheme's ink rather
+      // than fixed black, which vanished against the dark bar. Transparent everywhere
+      // outside the calligraphy itself (see the asset's own note), so
+      // nothing behind it reads as a background.
+      glyph = Image.asset(
+        appIconAsset,
+        width: ReaderChromeSizes.bottomNavIcon,
+        height: ReaderChromeSizes.bottomNavIcon,
+        color: Theme.of(context).colorScheme.onSurface,
+        colorBlendMode: BlendMode.srcIn,
+      );
+    } else if (svgAsset != null) {
+      glyph = SvgPicture.asset(
+        svgAsset,
+        width: ReaderChromeSizes.bottomNavIcon,
+        height: ReaderChromeSizes.bottomNavIcon,
+        colorFilter: ColorFilter.mode(ink, BlendMode.srcIn),
+      );
+    } else {
+      glyph = Icon(
+        destination.icon,
+        size: ReaderChromeSizes.bottomNavIcon,
+        color: ink,
+      );
+    }
 
-    return Semantics(
-      button: true,
-      selected: isSelected,
-      label: destination.semanticLabel,
-      excludeSemantics: true,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkResponse(
-          onTap: onTap,
-          // Covers the whole cell rather than a circle in the middle of it,
-          // so the ripple says the label was hit too.
-          containedInkWell: true,
-          highlightShape: BoxShape.rectangle,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              glyph,
-              const SizedBox(height: ReaderChromeSizes.bottomNavLabelGap),
-              _Label(
-                label: destination.label,
-                isSelected: isSelected,
-                ink: ink,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A destination's label, laid out at its *selected* width whether or not it
-/// is selected.
-///
-/// Selection changes the weight from 400 to 500, and a heavier string is a
-/// wider string — enough to nudge the label under its own icon as the reader
-/// moves between destinations. So an invisible w500 copy reserves the width
-/// and the real label — at whatever weight it currently wears — is centred
-/// on top of it. The result is a bar where tapping changes exactly one
-/// thing: the colour.
-///
-/// A stacked, same-pipeline copy rather than a lone [SizedBox] sized from a
-/// separate [TextPainter] measurement: two independent layout passes over
-/// the same string do not always agree down to the pixel — real devices
-/// showed the gap wide enough to flip the visible label into `ellipsis`, and
-/// once that kicked in the engine's own trimming logic gave up several
-/// characters, not the one it was short by. Both copies here are ordinary
-/// [Text] widgets laid out by the same [RenderParagraph] code path, so
-/// whatever width one settles on is exactly the width the other needs.
-///
-/// The invisible copy is excluded from the semantics tree and content
-/// selection with [ExcludeSemantics], so a screen reader and `find.text`
-/// alike see the one real label, not two identical strings.
-class _Label extends StatelessWidget {
-  final String label;
-  final bool isSelected;
-  final Color ink;
-
-  const _Label({
-    required this.label,
-    required this.isSelected,
-    required this.ink,
-  });
-
-  static const TextStyle _base = TextStyle(
-    fontSize: ReaderChromeSizes.bottomNavLabel,
-    height: 1.1,
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        // The measuring stick: painted nowhere, but still laid out and still
-        // reserving its own footprint (`maintainSize`), which is what lets
-        // the Stack take its width from it.
-        ExcludeSemantics(
-          child: Visibility(
-            visible: false,
-            maintainSize: true,
-            maintainAnimation: true,
-            maintainState: true,
-            child: Text(
-              label,
-              maxLines: 1,
-              style: _base.copyWith(fontWeight: FontWeight.w500),
-            ),
-          ),
-        ),
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: _base.copyWith(
-            color: ink,
-            fontWeight: isSelected ? FontWeight.w500 : FontWeight.w400,
-          ),
-        ),
-      ],
+    return NavPillCell(
+      glyph: glyph,
+      label: destination.label(context.l10n),
+      semanticLabel: destination.semanticLabel(context.l10n),
+      isSelected: isSelected,
+      accent: primary,
+      onTap: onTap,
     );
   }
 }

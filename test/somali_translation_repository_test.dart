@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quran_app/features/translation/data/bundled_somali_translation.dart';
 import 'package:quran_app/features/translation/data/somali_translation_repository.dart';
 import 'package:quran_app/features/translation/domain/translated_ayah.dart';
 import 'package:quran_app/features/translation/domain/translation_edition.dart';
 import 'package:quran_app/features/translation/domain/translation_repository.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 class _FakeInner implements TranslationRepository {
   _FakeInner(this._editions);
@@ -23,6 +26,15 @@ class _FakeInner implements TranslationRepository {
     surahCalls.add('$editionKey/$surah');
     return [TranslatedAyah(surah: surah, ayah: 1, translation: 'inner')];
   }
+
+  @override
+  Future<Map<String, int>> cachedSuraCounts() async => const {};
+
+  @override
+  Future<void> downloadEdition(
+    String editionKey, {
+    void Function(int done, int total)? onProgress,
+  }) async {}
 }
 
 TranslationEdition _edition(String key, String iso) => TranslationEdition(
@@ -36,6 +48,21 @@ TranslationEdition _edition(String key, String iso) => TranslationEdition(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  late Database quranDb;
+  late BundledSomaliTranslation somaliTranslation;
+
+  setUpAll(() async {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    quranDb = await databaseFactory.openDatabase(
+      File('assets/quran_app.db').absolute.path,
+      options: OpenDatabaseOptions(readOnly: true),
+    );
+    somaliTranslation = BundledSomaliTranslation(quranDb);
+  });
+
+  tearDownAll(() => quranDb.close());
+
   test('listEditions swaps every Somali edition for the bundled one', () async {
     final inner = _FakeInner([
       _edition('english_saheeh', 'en'),
@@ -43,7 +70,10 @@ void main() {
       _edition('another_somali', 'SO'),
       _edition('urdu_junagarhi', 'ur'),
     ]);
-    final repo = SomaliTranslationRepository(inner: inner);
+    final repo = SomaliTranslationRepository(
+      inner: inner,
+      somali: somaliTranslation,
+    );
 
     final editions = await repo.listEditions();
     final somali = editions.where((e) => e.languageIso == 'so').toList();
@@ -62,7 +92,10 @@ void main() {
     'listEditions returns the bundled Somali edition even when offline',
     () async {
       final inner = _FakeInner([])..listThrows = true;
-      final repo = SomaliTranslationRepository(inner: inner);
+      final repo = SomaliTranslationRepository(
+        inner: inner,
+        somali: somaliTranslation,
+      );
 
       final editions = await repo.listEditions();
 
@@ -74,7 +107,10 @@ void main() {
     'getSurah serves Somali from the bundle and delegates the rest',
     () async {
       final inner = _FakeInner([]);
-      final repo = SomaliTranslationRepository(inner: inner);
+      final repo = SomaliTranslationRepository(
+        inner: inner,
+        somali: somaliTranslation,
+      );
 
       final somali = await repo.getSurah(
         BundledSomaliTranslation.editionKey,

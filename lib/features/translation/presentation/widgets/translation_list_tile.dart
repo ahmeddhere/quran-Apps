@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/edition_badge.dart';
+import '../../../../l10n/l10n.dart';
 import '../../domain/translation_edition.dart';
 
 /// One row of the translation picker: a language badge, the translator's title,
@@ -50,25 +52,7 @@ class TranslationListTile extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: scheme.primary.withValues(
-                      alpha: isSelected ? 0.22 : 0.12,
-                    ),
-                  ),
-                  child: Text(
-                    badge,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      fontSize: 11,
-                      letterSpacing: 0.5,
-                      color: scheme.primary,
-                    ),
-                  ),
-                ),
+                EditionBadge(code: badge, selected: isSelected),
                 const SizedBox(width: AppSpacing.lg),
                 Expanded(
                   child: Column(
@@ -86,7 +70,7 @@ class TranslationListTile extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         edition.isRtl
-                            ? '${edition.language}  ·  right-to-left'
+                            ? context.l10n.commonRightToLeft(edition.language)
                             : edition.language,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: scheme.onSurfaceVariant,
@@ -100,7 +84,7 @@ class TranslationListTile extends StatelessWidget {
                   isSelected
                       ? FlutterRemix.checkbox_circle_fill
                       : FlutterRemix.radio_button_line,
-                  size: 20,
+                  size: AppIconSize.listInline,
                   color: isSelected ? scheme.primary : scheme.outlineVariant,
                 ),
               ],

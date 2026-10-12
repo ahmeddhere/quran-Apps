@@ -10,16 +10,10 @@ import '../../audio/domain/ayah_position.dart';
 /// - [page] — just the ayahs printed on the current page.
 /// - [surah] — the whole Surah the current page belongs to.
 /// - [juz] — the whole Juz' the current page belongs to.
+///
+/// Labels for this and the two enums below are UI text, in the interface
+/// language: see subac_labels.dart.
 enum SubacRangeMode { page, surah, juz }
-
-extension SubacRangeModeLabel on SubacRangeMode {
-  /// Full name, for the Settings row and its picker.
-  String get label => switch (this) {
-    SubacRangeMode.page => 'Page',
-    SubacRangeMode.surah => 'Surah',
-    SubacRangeMode.juz => 'Juz',
-  };
-}
 
 /// Where a Subac session begins, chosen in Settings ("Subac Options" → "Start
 /// from"). Only affects the start position — [SubacRangeMode] still decides
@@ -32,14 +26,6 @@ extension SubacRangeModeLabel on SubacRangeMode {
 ///   page begins exactly at that verse.
 enum SubacStartFrom { currentPage, selectedRange }
 
-extension SubacStartFromLabel on SubacStartFrom {
-  /// Full name, for the Settings row and its picker.
-  String get label => switch (this) {
-    SubacStartFrom.currentPage => 'Current page',
-    SubacStartFrom.selectedRange => 'Selected range',
-  };
-}
-
 /// What happens right after the user finishes their turn on an ayah, before
 /// the session moves on — chosen in Settings ("Subac Options" → "Review after
 /// your turn"). The user's ayah stays hidden for their turn either way; this
@@ -51,20 +37,6 @@ extension SubacStartFromLabel on SubacStartFrom {
 /// - [skip] — no pause; continue to the next ayah at once. (The ayah is still
 ///   revealed as the session moves on — there is just no dedicated wait.)
 enum SubacReviewMode { reviewFiveSeconds, skip }
-
-extension SubacReviewModeLabel on SubacReviewMode {
-  /// Full name, for the Settings picker's options.
-  String get label => switch (this) {
-    SubacReviewMode.reviewFiveSeconds => 'Review for 5 seconds',
-    SubacReviewMode.skip => 'Skip review',
-  };
-
-  /// Compact form, for the Settings row's trailing value.
-  String get shortLabel => switch (this) {
-    SubacReviewMode.reviewFiveSeconds => 'Review 5s',
-    SubacReviewMode.skip => 'Skip',
-  };
-}
 
 /// Everything one Subac session needs, as chosen in the setup sheet: the
 /// inclusive ayah range to alternate over, and who takes the first ayah.

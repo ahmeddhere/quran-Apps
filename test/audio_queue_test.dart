@@ -354,4 +354,71 @@ void main() {
       expect(q.getBismillahAudioPath(), isNull);
     });
   });
+
+  group('selected range', () {
+    final whole = (start: AyahPosition(1, 1), end: AyahPosition(114, 6));
+
+    test('single ayah: plays it once, then goes out of bounds', () {
+      final q = queue(start: whole.start, end: whole.end);
+      q.setRange(AyahPosition(2, 3), AyahPosition(2, 3));
+      expect((q.currentSurah, q.currentAyah), (2, 3));
+      q.playNextAyah();
+      expect(q.isOutOfBounds, isTrue);
+    });
+
+    test('multiple ayahs: starts at first, stops after last', () {
+      final q = queue(start: whole.start, end: whole.end);
+      q.setRange(AyahPosition(1, 6), AyahPosition(2, 2));
+      final heard = <(int, int)>[(q.currentSurah, q.currentAyah)];
+      while (true) {
+        q.playNextAyah();
+        if (q.isOutOfBounds) break;
+        heard.add((q.currentSurah, q.currentAyah));
+      }
+      expect(heard, [(1, 6), (1, 7), (2, 1), (2, 2)]);
+    });
+
+    test('previous at the first ayah does not leave the range', () {
+      final q = queue(start: whole.start, end: whole.end);
+      q.setRange(AyahPosition(2, 2), AyahPosition(2, 4));
+      q.playPreviousAyah();
+      expect(q.isOutOfBounds, isTrue);
+    });
+
+    test('set repeat plays the range twice; infinite never ends', () {
+      final q = queue(start: whole.start, end: whole.end);
+      q.setRange(AyahPosition(2, 1), AyahPosition(2, 2), setRepeat: 2);
+      final heard = <int>[q.currentAyah];
+      while (true) {
+        q.playNextAyah();
+        if (q.isOutOfBounds) break;
+        heard.add(q.currentAyah);
+      }
+      expect(heard, [1, 2, 1, 2]);
+
+      q.setRange(
+        AyahPosition(2, 1),
+        AyahPosition(2, 2),
+        setRepeat: AudioQueue.infiniteRepeat,
+      );
+      for (var i = 0; i < 20; i++) {
+        q.playNextAyah();
+      }
+      expect(q.isOutOfBounds, isFalse);
+      q.clearRange();
+      expect(q.rangeRepeatCount, 1);
+    });
+
+    test('full range, and clearing the range restores the old bounds', () {
+      final q = queue(start: AyahPosition(2, 1), end: AyahPosition(2, 2));
+      q.setRange(AyahPosition(2, 1), AyahPosition(2, 5));
+      q.playAt(2, 2);
+      q.playNextAyah();
+      expect(q.currentAyah, 3);
+      q.clearRange();
+      q.playAt(2, 2);
+      q.playNextAyah();
+      expect(q.isOutOfBounds, isTrue);
+    });
+  });
 }

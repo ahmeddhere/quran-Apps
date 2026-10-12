@@ -36,10 +36,29 @@ abstract class ReadingPreferencesRepository {
 
   Future<void> setVolumeKeyNavigation({required bool value});
 
-  /// The unit the reader moves through the Mushaf by. Defaults to
-  /// [ScrollingMode.continuous] — free scrolling is what the reader has always
-  /// done, so a reader who never opens this setting sees no change at all.
+  /// The Khatma unit the reader moves through the Mushaf by. Defaults to
+  /// [ScrollingMode.juz].
   ScrollingMode getScrollingMode();
 
   Future<void> setScrollingMode(ScrollingMode mode);
+
+  /// Auto Scroll's pace, as a multiplier of its baseline speed — independent
+  /// of recitation's own speed. Defaults to 1.0, Auto Scroll's original,
+  /// unadjusted pace.
+  double getAutoScrollSpeed();
+
+  Future<void> setAutoScrollSpeed(double multiplier);
+
+  /// Whether the reader is reminded, once a day, that they haven't read their
+  /// Khatma yet — independent of [getScrollingMode]/[setScrollingMode]
+  /// itself. Defaults to off. See `KhatmaReminderService`.
+  bool getKhatmaNotify();
+
+  Future<void> setKhatmaNotify({required bool value});
+
+  /// The reminder's time of day, as minutes since midnight (0..1439).
+  /// Defaults to 1200 (8:00 PM).
+  int getKhatmaNotifyMinutes();
+
+  Future<void> setKhatmaNotifyMinutes(int minutes);
 }

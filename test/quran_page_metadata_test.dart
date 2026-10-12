@@ -52,7 +52,7 @@ void main() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
     db = await databaseFactory.openDatabase(
-      File('assets/quran.db').absolute.path,
+      File('assets/quran_app.db').absolute.path,
       options: OpenDatabaseOptions(readOnly: true),
     );
     repository = QuranMetadataRepositoryImpl(QuranDatabaseDataSource(db));
@@ -128,6 +128,7 @@ void main() {
                 initialHighlightBookmarks: repository.getHighlightBookmarks(),
                 initialVolumeKeyNavigation: repository.getVolumeKeyNavigation(),
                 initialScrollingMode: repository.getScrollingMode(),
+                initialAutoScrollSpeed: repository.getAutoScrollSpeed(),
               );
             },
           ),
@@ -232,7 +233,14 @@ void main() {
   testWidgets('the metadata follows the reader onto the next page', (
     tester,
   ) async {
-    await pumpReader(tester, initialPage: 21); // last page of Juz' 1
+    // Last page of Juz' 1. Read by pairs of Juz' (Juz' 1–2 are one unit):
+    // the default unit, a single Juz', ends at this very page and holds the
+    // swipe there — see `_SegmentBoundaryPhysics`.
+    await pumpReader(
+      tester,
+      initialPage: 21,
+      preferences: {'reading_scrolling_mode': 'labaJuz'},
+    );
     expect(juzLabelOn(21), findsOneWidget);
 
     await tester.drag(find.byType(PageView), const Offset(600, 0));

@@ -1,6 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../translation/domain/reader_content_mode.dart';
+import '../domain/app_language.dart';
 import '../domain/settings_repository.dart';
 
 /// Stores preferences in [SharedPreferences].
@@ -68,4 +69,16 @@ class SettingsRepositoryImpl implements SettingsRepository {
   @override
   Future<void> saveReaderMode(ReaderContentMode mode) =>
       _prefs.setString(readerModeKey, mode.name);
+
+  /// Storage key. Public so tests can assert on what was persisted. Holds
+  /// [AppLanguage.code].
+  static const String appLanguageKey = 'app_language';
+
+  @override
+  Future<AppLanguage?> getAppLanguage() async =>
+      AppLanguage.fromCode(_prefs.getString(appLanguageKey));
+
+  @override
+  Future<void> saveAppLanguage(AppLanguage language) =>
+      _prefs.setString(appLanguageKey, language.code);
 }

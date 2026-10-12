@@ -130,8 +130,7 @@ _layOut(WidgetTester tester, {MushafPageStore? store, PageLayout? ink}) async {
   final box = tester.getRect(find.byKey(_pageKey));
   final layout = ink ?? _fullPage;
   final aspect = layout.aspectRatio;
-  final pageWidth =
-      box.width * math.min(1.0, box.height * aspect / box.width);
+  final pageWidth = box.width * math.min(1.0, box.height * aspect / box.width);
   final pageHeight = pageWidth / aspect;
   final pageTop = box.top + (box.height - pageHeight) / 2;
 
@@ -169,12 +168,19 @@ void main() {
 
     // Requirement 1: the gap from the header's baseline to the top of the
     // first line is `headerGapLines` of the page's own line height.
+    // ... or as close to it as the frame allows: the header is held
+    // `edgeInset` off the top edge, so a page with little blank paper above
+    // its first line gets less than the full gap rather than touching the
+    // status bar.
+    final headerGap = laid.firstLineTop - baseline;
+    final headerAsked = QuranPageMetadata.headerGapLines * laid.lineHeight;
+    expect(headerGap, lessThanOrEqualTo(headerAsked + 0.5));
     expect(
-      laid.firstLineTop - baseline,
-      moreOrLessEquals(
-        QuranPageMetadata.headerGapLines * laid.lineHeight,
-        epsilon: 0.5,
-      ),
+      (headerGap - headerAsked).abs() <= 0.5 ||
+          laid.header.top >= QuranPageMetadata.edgeInset - 0.5,
+      isTrue,
+      reason:
+          'the header should be where asked, or held edgeInset off the edge',
     );
 
     // Requirement 2: the folio sits the same distance below the last line --
@@ -187,7 +193,8 @@ void main() {
     final footerGap = laid.footer.top - laid.lastLineBottom;
     final asked = QuranPageMetadata.footerGapLines * laid.lineHeight;
     expect(footerGap, lessThanOrEqualTo(asked + 0.5));
-    final floor = 891 - _bottomInset - laid.footer.height;
+    final floor =
+        891 - _bottomInset - laid.footer.height - QuranPageMetadata.edgeInset;
     expect(
       footerGap > asked - 0.5 || laid.footer.top >= floor - 0.5,
       isTrue,
@@ -238,7 +245,10 @@ void main() {
     expect(with_.page, without.page);
 
     // Requirement 3: the horizontal inset is untouched as well.
-    expect(with_.header.left, moreOrLessEquals(without.header.left, epsilon: 0.01));
+    expect(
+      with_.header.left,
+      moreOrLessEquals(without.header.left, epsilon: 0.01),
+    );
     expect(
       with_.footer.right,
       moreOrLessEquals(without.footer.right, epsilon: 0.01),

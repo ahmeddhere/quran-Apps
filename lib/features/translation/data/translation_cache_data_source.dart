@@ -42,6 +42,23 @@ class TranslationCacheDataSource {
     );
   }
 
+  /// Number of cached surahs per edition, for every edition with at least
+  /// one row — one grouped query rather than one COUNT per edition, since the
+  /// language picker needs this for every edition at once.
+  Future<Map<String, int>> countSurasByEdition() async {
+    final rows = await _guard(
+      'count cached translations',
+      () => _db.rawQuery(
+        'SELECT ${TranslationCacheTable.columnEdition} AS edition, '
+        'COUNT(*) AS n FROM ${TranslationCacheTable.name} '
+        'GROUP BY ${TranslationCacheTable.columnEdition}',
+      ),
+    );
+    return {
+      for (final row in rows) row['edition']! as String: row['n']! as int,
+    };
+  }
+
   Future<void> putSurah(String edition, int sura, String payload) async {
     await _guard(
       'cache translation $edition/$sura',

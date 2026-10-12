@@ -47,6 +47,17 @@ class FakeAudioPlayerEngine implements AudioPlayerEngine {
     return probeDurations[path];
   }
 
+  /// Clips set on the currently loaded file, in order — `(null, null)` for a
+  /// clip that was cleared.
+  final List<(Duration?, Duration?)> clipCalls = [];
+
+  @override
+  Future<Duration?> setClip({Duration? start, Duration? end}) async {
+    clipCalls.add((start, end));
+    if (start == null || end == null) return durationsToReturn.last;
+    return end - start;
+  }
+
   @override
   Future<void> play() async {
     playCalls++;

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../../../core/theme/mushaf_colors.dart';
 import '../../data/mushaf_page_store.dart';
+import '../page_fit.dart';
 
 /// Renders a single Mushaf page, at whatever size it is given.
 ///
@@ -150,13 +151,14 @@ class _QuranPageImageState extends State<QuranPageImage> {
   }
 }
 
-/// Paints the rendered page across the whole box it is given.
+/// Paints the rendered page into the box it is given, at the image's own
+/// proportions — never stretched.
 ///
-/// Stretched to fill rather than fitted inside: the box is already this page's
-/// own shape, taken from the same layout that produced the image, so the two
-/// agree. Filling keeps the page and the ayah highlight drawn over it in one
-/// coordinate space — see [AyahHighlightLayer], which scales its word boxes
-/// against this same box — where fitting would letterbox one and not the other.
+/// The box is already this page's exact shape (see
+/// `MushafPageStore.aspectRatioOf`), so in practice the page fills it.
+/// [fitPageRect] is what guarantees it regardless: the ayah washes and the
+/// Subac curtain place themselves with the same function, so the page and
+/// everything drawn over it stay in one coordinate space either way.
 class _PagePainter extends CustomPainter {
   final ui.Image image;
 
@@ -170,12 +172,14 @@ class _PagePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     final paint = Paint()
-      ..filterQuality = FilterQuality.medium
+      ..filterQuality = FilterQuality.high
       ..colorFilter = ColorFilter.mode(ink, BlendMode.srcIn);
+    final width = image.width.toDouble();
+    final height = image.height.toDouble();
     canvas.drawImageRect(
       image,
-      Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
-      Offset.zero & size,
+      Rect.fromLTWH(0, 0, width, height),
+      fitPageRect(size, width, height),
       paint,
     );
   }

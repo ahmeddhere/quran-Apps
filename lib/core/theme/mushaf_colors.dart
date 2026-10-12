@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'app_palette.dart';
+
 /// Mushaf-specific colours that have no counterpart in Material's
 /// [ColorScheme] — the paper behind a page, the reader's grey bar, the Juz'
 /// separator bands.
@@ -91,17 +93,15 @@ class MushafColors extends ThemeExtension<MushafColors> {
     required this.noteInk,
   });
 
-  /// Warm neutrals, one family with the cream scaffold: the Juz' band sits one
-  /// step below it and the reader bar two, so chrome, band and paper read as
-  /// the same sheet at three depths rather than as a cream app with a grey bar
-  /// bolted on.
-  ///
+  /// The app's cream paper page, with the
+  /// reader's bar and the Juz' band as the two parchment steps the sheet's own
+  /// fills use.
   static const MushafColors light = MushafColors(
-    pageBackground: Color(0xFFF5F2E3),
-    pageInk: Colors.black,
-    readerBar: Color(0xFFE7E2D7),
-    onReaderBar: Colors.black87,
-    juzBand: Color(0xFFEFEBE1),
+    pageBackground: AppPalette.mushafPage,
+    pageInk: AppPalette.mushafInk,
+    readerBar: AppPalette.mistHigh,
+    onReaderBar: AppPalette.ink,
+    juzBand: AppPalette.mist,
     bindingRule: Colors.black,
     // Warm gold, the family the reader bar and Juz' band already read as
     // paper — a mark that reads as ink laid on the page rather than a UI
@@ -116,36 +116,32 @@ class MushafColors extends ThemeExtension<MushafColors> {
     tagHighlight: Color(0x2E808080),
     // A calm green, the same weight as the selection and reciter washes.
     subacUserHighlight: Color(0x3843A047),
-    // Black script at ~44% — legible in the interlinear gap, plainly quieter
-    // than the full-strength Quran text above it.
-    noteInk: Color(0x70000000),
+    // The page's script at ~44% — legible in the interlinear gap, plainly
+    // quieter than the full-strength Quran text above it.
+    noteInk: Color(0x700B0E26),
   );
 
-  /// [pageInk] stops short of pure white on purpose: script at the full
-  /// inversion of black lands around 19:1 against this ground, which glares
-  /// over a long session. This still clears WCAG AAA by a wide margin.
-  ///
-  /// [bindingRule] is white rather than black here — black ink on a
-  /// near-black page would simply disappear.
+  /// At night the page is the app's own deep-navy background with the warm
+  /// off-white script: 17.7:1, comfortable rather than glaring, and never
+  /// pure black under pure white.
   static const MushafColors dark = MushafColors(
-    pageBackground: Color(0xFF121212),
-    pageInk: Color(0xFFE8E8E8),
-    readerBar: Color(0xFF2B2B2B),
-    onReaderBar: Colors.white,
-    juzBand: Color(0xFF252525),
-    bindingRule: Colors.white,
-    // A touch stronger than [light]'s: the softened, lower-contrast script
-    // (see [pageInk]) needs more of the wash to read clearly against it.
-    ayahHighlight: Color(0x59D9AE4E),
-    playingHighlight: Color(0x5942A5F5),
-    tagHighlight: Color(0x40A0A0A0),
-    // A touch stronger than [light]'s, matching the other washes' dark-mode
-    // lift against the softened script.
+    pageBackground: AppPalette.mushafPageNight,
+    pageInk: AppPalette.mushafInkNight,
+    readerBar: AppPalette.nightElevated,
+    onReaderBar: AppPalette.inkNight,
+    juzBand: AppPalette.nightCard,
+    // The active navy rather than white: present as a rule (2.8:1) without
+    // a bright stripe down the spine of a dark page.
+    bindingRule: AppPalette.activeNavy,
+    // The selected ayah wears the gold accent — the one place on the page
+    // gold appears, so a selection is unmistakable.
+    ayahHighlight: Color(0x40D6B85A),
+    // The ayah being recited: the active navy, clearly a different mark
+    // from the gold selection when both land on one ayah.
+    playingHighlight: Color(0x8C4A568F),
+    tagHighlight: Color(0x26B9BDCC),
     subacUserHighlight: Color(0x5566BB6A),
-    // The softened light script (see [pageInk]) at ~55% — the dark-mode lift
-    // the washes above also take, so the note stays readable without matching
-    // the Quran text's contrast.
-    noteInk: Color(0x8CE8E8E8),
+    noteInk: Color(0x8CF7F4EA),
   );
 
   /// The palette registered on the theme in scope.

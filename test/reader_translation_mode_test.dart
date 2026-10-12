@@ -18,6 +18,7 @@ import 'package:quran_app/features/quran/data/quran_database_data_source.dart';
 import 'package:quran_app/features/quran/data/quran_metadata_repository_impl.dart';
 import 'package:quran_app/features/quran/domain/quran_metadata_repository.dart';
 import 'package:quran_app/features/quran/presentation/quran_reader_screen.dart';
+import 'package:quran_app/features/quran/presentation/widgets/go_to_page_dialog.dart';
 import 'package:quran_app/features/quran/presentation/widgets/reader_bottom_nav.dart';
 import 'package:quran_app/features/reading_progress/data/reading_progress_repository_impl.dart';
 import 'package:quran_app/features/reading_progress/presentation/reading_progress_provider.dart';
@@ -52,7 +53,7 @@ void main() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
     db = await databaseFactory.openDatabase(
-      File('assets/quran.db').absolute.path,
+      File('assets/quran_app.db').absolute.path,
       options: OpenDatabaseOptions(readOnly: true),
     );
     metadata = QuranMetadataRepositoryImpl(QuranDatabaseDataSource(db));
@@ -136,6 +137,7 @@ void main() {
                 initialHighlightBookmarks: repository.getHighlightBookmarks(),
                 initialVolumeKeyNavigation: repository.getVolumeKeyNavigation(),
                 initialScrollingMode: repository.getScrollingMode(),
+                initialAutoScrollSpeed: repository.getAutoScrollSpeed(),
               );
             },
           ),
@@ -157,39 +159,42 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
   }
 
-  /// Opens the index menu and taps a labelled row, the same round trip
-  /// every reading-mode control now goes through since none of them are
-  /// bar icons any more.
-  Future<void> openMenuAndTap(WidgetTester tester, String label) async {
-    await tester.tap(find.byTooltip('Index and menu'));
+  /// Leaves Translation Mode the way the reader offers now: turning to a
+  /// Mushaf page — here through the top bar's ⋮ → Go To Page (see
+  /// `_navigateToPage`). Translation Mode no longer has a toggle of its own
+  /// anywhere in the reader (see `ToolsScreen`); it is only ever entered by
+  /// reopening the reader in the mode persisted from an earlier session.
+  Future<void> goToPageFromMenu(WidgetTester tester, int page) async {
+    await tester.tap(find.byTooltip('More options'));
     await tester.pumpAndSettle();
-    final row = find.descendant(
-      of: find.byType(BottomSheet),
-      matching: find.text(label),
-    );
-    await tester.ensureVisible(row);
+    await tester.tap(find.text('Go To Page'));
     await tester.pumpAndSettle();
-    await tester.tap(row);
+    await tester.enterText(find.byKey(GoToPageDialog.pageFieldKey), '$page');
+    await tester.tap(find.widgetWithText(FilledButton, 'Go'));
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the Translation row swaps to the verse list and back to the '
-      'same page', (tester) async {
-    await pumpReader(tester, initialPage: 3);
-    expect(find.byType(PageView), findsOneWidget);
-    expect(find.text('page 3'), findsOneWidget);
+  const storedTranslationMode = {'reader_content_mode': 'translation'};
 
-    await openMenuAndTap(tester, 'Translation');
+  /// The floating Auto Scroll button (see `ImmersiveQuickActions`), in
+  /// whichever of its two states it is in.
+  final autoScrollButton = find.byWidgetPredicate(
+    (widget) =>
+        widget is Tooltip &&
+        (widget.message == 'Auto-scroll' ||
+            widget.message == 'Stop auto-scroll'),
+  );
 
+  testWidgets('Translation Mode shows the verse list, and turning to a page '
+      'returns to the Mushaf on that page', (tester) async {
+    await pumpReader(tester, initialPage: 3, stored: storedTranslationMode);
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(TranslationView), findsOneWidget);
     expect(find.byType(PageView), findsNothing);
 
-    // The same row toggles it off again — `toggled: translationActive`
-    // already shows which way it is currently set, so there is no separate
-    // "Show the Mushaf" row to reach for.
-    await openMenuAndTap(tester, 'Translation');
-    await tester.pump(const Duration(milliseconds: 300));
+    await goToPageFromMenu(tester, 3);
 
+    expect(find.byType(TranslationView), findsNothing);
     expect(find.byType(PageView), findsOneWidget);
     expect(find.textContaining('page 3'), findsOneWidget);
   });
@@ -197,47 +202,39 @@ void main() {
   testWidgets('the mode is persisted and restored on the next open', (
     tester,
   ) async {
-    await pumpReader(tester, initialPage: 2);
-    await openMenuAndTap(tester, 'Translation');
-
-    expect(
-      await SettingsRepositoryImpl(prefs).getReaderMode(),
-      ReaderContentMode.translation,
-    );
-
-    await pumpReader(
-      tester,
-      initialPage: 2,
-      stored: {'reader_content_mode': 'translation'},
-    );
+    // A reader closed in Translation Mode reopens straight into it…
+    await pumpReader(tester, initialPage: 2, stored: storedTranslationMode);
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(TranslationView), findsOneWidget);
+
+    // …and leaving it persists the Mushaf as the mode to reopen in.
+    await goToPageFromMenu(tester, 2);
+    expect(
+      await SettingsRepositoryImpl(prefs).getReaderMode(),
+      ReaderContentMode.mushaf,
+    );
   });
 
-  testWidgets('Auto Scroll and Subac controls are hidden in Translation Mode', (
-    tester,
-  ) async {
+  testWidgets('the Auto Scroll control and the bottom nav are hidden in '
+      'Translation Mode', (tester) async {
     await pumpReader(tester);
+    await tester.pumpAndSettle();
 
-    // Both live in the index menu now; Auto Scroll is offered there…
-    await tester.tap(find.byTooltip('Index and menu'));
-    await tester.pumpAndSettle();
-    expect(find.text('Auto Scroll'), findsOneWidget);
-    await tester.tapAt(const Offset(200, 60)); // the scrim, above the sheet
-    await tester.pumpAndSettle();
-    // …and Memorize is offered on the bottom nav.
-    expect(find.text('Memorize'), findsWidgets);
+    // The Mushaf offers Auto Scroll and the bottom nav…
+    expect(autoScrollButton.hitTestable(), findsOneWidget);
+    expect(find.byType(ReaderBottomNav), findsOneWidget);
 
-    await openMenuAndTap(tester, 'Translation');
+    // Closed and reopened in Translation Mode — a fresh tree, so the reader
+    // reads the persisted mode the way a restarted app does.
+    await tester.pumpWidget(const SizedBox());
+    await pumpReader(tester, stored: storedTranslationMode);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(TranslationView), findsOneWidget);
 
-    // Translation Mode is a pure reading surface: neither reading mode has
-    // anything to offer while it is up, so the menu drops the row and the
-    // bottom nav itself is not drawn at all — see `_bottomNav`.
-    await tester.tap(find.byTooltip('Index and menu'));
-    await tester.pumpAndSettle();
-    expect(find.text('Auto Scroll'), findsNothing);
-    await tester.tapAt(const Offset(200, 60));
-    await tester.pumpAndSettle();
+    // …but Translation Mode is a pure reading surface: Auto Scroll has
+    // nothing to offer it, and the bottom nav is not drawn at all — see
+    // `_bottomNav`.
+    expect(autoScrollButton.hitTestable(), findsNothing);
     expect(find.byType(ReaderBottomNav), findsNothing);
   });
 }

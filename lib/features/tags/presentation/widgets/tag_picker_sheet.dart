@@ -3,6 +3,8 @@ import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/loading_view.dart';
+import '../../../../l10n/l10n.dart';
 import '../../domain/tag.dart';
 import '../../domain/tag_repository.dart';
 import '../tag_provider.dart';
@@ -115,7 +117,7 @@ class _TagPickerSheetState extends State<TagPickerSheet> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          SnackBar(content: Text("Couldn't save \"${tag.name}\". Try again.")),
+          SnackBar(content: Text(context.l10n.commonCouldNotSaveTag(tag.name))),
         );
     }
   }
@@ -160,14 +162,14 @@ class _TagPickerSheetState extends State<TagPickerSheet> {
                   AppSpacing.sm,
                 ),
                 child: Text(
-                  'Tags',
+                  context.l10n.commonTags,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
               if (checkedIds == null)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: AppSpacing.xxl),
-                  child: Center(child: CircularProgressIndicator()),
+                  child: LoadingView(),
                 )
               else ...[
                 if (tags.isEmpty)
@@ -176,7 +178,7 @@ class _TagPickerSheetState extends State<TagPickerSheet> {
                       horizontal: AppSpacing.xl,
                     ),
                     child: Text(
-                      'No tags yet — create one below.',
+                      context.l10n.commonNoTagsYet,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
@@ -193,8 +195,11 @@ class _TagPickerSheetState extends State<TagPickerSheet> {
               ],
               const Divider(height: 1),
               ListTile(
-                leading: const Icon(FlutterRemix.add_line),
-                title: const Text('New Tag'),
+                leading: const Icon(
+                  FlutterRemix.add_line,
+                  size: AppIconSize.listInline,
+                ),
+                title: Text(context.l10n.commonNewTag),
                 onTap: _openNewTagDialog,
               ),
             ],

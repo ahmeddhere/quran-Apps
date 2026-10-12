@@ -1,6 +1,8 @@
 // QuranImageClient is the one place the app talks to the quran-image server.
-// These cover the wire contract: manifest parsing, image + layout fetch, the
-// If-None-Match / 304 revalidation path, and how server errors surface.
+// These cover the wire contract: image + layout fetch, and how server errors
+// surface. The manifest's layout_version (how a device learns its pages are
+// out of date) is covered in mushaf_layout_version_test.dart; there is no
+// conditional-fetch (ETag) support — a page is fetched once per version.
 
 import 'dart:convert';
 import 'dart:typed_data';
@@ -8,7 +10,6 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:quran_app/core/constants/mushaf.dart';
 import 'package:quran_app/features/quran/data/quran_image_client.dart';
 
 void main() {
@@ -33,32 +34,21 @@ void main() {
     ],
   });
 
-  group('fetchManifest', () {
-    test('parses asset version, ladder and page range', () async {
+  group('fetchPageImage', () {
+    test('returns bytes on 200 and sends fmt/v', () async {
       final client = QuranImageClient(
         baseUrl: base,
         client: MockClient((request) async {
-          expect(request.url.path, '/v1/manifest');
-          return http.Response(
-            jsonEncode({
-              'asset_version': 'abc123',
-              'pages': {'min': 1, 'max': 604},
-              'width': {
-                'ladder': [360, 720, 1080, 1440],
-              },
-            }),
-            200,
-          );
+          expect(request.url.path, '/v1/pages/3');
+          expect(request.url.queryParameters['w'], '1080');
+          expect(request.url.queryParameters['fmt'], 'png');
+          expect(request.url.queryParameters['v'], 'v1');
+          return http.Response.bytes(Uint8List.fromList([1, 2, 3, 4]), 200);
         }),
       );
 
-      final manifest = await client.fetchManifest();
-      expect(manifest.assetVersion, 'abc123');
-      expect(manifest.widthLadder, [360, 720, 1080, 1440]);
-      expect(manifest.maxPage, 604);
-      expect(manifest.snapWidth(800), 1080); // snaps up
-      expect(manifest.snapWidth(360), 360);
-      expect(manifest.snapWidth(99999), 1440); // clamps
+      final response = await client.fetchPageImage(3, 1080, assetVersion: 'v1');
+      expect(response.bytes, [1, 2, 3, 4]);
     });
 
     test('throws QuranImageException on a non-200', () async {
@@ -67,52 +57,9 @@ void main() {
         client: MockClient((_) async => http.Response('boom', 500)),
       );
       await expectLater(
-        client.fetchManifest(),
+        client.fetchPageImage(3, 1080, assetVersion: 'v1'),
         throwsA(isA<QuranImageException>()),
       );
-    });
-  });
-
-  group('fetchPageImage', () {
-    test('returns bytes + etag on 200 and sends fmt/v', () async {
-      final client = QuranImageClient(
-        baseUrl: base,
-        client: MockClient((request) async {
-          expect(request.url.path, '/v1/pages/3');
-          expect(request.url.queryParameters['w'], '1080');
-          expect(request.url.queryParameters['fmt'], 'png');
-          expect(request.url.queryParameters['v'], 'v1');
-          return http.Response.bytes(
-            Uint8List.fromList([1, 2, 3, 4]),
-            200,
-            headers: {'etag': '"img-etag"'},
-          );
-        }),
-      );
-
-      final response = await client.fetchPageImage(3, 1080, assetVersion: 'v1');
-      expect(response.notModified, isFalse);
-      expect(response.bytes, [1, 2, 3, 4]);
-      expect(response.etag, '"img-etag"');
-    });
-
-    test('a 304 with an ETag comes back as notModified', () async {
-      final client = QuranImageClient(
-        baseUrl: base,
-        client: MockClient((request) async {
-          expect(request.headers['If-None-Match'], '"cached"');
-          return http.Response('', 304);
-        }),
-      );
-
-      final response = await client.fetchPageImage(
-        3,
-        1080,
-        assetVersion: 'v1',
-        etag: '"cached"',
-      );
-      expect(response.notModified, isTrue);
-      expect(response.bytes, isNull);
     });
 
     test('a 503 with Retry-After carries the delay', () async {
@@ -142,20 +89,6 @@ void main() {
   // request 404'd. The 604-page download could never start.
   group('a base URL with a path prefix', () {
     final prefixed = Uri.parse('http://212.47.78.160/api');
-
-    test('keeps the prefix on the manifest', () async {
-      late Uri seen;
-      final client = QuranImageClient(
-        baseUrl: prefixed,
-        client: MockClient((request) async {
-          seen = request.url;
-          return http.Response(jsonEncode({'asset_version': 'v9'}), 200);
-        }),
-      );
-
-      await client.fetchManifest();
-      expect(seen.toString(), 'http://212.47.78.160/api/v1/manifest');
-    });
 
     test('keeps the prefix on the image, with the query intact', () async {
       late Uri seen;
@@ -193,12 +126,12 @@ void main() {
         baseUrl: Uri.parse('http://212.47.78.160/api/'),
         client: MockClient((request) async {
           seen = request.url;
-          return http.Response(jsonEncode({'asset_version': 'v9'}), 200);
+          return http.Response.bytes(Uint8List.fromList([1]), 200);
         }),
       );
 
-      await client.fetchManifest();
-      expect(seen.toString(), 'http://212.47.78.160/api/v1/manifest');
+      await client.fetchPageImage(7, 1120, assetVersion: 'abc');
+      expect(seen.path, '/api/v1/pages/7');
     });
 
     test('a bare-origin base is unaffected', () async {
@@ -207,12 +140,12 @@ void main() {
         baseUrl: base,
         client: MockClient((request) async {
           seen = request.url;
-          return http.Response(jsonEncode({'asset_version': 'v9'}), 200);
+          return http.Response.bytes(Uint8List.fromList([1]), 200);
         }),
       );
 
-      await client.fetchManifest();
-      expect(seen.toString(), 'http://127.0.0.1:8080/v1/manifest');
+      await client.fetchPageImage(7, 1120, assetVersion: 'abc');
+      expect(seen.toString(), startsWith('http://127.0.0.1:8080/v1/pages/7'));
     });
   });
 
@@ -226,139 +159,97 @@ void main() {
         }),
       );
 
-      final layout = await client.fetchPageLayout(3, 1080, assetVersion: 'v1');
-      expect(layout, isNotNull);
-      expect(layout!.pageNumber, 3);
+      final response = await client.fetchPageLayout(
+        3,
+        1080,
+        assetVersion: 'v1',
+      );
+      final layout = response.layout;
+      expect(response.isFallback, isFalse);
+      expect(layout.pageNumber, 3);
       expect(layout.width, 1080);
       expect(layout.wordBboxes, hasLength(1));
       expect(layout.wordBboxes.first.suraNumber, 2);
       expect(layout.wordBboxes.first.wordPosition, 1);
     });
 
-    test('a 304 returns null (keep the cached layout)', () async {
+    test('throws QuranImageException on a non-200', () async {
       final client = QuranImageClient(
         baseUrl: base,
-        client: MockClient((_) async => http.Response('', 304)),
+        client: MockClient((_) async => http.Response('boom', 500)),
       );
-      final layout = await client.fetchPageLayout(
-        3,
-        1080,
-        assetVersion: 'v1',
-        etag: '"cached"',
+      await expectLater(
+        client.fetchPageLayout(3, 1080, assetVersion: 'v1'),
+        throwsA(isA<QuranImageException>()),
       );
-      expect(layout, isNull);
     });
   });
 
   // ---- the page's shape ---------------------------------------------------
   //
-  // A phi page fitted to the width of a phone panel leaves ~20% of the height
-  // blank above and below it, and the ink inside the image reaches within
-  // ~4.5% of its own edge, so there is nothing to crop instead. The page is
-  // therefore laid out to the shape of the window it will be read in, and that
-  // shape has to travel with every request: it is part of what identifies the
-  // image, and the word boxes are in that image's own pixel space.
+  // Every page is the server's fixed 1:φ. The client must never ask for a
+  // device-specific shape: that made the page a different rectangle on every
+  // phone, and one cache directory could end up holding several of them.
 
   group('the page shape', () {
-    test('the manifest carries the aspect ladder', () async {
-      final client = QuranImageClient(
-        baseUrl: base,
-        client: MockClient((request) async {
-          return http.Response(
-            jsonEncode({
-              'asset_version': 'abc123',
-              'pages': {'min': 1, 'max': 604},
-              'width': {
-                'ladder': [1080],
-              },
-              'aspect': {
-                'ladder': [1.618, 1.8, 2.0209, 2.12],
-              },
-            }),
-            200,
-          );
-        }),
-      );
+    test(
+      'neither the image nor the layout request carries an aspect',
+      () async {
+        final seen = <Uri>[];
+        final client = QuranImageClient(
+          baseUrl: base,
+          client: MockClient((request) async {
+            seen.add(request.url);
+            if (request.url.path.endsWith('/layout')) {
+              return http.Response(layoutJson(3, 1080), 200);
+            }
+            return http.Response.bytes([1, 2, 3], 200);
+          }),
+        );
 
-      final manifest = await client.fetchManifest();
-      expect(manifest.aspectLadder, [1.618, 1.8, 2.0209, 2.12]);
+        await client.fetchPageImage(3, 1080, assetVersion: 'v');
+        await client.fetchPageLayout(3, 1080, assetVersion: 'v');
 
-      // Snaps DOWN, unlike the width ladder: a page a shade shorter than its
-      // window leaves a few pixels of band, where one a shade taller would
-      // overflow and turn a still leaf into one that has to be scrolled.
-      expect(manifest.snapAspect(2.034), 2.0209);
-      expect(manifest.snapAspect(2.0209), 2.0209); // an exact rung stays
-      expect(manifest.snapAspect(1.9), 1.8);
-      // Outside the ladder it clamps: a squat window (a tablet, anything in
-      // landscape) gets the natural page, a very tall one the tallest page.
-      expect(manifest.snapAspect(1.33), 1.618);
-      expect(manifest.snapAspect(5), 2.12);
-      expect(manifest.snapAspect(double.nan), 1.618);
+        expect(seen, hasLength(2));
+        for (final url in seen) {
+          expect(url.queryParameters.containsKey('a'), isFalse, reason: '$url');
+        }
+      },
+    );
+  });
+
+  // ---- X-Fallback ----------------------------------------------------------
+  //
+  // While the exact width is still rendering, the server answers with the
+  // nearest width it has and marks it `X-Fallback: 1`. The client has to say
+  // so, or the store would keep the stand-in as the page for good.
+
+  group('X-Fallback', () {
+    QuranImageClient clientWith(Map<String, String> headers) =>
+        QuranImageClient(
+          baseUrl: base,
+          client: MockClient((request) async {
+            if (request.url.path.endsWith('/layout')) {
+              return http.Response(layoutJson(3, 1080), 200, headers: headers);
+            }
+            return http.Response.bytes([1, 2, 3], 200, headers: headers);
+          }),
+        );
+
+    test('is reported on the image and on the layout', () async {
+      final client = clientWith({'x-fallback': '1'});
+      final image = await client.fetchPageImage(3, 1260, assetVersion: 'v');
+      final layout = await client.fetchPageLayout(3, 1260, assetVersion: 'v');
+      expect(image.isFallback, isTrue);
+      expect(layout.isFallback, isTrue);
     });
 
-    test('a manifest without one falls back to the natural page', () async {
-      final client = QuranImageClient(
-        baseUrl: base,
-        client: MockClient(
-          (request) async => http.Response(
-            jsonEncode({
-              'asset_version': 'abc123',
-              'pages': {'min': 1, 'max': 604},
-              'width': {
-                'ladder': [1080],
-              },
-            }),
-            200,
-          ),
-        ),
-      );
-
-      final manifest = await client.fetchManifest();
-      expect(manifest.aspectLadder, [1 / Mushaf.naturalPageAspectRatio]);
-      // With one rung there is nothing to choose: every window gets phi, which
-      // is exactly what the server produced before it could be asked.
-      expect(manifest.snapAspect(2.034), closeTo(1.618034, 1e-6));
-    });
-
-    test('image and layout ask for the same shape, spelled the same', () async {
-      final asked = <String, String?>{};
-      final client = QuranImageClient(
-        baseUrl: base,
-        client: MockClient((request) async {
-          asked[request.url.path] = request.url.queryParameters['a'];
-          if (request.url.path.endsWith('/layout')) {
-            return http.Response(layoutJson(3, 1080), 200);
-          }
-          return http.Response.bytes([1, 2, 3], 200);
-        }),
-      );
-
-      await client.fetchPageImage(3, 1080, assetVersion: 'v', aspect: 2.0209);
-      await client.fetchPageLayout(3, 1080, assetVersion: 'v', aspect: 2.0209);
-
-      // The same string on both, because the server's HTTP cache and our own
-      // ETags are keyed on the URL: two spellings of one shape would be two
-      // cache entries, and a layout fetched at a different shape would put
-      // every highlight on the wrong line.
-      expect(asked['/v1/pages/3'], '2.020900');
-      expect(asked['/v1/pages/3/layout'], '2.020900');
-      expect(asked['/v1/pages/3'], asked['/v1/pages/3/layout']);
-    });
-
-    test('no aspect asked for means no aspect sent', () async {
-      Uri? seen;
-      final client = QuranImageClient(
-        baseUrl: base,
-        client: MockClient((request) async {
-          seen = request.url;
-          return http.Response.bytes([1], 200);
-        }),
-      );
-
-      await client.fetchPageImage(3, 1080, assetVersion: 'v');
-      // Omitted rather than sent as the natural shape, so a server that does
-      // not know the parameter answers exactly as it always did.
-      expect(seen!.queryParameters.containsKey('a'), isFalse);
+    test('is not reported when the header is absent', () async {
+      final client = clientWith(const {});
+      final image = await client.fetchPageImage(3, 1080, assetVersion: 'v');
+      final layout = await client.fetchPageLayout(3, 1080, assetVersion: 'v');
+      expect(image.isFallback, isFalse);
+      expect(layout.isFallback, isFalse);
     });
   });
 }

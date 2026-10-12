@@ -5,11 +5,11 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_remix/flutter_remix.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quran_app/app/app.dart';
 import 'package:quran_app/app/dependencies.dart';
 import 'package:quran_app/features/audio/data/playback_state_repository.dart';
+import 'package:quran_app/features/hijri_calendar/data/calendar_note_repository_impl.dart';
 import 'package:quran_app/features/quran/data/mushaf_page_store.dart';
 import 'package:quran_app/features/quran/data/quran_database_data_source.dart';
 import 'package:quran_app/features/quran/data/quran_metadata_repository_impl.dart';
@@ -20,6 +20,9 @@ import 'package:quran_app/features/settings/data/settings_repository_impl.dart';
 import 'package:quran_app/features/settings/domain/mushaf_page_type.dart';
 import 'package:quran_app/features/settings/domain/preference_keys.dart';
 import 'package:quran_app/features/settings/domain/scrolling_mode.dart';
+import 'package:quran_app/features/settings/presentation/settings_labels.dart';
+import 'package:quran_app/features/tasbih/data/tasbih_repository_impl.dart';
+import 'package:quran_app/l10n/l10n.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -30,6 +33,10 @@ import 'support/fake_bookmark_repository.dart';
 import 'support/fake_free_space_provider.dart';
 import 'support/fake_tag_repository.dart';
 import 'support/fake_word_note_repository.dart';
+
+/// The English strings — what every widget here shows, pumped without an
+/// explicit locale.
+final AppLocalizations english = lookupAppLocalizations(const Locale('en'));
 
 /// Scrolls the settings [ListView] until the row titled [title] is fully in
 /// view — it only builds children near the viewport, so a row far down the
@@ -56,7 +63,7 @@ void main() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
     db = await databaseFactory.openDatabase(
-      File('assets/quran.db').absolute.path,
+      File('assets/quran_app.db').absolute.path,
       options: OpenDatabaseOptions(readOnly: true),
     );
     metadataRepository = QuranMetadataRepositoryImpl(
@@ -67,8 +74,23 @@ void main() {
 
   tearDownAll(() async => db.close());
 
-  Future<void> pumpApp(WidgetTester tester) async {
-    SharedPreferences.setMockInitialValues({});
+  Future<void> pumpApp(
+    WidgetTester tester, {
+    Map<String, Object> storedPrefs = const {},
+  }) async {
+    // The reader's top bar and bottom nav — Settings among them — are
+    // landscape-only absent; the default 800×600 test surface reads as
+    // landscape, which would take them out of the tree entirely.
+    tester.view.physicalSize = const Size(600, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    // A language is always chosen on first launch (see onboarding_flow_test).
+    SharedPreferences.setMockInitialValues({
+      SettingsRepositoryImpl.appLanguageKey: 'en',
+      ...storedPrefs,
+    });
     prefs = await SharedPreferences.getInstance();
     final playback = buildTestAudioPlaybackService(metadataRepository);
 
@@ -81,6 +103,8 @@ void main() {
       wordNotes: FakeWordNoteRepository(),
       readingProgress: ReadingProgressRepositoryImpl(prefs),
       settings: SettingsRepositoryImpl(prefs),
+      tasbih: TasbihRepositoryImpl(prefs),
+      calendarNotes: CalendarNoteRepositoryImpl(prefs),
       appSettings: AppSettings(prefs),
       readingPreferences: ReadingPreferencesRepositoryImpl(prefs),
       playback: playback,
@@ -96,11 +120,9 @@ void main() {
   }
 
   Future<void> openSettings(WidgetTester tester) async {
-    await tester.tap(find.byIcon(FlutterRemix.more_2_fill));
-    await tester.pumpAndSettle();
-    // "Settings" is the sheet's last row — off the default test viewport
-    // until its own SingleChildScrollView is scrolled to reveal it.
-    await tester.ensureVisible(find.text('Settings'));
+    // Settings lives behind the top bar's "More options" (⋮) menu, along
+    // with Go To Page and AI Search — see `_OverflowMenuButton`.
+    await tester.tap(find.byTooltip('More options'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
@@ -146,10 +168,25 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Download amount'), findsWidgets);
-    await tester.tap(find.text("Juz'"));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text("Juz'"),
+      ),
+    );
     await tester.pumpAndSettle();
 
-    expect(find.text("Juz'"), findsOneWidget);
+    // Not `findsOneWidget` on a bare "Juz'" text: the Khatma (Scrolling) row
+    // defaults to "Juz'" too, so once Download amount also reads "Juz'" the
+    // label is on screen twice for two unrelated reasons. Scope to the
+    // Download amount row specifically.
+    expect(
+      find.descendant(
+        of: find.widgetWithText(ListTile, 'Download amount'),
+        matching: find.text("Juz'"),
+      ),
+      findsOneWidget,
+    );
     expect(prefs.getString(PreferenceKeys.downloadAmount), 'juz');
   });
 
@@ -491,60 +528,60 @@ void main() {
   );
 
   testWidgets(
-    'the Scrolling mode row is one row, reading Continuous on a fresh install',
+    "the Khatma (Scrolling) row is one row, reading Juz' on a fresh install",
     (tester) async {
       await pumpApp(tester);
       await openSettings(tester);
-      await scrollSettingsUntilVisible(tester, find.text('Scrolling mode'));
+      await scrollSettingsUntilVisible(tester, find.text('Khatma (Scrolling)'));
 
-      expect(find.text('Scrolling mode'), findsOneWidget);
-      // Free scrolling is the default: a reader who never opens this setting
-      // reads exactly the way this screen always behaved.
-      expect(find.text(ScrollingMode.continuous.label), findsOneWidget);
+      expect(find.text('Khatma (Scrolling)'), findsOneWidget);
+      // Juz' is the default Khatma unit.
+      expect(find.text(ScrollingMode.juz.label(english)), findsOneWidget);
       expect(prefs.getString(PreferenceKeys.scrollingMode), isNull);
       // The options live behind the row, not spread down the settings list.
       expect(find.byType(RadioListTile<ScrollingMode>), findsNothing);
     },
   );
 
-  testWidgets('the Scrolling mode picker offers every unit of the Mushaf', (
-    tester,
-  ) async {
-    await pumpApp(tester);
-    await openSettings(tester);
-    await scrollSettingsUntilVisible(tester, find.text('Scrolling mode'));
-    await tester.tap(find.text('Scrolling mode'));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'the Khatma (Scrolling) picker offers every Khatma unit of the Mushaf',
+    (tester) async {
+      await pumpApp(tester);
+      await openSettings(tester);
+      await scrollSettingsUntilVisible(tester, find.text('Khatma (Scrolling)'));
+      await tester.tap(find.text('Khatma (Scrolling)'));
+      await tester.pumpAndSettle();
 
-    expect(
-      find.byType(RadioListTile<ScrollingMode>),
-      findsNWidgets(ScrollingMode.values.length),
-    );
-    for (final mode in ScrollingMode.values) {
       expect(
-        find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.text(mode.label),
-        ),
-        findsOneWidget,
-        reason: mode.name,
+        find.byType(RadioListTile<ScrollingMode>),
+        findsNWidgets(ScrollingMode.values.length),
       );
-    }
-  });
+      for (final mode in ScrollingMode.values) {
+        expect(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.text(mode.label(english)),
+          ),
+          findsOneWidget,
+          reason: mode.name,
+        );
+      }
+    },
+  );
 
-  testWidgets('picking a Scrolling mode persists it and updates the row', (
+  testWidgets('picking a Khatma mode persists it and updates the row', (
     tester,
   ) async {
     await pumpApp(tester);
     await openSettings(tester);
-    await scrollSettingsUntilVisible(tester, find.text('Scrolling mode'));
-    await tester.tap(find.text('Scrolling mode'));
+    await scrollSettingsUntilVisible(tester, find.text('Khatma (Scrolling)'));
+    await tester.tap(find.text('Khatma (Scrolling)'));
     await tester.pumpAndSettle();
 
     await tester.tap(
       find.descendant(
         of: find.byType(AlertDialog),
-        matching: find.text(ScrollingMode.hizb.label),
+        matching: find.text(ScrollingMode.xisbi.label(english)),
       ),
     );
     await tester.pumpAndSettle();
@@ -552,24 +589,183 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
     expect(
       prefs.getString(PreferenceKeys.scrollingMode),
-      ScrollingMode.hizb.name,
+      ScrollingMode.xisbi.name,
     );
-    expect(find.text(ScrollingMode.hizb.label), findsOneWidget);
+    expect(find.text(ScrollingMode.xisbi.label(english)), findsOneWidget);
   });
 
-  testWidgets('the Scrolling mode picker can be cancelled unchanged', (
+  testWidgets('the Khatma (Scrolling) picker can be cancelled unchanged', (
     tester,
   ) async {
     await pumpApp(tester);
     await openSettings(tester);
-    await scrollSettingsUntilVisible(tester, find.text('Scrolling mode'));
-    await tester.tap(find.text('Scrolling mode'));
+    await scrollSettingsUntilVisible(tester, find.text('Khatma (Scrolling)'));
+    await tester.tap(find.text('Khatma (Scrolling)'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('CANCEL'));
     await tester.pumpAndSettle();
 
     expect(prefs.getString(PreferenceKeys.scrollingMode), isNull);
-    expect(find.text(ScrollingMode.continuous.label), findsOneWidget);
+    expect(find.text(ScrollingMode.juz.label(english)), findsOneWidget);
+  });
+
+  testWidgets('toggling Khatma Notify persists immediately', (tester) async {
+    await pumpApp(tester);
+    await openSettings(tester);
+    final finder = find.widgetWithText(SwitchListTile, 'Notify');
+    await scrollSettingsUntilVisible(tester, finder);
+
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+
+    expect(prefs.getBool(PreferenceKeys.khatmaNotify), isTrue);
+  });
+
+  group('Language', () {
+    TextDirection settingsDirection(WidgetTester tester) =>
+        Directionality.of(tester.element(find.byType(ListView).last));
+
+    /// Picks [nativeName] from the Language row, which is itself labelled in
+    /// whichever language is on screen now ([current]).
+    Future<void> pickLanguage(
+      WidgetTester tester,
+      String nativeName, {
+      AppLocalizations? current,
+    }) async {
+      await tester.tap(find.text((current ?? english).settingsLanguage));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(nativeName));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shows the language chosen on first launch (English here)', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await openSettings(tester);
+
+      expect(
+        find.widgetWithText(ListTile, english.settingsLanguage),
+        findsOneWidget,
+      );
+      expect(find.text('English'), findsOneWidget);
+      expect(prefs.getString(SettingsRepositoryImpl.appLanguageKey), 'en');
+      expect(settingsDirection(tester), TextDirection.ltr);
+    });
+
+    testWidgets('picking Arabic translates the labels at once, switches the '
+        'interface to right-to-left, and persists it', (tester) async {
+      await pumpApp(tester);
+      await openSettings(tester);
+
+      await pickLanguage(tester, 'العربية');
+
+      final arabic = lookupAppLocalizations(const Locale('ar'));
+      expect(find.text(arabic.commonSettings), findsOneWidget);
+      expect(find.text(arabic.settingsDarkMode), findsOneWidget);
+      expect(find.text(english.commonSettings), findsNothing);
+      expect(settingsDirection(tester), TextDirection.rtl);
+      expect(prefs.getString(SettingsRepositoryImpl.appLanguageKey), 'ar');
+    });
+
+    testWidgets('picking Somali shows Somali, left-to-right, with Material '
+        'widgets still working', (tester) async {
+      await pumpApp(tester);
+      await openSettings(tester);
+
+      await pickLanguage(tester, 'Soomaali');
+
+      final somali = lookupAppLocalizations(const Locale('so'));
+      expect(find.text(somali.commonSettings), findsOneWidget);
+      expect(settingsDirection(tester), TextDirection.ltr);
+      // Flutter ships no Somali Material strings; the back button's tooltip
+      // comes from the app's own fallback rather than the tree failing.
+      expect(find.byTooltip('Dib u noqo'), findsOneWidget);
+      expect(prefs.getString(SettingsRepositoryImpl.appLanguageKey), 'so');
+    });
+
+    testWidgets('switching back to English restores it', (tester) async {
+      await pumpApp(tester);
+      await openSettings(tester);
+
+      await pickLanguage(tester, 'العربية');
+      await pickLanguage(
+        tester,
+        'English',
+        current: lookupAppLocalizations(const Locale('ar')),
+      );
+
+      expect(find.text(english.commonSettings), findsOneWidget);
+      expect(settingsDirection(tester), TextDirection.ltr);
+      expect(prefs.getString(SettingsRepositoryImpl.appLanguageKey), 'en');
+    });
+
+    testWidgets('a language picked earlier is applied from the first frame '
+        'of the next launch', (tester) async {
+      await pumpApp(
+        tester,
+        storedPrefs: {SettingsRepositoryImpl.appLanguageKey: 'so'},
+      );
+
+      // The reader's own top bar, before Settings is ever opened.
+      final somali = lookupAppLocalizations(const Locale('so'));
+      expect(find.byTooltip(somali.topBarMoreOptions), findsOneWidget);
+      expect(find.byTooltip(english.topBarMoreOptions), findsNothing);
+    });
+
+    // Guards [ReaderBottomNav]'s direction: it always reads in the
+    // *interface language's* own direction — mirrored, right-to-left, in
+    // Arabic — but this one bar is shared across the Mushaf, Fiqh, Tools,
+    // Sessions and Hadith destinations, and has to agree with itself on all
+    // five, or switching between them makes the destinations appear to swap
+    // sides. (The Hadith screen's own body is right-to-left regardless of
+    // interface language — it's Arabic text — which is exactly the ambient
+    // direction this bar must NOT inherit there.)
+    testWidgets('in Arabic the bottom bar is mirrored, and reads the same '
+        'way on the reader and on the Hadith screen', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpApp(
+        tester,
+        storedPrefs: {SettingsRepositoryImpl.appLanguageKey: 'ar'},
+      );
+      final arabic = lookupAppLocalizations(const Locale('ar'));
+      double x(String label) =>
+          tester.getCenter(find.bySemanticsLabel(label).last).dx;
+
+      // Reader: mirrored from English — Hadith on the left, Quran on the
+      // right, matching Arabic's right-to-left reading order.
+      expect(x(arabic.navHadithSemantic), lessThan(x(arabic.navQuranSemantic)));
+
+      await tester.tap(find.bySemanticsLabel(arabic.navHadithSemantic).last);
+      await tester.pumpAndSettle();
+
+      // Hadith screen: the same bar, in the same mirrored order — even
+      // though the screen's own body is right-to-left in every language.
+      expect(x(arabic.navHadithSemantic), lessThan(x(arabic.navQuranSemantic)));
+      semantics.dispose();
+    });
+
+    testWidgets('in English the bottom bar reads left-to-right on the '
+        'reader and on the Hadith screen', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpApp(tester);
+      double x(String label) =>
+          tester.getCenter(find.bySemanticsLabel(label).last).dx;
+
+      expect(
+        x(english.navQuranSemantic),
+        lessThan(x(english.navHadithSemantic)),
+      );
+
+      await tester.tap(find.bySemanticsLabel(english.navHadithSemantic).last);
+      await tester.pumpAndSettle();
+
+      expect(
+        x(english.navQuranSemantic),
+        lessThan(x(english.navHadithSemantic)),
+      );
+      semantics.dispose();
+    });
   });
 }

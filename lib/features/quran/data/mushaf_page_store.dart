@@ -1,12 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/constants/mushaf.dart';
-import '../../settings/domain/preference_keys.dart';
 import '../domain/page_layout.dart';
 import 'page_asset_cache.dart';
 import 'quran_image_client.dart';
@@ -46,11 +45,15 @@ class RenderedMushafPage {
 /// One instance per app, created by `AppDependencies.bootstrap`. It owns an
 /// HTTP client and a disk cache, so it is not something to build per screen.
 ///
-/// Once the first-run download has fetched and verified every page,
-/// `MushafDownloadController` calls [sealOffline]: from then on the reader is
-/// served entirely from disk and no page is revalidated against the server. The
-/// one request still made per launch is the manifest fetch in [open], which is
-/// how an `asset_version` change is noticed and the download re-armed.
+/// A page is never revalidated one by one. The disk cache is keyed by render
+/// width, the fixed φ shape and the server's layout version (see
+/// [PageAssetCache]) — a page is fetched at most once per device for that
+/// identity. What changes a device's pages is the server's layout version:
+/// `MushafDownloadController` compares it ([fetchServerLayoutVersion]) with
+/// [layoutVersion] and, when they differ, downloads the new set into a
+/// separate store ([openStaging]) while this one keeps serving the complete
+/// old set. An `X-Fallback` response, or one rendered under a layout version
+/// other than this store's, is shown but never cached.
 ///
 /// A [ChangeNotifier] only so it can be handed out through a
 /// `ChangeNotifierProvider` (which disposes it on teardown); it does not
@@ -74,60 +77,29 @@ class MushafPageStore extends ChangeNotifier {
   static const int minRenderWidth = 360;
   static const int maxRenderWidth = 2048;
 
+  /// Sent as the server's `v` query parameter on every request. The app no
+  /// longer tracks a real `asset_version` — there is nothing to compare it
+  /// against — so this is a fixed placeholder rather than a value read from a
+  /// manifest. It is the same string the app has always sent when a manifest
+  /// could not be reached, so it is a value the server already handles.
+  static const String _requestVersion = 'unknown';
+
   /// Assigned in the constructor body rather than as initializing formals: the
   /// fields are private and the parameters share their names, which an
   /// initializing formal cannot express (Dart has no private named parameters).
   late final QuranImageClient? _client;
+  PageAssetCache? _cache;
 
-  /// The disk cache for the current [_assetVersion]. Reassigned by
-  /// [refreshManifest] when a store that opened offline finally reaches the
-  /// server and learns the real version.
-  late PageAssetCache? _cache;
+  /// Where [PageAssetCache] directories live; null for test/unavailable
+  /// stores, which then cannot [retarget] or [openStaging].
+  Directory? _supportDir;
 
-  /// `asset_version` from the server's manifest — leads every cache key and
-  /// decides whether a fetched image is treated as immutable. When the
-  /// manifest could not be read this launch, this is the last version this
-  /// device fully downloaded ([PreferenceKeys.mushafDownloadedVersion]) rather
-  /// than `'unknown'` — see [_versionConfirmed] — so the disk cache still opens
-  /// the directory that version's pages are actually in. `'unknown'` only when
-  /// neither the manifest nor a prior completed download is available (a
-  /// genuine first launch offline). [refreshManifest] can resolve the real
-  /// version later without an app restart.
-  late String _assetVersion;
+  /// False for a staging store from [openStaging]: it borrows this store's
+  /// client, which this store closes.
+  bool _ownsClient = true;
 
-  /// Whether [_assetVersion] came from a manifest this session actually
-  /// fetched, as opposed to being assumed from a previous launch's completed
-  /// download. An unconfirmed version is never pruned away and is re-checked
-  /// against the server (see [refreshManifest]) before the first-run download
-  /// trusts it.
-  bool _versionConfirmed = false;
-
-  /// See [_versionConfirmed].
-  bool get versionConfirmed => _versionConfirmed;
-
-  /// Physical pixel width every page is fetched at, snapped to the server's
-  /// width ladder.
+  /// Physical pixel width every page is fetched at.
   final int renderWidth;
-
-  /// Height ÷ width every page is *laid out* to, snapped to the server's aspect
-  /// ladder — the shape of the window this device reads a page in, so the page
-  /// covers it instead of being letterboxed inside it. The Mushaf's natural
-  /// 1:φ when the manifest offers no ladder, or on a device squatter than that.
-  ///
-  /// It is part of the disk cache's identity alongside [renderWidth], and one
-  /// stable number for the whole session for the same reason that is.
-  final double pageAspect;
-
-  /// Set once the first-run download has fetched **and verified** all 604
-  /// pages for [_assetVersion] (see `MushafDownloadController`). While sealed
-  /// the reader serves every page straight from the disk cache and never
-  /// revalidates one against the server — the Mushaf is offline, and an
-  /// `asset_version` change (picked up by the manifest fetch on the next
-  /// launch) is the only thing that re-opens the network path.
-  bool _sealed = false;
-
-  /// Marks the Mushaf fully cached and offline — see [_sealed]. Idempotent.
-  void sealOffline() => _sealed = true;
 
   /// Whether [pageNumber]'s cached image and layout are on disk **and
   /// readable** — the check the first-run download runs over all 604 pages
@@ -150,40 +122,6 @@ class MushafPageStore extends ChangeNotifier {
   /// that as "nothing to download".
   bool get isConfigured => _client != null && _cache != null;
 
-  /// The server's `asset_version` these pages belong to — what the
-  /// initial-download completion flag is keyed on. `'unknown'` when the
-  /// manifest could not be read; call [refreshManifest] to try again.
-  String get assetVersion => _assetVersion;
-
-  /// Re-attempts the manifest fetch when this store opened without one (no
-  /// connectivity at launch), re-pointing the disk cache at the real version.
-  ///
-  /// Returns whether a real version is now known. A no-op — and an immediate
-  /// `true` — once one already is. Used by `MushafDownloadController` so that
-  /// starting the server and tapping Retry works without relaunching the app.
-  Future<bool> refreshManifest() async {
-    final client = _client;
-    if (client == null) return false;
-    if (_versionConfirmed) return true;
-    try {
-      final manifest = await client.fetchManifest();
-      if (manifest.assetVersion == 'unknown') return false;
-      final supportDir = await getApplicationSupportDirectory();
-      _cache = await PageAssetCache.open(
-        supportDir: supportDir,
-        assetVersion: manifest.assetVersion,
-        renderWidth: renderWidth,
-        pageAspect: pageAspect,
-      );
-      _assetVersion = manifest.assetVersion;
-      _versionConfirmed = true;
-      return true;
-    } on QuranImageException catch (error) {
-      debugPrint('MushafPageStore: manifest refresh failed ($error)');
-      return false;
-    }
-  }
-
   final Map<int, RenderedMushafPage> _memory = <int, RenderedMushafPage>{};
   final Map<int, Future<RenderedMushafPage>> _inFlight =
       <int, Future<RenderedMushafPage>>{};
@@ -191,34 +129,30 @@ class MushafPageStore extends ChangeNotifier {
   MushafPageStore._({
     required QuranImageClient client,
     required PageAssetCache cache,
-    required String assetVersion,
-    required bool versionConfirmed,
     required this.renderWidth,
-    required this.pageAspect,
+    Directory? supportDir,
+    bool ownsClient = true,
   }) {
     _client = client;
     _cache = cache;
-    _assetVersion = assetVersion;
-    _versionConfirmed = versionConfirmed;
+    _supportDir = supportDir;
+    _ownsClient = ownsClient;
   }
 
-  /// A store wired to an explicit client + cache, skipping the manifest fetch
-  /// and the platform support directory that [open] needs. For tests that
-  /// exercise the real fetch/cache/seal paths.
+  /// A store wired to an explicit client + cache, skipping the platform
+  /// support directory that [open] needs. For tests that exercise the real
+  /// fetch/cache paths.
   @visibleForTesting
   factory MushafPageStore.test({
     required QuranImageClient client,
     required PageAssetCache cache,
-    String assetVersion = 'v1',
     int renderWidth = minRenderWidth,
-    double pageAspect = 1 / Mushaf.naturalPageAspectRatio,
+    Directory? supportDir,
   }) => MushafPageStore._(
     client: client,
     cache: cache,
-    assetVersion: assetVersion,
-    versionConfirmed: true,
     renderWidth: renderWidth,
-    pageAspect: pageAspect,
+    supportDir: supportDir,
   );
 
   /// A store that fetches nothing.
@@ -232,102 +166,184 @@ class MushafPageStore extends ChangeNotifier {
   MushafPageStore.unavailable()
     : _client = null,
       _cache = null,
-      _assetVersion = 'unknown',
-      _versionConfirmed = false,
-      renderWidth = minRenderWidth,
-      pageAspect = 1 / Mushaf.naturalPageAspectRatio;
+      renderWidth = minRenderWidth;
 
-  /// Reads the server manifest, opens the on-disk cache for this device's
-  /// render width, and returns a store ready to serve pages.
-  ///
-  /// The manifest fetch is best effort: when it fails (no network, server
-  /// down, timeout) the store falls back to the version this device last
-  /// *fully* downloaded ([PreferenceKeys.mushafDownloadedVersion] in [prefs]),
-  /// so it opens the disk cache that version's pages actually live in instead
-  /// of an empty `vunknown` directory — and so the completed download isn't
-  /// mistaken for missing and re-fetched, or pruned as a stale version. Only a
-  /// genuine first launch with no network and nothing downloaded yet falls
-  /// back to [PageAssetManifest.fallback] (`'unknown'`). Either way,
-  /// [versionConfirmed] is false until a manifest is actually read, so
-  /// `MushafDownloadController` still tries to confirm the real version (via
-  /// [refreshManifest]) before trusting the assumption long-term.
+  /// Opens the on-disk cache for this device's render width — the complete
+  /// set it last finished, whatever layout version that is (see
+  /// [PageAssetCache.openActive]) — and returns a store ready to serve pages.
+  /// No network call is made here, so a device with a complete set opens
+  /// offline at once; whether the server has moved on is checked afterwards,
+  /// in the background, by `MushafDownloadController`.
   static Future<MushafPageStore> open({
     required QuranImageClient client,
-    required double readingAspect,
-    required SharedPreferences prefs,
   }) async {
     final renderWidth = renderWidthForDisplay();
-
-    PageAssetManifest manifest;
-    var versionConfirmed = true;
-    try {
-      manifest = await client.fetchManifest();
-    } on QuranImageException catch (error) {
-      debugPrint('MushafPageStore: manifest unavailable ($error)');
-      versionConfirmed = false;
-      final lastKnownVersion = prefs.getString(
-        PreferenceKeys.mushafDownloadedVersion,
-      );
-      manifest = lastKnownVersion == null
-          ? PageAssetManifest.fallback
-          : PageAssetManifest.assumedVersion(lastKnownVersion);
-    }
-
-    final snappedWidth = manifest.snapWidth(renderWidth);
-    final snappedAspect = manifest.snapAspect(readingAspect);
     final supportDir = await getApplicationSupportDirectory();
-    final cache = await PageAssetCache.open(
+    final cache = await PageAssetCache.openActive(
       supportDir: supportDir,
-      assetVersion: manifest.assetVersion,
-      renderWidth: snappedWidth,
-      pageAspect: snappedAspect,
+      renderWidth: renderWidth,
     );
 
     return MushafPageStore._(
       client: client,
       cache: cache,
-      assetVersion: manifest.assetVersion,
-      versionConfirmed: versionConfirmed,
-      renderWidth: snappedWidth,
-      pageAspect: snappedAspect,
+      renderWidth: renderWidth,
+      supportDir: supportDir,
     );
+  }
+
+  // ---- layout version ---------------------------------------------------- #
+
+  /// The server layout version this store's pages were rendered under; null
+  /// for an unconfigured store.
+  int? get layoutVersion => _cache?.layoutVersion;
+
+  /// The layout version the server renders pages under right now, or null
+  /// when it cannot be asked (offline, an older server, an unconfigured
+  /// store) — the caller then keeps the pages it has.
+  Future<int?> fetchServerLayoutVersion() async {
+    final client = _client;
+    if (client == null) return null;
+    try {
+      return await client.fetchLayoutVersion();
+    } on QuranImageException catch (error) {
+      debugPrint('MushafPageStore: layout version unavailable ($error)');
+      return null;
+    }
+  }
+
+  /// Points this store at [version]'s directory. Only for a first run that
+  /// has no complete set to show yet, so it fetches the version the server is
+  /// on rather than one that is already out of date.
+  Future<void> retarget(int version) async {
+    final supportDir = _supportDir;
+    if (supportDir == null || version == layoutVersion) return;
+    _cache = await PageAssetCache.open(
+      supportDir: supportDir,
+      renderWidth: renderWidth,
+      layoutVersion: version,
+    );
+    _memory.clear();
+    _setAspectRatio = null;
+  }
+
+  /// A separate store over [version]'s directory, sharing this store's client
+  /// — what the background update downloads into while this store keeps
+  /// serving its complete set. Null for an unconfigured store.
+  Future<MushafPageStore?> openStaging(int version) async {
+    final client = _client;
+    final supportDir = _supportDir;
+    if (client == null || supportDir == null) return null;
+    return MushafPageStore._(
+      client: client,
+      cache: await PageAssetCache.open(
+        supportDir: supportDir,
+        renderWidth: renderWidth,
+        layoutVersion: version,
+      ),
+      renderWidth: renderWidth,
+      supportDir: supportDir,
+      ownsClient: false,
+    );
+  }
+
+  /// Makes this store's set the one the next launch opens, and records it as
+  /// verified. Called once all 604 pages are downloaded and verified.
+  Future<void> markActive() async => _cache?.markActive();
+
+  /// Whether this store's set has passed full verification — false for a set
+  /// a build finished before verification was recorded, which
+  /// `MushafDownloadController` then verifies before trusting. True for an
+  /// unconfigured store, which has no set to verify.
+  bool get isSetVerified => _cache?.isVerified ?? true;
+
+  /// Deletes every cached set except this store's (and [alsoKeep]'s): the
+  /// version it superseded, partial downloads of a version the server has
+  /// left, anything an older build left behind.
+  Future<void> pruneOtherCaches({MushafPageStore? alsoKeep}) async {
+    final cache = _cache;
+    if (cache == null) return;
+    await PageAssetCache.pruneExcept([cache, ?alsoKeep?._cache]);
+  }
+
+  /// Why [image] and [layout] are not one page's pair, or null if they are:
+  /// both must carry `X-Layout-Version`, the *same* one, and the PNG must be
+  /// exactly the pixel size the layout is measured in (same render width).
+  /// A response that fails this is never shown, let alone kept.
+  static String? _pairProblem(
+    PageImageResponse image,
+    PageLayoutResponse layout,
+  ) {
+    final imageVersion = image.layoutVersion;
+    final layoutVersion = layout.layoutVersion;
+    if (imageVersion == null || layoutVersion == null) {
+      return 'the server did not say which layout version rendered the page';
+    }
+    if (imageVersion != layoutVersion) {
+      return 'image is layout v$imageVersion but its layout is v$layoutVersion';
+    }
+    return PageAssetCache.pairMismatch(image.bytes, layout.layout);
   }
 
   /// The width pages are fetched at on this device.
   ///
   /// Taken from the *display*, not the window, so it is one stable number for
-  /// the whole session (the disk cache is per width) that a rotation or a
-  /// resized desktop window cannot change.
+  /// the whole session that a rotation or a resized desktop window cannot
+  /// change.
   ///
-  /// It is the display's **shorter** side, not its longer one: a Mushaf page is
-  /// read in portrait, filling the window's width, and that width is the screen's
-  /// shorter dimension. Rendering to the longer side (e.g. 2048 on a 1080×2408
-  /// phone) quadrupled the server's work and the on-disk size for detail only a
-  /// rare deep pinch-zoom could use — and the glyph source has little more to
-  /// give past this anyway (see `MushafPageSurface._maxZoom`). A slight
-  /// softening at maximum zoom is the deliberate trade.
+  /// It is the display's **shorter** physical side times [_sharpness]: in
+  /// portrait the page fills exactly that width, and the extra 15 % lets the
+  /// GPU downsample (crisper edges) without the weight of the longest rung.
+  /// A landscape window draws the page wider than this, so it is a mild
+  /// upscale there - the deliberate trade for a ~260 KB page.
+  ///
+  /// `Display.size` is not reliably physical: on a 1080x2408 phone the old read
+  /// came back as 360 (logical), so every page was fetched at 357 px and shown
+  /// ~3x upscaled. `physicalSize` is always device pixels, so the larger of
+  /// the two is taken.
   @visibleForTesting
   static int renderWidthForDisplay() {
-    final display = ui.PlatformDispatcher.instance.implicitView?.display;
-    final width = display?.size.shortestSide ?? maxRenderWidth.toDouble();
+    final view = ui.PlatformDispatcher.instance.implicitView;
+    final sides = <double>[
+      ?view?.display.size.shortestSide,
+      ?view?.physicalSize.shortestSide,
+    ];
+    final width = sides.isEmpty
+        ? maxRenderWidth.toDouble()
+        : sides.reduce((a, b) => a > b ? a : b);
     if (!width.isFinite || width <= 0) return maxRenderWidth;
-    return width.round().clamp(minRenderWidth, maxRenderWidth);
+    return (width * _sharpness).round().clamp(minRenderWidth, maxRenderWidth);
   }
+
+  /// See [renderWidthForDisplay]. 1080 px x 1.15 = 1242, which snaps up to the
+  /// server's 1260 rung.
+  static const double _sharpness = 1.15;
 
   // ---- page shape --------------------------------------------------------- #
 
-  /// Width ÷ height of every page — the reciprocal of [pageAspect], which is
-  /// the unit the server and the cache state the shape in.
+  /// Width ÷ height of [pageNumber] — exactly the pixel shape of its image.
   ///
-  /// The same for all 604: the server lays every page out to the one shape this
-  /// device asked for. It stays a method rather than a constant at the call
-  /// sites so the shape has one owner, and so a page whose own layout has
-  /// arrived could report its real shape here without touching the reader.
-  double aspectRatioOf(int pageNumber) => 1 / pageAspect;
+  /// Every page of a set is rendered at one width at the server's fixed φ
+  /// shape, so all 604 share one exact `width / height`; it is read once from
+  /// the set's own cached layouts ([PageAssetCache.pageAspectRatio]), which
+  /// makes the box right from the first frame, before the page itself has
+  /// been decoded. Only with nothing cached at all (never true once the reader
+  /// is open) does it fall back to the natural 1:φ. Never the window's shape:
+  /// the page is drawn at its own proportions and any height the window has
+  /// beyond them is left as background — see `fitPageRect`, which keeps a
+  /// page unstretched even if a box and an image ever disagree.
+  double aspectRatioOf(int pageNumber) =>
+      layoutOf(pageNumber)?.aspectRatio ??
+      _setAspect ??
+      Mushaf.naturalPageAspectRatio;
 
-  /// The shape of the "tallest" page — identical to every other page, but Auto
-  /// Scroll's list still asks for it to give every leaf one extent.
-  double get narrowestAspectRatio => 1 / pageAspect;
+  /// The shape Auto Scroll's list gives every leaf: the set's one shape.
+  double get narrowestAspectRatio =>
+      _setAspect ?? Mushaf.naturalPageAspectRatio;
+
+  /// See [aspectRatioOf]. Cached once found; retried while nothing is cached.
+  double? get _setAspect => _setAspectRatio ??= _cache?.pageAspectRatio();
+  double? _setAspectRatio;
 
   // ---- geometry ---------------------------------------------------------- #
 
@@ -383,32 +399,52 @@ class MushafPageStore extends ChangeNotifier {
     final page = Mushaf.clampPage(pageNumber);
     if (cache.has(page)) return;
 
+    final (image, layout) = await _fetch(client, page, exact: true);
+    if (image.isFallback || layout.isFallback) {
+      // The server sent a stand-in at another width while it renders this
+      // one. Keeping it would make it this page for good; failing the attempt
+      // makes the download controller come back for the real one.
+      throw const QuranImageException(
+        'server returned a fallback render',
+        retryAfter: Duration(seconds: 2),
+      );
+    }
+    final problem = _pairProblem(image, layout);
+    if (problem != null) {
+      throw QuranImageException('page $page refused: $problem');
+    }
+    if (image.layoutVersion != cache.layoutVersion) {
+      // The server moved to another layout version mid-download. Writing this
+      // page here would mix two versions in one set; failing it makes the
+      // controller re-read the server's version and start that set instead.
+      throw QuranImageException(
+        'server now renders layout version ${image.layoutVersion}, '
+        'not ${cache.layoutVersion}',
+      );
+    }
+    await cache.write(page, imageBytes: image.bytes, layout: layout.layout);
+  }
+
+  Future<(PageImageResponse, PageLayoutResponse)> _fetch(
+    QuranImageClient client,
+    int page, {
+    bool exact = false,
+  }) async {
     final results = await Future.wait([
       client.fetchPageImage(
         page,
         renderWidth,
-        assetVersion: _assetVersion,
-        aspect: pageAspect,
+        assetVersion: _requestVersion,
+        exact: exact,
       ),
       client.fetchPageLayout(
         page,
         renderWidth,
-        assetVersion: _assetVersion,
-        aspect: pageAspect,
+        assetVersion: _requestVersion,
+        exact: exact,
       ),
     ]);
-    final imageResponse = results[0] as PageImageResponse;
-    final layout = results[1] as PageLayout?;
-    final bytes = imageResponse.bytes;
-    if (bytes == null || layout == null) {
-      throw QuranImageException('incomplete response for page $page');
-    }
-    await cache.write(
-      page,
-      imageBytes: bytes,
-      layout: layout,
-      imageEtag: imageResponse.etag,
-    );
+    return (results[0] as PageImageResponse, results[1] as PageLayoutResponse);
   }
 
   /// [pageNumber], from memory, from the disk cache, or from the server.
@@ -439,87 +475,34 @@ class MushafPageStore extends ChangeNotifier {
       final image = await _decode(cached.imageBytes);
       final rendered = RenderedMushafPage(image: image, layout: cached.layout);
       _remember(pageNumber, rendered);
-      // Revalidate in the background so a changed page is picked up without
-      // ever blocking the reader on it — but not once the Mushaf is [sealed]
-      // offline, where the disk copy is authoritative until the asset version
-      // itself changes.
-      if (!_sealed) unawaited(_revalidate(pageNumber, cached));
       return rendered;
     }
 
-    final results = await Future.wait([
-      client.fetchPageImage(
-        pageNumber,
-        renderWidth,
-        assetVersion: _assetVersion,
-        aspect: pageAspect,
-      ),
-      client.fetchPageLayout(
-        pageNumber,
-        renderWidth,
-        assetVersion: _assetVersion,
-        aspect: pageAspect,
-      ),
-    ]);
-    final imageResponse = results[0] as PageImageResponse;
-    final layout = results[1] as PageLayout?;
-    final bytes = imageResponse.bytes;
-    if (bytes == null || layout == null) {
-      // Only possible if the server 304s a request we sent no ETag on.
-      throw QuranImageException('incomplete response for page $pageNumber');
+    final (imageResponse, layoutResponse) = await _fetch(client, pageNumber);
+    final problem = _pairProblem(imageResponse, layoutResponse);
+    if (problem != null) {
+      // A PNG and a layout that are not one pair would put every highlight
+      // and tap in the wrong place: not shown, not kept.
+      throw QuranImageException('page $pageNumber refused: $problem');
+    }
+    final layout = layoutResponse.layout;
+    final image = await _decode(imageResponse.bytes);
+
+    if (imageResponse.isFallback ||
+        layoutResponse.isFallback ||
+        imageResponse.layoutVersion != cache.layoutVersion) {
+      // A coherent pair, so it can be shown — but kept nowhere: a fallback is
+      // replaced by the exact width on the next open, and a page of another
+      // layout version must not join this set.
+      return RenderedMushafPage(image: image, layout: layout);
     }
 
-    final image = await _decode(bytes);
     final rendered = RenderedMushafPage(image: image, layout: layout);
     _remember(pageNumber, rendered);
     unawaited(
-      cache.write(
-        pageNumber,
-        imageBytes: bytes,
-        layout: layout,
-        imageEtag: imageResponse.etag,
-      ),
+      cache.write(pageNumber, imageBytes: imageResponse.bytes, layout: layout),
     );
     return rendered;
-  }
-
-  /// A background `If-None-Match` check for a page served from disk. A `304`
-  /// leaves everything as-is; a `200` refreshes the disk cache (the in-memory
-  /// copy is left for the next open, to avoid swapping a page out from under a
-  /// reader looking at it).
-  Future<void> _revalidate(int pageNumber, CachedPageAssets cached) async {
-    final client = _client;
-    final cache = _cache;
-    if (client == null || cache == null) return;
-    if (cached.imageEtag == null) return;
-    try {
-      final response = await client.fetchPageImage(
-        pageNumber,
-        renderWidth,
-        assetVersion: _assetVersion,
-        aspect: pageAspect,
-        etag: cached.imageEtag,
-      );
-      if (response.notModified || response.bytes == null) return;
-      final layout =
-          await client.fetchPageLayout(
-            pageNumber,
-            renderWidth,
-            assetVersion: _assetVersion,
-            aspect: pageAspect,
-          ) ??
-          cached.layout;
-      await cache.write(
-        pageNumber,
-        imageBytes: response.bytes!,
-        layout: layout,
-        imageEtag: response.etag,
-      );
-    } on QuranImageException catch (error) {
-      debugPrint(
-        'MushafPageStore: revalidate page $pageNumber failed ($error)',
-      );
-    }
   }
 
   Future<ui.Image> _decode(Uint8List bytes) async {
@@ -531,6 +514,7 @@ class MushafPageStore extends ChangeNotifier {
   }
 
   void _remember(int pageNumber, RenderedMushafPage rendered) {
+    _setAspectRatio ??= rendered.aspectRatio;
     _memory[pageNumber] = rendered;
     while (_memory.length > _memoryCacheSize) {
       _memory.remove(_memory.keys.first);
@@ -549,7 +533,7 @@ class MushafPageStore extends ChangeNotifier {
 
   @override
   void dispose() {
-    _client?.close();
+    if (_ownsClient) _client?.close();
     super.dispose();
   }
 }

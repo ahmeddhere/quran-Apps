@@ -255,6 +255,81 @@ old `SharedPreferences` list once at startup, `BookmarkRepositoryImpl`
 resolves each page's Surah/Ayah/Juz' context and inserts it, and the old key is
 cleared only once the insert commits.
 
+## Hadith data pipeline
+
+The Hadith feature (Nine Books → Chapters → Baabs → Hadith Detail, hadiths read one
+by one in a swipeable reader rather than through an intermediate list) is
+sourced from sunnah.com, which has no current public API. Two offline
+scripts, run manually before a build — never on-device — turn it into
+`assets/hadith.db`:
+
+```bash
+python tool/scrape_sunnah.py          # scrapes sunnah.com -> tool/hadith_raw/
+python tool/build_hadith_db.py        # tool/hadith_raw/ -> assets/hadith.db
+```
+
+`tool/scrape_sunnah.py` fetches each of the Nine Books' chapter lists and
+hadiths as HTML, parses them, and writes one JSON file per (book, chapter)
+under `tool/hadith_raw/`. It is deliberately slow (a fixed delay between
+requests) and resumable: rerunning it skips any chapter already on disk, and
+a chapter that fails every retry is recorded in
+`tool/hadith_raw/_failed.json` rather than silently dropped. Two flags help
+recover from an interrupted run:
+
+- `python tool/scrape_sunnah.py --verify` — reports exactly which chapters
+  are missing or recorded as failed, without fetching anything.
+- `python tool/scrape_sunnah.py --retry-failed` — retries only the entries
+  in `_failed.json`.
+
+`tool/build_hadith_db.py` runs that same verification automatically and
+**refuses to build** on an incomplete scrape (`--allow-incomplete` overrides
+this for local iteration against a partial fetch — never for a release
+build). It validates referential integrity (every hadith resolves to a real
+chapter, every chapter to a real book) and reports per-book counts before
+writing the database.
+
+### Schema (`assets/hadith.db`)
+
+| table | purpose |
+|---|---|
+| `hadith_books` | the Nine Books: `id` PK, `slug`, `name_ar`, `name_en`, `sort_order` |
+| `hadith_chapters` | `id` PK, `book_id` FK, `chapter_number` (0 for an introduction, 35 for Nasa'i `35b`), `source_id` (sunnah.com path: `1`, `35b`, `introduction`), `title_ar`, `title_en` — ordered by `id` (page order) |
+| `hadith_baabs` | `id` PK, `chapter_id` FK, `baab_number` (sunnah.com's label), `title_ar`, `title_en`, `intro_ar`, `intro_en` — only where sunnah.com marks Baabs up (none for Ahmad, Darimi, or Malik outside Kitabs 42/49) |
+| `hadith` | `id` PK, `book_id`/`chapter_id` FK, `baab_id` FK (nullable), `hadith_number` (null for entries sunnah.com doesn't number), `reference`, `in_book_reference`, `narrator`, `arabic_text`, `translation_text` (nullable), `grade` (nullable) |
+
+Bundled read-only and copied into app storage the same way `quran.db` is
+(`HadithDatabase`, mirroring `QuranDatabase`) — deliberately **not** a table
+inside `quran_user.db`, for the same reason bookmarks aren't inside
+`quran.db`: this is reference content that gets replaced wholesale by a
+shipped update, not user data. See `AppDatabase`'s own doc comment.
+
+Which hadith was last read is therefore **not** a column here. It lives in
+`SharedPreferences` as a single `book:chapter:hadith` string
+(`HadithProgressRepositoryImpl`), the Hadith counterpart to
+`reading_progress/`'s last-read page — one value, written whole, so a
+partially-updated position can never name a hadith in a chapter it isn't in.
+Tapping a book with a saved position skips its Fahras (chapter index) *and*
+its chapter list entirely, landing straight in the reader on the hadith it
+was left on — checked by a single indexed row lookup (`HadithProvider.
+getHadith`) rather than pulling the whole book, which doubles as the
+staleness check: an id a shipped database update dropped or renumbered reads
+exactly like "no saved position" and falls back to the normal Fahras →
+chapter list → reader flow. See `HadithScreen._openBook`. The
+chapter-scoped version of the same restore (`HadithListScreen`) still
+applies wherever a chapter is opened without going through that bypass —
+browsing the Fahras from inside the reader's own "Books" button, say.
+
+Offline search (Arabic and English together) is a normalized in-memory
+substring index built lazily on first use —
+`HadithRepositoryImpl._buildSearchIndex`, the same shape
+`QuranMetadataRepositoryImpl.searchAyahs` already uses for Quran search,
+scaled to the Hadith corpus. A SQLite FTS5 index was tried first but
+dropped: FTS5's default tokenizer only matches from the start of a token,
+which misses Arabic words carrying an attached prefix (a preposition or
+article with no space before the word it attaches to) unless the query
+happens to start at the same place — a real correctness problem for Arabic,
+not just a rare edge case.
+
 ## Page ordering
 
 Ordering is enforced at four independent layers, so a page can never render out

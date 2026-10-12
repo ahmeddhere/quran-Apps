@@ -39,6 +39,10 @@ class AppRadius {
   static const BorderRadius medium = BorderRadius.all(Radius.circular(md));
   static const BorderRadius large = BorderRadius.all(Radius.circular(lg));
 
+  /// Fully rounded ends — chips, count badges, a speed pill — whatever their
+  /// height, so none of them needs its own half-height literal.
+  static const BorderRadius pill = BorderRadius.all(Radius.circular(999));
+
   /// Top corners only — a sheet's bottom edge is off-screen.
   static const BorderRadius sheet = BorderRadius.vertical(
     top: Radius.circular(xl),
@@ -55,15 +59,85 @@ class AppSizes {
   /// Height every Surah row clears, giving the 114-row list an even rhythm.
   static const double indexRowHeight = 64;
 
-  /// Juz' bands carry one line, so they sit a step below a Surah row while
-  /// still clearing [minTapTarget].
-  static const double bandRowHeight = 56;
-
   /// The numeral chip in front of an index row.
   static const double badge = 36;
 
   /// The reader's progress hairline under the top bar.
   static const double hairline = 2;
+
+  /// The circular language/edition badge in front of a translation row — one
+  /// step larger than [badge] because it carries up to three letters.
+  static const double editionBadge = 40;
+
+  /// Stroke of an inline (button- or row-sized) progress spinner.
+  static const double inlineSpinnerStroke = 2.5;
+
+  /// Edge length of an inline progress spinner.
+  static const double inlineSpinner = 20;
+}
+
+/// Alphas for the washes and state layers drawn over a surface, so a
+/// "selected" tint means the same strength everywhere it appears.
+///
+/// The Material state-layer values (hover/focus/pressed/disabled) are M3's
+/// own; the washes are this app's tinted-tile strengths.
+class AppOpacity {
+  const AppOpacity._();
+
+  static const double hover = 0.08;
+  static const double focus = 0.10;
+  static const double pressed = 0.10;
+
+  /// Disabled content (text and icons) — M3's 38%.
+  static const double disabled = 0.38;
+
+  /// Disabled containers — M3's 12%.
+  static const double disabledContainer = 0.12;
+
+  /// A neutral fill behind a quiet chip or the empty-state glyph.
+  static const double subtleFill = 0.06;
+
+  /// An accent wash behind a badge or icon tile, light / dark. Dark needs
+  /// more of the hue to read against a near-black ground.
+  static const double accentWashLight = 0.10;
+  static const double accentWashDark = 0.18;
+
+  /// The same wash, stepped up for a selected row.
+  static const double accentWashSelectedLight = 0.18;
+  static const double accentWashSelectedDark = 0.26;
+
+  /// The accent wash for the theme in scope.
+  static double accentWash(BuildContext context, {bool selected = false}) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    if (selected) {
+      return dark ? accentWashSelectedDark : accentWashSelectedLight;
+    }
+    return dark ? accentWashDark : accentWashLight;
+  }
+}
+
+/// Icon glyph sizes by role, so nothing outside the reader's own chrome
+/// picks an arbitrary size. The reader's top bar and bottom nav have their
+/// own calibrated constants in `ReaderChromeSizes` and are not covered here.
+class AppIconSize {
+  const AppIconSize._();
+
+  /// Standalone app-bar / top-bar action buttons across ordinary screens
+  /// (settings, sessions, tools, search, etc).
+  static const double appBar = 24;
+
+  /// The primary media-control button (e.g. the mini player's play/pause).
+  static const double playerPrimary = 38;
+
+  /// Secondary media-control icons (skip, stop, speed) beside a primary one.
+  static const double player = 22;
+
+  /// Leading/inline icons in list rows, chips, and inline row content.
+  static const double listInline = 20;
+
+  /// Small secondary icons inside dialogs, sheets, and compact IconButtons
+  /// (close buttons, trailing action icons, small badges).
+  static const double small = 18;
 }
 
 /// Durations and curves for the whole app.
@@ -86,6 +160,31 @@ class AppMotion {
 
   /// Page turns and theme changes — the longest anything gets.
   static const Duration slow = Duration(milliseconds: 280);
+
+  /// A route arriving. Longer than [slow] because a whole screen travels,
+  /// but a good deal under Material's 450ms default: a reader moving between
+  /// a list and its detail does it dozens of times a session.
+  static const Duration route = Duration(milliseconds: 320);
+
+  /// A route leaving (back). Shorter than [route]: going back is a request to
+  /// be somewhere already known, and should get there sooner.
+  static const Duration routeReverse = Duration(milliseconds: 260);
+
+  /// Material's emphasized curve: a fast start, a long settle. Used for whole
+  /// screens, where [enter]'s abrupt start reads as a jolt.
+  static const Curve emphasized = Curves.easeInOutCubicEmphasized;
+
+  /// The stagger between consecutive rows of a list as it first appears.
+  static const Duration stagger = Duration(milliseconds: 40);
+
+  /// The latest any staggered row may start, however far down it is.
+  static const Duration staggerCap = Duration(milliseconds: 160);
+
+  /// The staggered start of row [index], capped at [staggerCap].
+  static Duration staggerDelay(int index) {
+    final ms = stagger.inMilliseconds * index;
+    return Duration(milliseconds: ms.clamp(0, staggerCap.inMilliseconds));
+  }
 
   /// Strong ease-out. Starts fast, so the reader sees movement on the frame
   /// they acted. Used for anything entering or being driven by a tap.

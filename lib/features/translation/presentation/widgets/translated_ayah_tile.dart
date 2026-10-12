@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/mushaf_colors.dart';
+import '../../../../core/theme/reading_typography.dart';
+import '../../../../l10n/l10n.dart';
 import '../../../quran/domain/surah.dart';
+import '../../../quran/presentation/quran_labels.dart';
 
 /// Whether a row's translation text is available yet.
 ///
@@ -11,13 +14,11 @@ import '../../../quran/domain/surah.dart';
 /// alone rather than an endless shimmer.
 enum TranslationRowStatus { ready, loading, failed, unavailable }
 
-/// The gilt tone Mushaf verse markers carry, kept close to the paper in each
-/// theme so it reads as ink on the page rather than a UI accent.
-const Color _goldLight = Color(0xFFB58A34);
-const Color _goldDark = Color(0xFFCBA75A);
-
-Color _gold(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark ? _goldDark : _goldLight;
+/// The gilt tone Mushaf verse markers carry — the app's own gold
+/// ([ColorScheme.secondary]), the same ornament the reader chrome and the
+/// Hadith pages wear. It used to be a private `#B58A34` that measured under
+/// 3:1 on the paper, too faint for the ayah numerals set in it.
+Color _gold(BuildContext context) => Theme.of(context).colorScheme.secondary;
 
 /// بِسْمِ ٱللَّٰهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ — shown at the head of every surah
 /// except al-Fātiḥah (where it is verse 1) and at-Tawbah (which has none).
@@ -106,19 +107,14 @@ class TranslatedAyahTile extends StatelessWidget {
                   arabic,
                   textDirection: TextDirection.rtl,
                   textAlign: TextAlign.right,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontSize: 21,
-                    height: 2,
-                    fontWeight: FontWeight.w500,
-                    color: mushaf.pageInk,
-                  ),
+                  style: ReadingType.arabic.copyWith(color: mushaf.pageInk),
                 ),
                 // No rule or translation block on an Arabic-only card.
                 if (status != TranslationRowStatus.unavailable) ...[
                   const SizedBox(height: AppSpacing.lg),
                   _Rule(color: gold.withValues(alpha: 0.35)),
                   const SizedBox(height: AppSpacing.lg),
-                  _translationBlock(theme, scheme, gold),
+                  _translationBlock(context, theme, scheme, gold),
                 ],
               ],
             ),
@@ -128,7 +124,12 @@ class TranslatedAyahTile extends StatelessWidget {
     );
   }
 
-  Widget _translationBlock(ThemeData theme, ColorScheme scheme, Color gold) {
+  Widget _translationBlock(
+    BuildContext context,
+    ThemeData theme,
+    ColorScheme scheme,
+    Color gold,
+  ) {
     switch (status) {
       case TranslationRowStatus.unavailable:
         return const SizedBox.shrink();
@@ -139,14 +140,17 @@ class TranslatedAyahTile extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                "This translation isn't saved for offline reading yet.",
+                context.l10n.translationNotSavedOffline,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
               ),
             ),
             if (onRetry != null)
-              TextButton(onPressed: onRetry, child: const Text('Try again')),
+              TextButton(
+                onPressed: onRetry,
+                child: Text(context.l10n.commonTryAgain),
+              ),
           ],
         );
       case TranslationRowStatus.ready:
@@ -159,9 +163,7 @@ class TranslatedAyahTile extends StatelessWidget {
                   : TextDirection.ltr,
               child: Text(
                 translation ?? '',
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  fontSize: 15.5,
-                  height: 1.6,
+                style: ReadingType.translation.copyWith(
                   color: scheme.onSurface,
                 ),
               ),
@@ -193,14 +195,7 @@ class _AyahMarker extends StatelessWidget {
         color: gold.withValues(alpha: 0.10),
         border: Border.all(color: gold.withValues(alpha: 0.55), width: 1.5),
       ),
-      child: Text(
-        '$ayah',
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w700,
-          color: gold,
-        ),
-      ),
+      child: Text('$ayah', style: ReadingType.marker.copyWith(color: gold)),
     );
   }
 }
@@ -228,17 +223,18 @@ class _Footnote extends StatelessWidget {
       margin: const EdgeInsets.only(top: AppSpacing.md),
       padding: const EdgeInsets.only(left: AppSpacing.md),
       decoration: BoxDecoration(
-        border: Border(
-          left: BorderSide(color: gold.withValues(alpha: 0.5), width: 2),
+        // The reading-order start edge, so the rule sits before the note in
+        // an Arabic interface as it does in Somali and English.
+        border: BorderDirectional(
+          start: BorderSide(color: gold.withValues(alpha: 0.5), width: 2),
         ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'NOTE',
-            style: theme.textTheme.labelLarge?.copyWith(
-              fontSize: 10,
+            context.l10n.translationNoteLabel,
+            style: theme.textTheme.labelSmall?.copyWith(
               letterSpacing: 1.5,
               color: gold,
             ),
@@ -272,9 +268,7 @@ class _SurahHeader extends StatelessWidget {
     final scheme = theme.colorScheme;
     final mushaf = MushafColors.of(context);
     final showBasmala = surah.number != 1 && surah.number != 9;
-    final revelation = surah.revelationType == RevelationType.medinan
-        ? 'Madani'
-        : 'Makki';
+    final revelation = surah.revelationType.label(context.l10n);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -288,35 +282,37 @@ class _SurahHeader extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text('﴾', style: TextStyle(fontSize: 26, color: gold)),
+              Text('﴾', style: ReadingType.ornament.copyWith(color: gold)),
               const SizedBox(width: AppSpacing.md),
               Flexible(
                 child: Text(
                   surah.arabicName,
                   textDirection: TextDirection.rtl,
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontSize: 24,
+                  style: ReadingType.arabicTitle.copyWith(
                     color: mushaf.pageInk,
                   ),
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
-              Text('﴿', style: TextStyle(fontSize: 26, color: gold)),
+              Text('﴿', style: ReadingType.ornament.copyWith(color: gold)),
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
             surah.transliteration.toUpperCase(),
-            style: theme.textTheme.labelLarge?.copyWith(
-              fontSize: 12,
+            style: theme.textTheme.labelMedium?.copyWith(
               letterSpacing: 2.5,
               color: scheme.primary,
             ),
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            '${surah.meaning}  ·  $revelation  ·  ${surah.ayahCount} verses',
+            context.l10n.translationSurahHeader(
+              surah.meaning,
+              revelation,
+              surah.ayahCount,
+            ),
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,
@@ -328,9 +324,7 @@ class _SurahHeader extends StatelessWidget {
               _basmala,
               textDirection: TextDirection.rtl,
               textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontSize: 17,
-                height: 1.8,
+              style: ReadingType.basmala.copyWith(
                 color: mushaf.pageInk.withValues(alpha: 0.85),
               ),
             ),

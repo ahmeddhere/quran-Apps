@@ -11,12 +11,15 @@ class InsufficientStorageException implements Exception {
     required this.bytesAvailable,
   });
 
-  /// Human-readable, ready to show to the user as-is.
+  /// For logs. What the user sees is built, in the interface language, by
+  /// `audioDownloadErrorMessage`.
   String get message =>
       'Not enough storage to download this audio: needs '
-      '${_megabytes(bytesNeeded)}, only ${_megabytes(bytesAvailable)} free.';
+      '${formatMegabytes(bytesNeeded)}, only '
+      '${formatMegabytes(bytesAvailable)} free.';
 
-  static String _megabytes(int bytes) =>
+  /// e.g. "61.2 MB".
+  static String formatMegabytes(int bytes) =>
       '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 
   @override

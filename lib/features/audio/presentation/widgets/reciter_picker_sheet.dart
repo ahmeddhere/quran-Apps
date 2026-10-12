@@ -3,6 +3,9 @@ import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/loading_view.dart';
+import '../../../../core/widgets/section_header.dart';
+import '../../../../l10n/l10n.dart';
 import '../../data/audio_download_controller.dart';
 import '../../data/audio_manager_controller.dart';
 import '../../data/playback_state_repository.dart';
@@ -76,7 +79,9 @@ class _ReciterPickerSheetState extends State<ReciterPickerSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final activeReciter = context.read<ReciterSelectionController>().activeReciter;
+    final activeReciter = context
+        .read<ReciterSelectionController>()
+        .activeReciter;
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
 
     return SafeArea(
@@ -95,14 +100,17 @@ class _ReciterPickerSheetState extends State<ReciterPickerSheet> {
                 AppSpacing.xl,
                 AppSpacing.sm,
               ),
-              child: Text('Select a Reciter', style: theme.textTheme.titleLarge),
+              child: Text(
+                context.l10n.audioSelectReciterTitle,
+                style: theme.textTheme.titleLarge,
+              ),
             ),
             Expanded(
               child: FutureBuilder<Set<int>>(
                 future: _downloadedIds,
                 builder: (context, snapshot) {
                   if (!snapshot.hasData) {
-                    return const Center(child: CircularProgressIndicator());
+                    return const LoadingView();
                   }
                   final downloadedIds = snapshot.data!;
                   final allReciters = _manager.allReciters;
@@ -116,10 +124,12 @@ class _ReciterPickerSheetState extends State<ReciterPickerSheet> {
                   ];
 
                   return ListView(
-                    padding: EdgeInsets.only(bottom: bottomInset + AppSpacing.sm),
+                    padding: EdgeInsets.only(
+                      bottom: bottomInset + AppSpacing.sm,
+                    ),
                     children: [
                       if (downloaded.isNotEmpty) ...[
-                        const _SectionLabel('Downloaded'),
+                        SectionHeader(context.l10n.commonDownloaded),
                         for (final reciter in downloaded)
                           _ReciterRow(
                             reciter: reciter,
@@ -129,8 +139,10 @@ class _ReciterPickerSheetState extends State<ReciterPickerSheet> {
                           ),
                       ],
                       if (others.isNotEmpty) ...[
-                        _SectionLabel(
-                          downloaded.isEmpty ? 'All reciters' : 'Not downloaded',
+                        SectionHeader(
+                          downloaded.isEmpty
+                              ? context.l10n.audioAllReciters
+                              : context.l10n.audioNotDownloaded,
                         ),
                         for (final reciter in others)
                           _ReciterRow(
@@ -146,33 +158,6 @@ class _ReciterPickerSheetState extends State<ReciterPickerSheet> {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        AppSpacing.xl,
-        AppSpacing.lg,
-        AppSpacing.xl,
-        AppSpacing.xs,
-      ),
-      child: Text(
-        text.toUpperCase(),
-        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-          fontSize: 11,
-          letterSpacing: 1.4,
-          color: scheme.onSurfaceVariant,
         ),
       ),
     );
@@ -202,11 +187,7 @@ class _ReciterRow extends StatelessWidget {
         isDownloaded ? FlutterRemix.download_2_fill : FlutterRemix.cloud_line,
         color: isDownloaded ? scheme.primary : scheme.onSurfaceVariant,
       ),
-      title: Text(
-        reciter.name,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
+      title: Text(reciter.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       trailing: isSelected
           ? Icon(FlutterRemix.check_line, color: scheme.primary)
           : null,

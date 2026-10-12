@@ -43,3 +43,19 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Tafsir timing keys — see tool/publish_tafsir_timings.py
+/tool/tafsir_secrets/
+/lib/features/audio/data/tafsir_timing_key.dart
+/tool/tafsir_deploy/
+
+# Sunnah.com API key — see tool/sunnah_api_audit.py
+/tool/.env
+
+# Large local data, kept off GitHub (over its 100 MB file limit or bulk
+# scrape output): the bundled database is rebuilt by tool/merge_databases.py,
+# the rest are working dumps and backups on this PC only.
+/assets/quran_app.db
+/tool/hadith_db_backups/
+/tool/sunnah_raw/
+/tool/hadith_raw/

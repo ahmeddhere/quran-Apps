@@ -1,0 +1,507 @@
+import 'dart:async';
+
+import 'package:clock/clock.dart';
+import 'package:flutter/foundation.dart';
+
+import '../../audio/data/audio_queue.dart';
+import '../../audio/domain/ayah_position.dart';
+import '../domain/hifz_lesson.dart';
+import '../domain/hifz_word.dart';
+import 'hifz_block_repository.dart';
+import 'hifz_ear.dart';
+import 'hifz_teacher.dart';
+
+/// A lesson's range and repeats — chosen in the audio player's own range
+/// sheet, so they mean what they mean there.
+@immutable
+class HifzSettings {
+  /// "Set" / "each verse" repeat count meaning "until stopped".
+  static const int infinite = AudioQueue.infiniteRepeat;
+
+  final AyahPosition from;
+  final AyahPosition to;
+
+  /// Teacher → reader pairs per ayah ([infinite]: until Next or Stop).
+  final int eachRepeat;
+
+  /// Times through the whole range ([infinite]: until Stop).
+  final int setRepeat;
+
+  /// Stop at [to]; when false the lesson carries on past it, like playback.
+  final bool onlyRange;
+
+  const HifzSettings({
+    required this.from,
+    required this.to,
+    this.eachRepeat = 1,
+    this.setRepeat = 1,
+    this.onlyRange = true,
+  });
+
+  HifzSettings copyWith({int? eachRepeat}) => HifzSettings(
+        from: from,
+        to: to,
+        eachRepeat: eachRepeat ?? this.eachRepeat,
+        setRepeat: setRepeat,
+        onlyRange: onlyRange,
+      );
+}
+
+enum HifzPhase {
+  /// No lesson.
+  idle,
+
+  /// Getting the speech model ready (downloading it the first time).
+  preparing,
+
+  /// Fetching the teacher's recitation.
+  preparingAudio,
+
+  /// The teacher is reciting the current ayah; the reader listens.
+  teacher,
+
+  /// The reader's turn: the mic is on and their words are marked on the page.
+  student,
+
+  /// The reader's turn ended; the last of their audio is being recognised.
+  checking,
+
+  /// A moment showing how the try went before the lesson goes on.
+  feedback,
+
+  /// The range is done; its marks stay until Stop.
+  done,
+
+  /// Something stopped the lesson; see [HifzController.error].
+  error,
+}
+
+enum HifzError { modelNotConfigured, downloadFailed, modelFailed, micDenied, micFailed, audioFailed }
+
+/// A teacher-led Hifz lesson on the Mushaf, driven from the audio player bar.
+///
+/// Per ayah: the teacher (the reader's chosen reciter, at the player's speed)
+/// recites it, then the mic opens by itself and the reader repeats it, each
+/// word marked green / amber / red on the page as it is heard. That pair runs
+/// [HifzSettings.eachRepeat] times; if the last try still has fewer than
+/// [HifzLessonRules.passRatio] of the words green, more pairs follow, up to
+/// [HifzLessonRules.maxTries] tries in all. Then the next ayah; at the end of
+/// the range it starts over [HifzSettings.setRepeat] times — or, without
+/// [HifzSettings.onlyRange], carries on into the following ayahs.
+///
+/// The reader's turn ends when every word has been reached, after a pause in
+/// their voice, or when they tap the mic.
+class HifzController extends ChangeNotifier {
+  final HifzTeacher _teacher;
+  final HifzEar _ear;
+  final HifzLessonSource _source;
+
+  /// Pause in the reader's voice that ends their turn, once they have spoken.
+  static const Duration silenceToFinish = Duration(milliseconds: 2000);
+
+  /// How long to wait for the reader to start before ending the try.
+  static const Duration noVoiceTimeout = Duration(seconds: 8);
+
+  /// How long the result of a try is shown before the lesson goes on.
+  static const Duration feedbackPause = Duration(milliseconds: 1600);
+
+  /// After the last word is reached, how long to let its tail come through.
+  static const Duration endGrace = Duration(milliseconds: 700);
+
+  HifzController({
+    required HifzTeacher teacher,
+    required HifzEar ear,
+    required HifzLessonSource source,
+  })  : _teacher = teacher,
+        _ear = ear,
+        _source = source;
+
+  HifzPhase _phase = HifzPhase.idle;
+  HifzPhase get phase => _phase;
+
+  /// A lesson is on (running, paused, finished, or stopped by an error).
+  bool get isActive => _phase != HifzPhase.idle;
+
+  bool _paused = false;
+  bool get isPaused => _paused;
+
+  /// Running and not paused — what the player's Play/Pause shows.
+  bool get isRunning => isActive && !_paused && _phase != HifzPhase.done && _phase != HifzPhase.error;
+
+  HifzError? _error;
+  HifzError? get error => _error;
+
+  /// Speech model download progress (0..1) while [HifzPhase.preparing]
+  /// downloads it; null while it is being opened.
+  double? _modelProgress;
+  double? get modelProgress => _modelProgress;
+
+  HifzSettings? _settings;
+  HifzSettings? get settings => _settings;
+
+  List<HifzAyahProgress> _ayahs = [];
+  List<HifzAyahProgress> get ayahs => List.unmodifiable(_ayahs);
+
+  int _index = 0;
+  int get currentIndex => _index;
+  HifzAyahProgress? get current => _index < _ayahs.length ? _ayahs[_index] : null;
+
+  int _round = 1;
+
+  /// Which pass through the range this is (see [HifzSettings.setRepeat]).
+  int get round => _round;
+
+  /// Whether the try just shown in [HifzPhase.feedback] is followed by the
+  /// teacher reciting the same ayah again.
+  bool _repeatsAyah = false;
+  bool get repeatsAyah => _repeatsAyah;
+
+  AyahPosition? _audioReadyThrough;
+
+  Map<(int, int, int), HifzWordStatus>? _marks;
+
+  /// Every marked word of the lesson, keyed by `(surah, ayah, wordPosition)`
+  /// — what the page paints. Words not yet recited are left out.
+  Map<(int, int, int), HifzWordStatus> get marks => _marks ??= {
+        for (final a in _ayahs)
+          for (final r in a.results)
+            if (r.word.position > 0 &&
+                r.status != HifzWordStatus.pending &&
+                r.status != HifzWordStatus.skippedOptional)
+              (r.word.surah, r.word.ayah, r.word.position): r.status,
+      };
+
+  /// Bumped whenever the lesson moves on or stops, so callbacks from an
+  /// earlier step (the teacher's audio ending, timers) are ignored.
+  int _epoch = 0;
+  bool _disposed = false;
+  Timer? _turnTimer;
+  Timer? _endTimer;
+  DateTime _turnStarted = DateTime(0);
+  Duration _teacherLength = Duration.zero;
+
+  // ---- starting and stopping -------------------------------------------------
+
+  /// Starts opening the speech model ahead of a lesson (the range sheet is
+  /// up), so Start rarely has to wait for it.
+  void warmUp() => _ear.warmUp();
+
+  /// Starts a lesson with [settings], replacing any lesson already on.
+  Future<void> start(HifzSettings settings) async {
+    await _halt();
+    final epoch = ++_epoch;
+    _settings = settings;
+    _error = null;
+    _paused = false;
+    _index = 0;
+    _round = 1;
+    _audioReadyThrough = null;
+    _ayahs = [
+      for (final p in _source.between(settings.from, settings.to))
+        HifzAyahProgress(p, await _source.wordsOf(p)),
+    ]..removeWhere((a) => a.words.isEmpty);
+    _marks = null;
+    if (epoch != _epoch) return;
+    if (_ayahs.isEmpty) return stop();
+
+    // The mic first, so its prompt never lands between teacher and reader.
+    if (!await _ear.requestPermission()) return _fail(HifzError.micDenied);
+    if (epoch != _epoch) return;
+
+    _modelProgress = null;
+    _setPhase(HifzPhase.preparing);
+    try {
+      await _ear.prepare(
+        onDownload: (p) {
+          if (epoch != _epoch) return;
+          _modelProgress = p;
+          _notify();
+        },
+        onLoading: () {
+          if (epoch != _epoch) return;
+          _modelProgress = null;
+          _notify();
+        },
+      );
+    } on HifzEarException catch (e) {
+      if (epoch == _epoch) _fail(_errorOf(e.error));
+      return;
+    }
+    if (epoch != _epoch) return;
+
+    if (!await _prepareAudio(_ayahs.first.ayah, _ayahs.last.ayah, epoch)) return;
+    await _teacherTurn();
+  }
+
+  /// Ends the lesson and clears its marks from the page.
+  Future<void> stop() async {
+    await _halt();
+    _ayahs = [];
+    _marks = null;
+    _error = null;
+    _paused = false;
+    _settings = null;
+    _setPhase(HifzPhase.idle);
+  }
+
+  /// Pause: the teacher stops and the mic closes. Resume: the current ayah
+  /// starts again from the teacher.
+  Future<void> togglePause() async {
+    if (!isActive || _phase == HifzPhase.done || _phase == HifzPhase.error) return;
+    if (_phase == HifzPhase.preparing || _phase == HifzPhase.preparingAudio) return;
+    if (_paused) {
+      _paused = false;
+      await _teacherTurn();
+    } else {
+      await _halt();
+      _paused = true;
+      _notify();
+    }
+  }
+
+  /// Skips to the next ayah (the player's Next).
+  Future<void> next() async {
+    if (!_canStep) return;
+    await _halt();
+    _paused = false;
+    await _nextAyah(epoch: ++_epoch);
+  }
+
+  /// Back to the previous ayah, its tries counted afresh (the player's
+  /// Previous); on the first ayah, that ayah again.
+  Future<void> previous() async {
+    if (!_canStep) return;
+    await _halt();
+    _paused = false;
+    if (_index > 0) _index--;
+    current!.tries = 0;
+    current!.passed = false;
+    await _teacherTurn();
+  }
+
+  bool get _canStep =>
+      isActive &&
+      _phase != HifzPhase.preparing &&
+      _phase != HifzPhase.preparingAudio &&
+      _phase != HifzPhase.error &&
+      current != null;
+
+  /// Changes the teacher → reader pairs per ayah, from the next try on.
+  void setEachRepeat(int count) {
+    final s = _settings;
+    if (s == null) return;
+    _settings = s.copyWith(eachRepeat: count);
+    _notify();
+  }
+
+  /// Stops whatever is sounding or listening, without leaving the lesson.
+  Future<void> _halt() async {
+    final teaching = _phase == HifzPhase.teacher || _phase == HifzPhase.preparingAudio;
+    _epoch++;
+    _cancelTimers();
+    await _ear.cancel();
+    if (teaching) await _teacher.stop();
+  }
+
+  // ---- the lesson ------------------------------------------------------------
+
+  Future<bool> _prepareAudio(AyahPosition first, AyahPosition last, int epoch) async {
+    _setPhase(HifzPhase.preparingAudio);
+    try {
+      await _teacher.prepare(first, last);
+    } catch (e) {
+      debugPrint('Hifz: recitation download failed: $e');
+      if (epoch == _epoch) _fail(HifzError.audioFailed);
+      return false;
+    }
+    if (epoch != _epoch) return false;
+    _audioReadyThrough = last;
+    return true;
+  }
+
+  Future<void> _teacherTurn() async {
+    final ayah = current;
+    if (ayah == null) return;
+    final epoch = ++_epoch;
+    final ready = _audioReadyThrough;
+    if (ready == null || _isAfter(ayah.ayah, ready)) {
+      if (!await _prepareAudio(ayah.ayah, ayah.ayah, epoch)) return;
+    }
+    _setPhase(HifzPhase.teacher);
+    try {
+      await _teacher.recite(ayah.ayah, onEnded: (length) {
+        if (epoch != _epoch) return;
+        _teacherLength = length;
+        unawaited(_studentTurn());
+      });
+    } catch (e) {
+      debugPrint('Hifz: teacher playback failed: $e');
+      if (epoch == _epoch) _fail(HifzError.audioFailed);
+    }
+  }
+
+  Future<void> _studentTurn() async {
+    final ayah = current;
+    if (ayah == null) return;
+    final epoch = ++_epoch;
+    _setResults(ayah, [for (final w in ayah.words) HifzWordResult(w, HifzWordStatus.pending)]);
+    try {
+      await _ear.start(ayah.words, (results) {
+        if (epoch != _epoch) return;
+        _setResults(ayah, results);
+        _notify();
+        if (_phase == HifzPhase.student && _endTimer == null && HifzLessonRules.reachedEnd(results)) {
+          _endTimer = Timer(endGrace, () {
+            if (epoch == _epoch) unawaited(finishTurn());
+          });
+        }
+      });
+    } on HifzEarException catch (e) {
+      if (epoch == _epoch) _fail(_errorOf(e.error));
+      return;
+    }
+    if (epoch != _epoch) return;
+    _turnStarted = clock.now();
+    _setPhase(HifzPhase.student);
+    _turnTimer = Timer.periodic(const Duration(milliseconds: 200), (_) {
+      if (epoch == _epoch) _checkTurnEnd();
+    });
+  }
+
+  /// Ends the reader's turn on a pause in their voice, when they never
+  /// started, or when it has run far longer than the teacher's recitation.
+  void _checkTurnEnd() {
+    if (_phase != HifzPhase.student || _endTimer != null) return;
+    final now = clock.now();
+    final elapsed = now.difference(_turnStarted);
+    final maxTurn = _teacherLength * 2.5 + const Duration(seconds: 6);
+    final lastVoice = _ear.lastVoice;
+    if ((lastVoice != null && now.difference(lastVoice) >= silenceToFinish) ||
+        (lastVoice == null && elapsed >= noVoiceTimeout) ||
+        (_teacherLength > Duration.zero && elapsed >= maxTurn)) {
+      unawaited(finishTurn());
+    }
+  }
+
+  /// Ends the reader's turn now — what tapping the mic does.
+  Future<void> finishTurn() async {
+    if (_phase != HifzPhase.student) return;
+    final ayah = current!;
+    final epoch = _epoch;
+    _cancelTimers();
+    _setPhase(HifzPhase.checking);
+    final results = await _ear.finish();
+    if (epoch != _epoch || _disposed) return;
+
+    _setResults(ayah, HifzLessonRules.finalize(results.isEmpty ? ayah.results : results));
+    ayah
+      ..tries += 1
+      ..passed = HifzLessonRules.passed(ayah.results);
+    _repeatsAyah = _shouldRepeat(ayah);
+    _setPhase(HifzPhase.feedback);
+
+    await Future<void>.delayed(feedbackPause);
+    if (epoch != _epoch || _disposed) return;
+    if (_repeatsAyah) {
+      await _teacherTurn();
+    } else {
+      await _nextAyah(epoch: epoch);
+    }
+  }
+
+  /// Another teacher → reader pair on the same ayah? Yes until
+  /// [HifzSettings.eachRepeat] pairs are done, then while the latest try
+  /// falls short and tries remain.
+  bool _shouldRepeat(HifzAyahProgress ayah) {
+    final each = _settings!.eachRepeat;
+    if (each == HifzSettings.infinite) return true;
+    if (ayah.tries < each) return true;
+    return !ayah.passed && ayah.tries < HifzLessonRules.maxTries;
+  }
+
+  Future<void> _nextAyah({required int epoch}) async {
+    final s = _settings!;
+    if (_index + 1 < _ayahs.length) {
+      _index++;
+      _resetAyah(current!);
+      return _teacherTurn();
+    }
+    if (!s.onlyRange) {
+      final after = _source.after(_ayahs.last.ayah);
+      if (after != null) {
+        final words = await _source.wordsOf(after);
+        if (epoch != _epoch) return;
+        _ayahs.add(HifzAyahProgress(after, words));
+        _index++;
+        return _teacherTurn();
+      }
+    } else if (s.setRepeat == HifzSettings.infinite || _round < s.setRepeat) {
+      _round++;
+      _index = 0;
+      for (final a in _ayahs) {
+        _resetAyah(a);
+      }
+      _marks = null;
+      return _teacherTurn();
+    }
+    _setPhase(HifzPhase.done);
+  }
+
+  void _resetAyah(HifzAyahProgress a) {
+    a
+      ..tries = 0
+      ..passed = false
+      ..results = [for (final w in a.words) HifzWordResult(w, HifzWordStatus.pending)];
+    _marks = null;
+  }
+
+  void _setResults(HifzAyahProgress ayah, List<HifzWordResult> results) {
+    ayah.results = results;
+    _marks = null;
+  }
+
+  static bool _isAfter(AyahPosition a, AyahPosition b) =>
+      a.surah > b.surah || (a.surah == b.surah && a.ayah > b.ayah);
+
+  static HifzError _errorOf(HifzEarError e) => switch (e) {
+        HifzEarError.modelNotConfigured => HifzError.modelNotConfigured,
+        HifzEarError.downloadFailed => HifzError.downloadFailed,
+        HifzEarError.modelFailed => HifzError.modelFailed,
+        HifzEarError.micDenied => HifzError.micDenied,
+        HifzEarError.micFailed => HifzError.micFailed,
+      };
+
+  void _cancelTimers() {
+    _turnTimer?.cancel();
+    _turnTimer = null;
+    _endTimer?.cancel();
+    _endTimer = null;
+  }
+
+  void _fail(HifzError error) {
+    _cancelTimers();
+    _error = error;
+    _setPhase(HifzPhase.error);
+  }
+
+  void _setPhase(HifzPhase phase) {
+    _phase = phase;
+    _notify();
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    final teaching = _phase == HifzPhase.teacher || _phase == HifzPhase.preparingAudio;
+    _disposed = true;
+    _epoch++;
+    _cancelTimers();
+    unawaited(_ear.cancel());
+    if (teaching) unawaited(_teacher.stop());
+    _ear.dispose();
+    super.dispose();
+  }
+}

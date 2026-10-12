@@ -15,7 +15,6 @@ import 'package:quran_app/features/quran/data/mushaf_download_controller.dart';
 import 'package:quran_app/features/quran/data/mushaf_page_store.dart';
 import 'package:quran_app/features/quran/data/quran_image_client.dart';
 import 'package:quran_app/features/quran/presentation/mushaf_download_screen.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 /// A configured store whose page fetches and verification the test drives by
 /// hand.
@@ -33,9 +32,6 @@ class _FakeStore extends MushafPageStore {
 
   @override
   bool get isConfigured => true;
-
-  @override
-  String get assetVersion => 'v1';
 
   @override
   bool isPageCached(int pageNumber) => onDisk.contains(pageNumber);
@@ -59,17 +55,9 @@ class _FakeStore extends MushafPageStore {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late SharedPreferences prefs;
-
-  setUp(() async {
-    SharedPreferences.setMockInitialValues({});
-    prefs = await SharedPreferences.getInstance();
-  });
-
   MushafDownloadController controllerFor(_FakeStore store) =>
       MushafDownloadController(
         store: store,
-        prefs: prefs,
         retryBackoff: Duration.zero,
         passBackoff: Duration.zero,
         autoRetryBackoff: Duration.zero,
@@ -90,27 +78,26 @@ void main() {
     );
   }
 
-  testWidgets(
-    'downloading: shows the percentage, a bar and an N / 604 line',
-    (tester) async {
-      final store = _FakeStore()
-        ..onDisk.addAll(List.generate(302, (i) => i + 1)) // half already there
-        ..fetchGate = Completer<void>(); // the rest stay in flight
-      final controller = controllerFor(store);
+  testWidgets('downloading: shows the percentage, a bar and an N / 604 line', (
+    tester,
+  ) async {
+    final store = _FakeStore()
+      ..onDisk.addAll(List.generate(302, (i) => i + 1)) // half already there
+      ..fetchGate = Completer<void>(); // the rest stay in flight
+    final controller = controllerFor(store);
 
-      await pumpScreen(tester, controller);
-      await tester.pumpAndSettle();
+    await pumpScreen(tester, controller);
+    await tester.pumpAndSettle();
 
-      expect(controller.status, MushafDownloadStatus.downloading);
-      expect(find.text('50%'), findsOneWidget);
-      expect(find.text('302 / 604 pages'), findsOneWidget);
-      expect(find.byType(LinearProgressIndicator), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'Retry'), findsNothing);
+    expect(controller.status, MushafDownloadStatus.downloading);
+    expect(find.text('50%'), findsOneWidget);
+    expect(find.text('302 / 604 pages'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Retry'), findsNothing);
 
-      store.fetchGate!.complete();
-      await tester.pumpAndSettle();
-    },
-  );
+    store.fetchGate!.complete();
+    await tester.pumpAndSettle();
+  });
 
   testWidgets('the bar tracks the percentage', (tester) async {
     final store = _FakeStore()
@@ -130,32 +117,36 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('the percentage animates toward its target rather than snapping', (
-    tester,
-  ) async {
-    final store = _FakeStore()
-      ..onDisk.addAll(List.generate(600, (i) => i + 1))
-      ..fetchGate = Completer<void>();
-    final controller = controllerFor(store);
+  testWidgets(
+    'the percentage animates toward its target rather than snapping',
+    (tester) async {
+      final store = _FakeStore()
+        ..onDisk.addAll(List.generate(600, (i) => i + 1))
+        ..fetchGate = Completer<void>();
+      final controller = controllerFor(store);
 
-    await pumpScreen(tester, controller);
-    await tester.pump(); // status is now downloading at 99%…
+      await pumpScreen(tester, controller);
+      await tester.pump(); // status is now downloading at 99%…
 
-    // …but the figure has not landed on 99% on that first frame.
-    expect(find.text('99%'), findsNothing);
+      // …but the figure has not landed on 99% on that first frame.
+      expect(find.text('99%'), findsNothing);
 
-    await tester.pumpAndSettle();
-    expect(find.text('99%'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.text('99%'), findsOneWidget);
 
-    store.fetchGate!.complete();
-    await tester.pumpAndSettle();
-  });
+      store.fetchGate!.complete();
+      await tester.pumpAndSettle();
+    },
+  );
 
   testWidgets('processing: a distinct state once every page is downloaded', (
     tester,
   ) async {
+    // One page missing (not zero) so the run actually goes through the
+    // download → verify path rather than the instant-complete shortcut a
+    // disk that already has all 604 pages takes.
     final store = _FakeStore()
-      ..onDisk.addAll(List.generate(Mushaf.pageCount, (i) => i + 1))
+      ..onDisk.addAll(List.generate(Mushaf.pageCount - 1, (i) => i + 1))
       ..verifyGate = Completer<void>(); // verification stays in flight
     final controller = controllerFor(store);
 
@@ -176,29 +167,30 @@ void main() {
     expect(controller.status, MushafDownloadStatus.complete);
   });
 
-  testWidgets('a failed run shows a reconnecting line and a Retry that resumes', (
-    tester,
-  ) async {
-    final store = _FakeStore()..failEverything = true;
-    final controller = controllerFor(store);
+  testWidgets(
+    'a failed run shows a reconnecting line and a Retry that resumes',
+    (tester) async {
+      final store = _FakeStore()..failEverything = true;
+      final controller = controllerFor(store);
 
-    await pumpScreen(tester, controller);
-    await tester.pumpAndSettle();
+      await pumpScreen(tester, controller);
+      await tester.pumpAndSettle();
 
-    expect(controller.status, MushafDownloadStatus.failed);
-    expect(find.textContaining('reconnecting…'), findsOneWidget);
-    expect(find.textContaining('pages saved'), findsOneWidget);
-    final retry = find.widgetWithText(FilledButton, 'Retry');
-    expect(retry, findsOneWidget);
+      expect(controller.status, MushafDownloadStatus.failed);
+      expect(find.textContaining('reconnecting…'), findsOneWidget);
+      expect(find.textContaining('pages saved'), findsOneWidget);
+      final retry = find.widgetWithText(FilledButton, 'Retry');
+      expect(retry, findsOneWidget);
 
-    // The server comes back; Retry resumes and finishes.
-    store.failEverything = false;
-    await tester.tap(retry);
-    await tester.pumpAndSettle();
+      // The server comes back; Retry resumes and finishes.
+      store.failEverything = false;
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
 
-    expect(controller.status, MushafDownloadStatus.complete);
-    expect(store.onDisk.length, Mushaf.pageCount);
-  });
+      expect(controller.status, MushafDownloadStatus.complete);
+      expect(store.onDisk.length, Mushaf.pageCount);
+    },
+  );
 
   testWidgets('a failed run retries itself once the connection returns', (
     tester,
@@ -206,7 +198,6 @@ void main() {
     final store = _FakeStore()..failEverything = true;
     final controller = MushafDownloadController(
       store: store,
-      prefs: prefs,
       retryBackoff: Duration.zero,
       passBackoff: Duration.zero,
       autoRetryBackoff: const Duration(seconds: 5),

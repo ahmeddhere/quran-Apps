@@ -3,6 +3,7 @@ import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../l10n/l10n.dart';
 import '../../domain/tag.dart';
 import '../tag_provider.dart';
 
@@ -46,7 +47,7 @@ class _NewTagDialogState extends State<NewTagDialog> {
   Future<void> _submit() async {
     final name = _nameField.text.trim();
     if (name.isEmpty) {
-      setState(() => _error = 'Enter a name');
+      setState(() => _error = context.l10n.tagsEnterName);
       return;
     }
 
@@ -65,7 +66,8 @@ class _NewTagDialogState extends State<NewTagDialog> {
       // message and let the reader try again without retyping the name.
       setState(() {
         _submitting = false;
-        _error = provider.errorMessage ?? "Couldn't save this tag. Try again.";
+        _error =
+            provider.errorMessage(context.l10n) ?? context.l10n.tagSaveFailed;
       });
       return;
     }
@@ -99,7 +101,7 @@ class _NewTagDialogState extends State<NewTagDialog> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _Header(
-                  title: 'Tag',
+                  title: context.l10n.commonTag,
                   color: scheme.primary,
                   onColor: scheme.onPrimary,
                 ),
@@ -110,7 +112,7 @@ class _NewTagDialogState extends State<NewTagDialog> {
                     children: [
                       _LabeledField(
                         fieldKey: NewTagDialog.nameFieldKey,
-                        label: 'Name',
+                        label: context.l10n.tagsName,
                         controller: _nameField,
                         onSubmitted: _submit,
                       ),
@@ -119,13 +121,6 @@ class _NewTagDialogState extends State<NewTagDialog> {
                       SizedBox(
                         width: double.infinity,
                         child: FilledButton(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: scheme.primary,
-                            foregroundColor: scheme.onPrimary,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(AppRadius.md),
-                            ),
-                          ),
                           onPressed: _submitting ? null : _submit,
                           child: _submitting
                               ? SizedBox(
@@ -136,7 +131,7 @@ class _NewTagDialogState extends State<NewTagDialog> {
                                     color: scheme.onPrimary,
                                   ),
                                 )
-                              : const Text('OK'),
+                              : Text(context.l10n.commonOk),
                         ),
                       ),
                     ],
@@ -206,7 +201,7 @@ class _ErrorLine extends StatelessWidget {
                 children: [
                   Icon(
                     FlutterRemix.error_warning_line,
-                    size: 18,
+                    size: AppIconSize.small,
                     color: theme.colorScheme.error,
                   ),
                   const SizedBox(width: AppSpacing.sm),

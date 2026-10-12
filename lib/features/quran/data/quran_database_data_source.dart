@@ -1,6 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 
 import '../domain/ayah.dart';
+import '../domain/hizb.dart';
 import '../domain/jalad.dart';
 import '../domain/juz.dart';
 import '../domain/maqra.dart';
@@ -37,6 +38,12 @@ class QuranDatabaseDataSource {
   Future<List<Maqra>> getMaqraList() async {
     final rows = await _db.query('maqra', orderBy: 'id ASC');
     return rows.map(_maqraFromRow).toList(growable: false);
+  }
+
+  /// The 60 Hizb (Xisbi) in Mushaf order.
+  Future<List<Hizb>> getHizbList() async {
+    final rows = await _db.query('hizb', orderBy: 'id ASC');
+    return rows.map(_hizbFromRow).toList(growable: false);
   }
 
   /// The seven Jalad in Mushaf order.
@@ -89,6 +96,15 @@ class QuranDatabaseDataSource {
     number: row['id'] as int,
     juzNumber: row['juz_id'] as int,
     jaladNumber: row['jalad_id'] as int,
+    startPage: row['start_page'] as int,
+    endPage: row['end_page'] as int,
+    startSurahId: row['start_surah_id'] as int,
+    startAyahNumber: row['start_ayah_number'] as int,
+  );
+
+  static Hizb _hizbFromRow(Map<String, Object?> row) => Hizb(
+    number: row['id'] as int,
+    juzNumber: row['juz_id'] as int,
     startPage: row['start_page'] as int,
     endPage: row['end_page'] as int,
     startSurahId: row['start_surah_id'] as int,

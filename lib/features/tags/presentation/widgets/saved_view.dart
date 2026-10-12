@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/empty_state.dart';
+import '../../../../l10n/l10n.dart';
 import '../../../bookmarks/domain/bookmark.dart';
 import '../../../bookmarks/domain/page_bookmark_factory.dart';
 import '../../../bookmarks/presentation/bookmark_provider.dart';
@@ -82,22 +83,19 @@ class _SavedViewState extends State<SavedView> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Clear all bookmarks?'),
-        content: Text(
-          'This removes ${_count(saved.length, 'bookmark')} from every '
-          'Surah. You can undo it straight after.',
-        ),
+        title: Text(context.l10n.tagsClearAllBookmarksQuestion),
+        content: Text(context.l10n.tagsClearAllBookmarksBody(saved.length)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.commonCancel),
           ),
           TextButton(
             style: TextButton.styleFrom(
               foregroundColor: Theme.of(context).colorScheme.error,
             ),
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Clear all'),
+            child: Text(context.l10n.commonClearAll),
           ),
         ],
       ),
@@ -112,9 +110,9 @@ class _SavedViewState extends State<SavedView> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('Cleared ${_count(saved.length, 'bookmark')}'),
+          content: Text(context.l10n.tagsClearedBookmarks(saved.length)),
           action: SnackBarAction(
-            label: 'Undo',
+            label: context.l10n.commonUndo,
             onPressed: () => provider.restoreAll(saved),
           ),
         ),
@@ -137,22 +135,19 @@ class _SavedViewState extends State<SavedView> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Delete "${tag.name}"?'),
-        content: const Text(
-          'This removes the tag and every ayah link saved under it. Your '
-          'bookmarks are not affected.',
-        ),
+        title: Text(context.l10n.tagsDeleteTagQuestion(tag.name)),
+        content: Text(context.l10n.tagsDeleteTagBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.commonCancel),
           ),
           TextButton(
             style: TextButton.styleFrom(
               foregroundColor: Theme.of(context).colorScheme.error,
             ),
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
+            child: Text(context.l10n.commonDelete),
           ),
         ],
       ),
@@ -185,7 +180,7 @@ class _SavedViewState extends State<SavedView> {
     final metadata = context.read<QuranMetadataRepository>();
     final bookmarks = bookmarkProvider.bookmarks;
 
-    final bookmarkError = bookmarkProvider.errorMessage;
+    final bookmarkError = bookmarkProvider.errorMessage(context.l10n);
     if (bookmarkError != null) _reportBookmarkError(bookmarkError);
 
     return FutureBuilder<List<_TagGroup>>(
@@ -195,12 +190,10 @@ class _SavedViewState extends State<SavedView> {
         final stillLoading = snapshot.connectionState != ConnectionState.done;
 
         if (!stillLoading && bookmarks.isEmpty && groups.isEmpty) {
-          return const EmptyState(
+          return EmptyState(
             icon: FlutterRemix.bookmark_line,
-            title: 'Nothing saved yet',
-            subtitle:
-                'Bookmark a page from the reader, or long-press an ayah and '
-                'tag it, and it will show up here.',
+            title: context.l10n.tagsNothingSaved,
+            subtitle: context.l10n.tagsNothingSavedHint,
           );
         }
 
@@ -211,11 +204,11 @@ class _SavedViewState extends State<SavedView> {
           children: [
             if (bookmarks.isNotEmpty) ...[
               _SectionHeader(
-                title: 'Last page',
+                title: context.l10n.tagsLastPage,
                 trailing: bookmarks.length > 1
                     ? TextButton(
                         onPressed: _clearAllBookmarks,
-                        child: const Text('Clear all'),
+                        child: Text(context.l10n.commonClearAll),
                       )
                     : null,
               ),
@@ -232,7 +225,7 @@ class _SavedViewState extends State<SavedView> {
                 ),
             ],
             if (groups.isNotEmpty) ...[
-              const _SectionHeader(title: 'Ayah Bookmarks'),
+              _SectionHeader(title: context.l10n.tagsAyahBookmarks),
               for (final group in groups)
                 TagSection(
                   key: ValueKey('tag_section_${group.tag.id}'),
@@ -250,9 +243,6 @@ class _SavedViewState extends State<SavedView> {
     );
   }
 }
-
-String _count(int count, String noun) =>
-    count == 1 ? '1 $noun' : '$count ${noun}s';
 
 /// A plain section label — "Last page", "Ayah Bookmarks" — with room for one
 /// trailing action, unlike `BookmarksView`'s old header this replaces there
