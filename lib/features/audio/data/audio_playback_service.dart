@@ -19,9 +19,10 @@ enum _LoadedClip { bismillah, ayah }
 /// A `ChangeNotifier`, in the same shape as `DownloadManager`: it owns its
 /// own state and the UI observes it, rather than being wrapped in a separate
 /// presentation-layer provider. [state] tracks Stopped/Preparing/Playing/
-/// Paused; [currentSurah]/[currentAyah] are only published once the ayah
-/// itself starts (not while a leading Bismillah is still playing), matching
-/// step 6 of the playback flow this class implements.
+/// Paused; [currentSurah]/[currentAyah] are published as soon as playback
+/// begins preparing ([beginPreparing]) so the reader can turn to the ayah
+/// while its audio is still downloading, and again when the ayah itself
+/// starts, matching step 6 of the playback flow this class implements.
 ///
 /// The automatic hop from one ayah to the next — and from Bismillah into the
 /// ayah it precedes — happens entirely off of [AudioPlayerEngine.onComplete]
@@ -97,8 +98,8 @@ class AudioPlaybackService extends ChangeNotifier {
   /// load, so it survives the hop from one ayah's file to the next.
   double get speed => _speed;
 
-  /// The ayah currently playing (or paused), or null before the first
-  /// successful load — see the class doc for why this excludes Bismillah.
+  /// The ayah currently playing, paused or being prepared, or null before
+  /// the first one — see the class doc for when it is published.
   int? get currentSurah => _publishedSurah;
   int? get currentAyah => _publishedAyah;
 

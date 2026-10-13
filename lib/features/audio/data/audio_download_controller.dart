@@ -165,6 +165,9 @@ class AudioDownloadController extends ChangeNotifier {
   /// the caller must not start playing. A failed download rethrows after
   /// returning the state to stopped.
   Future<bool> _downloadForPlayback(int surah, int ayah) async {
+    // A run is already fetching for an earlier tap: that tap is headed for
+    // the same playback, so this one must not restart or stop it.
+    if (_busy) return false;
     playback.beginPreparing(surah: surah, ayah: ayah);
     try {
       await _ensureDownloaded(surah, ayah);

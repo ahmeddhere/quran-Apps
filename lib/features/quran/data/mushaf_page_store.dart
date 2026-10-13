@@ -499,10 +499,27 @@ class MushafPageStore extends ChangeNotifier {
 
     final rendered = RenderedMushafPage(image: image, layout: layout);
     _remember(pageNumber, rendered);
-    unawaited(
-      cache.write(pageNumber, imageBytes: imageResponse.bytes, layout: layout),
+    final write = cache.write(
+      pageNumber,
+      imageBytes: imageResponse.bytes,
+      layout: layout,
     );
+    _writes.add(write);
+    unawaited(write.whenComplete(() => _writes.remove(write)));
     return rendered;
+  }
+
+  /// Disk writes started by [render] and not yet finished. A render never
+  /// waits for its own write — the page is shown first.
+  final Set<Future<void>> _writes = {};
+
+  /// Completes once every disk write [render] has started has landed, so a
+  /// test can end without its temp folder being deleted under a write.
+  @visibleForTesting
+  Future<void> get writesSettled async {
+    while (_writes.isNotEmpty) {
+      await Future.wait(_writes.toList());
+    }
   }
 
   Future<ui.Image> _decode(Uint8List bytes) async {

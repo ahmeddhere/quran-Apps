@@ -219,14 +219,22 @@ void main() {
     await tester.pump();
   }
 
-  /// A tap on the middle of the page: in landscape it pauses a running
-  /// session, or resumes a paused one; in portrait it toggles the chrome.
+  /// A tap on the middle of the page: in every orientation it pauses a
+  /// running session, or resumes a paused one.
   /// Middle and edge taps share one detector now, so a plain tap only resolves
   /// once Flutter is sure a second one is not following — waited out here
   /// with a beat to spare past the double-tap window itself.
   Future<void> tapMiddle(WidgetTester tester) async {
     final size = tester.view.physicalSize / tester.view.devicePixelRatio;
     await tester.tapAt(size.center(Offset.zero));
+    await tester.pump();
+    await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
+  }
+
+  /// A single tap inside the left edge strip, which toggles the chrome — the
+  /// same wait for the double-tap window as [tapMiddle].
+  Future<void> tapEdge(WidgetTester tester) async {
+    await tester.tapAt(const Offset(20, 400));
     await tester.pump();
     await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
   }
@@ -458,15 +466,16 @@ void main() {
   });
 
   testWidgets(
-    'in portrait a tap on the middle hides and shows the bars and leaves the '
-    'session running',
+    'in portrait a tap on the middle pauses the session, a tap on a side '
+    'strip hides and shows the bars and leaves the session running',
     (tester) async {
       await pumpReader(tester, initialPage: 10);
       await tapAutoScrollButton(tester);
       await tester.pump(const Duration(milliseconds: 800));
       expect(barInFrame(tester), isTrue);
 
-      await tapMiddle(tester);
+      // Side strip: the bars go, the session keeps travelling.
+      await tapEdge(tester);
       await tester.pump(barTransition);
       expect(barInFrame(tester), isFalse, reason: 'the tap hides the bars');
 
@@ -478,13 +487,20 @@ void main() {
         reason: 'hiding the bars must not pause the session',
       );
 
-      await tapMiddle(tester);
+      await tapEdge(tester);
       await tester.pump(barTransition);
       expect(
         barInFrame(tester),
         isTrue,
         reason: 'the next tap brings them back',
       );
+
+      // Middle: the session stops where it stands, the bars stay as they are.
+      await tapMiddle(tester);
+      final held = offset(tester);
+      await tester.pump(const Duration(seconds: 2));
+      expect(offset(tester), held, reason: 'the middle tap pauses');
+      expect(barInFrame(tester), isTrue, reason: 'pausing leaves the bars');
     },
   );
 

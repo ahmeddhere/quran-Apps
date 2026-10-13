@@ -280,7 +280,11 @@ void main() {
       // The first call is now blocked mid-download; a second call must not
       // start a competing run over the same files.
       await controller.togglePlayPause();
-      expect(env.playback.state, PlaybackState.stopped);
+      expect(
+        env.playback.state,
+        PlaybackState.preparing,
+        reason: 'the second tap must leave the first run alone',
+      );
 
       gated.release();
       await first;

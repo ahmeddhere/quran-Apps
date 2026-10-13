@@ -131,9 +131,9 @@ void main() {
     final (store, calls) = await storeWithCounter();
     await store.render(3);
     expect(calls(), 2); // one image request, one layout request
-    // The disk write kicked off by render() is unawaited; give it a turn
-    // before tearDown deletes the temp dir out from under it.
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    // The disk write kicked off by render() is unawaited; let it land before
+    // tearDown deletes the temp dir out from under it.
+    await store.writesSettled;
   });
 
   test(
@@ -141,12 +141,12 @@ void main() {
     () async {
       final (store, calls) = await storeWithCounter();
       await store.render(3);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await store.writesSettled;
       store.trimMemory(); // force the next render to go back to disk
 
       final before = calls();
       await store.render(3);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await store.writesSettled;
 
       expect(calls(), before, reason: 'no version check, no revalidation');
     },
@@ -157,7 +157,7 @@ void main() {
     () async {
       final (firstStore, _) = await storeWithCounter();
       await firstStore.render(3);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await firstStore.writesSettled;
 
       // A fresh store instance over the same support dir — as a later app
       // launch would open — must reuse what is already on disk rather than
@@ -173,7 +173,7 @@ void main() {
     final (store, seen) = await storeWithFallback(() => false);
     await store.render(3);
     await store.prefetchToDisk(4);
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await store.writesSettled;
 
     expect(seen, isNotEmpty);
     for (final url in seen) {
@@ -187,7 +187,7 @@ void main() {
 
     final shown = await store.render(3);
     expect(shown.layout.pageNumber, 3);
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await store.writesSettled;
     expect(store.isPageCached(3), isFalse, reason: 'not written to disk');
     expect(store.renderedOrNull(3), isNull, reason: 'not kept in memory');
 
@@ -195,7 +195,7 @@ void main() {
     fallback = false;
     final before = seen.length;
     await store.render(3);
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await store.writesSettled;
     expect(seen.length, before + 2);
     expect(store.isPageCached(3), isTrue);
   });
@@ -226,7 +226,7 @@ void main() {
     () async {
       final (first, _) = await storeWithCounter();
       final fromNetwork = await first.render(3);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await first.writesSettled;
 
       final (second, calls) = await storeWithCounter();
       final fromDisk = await second.render(3);

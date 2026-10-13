@@ -150,8 +150,10 @@ void main() {
     await handler.play();
     await settle();
 
-    // Surah 2, ayah 1 opens with the Bismillah, which has no ayah of its own.
-    expect(playback.currentAyah, isNull);
+    // Surah 2, ayah 1 opens with the Bismillah, which has no ayah of its own:
+    // the notification names the ayah it leads into, and the ayah is already
+    // published from the moment playback began preparing.
+    expect(playback.currentAyah, 1);
     expect(handler.mediaItem.value!.title, 'Surah 2, Ayah 1');
   });
 
