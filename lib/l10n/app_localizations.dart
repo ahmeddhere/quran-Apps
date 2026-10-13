@@ -3183,29 +3183,11 @@ abstract class AppLocalizations {
   /// **'Done'**
   String get hifzDoneTurn;
 
-  /// No description provided for @hifzStudentTurn.
-  ///
-  /// In en, this message translates to:
-  /// **'Your turn — recite ayah {ayah}'**
-  String hifzStudentTurn(int ayah);
-
   /// No description provided for @hifzChecking.
   ///
   /// In en, this message translates to:
   /// **'Checking…'**
   String get hifzChecking;
-
-  /// No description provided for @hifzPillDownloadingModel.
-  ///
-  /// In en, this message translates to:
-  /// **'Speech model {percent}%'**
-  String hifzPillDownloadingModel(int percent);
-
-  /// No description provided for @hifzPillLoadingModel.
-  ///
-  /// In en, this message translates to:
-  /// **'Preparing…'**
-  String get hifzPillLoadingModel;
 
   /// No description provided for @hifzWellDone.
   ///
@@ -3216,7 +3198,7 @@ abstract class AppLocalizations {
   /// No description provided for @hifzListenAgain.
   ///
   /// In en, this message translates to:
-  /// **'Listen again, then repeat'**
+  /// **'Listen again'**
   String get hifzListenAgain;
 
   /// No description provided for @hifzMovingOn.
@@ -3248,6 +3230,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Done'**
   String get hifzDone;
+
+  /// No description provided for @macalinListen.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen'**
+  String get macalinListen;
+
+  /// No description provided for @macalinListenSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Ayah {ayah}'**
+  String macalinListenSub(int ayah);
+
+  /// No description provided for @macalinYourTurn.
+  ///
+  /// In en, this message translates to:
+  /// **'Your turn'**
+  String get macalinYourTurn;
+
+  /// No description provided for @macalinYourTurnSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Say ayah {ayah}, then tap the mic'**
+  String macalinYourTurnSub(int ayah);
+
+  /// No description provided for @macalinGettingReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting ready…'**
+  String get macalinGettingReady;
+
+  /// No description provided for @macalinGettingRecitation.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting the recitation…'**
+  String get macalinGettingRecitation;
+
+  /// No description provided for @macalinDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading {percent}%'**
+  String macalinDownloading(int percent);
+
+  /// No description provided for @macalinFirstTimeOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'First time only'**
+  String get macalinFirstTimeOnly;
+
+  /// No description provided for @macalinListenThenSay.
+  ///
+  /// In en, this message translates to:
+  /// **'Then say it once more'**
+  String get macalinListenThenSay;
+
+  /// No description provided for @macalinIntroTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How Macalin works'**
+  String get macalinIntroTitle;
+
+  /// No description provided for @macalinIntroListenBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The teacher recites one ayah.'**
+  String get macalinIntroListenBody;
+
+  /// No description provided for @macalinIntroSayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Say it'**
+  String get macalinIntroSayTitle;
+
+  /// No description provided for @macalinIntroSayBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Then say the same ayah. The phone listens.'**
+  String get macalinIntroSayBody;
+
+  /// No description provided for @macalinIntroSeeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'See how you did'**
+  String get macalinIntroSeeTitle;
+
+  /// No description provided for @macalinIntroSeeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Each word lights up when you say it.'**
+  String get macalinIntroSeeBody;
+
+  /// No description provided for @macalinLegendRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Right'**
+  String get macalinLegendRight;
+
+  /// No description provided for @macalinLegendAlmost.
+  ///
+  /// In en, this message translates to:
+  /// **'Almost'**
+  String get macalinLegendAlmost;
+
+  /// No description provided for @macalinLegendPractice.
+  ///
+  /// In en, this message translates to:
+  /// **'Practice'**
+  String get macalinLegendPractice;
+
+  /// No description provided for @macalinGotIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get macalinGotIt;
 
   /// No description provided for @hifzModelNotConfigured.
   ///

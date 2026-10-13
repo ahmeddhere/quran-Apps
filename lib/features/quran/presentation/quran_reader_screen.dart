@@ -27,8 +27,8 @@ import '../../hifz/data/hifz_block_repository.dart';
 import '../../hifz/data/hifz_controller.dart';
 import '../../hifz/data/hifz_ear.dart';
 import '../../hifz/data/hifz_teacher.dart';
-import '../../hifz/presentation/widgets/hifz_mic_bubble.dart';
 import '../../hifz/presentation/widgets/hifz_summary_sheet.dart';
+import '../../hifz/presentation/widgets/macalin_card.dart';
 import '../../reading_progress/presentation/reading_progress_provider.dart';
 import '../../sessions/presentation/reading_session_provider.dart';
 import '../../sessions/presentation/reading_sessions_screen.dart';
@@ -3203,16 +3203,16 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
             right: ReaderChromeSizes.capsuleMargin,
             child: SubacFloatingBanner(bottomInset: _navInset + AppSpacing.sm),
           )
-        // A Hifz lesson's only control of its own: the mic that appears on
-        // the reader's turn, floating just above the player bar that drives
-        // the rest of the lesson. Draggable off the ayah it might cover.
+        // A Macalin lesson's one card — "Listen", then "Your turn" with the
+        // mic — floating just above the player bar that drives the rest of
+        // the lesson. Draggable off the ayah it might cover.
         else if (_hifzActive)
           Positioned.fill(
             left: ReaderChromeSizes.capsuleMargin,
             right: ReaderChromeSizes.capsuleMargin,
             child: SubacFloatingBanner(
               bottomInset: _navInset + AudioMiniPlayerBar.height + AppSpacing.sm,
-              child: const HifzMicBubble(),
+              child: const MacalinCard(),
             ),
           ),
         if (_isPlayerVisible &&

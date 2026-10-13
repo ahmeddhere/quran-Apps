@@ -1,0 +1,134 @@
+// Fakes shared by the Macalin lesson tests: a teacher that "recites" for three
+// seconds, an ear whose reader is scripted, and a tiny two-Surah Quran.
+import 'dart:async';
+
+import 'package:clock/clock.dart';
+import 'package:flutter/foundation.dart';
+import 'package:quran_app/features/audio/domain/ayah_position.dart';
+import 'package:quran_app/features/hifz/data/hifz_block_repository.dart';
+import 'package:quran_app/features/hifz/data/hifz_ear.dart';
+import 'package:quran_app/features/hifz/data/hifz_teacher.dart';
+import 'package:quran_app/features/hifz/domain/hifz_word.dart';
+
+String _p(AyahPosition a) => '${a.surah}:${a.ayah}';
+
+class FakeTeacher implements HifzTeacher {
+  final log = <String>[];
+  Timer? _playing;
+
+  /// How long the teacher takes to recite an ayah.
+  static const length = Duration(seconds: 3);
+
+  @override
+  Future<void> prepare(AyahPosition first, AyahPosition last) async =>
+      log.add('prepare ${_p(first)}-${_p(last)}');
+
+  @override
+  Future<void> recite(AyahPosition ayah, {required void Function(Duration) onEnded}) async {
+    log.add('recite ${_p(ayah)}');
+    _playing = Timer(length, () => onEnded(length));
+  }
+
+  @override
+  Future<void> stop() async {
+    _playing?.cancel();
+    log.add('stop');
+  }
+
+  List<String> get recited => [
+        for (final e in log)
+          if (e.startsWith('recite ')) e.substring(7),
+      ];
+}
+
+/// How the reader does on one turn.
+enum Try { good, bad, silent }
+
+class FakeEar implements HifzEar {
+  bool permission = true;
+  HifzEarError? prepareError;
+  final List<Try> script;
+  Try fallback;
+  int turns = 0;
+  Timer? _speaking;
+  List<HifzWordResult> _last = const [];
+  DateTime? _lastVoice;
+
+  FakeEar({this.script = const [], this.fallback = Try.good});
+
+  @override
+  void warmUp() {}
+
+  @override
+  Future<void> prepare({void Function(double)? onDownload, VoidCallback? onLoading}) async {
+    if (prepareError != null) throw HifzEarException(prepareError!);
+    onDownload?.call(0.5);
+    onLoading?.call();
+  }
+
+  @override
+  Future<bool> requestPermission() async => permission;
+
+  @override
+  Future<void> start(List<HifzWord> words, void Function(List<HifzWordResult>) onUpdate) async {
+    final kind = turns < script.length ? script[turns] : fallback;
+    turns++;
+    _lastVoice = null;
+    _last = [for (final w in words) HifzWordResult(w, HifzWordStatus.pending)];
+    if (kind == Try.silent) return;
+    // The reader speaks for a second, then the recogniser reports.
+    _speaking = Timer(const Duration(seconds: 1), () {
+      _lastVoice = clock.now();
+      _last = [
+        for (var i = 0; i < words.length; i++)
+          HifzWordResult(
+            words[i],
+            kind == Try.good || i == 0 ? HifzWordStatus.correct : HifzWordStatus.pending,
+          ),
+      ];
+      onUpdate(_last);
+    });
+  }
+
+  @override
+  Future<List<HifzWordResult>> finish() async {
+    _speaking?.cancel();
+    return _last;
+  }
+
+  @override
+  Future<void> cancel() async => _speaking?.cancel();
+
+  @override
+  DateTime? get lastVoice => _lastVoice;
+
+  @override
+  final ValueNotifier<double> level = ValueNotifier(0);
+
+  @override
+  void dispose() {}
+}
+
+/// Surah 1 (7 ayahs) and Surah 2 (286), three words per ayah.
+class FakeSource implements HifzLessonSource {
+  static const counts = {1: 7, 2: 286};
+
+  @override
+  List<AyahPosition> between(AyahPosition from, AyahPosition to) => [
+        for (var s = from.surah; s <= to.surah; s++)
+          for (var a = s == from.surah ? from.ayah : 1; a <= (s == to.surah ? to.ayah : counts[s]!); a++)
+            AyahPosition(s, a),
+      ];
+
+  @override
+  AyahPosition? after(AyahPosition pos) {
+    if (pos.ayah < counts[pos.surah]!) return AyahPosition(pos.surah, pos.ayah + 1);
+    return counts.containsKey(pos.surah + 1) ? AyahPosition(pos.surah + 1, 1) : null;
+  }
+
+  @override
+  Future<List<HifzWord>> wordsOf(AyahPosition pos) async => [
+        for (var i = 0; i < 3; i++)
+          HifzWord(index: i, display: 'w$i', letters: 'ب', surah: pos.surah, ayah: pos.ayah, position: i + 1),
+      ];
+}

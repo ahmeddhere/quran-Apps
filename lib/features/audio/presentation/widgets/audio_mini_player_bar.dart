@@ -10,6 +10,7 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/reader_chrome_tokens.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../hifz/data/hifz_controller.dart';
+import '../../../hifz/presentation/widgets/macalin_intro_sheet.dart';
 import '../../../quran/domain/quran_metadata_repository.dart';
 import '../../../quran/domain/surah.dart';
 import '../../data/audio_download_controller.dart';
@@ -745,6 +746,9 @@ Future<void> openHifzRangePicker(
   required HifzController hifz,
   AyahPosition? first,
 }) async {
+  // The very first time, a short "How Macalin works" before anything else.
+  await showMacalinIntroOnce(context);
+  if (!context.mounted) return;
   final repo = context.read<PlaybackStateRepository>();
   final l10n = context.l10n;
   final current = hifz.settings;

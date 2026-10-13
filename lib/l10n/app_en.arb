@@ -1060,31 +1060,54 @@
   "ayahActionHifzTooltip": "Recite after the teacher and check this ayah",
   "hifzStartLesson": "Start the lesson",
   "hifzDoneTurn": "Done",
-  "hifzStudentTurn": "Your turn — recite ayah {ayah}",
-  "@hifzStudentTurn": {
+  "hifzChecking": "Checking…",
+  "hifzWellDone": "Well done!",
+  "hifzListenAgain": "Listen again",
+  "hifzMovingOn": "Next ayah",
+  "hifzAudioFailed": "Recitation download failed",
+  "hifzLessonSummary": "{passed} of {total} ayahs memorised",
+  "hifzRepeatWeak": "Repeat weak ayahs",
+  "hifzDone": "Done",
+  "macalinListen": "Listen",
+  "macalinListenSub": "Ayah {ayah}",
+  "@macalinListenSub": {
     "placeholders": {
       "ayah": {
         "type": "int"
       }
     }
   },
-  "hifzChecking": "Checking…",
-  "hifzPillDownloadingModel": "Speech model {percent}%",
-  "@hifzPillDownloadingModel": {
+  "macalinYourTurn": "Your turn",
+  "macalinYourTurnSub": "Say ayah {ayah}, then tap the mic",
+  "@macalinYourTurnSub": {
+    "placeholders": {
+      "ayah": {
+        "type": "int"
+      }
+    }
+  },
+  "macalinGettingReady": "Getting ready…",
+  "macalinGettingRecitation": "Getting the recitation…",
+  "macalinDownloading": "Downloading {percent}%",
+  "@macalinDownloading": {
     "placeholders": {
       "percent": {
         "type": "int"
       }
     }
   },
-  "hifzPillLoadingModel": "Preparing…",
-  "hifzWellDone": "Well done!",
-  "hifzListenAgain": "Listen again, then repeat",
-  "hifzMovingOn": "Next ayah",
-  "hifzAudioFailed": "Recitation download failed",
-  "hifzLessonSummary": "{passed} of {total} ayahs memorised",
-  "hifzRepeatWeak": "Repeat weak ayahs",
-  "hifzDone": "Done",
+  "macalinFirstTimeOnly": "First time only",
+  "macalinListenThenSay": "Then say it once more",
+  "macalinIntroTitle": "How Macalin works",
+  "macalinIntroListenBody": "The teacher recites one ayah.",
+  "macalinIntroSayTitle": "Say it",
+  "macalinIntroSayBody": "Then say the same ayah. The phone listens.",
+  "macalinIntroSeeTitle": "See how you did",
+  "macalinIntroSeeBody": "Each word lights up when you say it.",
+  "macalinLegendRight": "Right",
+  "macalinLegendAlmost": "Almost",
+  "macalinLegendPractice": "Practice",
+  "macalinGotIt": "Got it",
   "@hifzLessonSummary": {
     "placeholders": {
       "passed": {

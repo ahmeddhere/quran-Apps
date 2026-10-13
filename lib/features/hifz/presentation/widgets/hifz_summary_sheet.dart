@@ -8,6 +8,7 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../l10n/l10n.dart';
 import '../../data/hifz_controller.dart';
 import '../../domain/hifz_lesson.dart';
+import 'macalin_intro_sheet.dart' show MacalinLegendDot;
 
 /// The end of a Macalin lesson: how many ayahs were memorised, each ayah's
 /// number in the colour of its ring on the page, and what to do next —
@@ -79,24 +80,41 @@ class _HifzSummarySheet extends StatelessWidget {
                 ],
               ),
             ),
+            const SizedBox(height: AppSpacing.md),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: AppSpacing.lg,
+              runSpacing: AppSpacing.xs,
+              children: [
+                MacalinLegendDot(color: colors.success, label: l10n.macalinLegendRight),
+                MacalinLegendDot(color: colors.warning, label: l10n.macalinLegendAlmost),
+                MacalinLegendDot(color: scheme.error, label: l10n.macalinLegendPractice),
+              ],
+            ),
             const SizedBox(height: AppSpacing.lg),
             if (weak.isNotEmpty) ...[
-              FilledButton.icon(
-                onPressed: () {
-                  Navigator.of(context).pop();
-                  unawaited(hifz.startWeak());
-                },
-                icon: const Icon(FlutterRemix.restart_line),
-                label: Text(l10n.hifzRepeatWeak),
+              SizedBox(
+                height: 52,
+                child: FilledButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    unawaited(hifz.startWeak());
+                  },
+                  icon: const Icon(FlutterRemix.restart_line),
+                  label: Text(l10n.hifzRepeatWeak),
+                ),
               ),
               const SizedBox(height: AppSpacing.sm),
             ],
-            OutlinedButton(
-              onPressed: () {
-                Navigator.of(context).pop();
-                unawaited(hifz.stop());
-              },
-              child: Text(l10n.hifzDone),
+            SizedBox(
+              height: 52,
+              child: OutlinedButton(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  unawaited(hifz.stop());
+                },
+                child: Text(l10n.hifzDone),
+              ),
             ),
           ],
         ),

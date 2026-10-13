@@ -1,0 +1,135 @@
+// The Macalin card: what a child or an older reader sees at each moment of a
+// lesson — one icon, one plain sentence, and a mic only on their turn.
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:quran_app/core/theme/app_theme.dart';
+import 'package:quran_app/features/audio/domain/ayah_position.dart';
+import 'package:quran_app/features/hifz/data/hifz_controller.dart';
+import 'package:quran_app/features/hifz/presentation/widgets/macalin_card.dart';
+import 'package:quran_app/l10n/l10n.dart';
+
+import 'hifz_fakes.dart';
+
+void main() {
+  late FakeTeacher teacher;
+  late FakeEar ear;
+  late HifzController hifz;
+
+  Future<void> pump(WidgetTester tester, {bool reduceMotion = false}) async {
+    teacher = FakeTeacher();
+    ear = FakeEar(fallback: Try.silent);
+    hifz = HifzController(teacher: teacher, ear: ear, source: FakeSource());
+    addTearDown(hifz.dispose);
+    await tester.pumpWidget(
+      MediaQuery(
+        data: MediaQueryData(disableAnimations: reduceMotion, size: const Size(390, 800)),
+        child: MaterialApp(
+          theme: AppTheme.light,
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: ChangeNotifierProvider<HifzController>.value(
+            value: hifz,
+            child: const Scaffold(body: Center(child: MacalinCard())),
+          ),
+        ),
+      ),
+    );
+  }
+
+  HifzSettings ayah38() => const HifzSettings(
+        from: AyahPosition(1, 3),
+        to: AyahPosition(1, 3),
+      );
+
+  testWidgets('nothing shows when there is no lesson', (tester) async {
+    await pump(tester);
+    expect(find.text('Listen'), findsNothing);
+    expect(find.byIcon(Icons.mic), findsNothing);
+  });
+
+  testWidgets('the teacher recites: "Listen" and the ayah, no mic', (tester) async {
+    await pump(tester);
+    unawaited(hifz.start(ayah38()));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('Listen'), findsOneWidget);
+    expect(find.text('Ayah 3'), findsOneWidget);
+    expect(find.text('Your turn'), findsNothing);
+    expect(find.byTooltip('Done'), findsNothing);
+    unawaited(hifz.stop());
+    await tester.pump();
+  });
+
+  testWidgets('your turn: "Your turn", what to do, and a big mic that ends it', (tester) async {
+    await pump(tester);
+    unawaited(hifz.start(ayah38()));
+    await tester.pump(FakeTeacher.length + const Duration(milliseconds: 600));
+
+    expect(hifz.phase, HifzPhase.student);
+    expect(find.text('Your turn'), findsOneWidget);
+    expect(find.text('Say ayah 3, then tap the mic'), findsOneWidget);
+
+    final mic = find.byTooltip('Done');
+    expect(mic, findsOneWidget);
+    // A target an older finger can hit: at least 72 px (the app's own
+    // minimum is 44).
+    expect(tester.getSize(find.descendant(of: mic, matching: find.byType(InkWell))).shortestSide,
+        greaterThanOrEqualTo(72));
+
+    await tester.tap(mic);
+    await tester.pump();
+    expect(hifz.phase, anyOf(HifzPhase.checking, HifzPhase.feedback));
+    unawaited(hifz.stop());
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('the mic halo follows the voice level', (tester) async {
+    await pump(tester);
+    unawaited(hifz.start(ayah38()));
+    await tester.pump(FakeTeacher.length + const Duration(milliseconds: 600));
+
+    Size halo() => tester.getSize(find
+        .descendant(of: find.byType(MacalinCard), matching: find.byType(Container))
+        .evaluate()
+        .map((e) => find.byWidget(e.widget))
+        .where((f) => tester.getSize(f).width >= 72 && tester.getSize(f).width < 140)
+        .first);
+
+    ear.level.value = 0;
+    await tester.pump();
+    final quiet = halo().width;
+    ear.level.value = 1;
+    await tester.pump();
+    expect(halo().width, greaterThan(quiet), reason: 'louder voice, bigger halo');
+    unawaited(hifz.stop());
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('a screen reader hears the change as it happens', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pump(tester);
+    unawaited(hifz.start(ayah38()));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('Listen'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 100));
+    final listen = tester.getSemantics(find.bySemanticsLabel('Listen. Ayah 3'));
+    expect(listen.flagsCollection.isLiveRegion, isTrue);
+    unawaited(hifz.stop());
+    await tester.pump();
+    handle.dispose();
+  });
+
+  testWidgets('reduced motion: the card is there at once, nothing scales in', (tester) async {
+    await pump(tester, reduceMotion: true);
+    unawaited(hifz.start(ayah38()));
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(find.text('Listen'), findsOneWidget);
+    unawaited(hifz.stop());
+    await tester.pump();
+  });
+}

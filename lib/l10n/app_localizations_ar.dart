@@ -1776,26 +1776,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get hifzDoneTurn => 'انتهيت';
 
   @override
-  String hifzStudentTurn(int ayah) {
-    return 'دورك — اقرأ الآية $ayah';
-  }
-
-  @override
   String get hifzChecking => 'جارٍ التحقق…';
-
-  @override
-  String hifzPillDownloadingModel(int percent) {
-    return 'نموذج الكلام $percent٪';
-  }
-
-  @override
-  String get hifzPillLoadingModel => 'جارٍ التحضير…';
 
   @override
   String get hifzWellDone => 'أحسنت!';
 
   @override
-  String get hifzListenAgain => 'استمع مرة أخرى ثم أعد';
+  String get hifzListenAgain => 'استمع مرة أخرى';
 
   @override
   String get hifzMovingOn => 'الآية التالية';
@@ -1813,6 +1800,69 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get hifzDone => 'تم';
+
+  @override
+  String get macalinListen => 'استمع';
+
+  @override
+  String macalinListenSub(int ayah) {
+    return 'الآية $ayah';
+  }
+
+  @override
+  String get macalinYourTurn => 'دورك';
+
+  @override
+  String macalinYourTurnSub(int ayah) {
+    return 'اقرأ الآية $ayah، ثم اضغط على الميكروفون';
+  }
+
+  @override
+  String get macalinGettingReady => 'جارٍ التحضير…';
+
+  @override
+  String get macalinGettingRecitation => 'جارٍ تجهيز التلاوة…';
+
+  @override
+  String macalinDownloading(int percent) {
+    return 'جارٍ التنزيل $percent٪';
+  }
+
+  @override
+  String get macalinFirstTimeOnly => 'في المرة الأولى فقط';
+
+  @override
+  String get macalinListenThenSay => 'ثم اقرأها مرة أخرى';
+
+  @override
+  String get macalinIntroTitle => 'كيف يعمل المعلّم';
+
+  @override
+  String get macalinIntroListenBody => 'يقرأ المعلّم آية واحدة.';
+
+  @override
+  String get macalinIntroSayTitle => 'اقرأ';
+
+  @override
+  String get macalinIntroSayBody => 'ثم اقرأ الآية نفسها. الهاتف يستمع إليك.';
+
+  @override
+  String get macalinIntroSeeTitle => 'شاهد نتيجتك';
+
+  @override
+  String get macalinIntroSeeBody => 'تُضاء كل كلمة عندما تقولها.';
+
+  @override
+  String get macalinLegendRight => 'صحيح';
+
+  @override
+  String get macalinLegendAlmost => 'تقريبًا';
+
+  @override
+  String get macalinLegendPractice => 'تدرّب';
+
+  @override
+  String get macalinGotIt => 'فهمت';
 
   @override
   String get hifzModelNotConfigured => 'لم يُحدَّد مكان النموذج';

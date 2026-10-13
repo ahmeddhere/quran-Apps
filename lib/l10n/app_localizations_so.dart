@@ -1797,26 +1797,13 @@ class AppLocalizationsSo extends AppLocalizations {
   String get hifzDoneTurn => 'Dhammeeyay';
 
   @override
-  String hifzStudentTurn(int ayah) {
-    return 'Adiga — akhri aayadda $ayah';
-  }
-
-  @override
   String get hifzChecking => 'Waa la hubinayaa…';
-
-  @override
-  String hifzPillDownloadingModel(int percent) {
-    return 'Moodeelka codka $percent%';
-  }
-
-  @override
-  String get hifzPillLoadingModel => 'Waa la diyaarinayaa…';
 
   @override
   String get hifzWellDone => 'Si fiican!';
 
   @override
-  String get hifzListenAgain => 'Dhegeyso mar kale, kadib ku celi';
+  String get hifzListenAgain => 'Dhegeyso mar kale';
 
   @override
   String get hifzMovingOn => 'Aayadda xigta';
@@ -1834,6 +1821,70 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get hifzDone => 'Dhammee';
+
+  @override
+  String get macalinListen => 'Dhegeyso';
+
+  @override
+  String macalinListenSub(int ayah) {
+    return 'Aayadda $ayah';
+  }
+
+  @override
+  String get macalinYourTurn => 'Waa markaaga';
+
+  @override
+  String macalinYourTurnSub(int ayah) {
+    return 'Akhri aayadda $ayah, kadib taabo makarafoonka';
+  }
+
+  @override
+  String get macalinGettingReady => 'Waa la diyaarinayaa…';
+
+  @override
+  String get macalinGettingRecitation => 'Akhriska waa la keenayaa…';
+
+  @override
+  String macalinDownloading(int percent) {
+    return 'Waa la soo dejinayaa $percent%';
+  }
+
+  @override
+  String get macalinFirstTimeOnly => 'Markii ugu horreysay oo keliya';
+
+  @override
+  String get macalinListenThenSay => 'Kadib mar kale akhri';
+
+  @override
+  String get macalinIntroTitle => 'Sida Macalin u shaqeeyo';
+
+  @override
+  String get macalinIntroListenBody => 'Macalinku wuxuu akhriyaa hal aayad.';
+
+  @override
+  String get macalinIntroSayTitle => 'Akhri';
+
+  @override
+  String get macalinIntroSayBody =>
+      'Kadib akhri isla aayaddaas. Taleefanku wuu dhegeysanayaa.';
+
+  @override
+  String get macalinIntroSeeTitle => 'Eeg sida aad u sameysay';
+
+  @override
+  String get macalinIntroSeeBody => 'Eray kasta wuu iftiimaa marka aad dhahdo.';
+
+  @override
+  String get macalinLegendRight => 'Sax';
+
+  @override
+  String get macalinLegendAlmost => 'Ku dhawaad';
+
+  @override
+  String get macalinLegendPractice => 'Tababar';
+
+  @override
+  String get macalinGotIt => 'Waan fahmay';
 
   @override
   String get hifzModelNotConfigured => 'Meesha moodeelka lama qeexin';
