@@ -6,6 +6,10 @@ import '../../../quran/presentation/page_fit.dart';
 import '../../domain/hifz_lesson.dart';
 import '../../domain/hifz_word.dart';
 
+/// The "almost" yellow. The theme's own warning colour is a dark brown-gold
+/// that reads as brown under a translucent wash; the reader asked for yellow.
+const Color macalinYellow = Color(0xFFE6A800);
+
 /// A Macalin lesson's results drawn on the Mushaf page itself:
 ///
 ///  * each recited word highlighted — green (correct), yellow (unclear) or
@@ -39,14 +43,14 @@ class HifzWordMarks extends StatelessWidget {
     final colors = AppColors.of(context);
     Color? wordColor(HifzWordStatus s) => switch (s) {
           HifzWordStatus.correct => colors.success,
-          HifzWordStatus.unclear => colors.warning,
+          HifzWordStatus.unclear => macalinYellow,
           HifzWordStatus.wrong || HifzWordStatus.missed => scheme.error,
           HifzWordStatus.current => scheme.primary,
           _ => null,
         };
     Color ringColor(HifzAyahGrade g) => switch (g) {
           HifzAyahGrade.good => colors.success,
-          HifzAyahGrade.retried => colors.warning,
+          HifzAyahGrade.retried => macalinYellow,
           HifzAyahGrade.weak => scheme.error,
         };
 
@@ -68,7 +72,7 @@ class HifzWordMarks extends StatelessWidget {
 
     final rings = <(Rect, Color)>[
       for (final entry in grades.entries)
-        if (_roundelOf(roundels[entry.key], lastWords[entry.key]) case final box?)
+        if (roundelOf(roundels[entry.key], lastWords[entry.key]) case final box?)
           (_rectOf(box), ringColor(entry.value)),
     ];
 
@@ -95,17 +99,30 @@ class HifzWordMarks extends StatelessWidget {
         box.maxY.toDouble(),
       );
 
-  /// An ayah's number roundel: of its position-0 boxes (a Surah-opening page
-  /// also has header and basmala boxes at position 0), the one on the line
-  /// of its last word — the roundel closes the ayah — else the last one.
-  static WordBbox? _roundelOf(List<WordBbox>? candidates, WordBbox? lastWord) {
+  /// An ayah's number roundel, from its position-0 boxes. A page puts more
+  /// than the roundel at position 0 — Surah headers, the basmala line, and
+  /// small marks such as a stop sign above a word — so the roundel is the
+  /// *largest, roughly round* one; of equals, the one on the line of the
+  /// ayah's last word (a roundel closes its ayah).
+  static WordBbox? roundelOf(List<WordBbox>? candidates, WordBbox? lastWord) {
     if (candidates == null || candidates.isEmpty) return null;
-    if (lastWord != null) {
-      for (final box in candidates.reversed) {
-        if (box.lineNumber == lastWord.lineNumber) return box;
-      }
+    double roundness(WordBbox b) {
+      final w = (b.maxX - b.minX).toDouble(), h = (b.maxY - b.minY).toDouble();
+      if (w <= 0 || h <= 0) return 0;
+      return w < h ? w / h : h / w;
     }
-    return candidates.last;
+
+    final round = candidates.where((b) => roundness(b) >= 0.6).toList();
+    final pool = round.isEmpty ? candidates : round;
+    WordBbox best = pool.first;
+    int area(WordBbox b) => (b.maxX - b.minX) * (b.maxY - b.minY);
+    for (final box in pool.skip(1)) {
+      final bigger = area(box) > area(best);
+      final same = area(box) == area(best);
+      final onLastLine = lastWord != null && box.lineNumber == lastWord.lineNumber;
+      if (bigger || (same && onLastLine)) best = box;
+    }
+    return best;
   }
 }
 

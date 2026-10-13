@@ -3252,7 +3252,7 @@ abstract class AppLocalizations {
   /// No description provided for @macalinYourTurnSub.
   ///
   /// In en, this message translates to:
-  /// **'Say ayah {ayah}, then tap the mic'**
+  /// **'Say ayah {ayah}, then tap Done'**
   String macalinYourTurnSub(int ayah);
 
   /// No description provided for @macalinGettingReady.
@@ -3626,6 +3626,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Stop'**
   String get hifzStopLesson;
+
+  /// No description provided for @macalinListening.
+  ///
+  /// In en, this message translates to:
+  /// **'The phone is listening'**
+  String get macalinListening;
 }
 
 class _AppLocalizationsDelegate

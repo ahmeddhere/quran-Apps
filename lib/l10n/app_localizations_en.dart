@@ -1820,7 +1820,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String macalinYourTurnSub(int ayah) {
-    return 'Say ayah $ayah, then tap the mic';
+    return 'Say ayah $ayah, then tap Done';
   }
 
   @override
@@ -2036,4 +2036,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hifzStopLesson => 'Stop';
+
+  @override
+  String get macalinListening => 'The phone is listening';
 }

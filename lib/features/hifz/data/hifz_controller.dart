@@ -99,10 +99,11 @@ class HifzController extends ChangeNotifier {
   final HifzLessonSource _source;
 
   /// Pause in the reader's voice that ends their turn, once they have spoken.
-  static const Duration silenceToFinish = Duration(milliseconds: 2000);
+  /// Generous: a child or an older reader stops to remember the next word.
+  static const Duration silenceToFinish = Duration(seconds: 3);
 
   /// How long to wait for the reader to start before ending the try.
-  static const Duration noVoiceTimeout = Duration(seconds: 8);
+  static const Duration noVoiceTimeout = Duration(seconds: 12);
 
   /// How long the result of a try is shown before the lesson goes on.
   static const Duration feedbackPause = Duration(milliseconds: 1600);

@@ -71,6 +71,11 @@ class OnDeviceEar implements HifzEar {
   /// RMS level (of samples in [-1, 1]) above which the mic is hearing a voice.
   static const double _voiceLevel = 0.02;
 
+  /// The start of a turn is not counted as the reader's voice: the phone's
+  /// own speaker is still ringing out the teacher's last sound, and taking
+  /// that for the reader would start the "they have finished" clock at once.
+  static const Duration _echoGrace = Duration(milliseconds: 1200);
+
   HifzAssets? _assets;
   StreamingAsrEngine? _engine;
 
@@ -238,8 +243,11 @@ class OnDeviceEar implements HifzEar {
       samples[i] = s;
       energy += s * s;
     }
-    if (count > 0 && energy / count >= _voiceLevel * _voiceLevel) {
-      turn.lastVoice = clock.now();
+    final heardAt = clock.now();
+    if (count > 0 &&
+        energy / count >= _voiceLevel * _voiceLevel &&
+        heardAt.difference(turn.startedAt) >= _echoGrace) {
+      turn.lastVoice = heardAt;
     }
     if (count > 0) {
       // Rises at once with the voice, falls back gently between words.
@@ -301,6 +309,7 @@ class _Turn {
   StreamSubscription<Uint8List>? mic;
   int? oddByte; // a PCM16 sample split across two mic buffers
   DateTime? lastVoice;
+  final DateTime startedAt = clock.now();
 
   _Turn({required this.mel, required this.decoder, required this.matcher, required this.onUpdate});
 }

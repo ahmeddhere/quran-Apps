@@ -10,6 +10,7 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../l10n/l10n.dart';
 import '../../data/hifz_controller.dart';
 import '../../domain/hifz_lesson.dart';
+import 'hifz_word_marks.dart' show macalinYellow;
 
 /// The whole of a Macalin lesson's interface: one card, one sentence, one
 /// thing to do. There is no player bar and no sheet — the card is the only
@@ -123,13 +124,19 @@ class MacalinCard extends StatelessWidget {
       case HifzPhase.student:
         return _Card(
           key: const ValueKey('student'),
-          icon: _MicButton(
-            level: hifz.voiceLevel,
-            tooltip: l10n.hifzDoneTurn,
-            onTap: () => unawaited(hifz.finishTurn()),
-          ),
+          icon: _ListeningMic(level: hifz.voiceLevel, label: l10n.macalinListening),
           title: l10n.macalinYourTurn,
           subtitle: ayah == null ? null : l10n.macalinYourTurnSub(ayah),
+          // The mic is only a light that shows the phone hears you; this is
+          // the one button that ends the turn.
+          action: SizedBox(
+            height: 52,
+            child: FilledButton.icon(
+              onPressed: () => unawaited(hifz.finishTurn()),
+              icon: const Icon(FlutterRemix.check_line),
+              label: Text(l10n.hifzDoneTurn),
+            ),
+          ),
           onStop: hifz.stop,
         );
       case HifzPhase.checking:
@@ -181,6 +188,10 @@ class _Card extends StatelessWidget {
   final String title;
   final String? subtitle;
 
+  /// The one button a state needs, full width under the text (the reader's
+  /// turn: Done).
+  final Widget? action;
+
   /// Ends the lesson; shown as a close mark at the card's end.
   final VoidCallback onStop;
 
@@ -189,6 +200,7 @@ class _Card extends StatelessWidget {
     required this.icon,
     required this.title,
     this.subtitle,
+    this.action,
     required this.onStop,
   });
 
@@ -213,39 +225,49 @@ class _Card extends StatelessWidget {
           borderRadius: BorderRadius.circular(24),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
-            child: Row(
+            child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                icon,
-                const SizedBox(width: AppSpacing.md),
-                Flexible(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      ExcludeSemantics(
-                        child: Text(
-                          title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                      if (subtitle != null)
-                        ExcludeSemantics(
-                          child: Text(
-                            subtitle!,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    icon,
+                    const SizedBox(width: AppSpacing.md),
+                    Flexible(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ExcludeSemantics(
+                            child: Text(
+                              title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
                             ),
                           ),
-                        ),
-                    ],
-                  ),
+                          if (subtitle != null)
+                            ExcludeSemantics(
+                              child: Text(
+                                subtitle!,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    _StopButton(onStop: onStop),
+                  ],
                 ),
-                _StopButton(onStop: onStop),
+                if (action != null) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  action!,
+                ],
               ],
             ),
           ),
@@ -293,21 +315,16 @@ class _Badge extends StatelessWidget {
   }
 }
 
-/// The mic: 72 px, red, with a halo that follows the reader's voice. Pressing
-/// it shrinks it slightly so it feels like it heard the tap.
-class _MicButton extends StatefulWidget {
+/// The mic as a light, not a button: 72 px, red, its halo growing with the
+/// reader's voice so they can see the phone hears them. Tapping it does
+/// nothing — a red mic reads as "start recording", and ending the turn by
+/// tapping it caught readers out (the lesson already started listening).
+/// Under reduced motion the halo is a still ring.
+class _ListeningMic extends StatelessWidget {
   final ValueListenable<double> level;
-  final String tooltip;
-  final VoidCallback onTap;
+  final String label;
 
-  const _MicButton({required this.level, required this.tooltip, required this.onTap});
-
-  @override
-  State<_MicButton> createState() => _MicButtonState();
-}
-
-class _MicButtonState extends State<_MicButton> {
-  bool _pressed = false;
+  const _ListeningMic({required this.level, required this.label});
 
   @override
   Widget build(BuildContext context) {
@@ -315,56 +332,37 @@ class _MicButtonState extends State<_MicButton> {
     final still = MediaQuery.disableAnimationsOf(context);
     const mic = MacalinCard._mic;
 
-    return SizedBox.square(
-      dimension: mic * 1.5,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          // The halo: grows as the voice gets louder, falls back gently. A
-          // still ring under reduced motion — listening, without movement.
-          ValueListenableBuilder<double>(
-            valueListenable: widget.level,
-            builder: (context, value, _) {
-              final grow = still ? 0.25 : 0.1 + 0.4 * value;
-              return IgnorePointer(
-                child: Container(
-                  width: mic * (1 + grow),
-                  height: mic * (1 + grow),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: scheme.error.withValues(alpha: still ? 0.2 : 0.14 + 0.22 * value),
-                  ),
-                ),
-              );
-            },
-          ),
-          AnimatedScale(
-            scale: _pressed ? 0.95 : 1,
-            duration: AppMotion.duration(context, AppMotion.press),
-            curve: AppMotion.enter,
-            child: Semantics(
-              button: true,
-              label: widget.tooltip,
-              child: Tooltip(
-                message: widget.tooltip,
-                child: Material(
-                  color: scheme.error,
-                  shape: const CircleBorder(),
-                  elevation: 4,
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: widget.onTap,
-                    onHighlightChanged: (down) => setState(() => _pressed = down),
-                    child: SizedBox.square(
-                      dimension: mic,
-                      child: Icon(FlutterRemix.mic_fill, color: scheme.onError, size: 34),
+    return Semantics(
+      label: label,
+      child: ExcludeSemantics(
+        child: SizedBox.square(
+          dimension: mic * 1.3,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              ValueListenableBuilder<double>(
+                valueListenable: level,
+                builder: (context, value, _) {
+                  final grow = still ? 0.2 : 0.06 + 0.24 * value;
+                  return Container(
+                    width: mic * (1 + grow),
+                    height: mic * (1 + grow),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: scheme.error.withValues(alpha: still ? 0.2 : 0.14 + 0.22 * value),
                     ),
-                  ),
-                ),
+                  );
+                },
               ),
-            ),
+              Container(
+                width: mic,
+                height: mic,
+                decoration: BoxDecoration(color: scheme.error, shape: BoxShape.circle),
+                child: Icon(FlutterRemix.mic_fill, color: scheme.onError, size: 34),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -433,7 +431,7 @@ class _SummaryCard extends StatelessWidget {
                   runSpacing: AppSpacing.xs,
                   children: [
                     MacalinLegendDot(color: colors.success, label: l10n.macalinLegendRight),
-                    MacalinLegendDot(color: colors.warning, label: l10n.macalinLegendAlmost),
+                    MacalinLegendDot(color: macalinYellow, label: l10n.macalinLegendAlmost),
                     MacalinLegendDot(color: scheme.error, label: l10n.macalinLegendPractice),
                   ],
                 ),

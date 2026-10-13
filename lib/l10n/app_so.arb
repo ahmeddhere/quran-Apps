@@ -523,7 +523,7 @@
   "macalinListen": "Dhegeyso",
   "macalinListenSub": "Aayadda {ayah}",
   "macalinYourTurn": "Waa markaaga",
-  "macalinYourTurnSub": "Akhri aayadda {ayah}, kadib taabo makarafoonka",
+  "macalinYourTurnSub": "Akhri aayadda {ayah}, kadib taabo «Dhammeeyay»",
   "macalinGettingReady": "Waa la diyaarinayaa…",
   "macalinGettingRecitation": "Akhriska waa la keenayaa…",
   "macalinDownloading": "Waa la soo dejinayaa {percent}%",
@@ -585,5 +585,6 @@
   "onboardingNotificationsDenied": "Waa hagaag. Ogeysiisyada mar dambe ka daar Settings-ka taleefankaaga.",
   "onboardingAllow": "Ogolow",
   "onboardingNotNow": "Hadda ma aha",
-  "hifzStopLesson": "Jooji"
+  "hifzStopLesson": "Jooji",
+  "macalinListening": "Taleefanku wuu dhegeysanayaa"
 }

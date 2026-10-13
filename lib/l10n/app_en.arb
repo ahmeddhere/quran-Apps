@@ -1078,7 +1078,7 @@
     }
   },
   "macalinYourTurn": "Your turn",
-  "macalinYourTurnSub": "Say ayah {ayah}, then tap the mic",
+  "macalinYourTurnSub": "Say ayah {ayah}, then tap Done",
   "@macalinYourTurnSub": {
     "placeholders": {
       "ayah": {
@@ -1265,5 +1265,6 @@
   "onboardingNotificationsDenied": "No problem. You can turn notifications on later in your phone's Settings.",
   "onboardingAllow": "Allow",
   "onboardingNotNow": "Not now",
-  "hifzStopLesson": "Stop"
+  "hifzStopLesson": "Stop",
+  "macalinListening": "The phone is listening"
 }

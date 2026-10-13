@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_remix/flutter_remix.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:quran_app/core/theme/app_theme.dart';
@@ -64,23 +65,27 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('your turn: "Your turn", what to do, and a big mic that ends it', (tester) async {
+  testWidgets('your turn: the mic is only a light; Done is the button that ends it', (tester) async {
     await pump(tester);
     unawaited(hifz.start(ayah38()));
     await tester.pump(FakeTeacher.length + const Duration(milliseconds: 600));
 
     expect(hifz.phase, HifzPhase.student);
     expect(find.text('Your turn'), findsOneWidget);
-    expect(find.text('Say ayah 3, then tap the mic'), findsOneWidget);
+    expect(find.text('Say ayah 3, then tap Done'), findsOneWidget);
 
-    final mic = find.byTooltip('Done');
-    expect(mic, findsOneWidget);
-    // A target an older finger can hit: at least 72 px (the app's own
-    // minimum is 44).
-    expect(tester.getSize(find.descendant(of: mic, matching: find.byType(InkWell))).shortestSide,
-        greaterThanOrEqualTo(72));
+    // Tapping the red mic — what a reader does to "start recording" — must
+    // not end the turn.
+    await tester.tap(find.byIcon(FlutterRemix.mic_fill));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(hifz.phase, HifzPhase.student, reason: 'the mic is not a button');
 
-    await tester.tap(mic);
+    // Done is a real, big button.
+    final done = find.widgetWithText(FilledButton, 'Done');
+    expect(done, findsOneWidget);
+    expect(tester.getSize(done).height, greaterThanOrEqualTo(48));
+
+    await tester.tap(done);
     await tester.pump();
     expect(hifz.phase, anyOf(HifzPhase.checking, HifzPhase.feedback));
     unawaited(hifz.stop());
@@ -96,7 +101,7 @@ void main() {
         .descendant(of: find.byType(MacalinCard), matching: find.byType(Container))
         .evaluate()
         .map((e) => find.byWidget(e.widget))
-        .where((f) => tester.getSize(f).width >= 72 && tester.getSize(f).width < 140)
+        .where((f) => tester.getSize(f).width >= 72 && tester.getSize(f).width < 110)
         .first);
 
     ear.level.value = 0;

@@ -1814,7 +1814,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String macalinYourTurnSub(int ayah) {
-    return 'اقرأ الآية $ayah، ثم اضغط على الميكروفون';
+    return 'اقرأ الآية $ayah، ثم اضغط «انتهيت»';
   }
 
   @override
@@ -2029,4 +2029,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get hifzStopLesson => 'إيقاف';
+
+  @override
+  String get macalinListening => 'الهاتف يستمع إليك';
 }

@@ -523,7 +523,7 @@
   "macalinListen": "استمع",
   "macalinListenSub": "الآية {ayah}",
   "macalinYourTurn": "دورك",
-  "macalinYourTurnSub": "اقرأ الآية {ayah}، ثم اضغط على الميكروفون",
+  "macalinYourTurnSub": "اقرأ الآية {ayah}، ثم اضغط «انتهيت»",
   "macalinGettingReady": "جارٍ التحضير…",
   "macalinGettingRecitation": "جارٍ تجهيز التلاوة…",
   "macalinDownloading": "جارٍ التنزيل {percent}٪",
@@ -585,5 +585,6 @@
   "onboardingNotificationsDenied": "لا بأس. يمكنك تفعيل الإشعارات لاحقًا من إعدادات هاتفك.",
   "onboardingAllow": "السماح",
   "onboardingNotNow": "ليس الآن",
-  "hifzStopLesson": "إيقاف"
+  "hifzStopLesson": "إيقاف",
+  "macalinListening": "الهاتف يستمع إليك"
 }

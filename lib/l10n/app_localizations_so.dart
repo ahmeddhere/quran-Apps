@@ -1835,7 +1835,7 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String macalinYourTurnSub(int ayah) {
-    return 'Akhri aayadda $ayah, kadib taabo makarafoonka';
+    return 'Akhri aayadda $ayah, kadib taabo «Dhammeeyay»';
   }
 
   @override
@@ -2054,4 +2054,7 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get hifzStopLesson => 'Jooji';
+
+  @override
+  String get macalinListening => 'Taleefanku wuu dhegeysanayaa';
 }
