@@ -1785,10 +1785,10 @@ class AppLocalizationsSo extends AppLocalizations {
   String get ayahActionSubacTooltip => 'Ka xifdi aayaddan';
 
   @override
-  String get ayahActionHifz => 'Xifdi';
+  String get ayahActionHifz => 'Macalin';
 
   @override
-  String get ayahActionHifzTooltip => 'Akhri oo hubi aayaddan';
+  String get ayahActionHifzTooltip => 'Ku celi macalinka oo hubi aayaddan';
 
   @override
   String get hifzStartLesson => 'Bilow casharka';
@@ -1828,6 +1828,12 @@ class AppLocalizationsSo extends AppLocalizations {
   String hifzLessonSummary(int passed, int total) {
     return '$passed ka mid ah $total aayadood ayaad xifdisay';
   }
+
+  @override
+  String get hifzRepeatWeak => 'Ku celi aayadaha daciifka ah';
+
+  @override
+  String get hifzDone => 'Dhammee';
 
   @override
   String get hifzModelNotConfigured => 'Meesha moodeelka lama qeexin';

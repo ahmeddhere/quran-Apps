@@ -13,6 +13,7 @@ import 'package:quran_app/features/hifz/data/hifz_block_repository.dart';
 import 'package:quran_app/features/hifz/data/hifz_controller.dart';
 import 'package:quran_app/features/hifz/data/hifz_ear.dart';
 import 'package:quran_app/features/hifz/data/hifz_teacher.dart';
+import 'package:quran_app/features/hifz/domain/hifz_lesson.dart';
 import 'package:quran_app/features/hifz/domain/hifz_word.dart';
 
 String _p(AyahPosition a) => '${a.surah}:${a.ayah}';
@@ -106,6 +107,9 @@ class FakeEar implements HifzEar {
 
   @override
   DateTime? get lastVoice => _lastVoice;
+
+  @override
+  final ValueNotifier<double> level = ValueNotifier(0);
 
   @override
   void dispose() {}
@@ -357,5 +361,46 @@ void main() {
       async.flushMicrotasks();
       expect(hifz.error, HifzError.downloadFailed);
     });
+  });
+
+  test('each finished ayah gets a ring: good, retried or weak', () {
+    fakeAsync((async) {
+      // 1:1 right first time; 1:2 weak then right; 1:3 weak three times.
+      setUpLesson(script: [Try.good, Try.bad, Try.good, Try.bad, Try.bad, Try.bad]);
+      hifz.start(range(1, 3));
+      async.elapse(FakeTeacher.length + const Duration(seconds: 2));
+      expect(hifz.grades, isEmpty, reason: 'no ring while the ayah is still on');
+      async.elapse(const Duration(minutes: 3));
+      expect(hifz.phase, HifzPhase.done);
+      expect(hifz.grades, {
+        (1, 1): HifzAyahGrade.good,
+        (1, 2): HifzAyahGrade.retried,
+        (1, 3): HifzAyahGrade.weak,
+      });
+      expect(hifz.weakAyahs, [const AyahPosition(1, 2), const AyahPosition(1, 3)]);
+    });
+  });
+
+  test('"Repeat weak ayahs" runs a lesson over just those ayahs', () {
+    fakeAsync((async) {
+      setUpLesson(script: [Try.good, Try.bad, Try.good, Try.good]);
+      hifz.start(range(1, 3, set: 2));
+      async.elapse(const Duration(minutes: 3));
+      expect(hifz.phase, HifzPhase.done);
+      expect(hifz.weakAyahs, [const AyahPosition(1, 2)]);
+
+      teacher.log.clear();
+      hifz.startWeak();
+      async.elapse(const Duration(minutes: 1));
+      expect(teacher.recited, ['1:2'], reason: 'only the weak ayah, once through');
+      expect(hifz.ayahs.map((a) => a.ayah), [const AyahPosition(1, 2)]);
+      expect(hifz.phase, HifzPhase.done);
+    });
+  });
+
+  test('the mic level comes from the ear', () {
+    setUpLesson();
+    ear.level.value = 0.6;
+    expect(hifz.voiceLevel.value, 0.6);
   });
 }

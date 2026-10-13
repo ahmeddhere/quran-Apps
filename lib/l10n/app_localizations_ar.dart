@@ -1764,10 +1764,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get ayahActionSubacTooltip => 'احفظ بدءًا من هذه الآية';
 
   @override
-  String get ayahActionHifz => 'حفظ';
+  String get ayahActionHifz => 'المعلّم';
 
   @override
-  String get ayahActionHifzTooltip => 'اقرأ وتحقق من هذه الآية';
+  String get ayahActionHifzTooltip => 'اقرأ بعد المعلّم وتحقق من هذه الآية';
 
   @override
   String get hifzStartLesson => 'ابدأ الدرس';
@@ -1807,6 +1807,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String hifzLessonSummary(int passed, int total) {
     return 'حفظت $passed من $total آيات';
   }
+
+  @override
+  String get hifzRepeatWeak => 'أعد الآيات الضعيفة';
+
+  @override
+  String get hifzDone => 'تم';
 
   @override
   String get hifzModelNotConfigured => 'لم يُحدَّد مكان النموذج';

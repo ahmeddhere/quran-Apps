@@ -15,6 +15,7 @@ import '../../../audio/domain/playback_state.dart';
 import '../../../audio/presentation/audio_download_error_message.dart';
 import '../../../audio/presentation/widgets/audio_mini_player_bar.dart';
 import '../../../hifz/data/hifz_controller.dart';
+import '../../../hifz/domain/hifz_lesson.dart';
 import '../../../hifz/domain/hifz_word.dart';
 import '../../../hifz/presentation/widgets/hifz_word_marks.dart';
 import '../../../notes/domain/word_note.dart';
@@ -683,6 +684,9 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
     final hifzMarks = hifz.isActive
         ? hifz.marks
         : const <(int, int, int), HifzWordStatus>{};
+    final hifzGrades = hifz.isActive
+        ? hifz.grades
+        : const <(int, int), HifzAyahGrade>{};
 
     // Resolved as soon as the playing ayah, a tagged ayah, or a Subac
     // session needs painting, rather than waiting for a long press: unlike
@@ -695,6 +699,7 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
             _taggedAyahs.isNotEmpty ||
             subacActive ||
             hifzMarks.isNotEmpty ||
+            hifzGrades.isNotEmpty ||
             _notes.isNotEmpty) &&
         _layout == null) {
       _layout = context.read<MushafPageStore>().layoutOf(widget.pageNumber);
@@ -764,15 +769,17 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
                 renderedSize: constraints.biggest,
                 highlights: highlights,
               ),
-            // A Hifz lesson's word marks — green / amber / red on each word
-            // the reader has recited — over the washes, under the curtain.
+            // A Macalin lesson's marks — each recited word highlighted green /
+            // yellow / red, and a ring round each finished ayah's number —
+            // over the washes, under the curtain.
             if (layout != null &&
-                hifzMarks.isNotEmpty &&
+                (hifzMarks.isNotEmpty || hifzGrades.isNotEmpty) &&
                 constraints.biggest.isFinite)
               HifzWordMarks(
                 layout: layout,
                 renderedSize: constraints.biggest,
                 marks: hifzMarks,
+                grades: hifzGrades,
               ),
             // The curtain over ayahs whose turn has not come — above the
             // washes so a hidden ayah reads as blank paper, below the

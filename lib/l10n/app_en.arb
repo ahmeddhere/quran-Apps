@@ -1056,8 +1056,8 @@
   "ayahActionTafsirTooltip": "Tafsir of this ayah",
   "ayahActionTarjuma": "Tarjuma",
   "ayahActionSubacTooltip": "Memorise from this ayah",
-  "ayahActionHifz": "Hifz",
-  "ayahActionHifzTooltip": "Recite and check this ayah",
+  "ayahActionHifz": "Macalin",
+  "ayahActionHifzTooltip": "Recite after the teacher and check this ayah",
   "hifzStartLesson": "Start the lesson",
   "hifzDoneTurn": "Done",
   "hifzStudentTurn": "Your turn — recite ayah {ayah}",
@@ -1083,6 +1083,8 @@
   "hifzMovingOn": "Next ayah",
   "hifzAudioFailed": "Recitation download failed",
   "hifzLessonSummary": "{passed} of {total} ayahs memorised",
+  "hifzRepeatWeak": "Repeat weak ayahs",
+  "hifzDone": "Done",
   "@hifzLessonSummary": {
     "placeholders": {
       "passed": {

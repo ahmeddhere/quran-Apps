@@ -28,6 +28,7 @@ import '../../hifz/data/hifz_controller.dart';
 import '../../hifz/data/hifz_ear.dart';
 import '../../hifz/data/hifz_teacher.dart';
 import '../../hifz/presentation/widgets/hifz_mic_bubble.dart';
+import '../../hifz/presentation/widgets/hifz_summary_sheet.dart';
 import '../../reading_progress/presentation/reading_progress_provider.dart';
 import '../../sessions/presentation/reading_session_provider.dart';
 import '../../sessions/presentation/reading_sessions_screen.dart';
@@ -1337,12 +1338,9 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
     }
     if (phase != was && phase == HifzPhase.done) {
       HapticFeedback.lightImpact();
-      final passed = hifz.ayahs.where((a) => a.passed).length;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(
-          content: Text(context.l10n.hifzLessonSummary(passed, hifz.ayahs.length)),
-        ));
+      // The lesson's result, with its marks and rings left on the page
+      // behind it; Done there clears them.
+      unawaited(showHifzSummarySheet(context, hifz));
     }
     if (phase != was && phase == HifzPhase.error) {
       final l10n = context.l10n;

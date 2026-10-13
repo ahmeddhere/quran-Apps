@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
@@ -53,6 +54,9 @@ abstract class HifzEar {
   /// When the mic last heard a voice in this turn; null until it has.
   DateTime? get lastVoice;
 
+  /// How loud the mic hears the reader right now, 0..1 (0 between turns).
+  ValueListenable<double> get level;
+
   void dispose();
 }
 
@@ -84,6 +88,14 @@ class OnDeviceEar implements HifzEar {
 
   @override
   DateTime? get lastVoice => _turn?.lastVoice;
+
+  final ValueNotifier<double> _level = ValueNotifier(0);
+
+  @override
+  ValueListenable<double> get level => _level;
+
+  /// RMS at which [level] reads full: a firm recitation voice on a phone mic.
+  static const double _fullLevel = 0.15;
 
   @override
   void warmUp() {
@@ -184,6 +196,7 @@ class OnDeviceEar implements HifzEar {
     final turn = _turn;
     if (turn == null) return const [];
     await _stopMic(turn);
+    _level.value = 0;
     turn.pending.addAll(turn.mel.finish());
     _drain(turn, flush: true);
     await _pipeline;
@@ -195,6 +208,7 @@ class OnDeviceEar implements HifzEar {
   Future<void> cancel() async {
     final turn = _turn;
     _turn = null;
+    _level.value = 0;
     if (turn != null) await _stopMic(turn);
   }
 
@@ -226,6 +240,11 @@ class OnDeviceEar implements HifzEar {
     }
     if (count > 0 && energy / count >= _voiceLevel * _voiceLevel) {
       turn.lastVoice = clock.now();
+    }
+    if (count > 0) {
+      // Rises at once with the voice, falls back gently between words.
+      final now = (math.sqrt(energy / count) / _fullLevel).clamp(0.0, 1.0);
+      _level.value = math.max(now, _level.value * 0.8);
     }
     turn.pending.addAll(turn.mel.addSamples(samples));
     _drain(turn, flush: false);
@@ -261,6 +280,7 @@ class OnDeviceEar implements HifzEar {
   @override
   void dispose() {
     _disposed = true;
+    _level.dispose();
     final turn = _turn;
     _turn = null;
     unawaited(turn?.mic?.cancel());

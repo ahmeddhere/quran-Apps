@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
@@ -9,9 +11,10 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../l10n/l10n.dart';
 import '../../data/hifz_controller.dart';
 
-/// The one Hifz control on screen besides the audio player bar: a round mic
-/// that appears when it is the reader's turn to recite, pulsing while it
-/// listens — tap it to end the turn early. Between turns it briefly shows
+/// The one Macalin control on screen besides the audio player bar: a round
+/// mic that appears when it is the reader's turn to recite, its halo growing
+/// with their voice so they can see it hears them — tap it to end the turn
+/// early. Between turns it briefly shows
 /// how the try went (✓ green, or ↻ amber when the teacher will recite the
 /// ayah again), and while the speech model is first downloaded, its progress.
 /// Hidden while the teacher recites: the player bar shows that.
@@ -45,7 +48,7 @@ class HifzMicBubble extends StatelessWidget {
           color: scheme.error,
           tooltip: l10n.hifzDoneTurn,
           caption: l10n.hifzStudentTurn(hifz.current!.ayah.ayah),
-          pulse: true,
+          level: hifz.voiceLevel,
           onTap: () => unawaited(hifz.finishTurn()),
           child: Icon(FlutterRemix.mic_fill, color: scheme.onError, size: 30),
         ),
@@ -91,7 +94,8 @@ class _Bubble extends StatefulWidget {
   final Color color;
   final String tooltip;
   final String? caption;
-  final bool pulse;
+  /// The voice level (0..1) the halo follows; no halo when null.
+  final ValueListenable<double>? level;
   final VoidCallback? onTap;
   final Widget child;
 
@@ -99,7 +103,7 @@ class _Bubble extends StatefulWidget {
     required this.color,
     required this.tooltip,
     this.caption,
-    this.pulse = false,
+    this.level,
     this.onTap,
     required this.child,
   });
@@ -108,40 +112,7 @@ class _Bubble extends StatefulWidget {
   State<_Bubble> createState() => _BubbleState();
 }
 
-class _BubbleState extends State<_Bubble> with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1100),
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    _syncPulse();
-  }
-
-  @override
-  void didUpdateWidget(_Bubble old) {
-    super.didUpdateWidget(old);
-    _syncPulse();
-  }
-
-  void _syncPulse() {
-    final reduceMotion = WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
-    if (widget.pulse && !reduceMotion) {
-      if (!_pulse.isAnimating) _pulse.repeat();
-    } else {
-      _pulse.stop();
-      _pulse.value = 0;
-    }
-  }
-
-  @override
-  void dispose() {
-    _pulse.dispose();
-    super.dispose();
-  }
-
+class _BubbleState extends State<_Bubble> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -155,20 +126,25 @@ class _BubbleState extends State<_Bubble> with SingleTickerProviderStateMixin {
           child: Stack(
             alignment: Alignment.center,
             children: [
-              // A ring that grows and fades from the mic while it listens.
-              AnimatedBuilder(
-                animation: _pulse,
-                builder: (context, _) => _pulse.value == 0
-                    ? const SizedBox.shrink()
-                    : Container(
-                        width: size * (1 + 0.6 * _pulse.value),
-                        height: size * (1 + 0.6 * _pulse.value),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: widget.color.withValues(alpha: 0.35 * (1 - _pulse.value)),
-                        ),
+              // A halo that grows with the reader's voice, so they can see
+              // the mic hears them. Under reduced motion it stays a still
+              // ring: listening, without the movement.
+              if (widget.level case final level?)
+                ValueListenableBuilder<double>(
+                  valueListenable: level,
+                  builder: (context, value, _) {
+                    final still = MediaQuery.disableAnimationsOf(context);
+                    final grow = still ? 0.25 : 0.12 + 0.55 * value;
+                    return Container(
+                      width: size * (1 + grow),
+                      height: size * (1 + grow),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: widget.color.withValues(alpha: 0.18 + 0.2 * (still ? 0.5 : value)),
                       ),
-              ),
+                    );
+                  },
+                ),
               Tooltip(
                 message: widget.tooltip,
                 child: Material(

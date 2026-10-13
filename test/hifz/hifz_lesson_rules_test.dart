@@ -50,4 +50,17 @@ void main() {
     final b = HifzAyahProgress(const AyahPosition(1, 2), [_w(0)])..passed = true;
     expect(b.finished, isTrue);
   });
+
+  test('grade: none until settled, then good, retried or weak', () {
+    final a = HifzAyahProgress(const AyahPosition(1, 1), [_w(0)])
+      ..tries = 1
+      ..passed = true;
+    expect(a.grade, isNull);
+    a.settled = true;
+    expect(a.grade, HifzAyahGrade.good);
+    a.hadWeakTry = true;
+    expect(a.grade, HifzAyahGrade.retried);
+    a.passed = false;
+    expect(a.grade, HifzAyahGrade.weak);
+  });
 }

@@ -38,12 +38,12 @@ class HifzSettings {
     this.onlyRange = true,
   });
 
-  HifzSettings copyWith({int? eachRepeat}) => HifzSettings(
+  HifzSettings copyWith({int? eachRepeat, int? setRepeat, bool? onlyRange}) => HifzSettings(
         from: from,
         to: to,
         eachRepeat: eachRepeat ?? this.eachRepeat,
-        setRepeat: setRepeat,
-        onlyRange: onlyRange,
+        setRepeat: setRepeat ?? this.setRepeat,
+        onlyRange: onlyRange ?? this.onlyRange,
       );
 }
 
@@ -171,6 +171,24 @@ class HifzController extends ChangeNotifier {
               (r.word.surah, r.word.ayah, r.word.position): r.status,
       };
 
+  /// How each ayah the lesson is done with went, keyed by `(surah, ayah)` —
+  /// the ring the page draws round its number.
+  Map<(int, int), HifzAyahGrade> get grades => {
+        for (final a in _ayahs)
+          (a.ayah.surah, a.ayah.ayah): ?a.grade,
+      };
+
+  /// The ayahs that needed a retry or are still weak — what "Repeat weak
+  /// ayahs" goes over.
+  List<AyahPosition> get weakAyahs => [
+        for (final a in _ayahs)
+          if (a.grade == HifzAyahGrade.retried || a.grade == HifzAyahGrade.weak) a.ayah,
+      ];
+
+  /// How loud the mic hears the reader, 0..1 — what the mic bubble's halo
+  /// follows during their turn.
+  ValueListenable<double> get voiceLevel => _ear.level;
+
   /// Bumped whenever the lesson moves on or stops, so callbacks from an
   /// earlier step (the teacher's audio ending, timers) are ignored.
   int _epoch = 0;
@@ -186,8 +204,10 @@ class HifzController extends ChangeNotifier {
   /// up), so Start rarely has to wait for it.
   void warmUp() => _ear.warmUp();
 
-  /// Starts a lesson with [settings], replacing any lesson already on.
-  Future<void> start(HifzSettings settings) async {
+  /// Starts a lesson with [settings], replacing any lesson already on. With
+  /// [only], the lesson takes just those ayahs (in order) rather than the
+  /// whole of the settings' range.
+  Future<void> start(HifzSettings settings, {List<AyahPosition>? only}) async {
     await _halt();
     final epoch = ++_epoch;
     _settings = settings;
@@ -197,7 +217,7 @@ class HifzController extends ChangeNotifier {
     _round = 1;
     _audioReadyThrough = null;
     _ayahs = [
-      for (final p in _source.between(settings.from, settings.to))
+      for (final p in only ?? _source.between(settings.from, settings.to))
         HifzAyahProgress(p, await _source.wordsOf(p)),
     ]..removeWhere((a) => a.words.isEmpty);
     _marks = null;
@@ -231,6 +251,15 @@ class HifzController extends ChangeNotifier {
 
     if (!await _prepareAudio(_ayahs.first.ayah, _ayahs.last.ayah, epoch)) return;
     await _teacherTurn();
+  }
+
+  /// A new lesson over just the ayahs that needed a retry or are still weak,
+  /// once through, with the same repeats.
+  Future<void> startWeak() async {
+    final s = _settings;
+    final weak = weakAyahs;
+    if (s == null || weak.isEmpty) return;
+    await start(s.copyWith(setRepeat: 1, onlyRange: true), only: weak);
   }
 
   /// Ends the lesson and clears its marks from the page.
@@ -274,8 +303,7 @@ class HifzController extends ChangeNotifier {
     await _halt();
     _paused = false;
     if (_index > 0) _index--;
-    current!.tries = 0;
-    current!.passed = false;
+    _resetAyah(current!, keepWeakHistory: true);
     await _teacherTurn();
   }
 
@@ -397,6 +425,7 @@ class HifzController extends ChangeNotifier {
     ayah
       ..tries += 1
       ..passed = HifzLessonRules.passed(ayah.results);
+    if (!ayah.passed) ayah.hadWeakTry = true;
     _repeatsAyah = _shouldRepeat(ayah);
     _setPhase(HifzPhase.feedback);
 
@@ -421,9 +450,12 @@ class HifzController extends ChangeNotifier {
 
   Future<void> _nextAyah({required int epoch}) async {
     final s = _settings!;
+    // The lesson is done with this ayah: its grade (the ring) is final.
+    current?.settled = true;
+    _marks = null;
     if (_index + 1 < _ayahs.length) {
       _index++;
-      _resetAyah(current!);
+      _resetAyah(current!, keepWeakHistory: true);
       return _teacherTurn();
     }
     if (!s.onlyRange) {
@@ -439,7 +471,9 @@ class HifzController extends ChangeNotifier {
       _round++;
       _index = 0;
       for (final a in _ayahs) {
-        _resetAyah(a);
+        // A weak try in an earlier pass still counts: the ring should show
+        // which ayahs were hard, not just how the last pass went.
+        _resetAyah(a, keepWeakHistory: true);
       }
       _marks = null;
       return _teacherTurn();
@@ -447,10 +481,15 @@ class HifzController extends ChangeNotifier {
     _setPhase(HifzPhase.done);
   }
 
-  void _resetAyah(HifzAyahProgress a) {
+  /// Clears [a]'s tries for another go. A weak try earlier in the lesson is
+  /// kept with [keepWeakHistory] — the ring shows which ayahs were hard
+  /// across the whole lesson, not just the last go.
+  void _resetAyah(HifzAyahProgress a, {bool keepWeakHistory = false}) {
     a
       ..tries = 0
       ..passed = false
+      ..hadWeakTry = keepWeakHistory && a.hadWeakTry
+      ..settled = false
       ..results = [for (final w in a.words) HifzWordResult(w, HifzWordStatus.pending)];
     _marks = null;
   }

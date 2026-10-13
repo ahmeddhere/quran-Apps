@@ -1769,10 +1769,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ayahActionSubacTooltip => 'Memorise from this ayah';
 
   @override
-  String get ayahActionHifz => 'Hifz';
+  String get ayahActionHifz => 'Macalin';
 
   @override
-  String get ayahActionHifzTooltip => 'Recite and check this ayah';
+  String get ayahActionHifzTooltip =>
+      'Recite after the teacher and check this ayah';
 
   @override
   String get hifzStartLesson => 'Start the lesson';
@@ -1812,6 +1813,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String hifzLessonSummary(int passed, int total) {
     return '$passed of $total ayahs memorised';
   }
+
+  @override
+  String get hifzRepeatWeak => 'Repeat weak ayahs';
+
+  @override
+  String get hifzDone => 'Done';
 
   @override
   String get hifzModelNotConfigured => 'Model location not set';

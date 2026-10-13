@@ -3162,13 +3162,13 @@ abstract class AppLocalizations {
   /// No description provided for @ayahActionHifz.
   ///
   /// In en, this message translates to:
-  /// **'Hifz'**
+  /// **'Macalin'**
   String get ayahActionHifz;
 
   /// No description provided for @ayahActionHifzTooltip.
   ///
   /// In en, this message translates to:
-  /// **'Recite and check this ayah'**
+  /// **'Recite after the teacher and check this ayah'**
   String get ayahActionHifzTooltip;
 
   /// No description provided for @hifzStartLesson.
@@ -3236,6 +3236,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{passed} of {total} ayahs memorised'**
   String hifzLessonSummary(int passed, int total);
+
+  /// No description provided for @hifzRepeatWeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat weak ayahs'**
+  String get hifzRepeatWeak;
+
+  /// No description provided for @hifzDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get hifzDone;
 
   /// No description provided for @hifzModelNotConfigured.
   ///
