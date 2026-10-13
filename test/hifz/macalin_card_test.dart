@@ -132,4 +132,51 @@ void main() {
     unawaited(hifz.stop());
     await tester.pump();
   });
+
+  testWidgets('a Stop mark on the card ends the lesson at any moment', (tester) async {
+    await pump(tester);
+    unawaited(hifz.start(ayah38()));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Listen'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Stop'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(hifz.isActive, isFalse);
+    await tester.pump(const Duration(milliseconds: 500)); // the card finishes fading out
+    expect(find.text('Listen'), findsNothing);
+  });
+
+  testWidgets('the end of a lesson is the same card: result, key in words, Done', (tester) async {
+    teacher = FakeTeacher();
+    ear = FakeEar();
+    hifz = HifzController(teacher: teacher, ear: ear, source: FakeSource());
+    addTearDown(hifz.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        locale: const Locale('en'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: ChangeNotifierProvider<HifzController>.value(
+          value: hifz,
+          child: const Scaffold(body: Center(child: MacalinCard())),
+        ),
+      ),
+    );
+    unawaited(hifz.start(ayah38()));
+    await tester.pump(FakeTeacher.length + const Duration(seconds: 1));
+    await tester.pump(HifzController.endGrace + const Duration(seconds: 3));
+    await tester.pump(const Duration(seconds: 5));
+
+    expect(hifz.phase, HifzPhase.done);
+    expect(find.text('1 of 1 ayahs memorised'), findsOneWidget);
+    for (final word in ['Right', 'Almost', 'Practice']) {
+      expect(find.text(word), findsOneWidget);
+    }
+    expect(find.text('Repeat weak ayahs'), findsNothing, reason: 'nothing was weak');
+
+    await tester.tap(find.text('Done'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(hifz.isActive, isFalse);
+  });
 }

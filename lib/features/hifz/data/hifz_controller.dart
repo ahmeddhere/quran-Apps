@@ -78,7 +78,9 @@ enum HifzPhase {
 
 enum HifzError { modelNotConfigured, downloadFailed, modelFailed, micDenied, micFailed, audioFailed }
 
-/// A teacher-led Hifz lesson on the Mushaf, driven from the audio player bar.
+/// A teacher-led Macalin lesson on the Mushaf, controlled from one card
+/// (`MacalinCard`): Stop, the reader's mic, and — at the end — Repeat weak
+/// ayahs and Done.
 ///
 /// Per ayah: the teacher (the reader's chosen reciter, at the player's speed)
 /// recites it, then the mic opens by itself and the reader repeats it, each
@@ -121,12 +123,6 @@ class HifzController extends ChangeNotifier {
 
   /// A lesson is on (running, paused, finished, or stopped by an error).
   bool get isActive => _phase != HifzPhase.idle;
-
-  bool _paused = false;
-  bool get isPaused => _paused;
-
-  /// Running and not paused — what the player's Play/Pause shows.
-  bool get isRunning => isActive && !_paused && _phase != HifzPhase.done && _phase != HifzPhase.error;
 
   HifzError? _error;
   HifzError? get error => _error;
@@ -212,7 +208,6 @@ class HifzController extends ChangeNotifier {
     final epoch = ++_epoch;
     _settings = settings;
     _error = null;
-    _paused = false;
     _index = 0;
     _round = 1;
     _audioReadyThrough = null;
@@ -268,58 +263,8 @@ class HifzController extends ChangeNotifier {
     _ayahs = [];
     _marks = null;
     _error = null;
-    _paused = false;
     _settings = null;
     _setPhase(HifzPhase.idle);
-  }
-
-  /// Pause: the teacher stops and the mic closes. Resume: the current ayah
-  /// starts again from the teacher.
-  Future<void> togglePause() async {
-    if (!isActive || _phase == HifzPhase.done || _phase == HifzPhase.error) return;
-    if (_phase == HifzPhase.preparing || _phase == HifzPhase.preparingAudio) return;
-    if (_paused) {
-      _paused = false;
-      await _teacherTurn();
-    } else {
-      await _halt();
-      _paused = true;
-      _notify();
-    }
-  }
-
-  /// Skips to the next ayah (the player's Next).
-  Future<void> next() async {
-    if (!_canStep) return;
-    await _halt();
-    _paused = false;
-    await _nextAyah(epoch: ++_epoch);
-  }
-
-  /// Back to the previous ayah, its tries counted afresh (the player's
-  /// Previous); on the first ayah, that ayah again.
-  Future<void> previous() async {
-    if (!_canStep) return;
-    await _halt();
-    _paused = false;
-    if (_index > 0) _index--;
-    _resetAyah(current!, keepWeakHistory: true);
-    await _teacherTurn();
-  }
-
-  bool get _canStep =>
-      isActive &&
-      _phase != HifzPhase.preparing &&
-      _phase != HifzPhase.preparingAudio &&
-      _phase != HifzPhase.error &&
-      current != null;
-
-  /// Changes the teacher → reader pairs per ayah, from the next try on.
-  void setEachRepeat(int count) {
-    final s = _settings;
-    if (s == null) return;
-    _settings = s.copyWith(eachRepeat: count);
-    _notify();
   }
 
   /// Stops whatever is sounding or listening, without leaving the lesson.
@@ -524,6 +469,10 @@ class HifzController extends ChangeNotifier {
   }
 
   void _setPhase(HifzPhase phase) {
+    if (phase != _phase) {
+      debugPrint('Macalin: ${_phase.name} -> ${phase.name}'
+          '${current == null ? '' : ' (ayah ${current!.ayah.surah}:${current!.ayah.ayah}, try ${current!.tries + 1})'}');
+    }
     _phase = phase;
     _notify();
   }

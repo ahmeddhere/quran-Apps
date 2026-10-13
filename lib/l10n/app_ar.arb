@@ -529,16 +529,9 @@
   "macalinDownloading": "جارٍ التنزيل {percent}٪",
   "macalinFirstTimeOnly": "في المرة الأولى فقط",
   "macalinListenThenSay": "ثم اقرأها مرة أخرى",
-  "macalinIntroTitle": "كيف يعمل المعلّم",
-  "macalinIntroListenBody": "يقرأ المعلّم آية واحدة.",
-  "macalinIntroSayTitle": "اقرأ",
-  "macalinIntroSayBody": "ثم اقرأ الآية نفسها. الهاتف يستمع إليك.",
-  "macalinIntroSeeTitle": "شاهد نتيجتك",
-  "macalinIntroSeeBody": "تُضاء كل كلمة عندما تقولها.",
   "macalinLegendRight": "صحيح",
   "macalinLegendAlmost": "تقريبًا",
   "macalinLegendPractice": "تدرّب",
-  "macalinGotIt": "فهمت",
   "hifzModelNotConfigured": "لم يُحدَّد مكان النموذج",
   "hifzDownloadFailed": "فشل التنزيل — تحقّق من الاتصال",
   "hifzMicDenied": "اسمح بالميكروفون من الإعدادات",
@@ -591,5 +584,6 @@
   "onboardingNotificationsBody": "تعرض الإشعارات أزرار التحكم بالتلاوة وتقدّم التنزيل وتذكير القراءة اليومي، ولا شيء غير ذلك.",
   "onboardingNotificationsDenied": "لا بأس. يمكنك تفعيل الإشعارات لاحقًا من إعدادات هاتفك.",
   "onboardingAllow": "السماح",
-  "onboardingNotNow": "ليس الآن"
+  "onboardingNotNow": "ليس الآن",
+  "hifzStopLesson": "إيقاف"
 }

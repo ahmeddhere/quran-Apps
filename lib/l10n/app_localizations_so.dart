@@ -1856,25 +1856,6 @@ class AppLocalizationsSo extends AppLocalizations {
   String get macalinListenThenSay => 'Kadib mar kale akhri';
 
   @override
-  String get macalinIntroTitle => 'Sida Macalin u shaqeeyo';
-
-  @override
-  String get macalinIntroListenBody => 'Macalinku wuxuu akhriyaa hal aayad.';
-
-  @override
-  String get macalinIntroSayTitle => 'Akhri';
-
-  @override
-  String get macalinIntroSayBody =>
-      'Kadib akhri isla aayaddaas. Taleefanku wuu dhegeysanayaa.';
-
-  @override
-  String get macalinIntroSeeTitle => 'Eeg sida aad u sameysay';
-
-  @override
-  String get macalinIntroSeeBody => 'Eray kasta wuu iftiimaa marka aad dhahdo.';
-
-  @override
   String get macalinLegendRight => 'Sax';
 
   @override
@@ -1882,9 +1863,6 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get macalinLegendPractice => 'Tababar';
-
-  @override
-  String get macalinGotIt => 'Waan fahmay';
 
   @override
   String get hifzModelNotConfigured => 'Meesha moodeelka lama qeexin';
@@ -2073,4 +2051,7 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get onboardingNotNow => 'Hadda ma aha';
+
+  @override
+  String get hifzStopLesson => 'Jooji';
 }

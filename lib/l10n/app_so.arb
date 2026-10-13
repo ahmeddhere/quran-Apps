@@ -529,16 +529,9 @@
   "macalinDownloading": "Waa la soo dejinayaa {percent}%",
   "macalinFirstTimeOnly": "Markii ugu horreysay oo keliya",
   "macalinListenThenSay": "Kadib mar kale akhri",
-  "macalinIntroTitle": "Sida Macalin u shaqeeyo",
-  "macalinIntroListenBody": "Macalinku wuxuu akhriyaa hal aayad.",
-  "macalinIntroSayTitle": "Akhri",
-  "macalinIntroSayBody": "Kadib akhri isla aayaddaas. Taleefanku wuu dhegeysanayaa.",
-  "macalinIntroSeeTitle": "Eeg sida aad u sameysay",
-  "macalinIntroSeeBody": "Eray kasta wuu iftiimaa marka aad dhahdo.",
   "macalinLegendRight": "Sax",
   "macalinLegendAlmost": "Ku dhawaad",
   "macalinLegendPractice": "Tababar",
-  "macalinGotIt": "Waan fahmay",
   "hifzModelNotConfigured": "Meesha moodeelka lama qeexin",
   "hifzDownloadFailed": "Soo dejintu way fashilantay — hubi xiriirka",
   "hifzMicDenied": "Ka ogolow makarafoonka dejinta",
@@ -591,5 +584,6 @@
   "onboardingNotificationsBody": "Ogeysiisyadu waxay muujiyaan xakameynta akhrinta, horumarka soo dejinta iyo xasuusinta akhriska maalinlaha ah. Wax kale ma jiraan.",
   "onboardingNotificationsDenied": "Waa hagaag. Ogeysiisyada mar dambe ka daar Settings-ka taleefankaaga.",
   "onboardingAllow": "Ogolow",
-  "onboardingNotNow": "Hadda ma aha"
+  "onboardingNotNow": "Hadda ma aha",
+  "hifzStopLesson": "Jooji"
 }

@@ -148,56 +148,6 @@ void main() {
     });
   });
 
-  test('pause stops the teacher; resume starts the ayah again from the teacher', () {
-    fakeAsync((async) {
-      setUpLesson();
-      hifz.start(range(1, 2));
-      async.elapse(const Duration(seconds: 1));
-      hifz.togglePause();
-      async.flushMicrotasks();
-      expect(hifz.isPaused, isTrue);
-      expect(hifz.isRunning, isFalse);
-      expect(teacher.log.last, 'stop');
-      async.elapse(const Duration(seconds: 30));
-      expect(teacher.recited, ['1:1'], reason: 'nothing happens while paused');
-
-      hifz.togglePause();
-      async.flushMicrotasks();
-      expect(teacher.recited, ['1:1', '1:1']);
-      async.elapse(const Duration(minutes: 1));
-      expect(hifz.phase, HifzPhase.done);
-    });
-  });
-
-  test('Next skips to the next ayah; Previous goes back with fresh tries', () {
-    fakeAsync((async) {
-      setUpLesson();
-      hifz.start(range(1, 3));
-      async.elapse(const Duration(seconds: 1));
-      hifz.next();
-      async.flushMicrotasks();
-      expect(hifz.current!.ayah, const AyahPosition(1, 2));
-      hifz.previous();
-      async.flushMicrotasks();
-      expect(hifz.current!.ayah, const AyahPosition(1, 1));
-      expect(hifz.current!.tries, 0);
-      expect(teacher.recited, ['1:1', '1:2', '1:1']);
-      hifz.stop();
-      async.flushMicrotasks();
-    });
-  });
-
-  test('changing "each verse" mid-lesson applies from the next try', () {
-    fakeAsync((async) {
-      setUpLesson();
-      hifz.start(range(1, 1));
-      async.elapse(const Duration(seconds: 1));
-      hifz.setEachRepeat(2);
-      async.elapse(const Duration(minutes: 1));
-      expect(teacher.recited, ['1:1', '1:1']);
-    });
-  });
-
   test('Stop ends the lesson: teacher stopped, marks cleared, idle', () {
     fakeAsync((async) {
       setUpLesson();

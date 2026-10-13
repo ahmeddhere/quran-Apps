@@ -9,8 +9,6 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/reader_chrome_tokens.dart';
 import '../../../../l10n/l10n.dart';
-import '../../../hifz/data/hifz_controller.dart';
-import '../../../hifz/presentation/widgets/macalin_intro_sheet.dart';
 import '../../../quran/domain/quran_metadata_repository.dart';
 import '../../../quran/domain/surah.dart';
 import '../../data/audio_download_controller.dart';
@@ -86,37 +84,6 @@ class AudioMiniPlayerBar extends StatelessWidget {
   static Duration _animationDuration(BuildContext context) =>
       AppMotion.duration(context, AppMotion.standard);
 
-  /// The Hifz lesson, while one is on — then this bar is its controller:
-  /// Play/Pause pauses the lesson, Previous/Next step between its ayahs,
-  /// Repeat sets the teacher → reader pairs per ayah, the range sheet
-  /// restarts it with new settings, and Stop ends it.
-  static HifzController? _activeHifz(BuildContext context) {
-    final hifz = context.read<HifzController>();
-    return hifz.isActive ? hifz : null;
-  }
-
-  void _previous(BuildContext context) {
-    final hifz = _activeHifz(context);
-    if (hifz != null) {
-      unawaited(hifz.previous());
-    } else if (_activeTafsir(context) case final tafsir?) {
-      unawaited(tafsir.previous());
-    } else {
-      unawaited(context.read<PlaybackStateRepository>().previous());
-    }
-  }
-
-  void _next(BuildContext context) {
-    final hifz = _activeHifz(context);
-    if (hifz != null) {
-      unawaited(hifz.next());
-    } else if (_activeTafsir(context) case final tafsir?) {
-      unawaited(tafsir.next());
-    } else {
-      unawaited(context.read<PlaybackStateRepository>().next());
-    }
-  }
-
   void _openReciterPicker(BuildContext context) {
     // Tafsiir has its own Sheikhs; the Qur'an reciter list never stands in.
     if (_activeTafsir(context) != null) {
@@ -131,11 +98,8 @@ class AudioMiniPlayerBar extends StatelessWidget {
   Future<void> _stop(BuildContext context) async {
     // Through the tafsir session while one is running, so a Stop pressed
     // mid-download also cancels the playback that download would have started.
-    final hifz = _activeHifz(context);
     final tafsir = _activeTafsir(context);
-    if (hifz != null) {
-      await hifz.stop();
-    } else if (tafsir != null) {
+    if (tafsir != null) {
       await tafsir.stop();
     } else {
       await context.read<PlaybackStateRepository>().stop();
@@ -158,8 +122,6 @@ class AudioMiniPlayerBar extends StatelessWidget {
   /// Opens the From → To picker; Play applies the range to Tafsiir and
   /// recitation alike and starts at its first ayah, Reset drops it.
   Future<void> _openRangePicker(BuildContext context) async {
-    final hifz = _activeHifz(context);
-    if (hifz != null) return openHifzRangePicker(context, hifz: hifz);
     final repo = context.read<PlaybackStateRepository>();
     final choice = await AyahRangeSheet.show(
       context,
@@ -221,17 +183,6 @@ class AudioMiniPlayerBar extends StatelessWidget {
   }
 
   Future<void> _togglePlayPause(BuildContext context) async {
-    final hifz = _activeHifz(context);
-    if (hifz != null) {
-      // A finished lesson's Play goes through it again.
-      final settings = hifz.settings;
-      if (hifz.phase == HifzPhase.done && settings != null) {
-        await hifz.start(settings);
-      } else {
-        await hifz.togglePause();
-      }
-      return;
-    }
     final tafsir = _activeTafsir(context);
     final range = context.read<PlaybackStateRepository>().rangeFirst;
     final stopped =
@@ -267,11 +218,6 @@ class AudioMiniPlayerBar extends StatelessWidget {
   }
 
   void _selectRepeatCount(BuildContext context, int count) {
-    final hifz = _activeHifz(context);
-    if (hifz != null) {
-      hifz.setEachRepeat(count);
-      return;
-    }
     context.read<PlaybackStateRepository>().setAyahRepeatCount(count);
   }
 
@@ -295,12 +241,7 @@ class AudioMiniPlayerBar extends StatelessWidget {
         ? tafsir.downloadProgress
         : context.watch<AudioDownloadController>().progress;
     final hasReciter = status.reciter != null;
-    final hifz = context.watch<HifzController>();
-    // During a lesson Play/Pause reflects the lesson, which is "playing"
-    // through the reader's turns too, when no audio sounds.
-    final isPlaying = hifz.isActive
-        ? hifz.isRunning
-        : status.state == PlaybackState.playing;
+    final isPlaying = status.state == PlaybackState.playing;
 
     final ayah = status.currentAyah;
     final surah = ayah == null
@@ -475,7 +416,13 @@ class AudioMiniPlayerBar extends StatelessWidget {
                         color: onBar,
                         size: AppIconSize.player,
                         tooltip: context.l10n.audioPreviousAyah,
-                        onTap: hasReciter ? () => _previous(context) : null,
+                        onTap: hasReciter
+                            ? () =>
+                                  _activeTafsir(context)?.previous() ??
+                                  context
+                                      .read<PlaybackStateRepository>()
+                                      .previous()
+                            : null,
                       ),
                       PlayPauseButton(
                         isPlaying: isPlaying,
@@ -497,12 +444,14 @@ class AudioMiniPlayerBar extends StatelessWidget {
                         color: onBar,
                         size: AppIconSize.player,
                         tooltip: context.l10n.audioNextAyah,
-                        onTap: hasReciter ? () => _next(context) : null,
+                        onTap: hasReciter
+                            ? () =>
+                                  _activeTafsir(context)?.next() ??
+                                  context.read<PlaybackStateRepository>().next()
+                            : null,
                       ),
                       _RepeatButton(
-                        count:
-                            _activeHifz(context)?.settings?.eachRepeat ??
-                            status.ayahRepeatCount,
+                        count: status.ayahRepeatCount,
                         color: onBar,
                         badgeColor: AppColors.of(context).accent,
                         onBadge: AppColors.of(context).onAccent,
@@ -732,50 +681,4 @@ class _RepeatButton extends StatelessWidget {
       ),
     );
   }
-}
-
-
-/// Opens the audio player's own range sheet — every option it has — to set up
-/// a Hifz lesson, then starts it: From / To is the lesson's range, "each
-/// verse" the teacher → reader pairs per ayah, "set" the passes through the
-/// range, speed the teacher's speed, and "only this range" whether it stops
-/// at To. Reset ends a running lesson. Shared by the ayah action sheet's Hifz
-/// tile and this bar's range button during a lesson.
-Future<void> openHifzRangePicker(
-  BuildContext context, {
-  required HifzController hifz,
-  AyahPosition? first,
-}) async {
-  // The very first time, a short "How Macalin works" before anything else.
-  await showMacalinIntroOnce(context);
-  if (!context.mounted) return;
-  final repo = context.read<PlaybackStateRepository>();
-  final l10n = context.l10n;
-  final current = hifz.settings;
-  // While the reader picks the range, the model loads in the background.
-  hifz.warmUp();
-  final choice = await AyahRangeSheet.show(
-    context,
-    first: first ?? current?.from ?? repo.queuePosition,
-    last: first != null ? null : current?.to,
-    setRepeat: current?.setRepeat ?? 1,
-    eachRepeat: current?.eachRepeat ?? 1,
-    speed: repo.value.speed,
-    applyLabel: l10n.hifzStartLesson,
-    footnote: l10n.hifzAttribution,
-  );
-  if (choice == null) return;
-  unawaited(repo.setSpeed(choice.speed));
-  final range = choice.range;
-  if (range == null) {
-    await hifz.stop();
-    return;
-  }
-  await hifz.start(HifzSettings(
-    from: range.$1,
-    to: range.$2,
-    eachRepeat: choice.eachRepeat,
-    setRepeat: choice.setRepeat,
-    onlyRange: choice.onlyRange,
-  ));
 }

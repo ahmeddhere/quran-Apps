@@ -1098,16 +1098,9 @@
   },
   "macalinFirstTimeOnly": "First time only",
   "macalinListenThenSay": "Then say it once more",
-  "macalinIntroTitle": "How Macalin works",
-  "macalinIntroListenBody": "The teacher recites one ayah.",
-  "macalinIntroSayTitle": "Say it",
-  "macalinIntroSayBody": "Then say the same ayah. The phone listens.",
-  "macalinIntroSeeTitle": "See how you did",
-  "macalinIntroSeeBody": "Each word lights up when you say it.",
   "macalinLegendRight": "Right",
   "macalinLegendAlmost": "Almost",
   "macalinLegendPractice": "Practice",
-  "macalinGotIt": "Got it",
   "@hifzLessonSummary": {
     "placeholders": {
       "passed": {
@@ -1271,5 +1264,6 @@
   "onboardingNotificationsBody": "Notifications show recitation controls, download progress and your daily reading reminder. Nothing else.",
   "onboardingNotificationsDenied": "No problem. You can turn notifications on later in your phone's Settings.",
   "onboardingAllow": "Allow",
-  "onboardingNotNow": "Not now"
+  "onboardingNotNow": "Not now",
+  "hifzStopLesson": "Stop"
 }

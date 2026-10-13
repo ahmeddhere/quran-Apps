@@ -9,15 +9,21 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../l10n/l10n.dart';
 import '../../data/hifz_controller.dart';
+import '../../domain/hifz_lesson.dart';
 
-/// The single thing a Macalin lesson shows besides the player bar: one card,
-/// one sentence, one thing to do.
+/// The whole of a Macalin lesson's interface: one card, one sentence, one
+/// thing to do. There is no player bar and no sheet — the card is the only
+/// control.
 ///
 ///  * the teacher recites → a headphones icon and "Listen";
 ///  * the reader's turn → a big red mic (tap it to finish) and "Your turn",
 ///    its halo growing with their voice so they can see the phone hears them;
 ///  * after a try → a ✓ "Well done!", or a ↻ "Listen again";
-///  * while the speech model downloads the first time → its progress.
+///  * while the speech model downloads the first time → its progress;
+///  * at the end → "4 of 5 ayahs memorised", the colour key in words, and
+///    Repeat weak ayahs / Done.
+///
+/// A ✕ at the card's end stops the lesson at any moment.
 ///
 /// Built for children and older readers: the icon is the only picture, the
 /// words are plain and big, the mic is 72 px, and a screen reader hears each
@@ -54,7 +60,7 @@ class MacalinCard extends StatelessWidget {
   }
 
   Widget? _contentFor(BuildContext context, HifzController hifz) {
-    if (!hifz.isActive || hifz.isPaused) return null;
+    if (!hifz.isActive) return null;
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
     final colors = AppColors.of(context);
@@ -62,9 +68,19 @@ class MacalinCard extends StatelessWidget {
 
     switch (hifz.phase) {
       case HifzPhase.idle:
-      case HifzPhase.done:
-      case HifzPhase.error:
         return null;
+      case HifzPhase.done:
+        return _SummaryCard(key: const ValueKey('done'), hifz: hifz);
+      case HifzPhase.error:
+        return _Card(
+          key: const ValueKey('error'),
+          icon: _Badge(
+            background: scheme.errorContainer,
+            child: Icon(FlutterRemix.error_warning_line, color: scheme.onErrorContainer, size: 30),
+          ),
+          title: _errorText(l10n, hifz.error),
+          onStop: hifz.stop,
+        );
       case HifzPhase.preparing:
         final progress = hifz.modelProgress;
         return _Card(
@@ -81,6 +97,7 @@ class MacalinCard extends StatelessWidget {
               ? l10n.macalinGettingReady
               : l10n.macalinDownloading((progress * 100).round()),
           subtitle: progress == null ? null : l10n.macalinFirstTimeOnly,
+          onStop: hifz.stop,
         );
       case HifzPhase.preparingAudio:
         return _Card(
@@ -90,6 +107,7 @@ class MacalinCard extends StatelessWidget {
             child: CircularProgressIndicator(strokeWidth: 3, color: scheme.onPrimaryContainer),
           ),
           title: l10n.macalinGettingRecitation,
+          onStop: hifz.stop,
         );
       case HifzPhase.teacher:
         return _Card(
@@ -100,6 +118,7 @@ class MacalinCard extends StatelessWidget {
           ),
           title: l10n.macalinListen,
           subtitle: ayah == null ? null : l10n.macalinListenSub(ayah),
+          onStop: hifz.stop,
         );
       case HifzPhase.student:
         return _Card(
@@ -111,6 +130,7 @@ class MacalinCard extends StatelessWidget {
           ),
           title: l10n.macalinYourTurn,
           subtitle: ayah == null ? null : l10n.macalinYourTurnSub(ayah),
+          onStop: hifz.stop,
         );
       case HifzPhase.checking:
         return _Card(
@@ -120,6 +140,7 @@ class MacalinCard extends StatelessWidget {
             child: CircularProgressIndicator(strokeWidth: 3, color: scheme.onErrorContainer),
           ),
           title: l10n.hifzChecking,
+          onStop: hifz.stop,
         );
       case HifzPhase.feedback:
         final passed = hifz.current?.passed ?? false;
@@ -131,6 +152,7 @@ class MacalinCard extends StatelessWidget {
               child: Icon(FlutterRemix.check_line, color: colors.onSuccessContainer, size: 32),
             ),
             title: l10n.hifzWellDone,
+            onStop: hifz.stop,
           );
         }
         final again = hifz.repeatsAyah;
@@ -146,6 +168,7 @@ class MacalinCard extends StatelessWidget {
           ),
           title: again ? l10n.hifzListenAgain : l10n.hifzMovingOn,
           subtitle: again ? l10n.macalinListenThenSay : null,
+          onStop: hifz.stop,
         );
     }
   }
@@ -158,7 +181,16 @@ class _Card extends StatelessWidget {
   final String title;
   final String? subtitle;
 
-  const _Card({super.key, required this.icon, required this.title, this.subtitle});
+  /// Ends the lesson; shown as a close mark at the card's end.
+  final VoidCallback onStop;
+
+  const _Card({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    required this.onStop,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -213,11 +245,31 @@ class _Card extends StatelessWidget {
                     ],
                   ),
                 ),
+                _StopButton(onStop: onStop),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Ends the lesson. 48 px, quiet, never competing with the mic.
+class _StopButton extends StatelessWidget {
+  final VoidCallback onStop;
+
+  const _StopButton({required this.onStop});
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: context.l10n.hifzStopLesson,
+      onPressed: onStop,
+      iconSize: 22,
+      constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+      icon: const Icon(FlutterRemix.close_line),
     );
   }
 }
@@ -314,6 +366,137 @@ class _MicButtonState extends State<_MicButton> {
           ),
         ],
       ),
+    );
+  }
+}
+
+String _errorText(AppLocalizations l10n, HifzError? error) => switch (error) {
+      HifzError.micDenied => l10n.hifzMicDenied,
+      HifzError.modelNotConfigured => l10n.hifzModelNotConfigured,
+      HifzError.downloadFailed => l10n.hifzDownloadFailed,
+      HifzError.audioFailed => l10n.hifzAudioFailed,
+      _ => l10n.hifzGenericError,
+    };
+
+/// The end of a lesson, in the same card: how many ayahs were memorised, the
+/// colour key in words (colour is never the only clue), and what to do next —
+/// another pass over the weak ayahs, or Done, which clears the page's marks.
+/// The ring on each ayah's number, left on the page, says which was which.
+class _SummaryCard extends StatelessWidget {
+  final HifzController hifz;
+
+  const _SummaryCard({super.key, required this.hifz});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final colors = AppColors.of(context);
+    final grades = hifz.grades;
+    final ayahs = hifz.ayahs;
+    final memorised = ayahs
+        .where((a) => grades[(a.ayah.surah, a.ayah.ayah)] != HifzAyahGrade.weak)
+        .length;
+    final hasWeak = hifz.weakAyahs.isNotEmpty;
+    final width = MediaQuery.sizeOf(context).width - 2 * AppSpacing.lg;
+    final summary = l10n.hifzLessonSummary(memorised, ayahs.length);
+
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      label: summary,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: width),
+        child: Material(
+          color: scheme.surface,
+          elevation: 6,
+          shadowColor: Colors.black.withValues(alpha: 0.3),
+          borderRadius: BorderRadius.circular(24),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ExcludeSemantics(
+                  child: Text(
+                    summary,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: AppSpacing.lg,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    MacalinLegendDot(color: colors.success, label: l10n.macalinLegendRight),
+                    MacalinLegendDot(color: colors.warning, label: l10n.macalinLegendAlmost),
+                    MacalinLegendDot(color: scheme.error, label: l10n.macalinLegendPractice),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Row(
+                  children: [
+                    if (hasWeak) ...[
+                      Expanded(
+                        child: SizedBox(
+                          height: 52,
+                          child: FilledButton(
+                            onPressed: () => unawaited(hifz.startWeak()),
+                            child: Text(l10n.hifzRepeatWeak, textAlign: TextAlign.center),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                    ],
+                    Expanded(
+                      child: SizedBox(
+                        height: 52,
+                        child: hasWeak
+                            ? OutlinedButton(
+                                onPressed: () => unawaited(hifz.stop()),
+                                child: Text(l10n.hifzDone),
+                              )
+                            : FilledButton(
+                                onPressed: () => unawaited(hifz.stop()),
+                                child: Text(l10n.hifzDone),
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A coloured dot and its word, so a colour is never the only clue.
+class MacalinLegendDot extends StatelessWidget {
+  final Color color;
+  final String label;
+
+  const MacalinLegendDot({super.key, required this.color, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 14,
+          height: 14,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        Text(label, style: Theme.of(context).textTheme.bodyMedium),
+      ],
     );
   }
 }

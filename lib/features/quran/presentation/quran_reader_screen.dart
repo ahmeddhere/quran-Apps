@@ -27,7 +27,6 @@ import '../../hifz/data/hifz_block_repository.dart';
 import '../../hifz/data/hifz_controller.dart';
 import '../../hifz/data/hifz_ear.dart';
 import '../../hifz/data/hifz_teacher.dart';
-import '../../hifz/presentation/widgets/hifz_summary_sheet.dart';
 import '../../hifz/presentation/widgets/macalin_card.dart';
 import '../../reading_progress/presentation/reading_progress_provider.dart';
 import '../../sessions/presentation/reading_session_provider.dart';
@@ -1310,15 +1309,14 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
     setState(() {});
   }
 
-  /// The lesson phase last seen by [_onHifzChanged], so its one-off
-  /// reactions (bringing up the player, the end-of-lesson message) happen
-  /// once per change.
+  /// The lesson phase last seen by [_onHifzChanged], so its one-off buzzes
+  /// happen once per change.
   HifzPhase _lastHifzPhase = HifzPhase.idle;
 
-  /// A Hifz lesson leaves Auto Scroll and Translation Mode for the Mushaf —
-  /// its marks are drawn on the page — the same as a Subac session does. It
-  /// brings up the audio player bar, its controller; reports the lesson's
-  /// end; and turns an error into a message and an end to the lesson.
+  /// A Macalin lesson leaves Auto Scroll and Translation Mode for the
+  /// Mushaf — its marks are drawn on the page — the same as a Subac session
+  /// does. Its one card carries every control (see [MacalinCard]), so the
+  /// reader only buzzes at the reader's turn and rebuilds.
   void _onHifzChanged() {
     if (!mounted) return;
     final hifz = _hifz!;
@@ -1328,33 +1326,11 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
     if (hifz.isActive && _autoScrollViewActive) _endAutoScrollSession();
     if (hifz.isActive && _translationViewActive) _exitTranslationView();
 
-    if (was == HifzPhase.idle && hifz.isActive) {
-      _chromeHiddenByReader = false;
-      _chrome.show();
-      _isPlayerVisible = true;
-    }
     if (phase != was && phase == HifzPhase.student) {
       HapticFeedback.heavyImpact();
     }
     if (phase != was && phase == HifzPhase.done) {
       HapticFeedback.lightImpact();
-      // The lesson's result, with its marks and rings left on the page
-      // behind it; Done there clears them.
-      unawaited(showHifzSummarySheet(context, hifz));
-    }
-    if (phase != was && phase == HifzPhase.error) {
-      final l10n = context.l10n;
-      final message = switch (hifz.error) {
-        HifzError.micDenied => l10n.hifzMicDenied,
-        HifzError.modelNotConfigured => l10n.hifzModelNotConfigured,
-        HifzError.downloadFailed => l10n.hifzDownloadFailed,
-        HifzError.audioFailed => l10n.hifzAudioFailed,
-        _ => l10n.hifzGenericError,
-      };
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(message)));
-      unawaited(hifz.stop());
     }
     setState(() {});
   }
@@ -3204,19 +3180,21 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
             child: SubacFloatingBanner(bottomInset: _navInset + AppSpacing.sm),
           )
         // A Macalin lesson's one card — "Listen", then "Your turn" with the
-        // mic — floating just above the player bar that drives the rest of
-        // the lesson. Draggable off the ayah it might cover.
+        // mic, then the result — where Subac's pill sits, and with no audio
+        // player bar (which would cover it). Draggable off the ayah it might
+        // cover.
         else if (_hifzActive)
           Positioned.fill(
             left: ReaderChromeSizes.capsuleMargin,
             right: ReaderChromeSizes.capsuleMargin,
             child: SubacFloatingBanner(
-              bottomInset: _navInset + AudioMiniPlayerBar.height + AppSpacing.sm,
+              bottomInset: _navInset + AppSpacing.sm,
               child: const MacalinCard(),
             ),
           ),
         if (_isPlayerVisible &&
             !_subacBusy &&
+            !_hifzActive &&
             !_translationViewActive &&
             !_isLandscape)
           Positioned(
@@ -3364,7 +3342,7 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
   /// [AudioMiniPlayerBar]), so its full height plus that gap is extra, less
   /// the gutter it no longer overlaps.
   double get _bottomDockInset {
-    if (!_isPlayerVisible || !_isTopBarVisible) return _navInset;
+    if (!_isPlayerVisible || !_isTopBarVisible || _hifzActive) return _navInset;
     return _navInset +
         AudioMiniPlayerBar.height -
         ReaderChromeSizes.capsuleMargin +

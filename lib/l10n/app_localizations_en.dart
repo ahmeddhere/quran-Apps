@@ -1841,25 +1841,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get macalinListenThenSay => 'Then say it once more';
 
   @override
-  String get macalinIntroTitle => 'How Macalin works';
-
-  @override
-  String get macalinIntroListenBody => 'The teacher recites one ayah.';
-
-  @override
-  String get macalinIntroSayTitle => 'Say it';
-
-  @override
-  String get macalinIntroSayBody =>
-      'Then say the same ayah. The phone listens.';
-
-  @override
-  String get macalinIntroSeeTitle => 'See how you did';
-
-  @override
-  String get macalinIntroSeeBody => 'Each word lights up when you say it.';
-
-  @override
   String get macalinLegendRight => 'Right';
 
   @override
@@ -1867,9 +1848,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get macalinLegendPractice => 'Practice';
-
-  @override
-  String get macalinGotIt => 'Got it';
 
   @override
   String get hifzModelNotConfigured => 'Model location not set';
@@ -2055,4 +2033,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboardingNotNow => 'Not now';
+
+  @override
+  String get hifzStopLesson => 'Stop';
 }

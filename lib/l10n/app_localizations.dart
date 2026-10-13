@@ -3285,42 +3285,6 @@ abstract class AppLocalizations {
   /// **'Then say it once more'**
   String get macalinListenThenSay;
 
-  /// No description provided for @macalinIntroTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'How Macalin works'**
-  String get macalinIntroTitle;
-
-  /// No description provided for @macalinIntroListenBody.
-  ///
-  /// In en, this message translates to:
-  /// **'The teacher recites one ayah.'**
-  String get macalinIntroListenBody;
-
-  /// No description provided for @macalinIntroSayTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Say it'**
-  String get macalinIntroSayTitle;
-
-  /// No description provided for @macalinIntroSayBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Then say the same ayah. The phone listens.'**
-  String get macalinIntroSayBody;
-
-  /// No description provided for @macalinIntroSeeTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'See how you did'**
-  String get macalinIntroSeeTitle;
-
-  /// No description provided for @macalinIntroSeeBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Each word lights up when you say it.'**
-  String get macalinIntroSeeBody;
-
   /// No description provided for @macalinLegendRight.
   ///
   /// In en, this message translates to:
@@ -3338,12 +3302,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Practice'**
   String get macalinLegendPractice;
-
-  /// No description provided for @macalinGotIt.
-  ///
-  /// In en, this message translates to:
-  /// **'Got it'**
-  String get macalinGotIt;
 
   /// No description provided for @hifzModelNotConfigured.
   ///
@@ -3662,6 +3620,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not now'**
   String get onboardingNotNow;
+
+  /// No description provided for @hifzStopLesson.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get hifzStopLesson;
 }
 
 class _AppLocalizationsDelegate
