@@ -185,6 +185,13 @@ class HifzController extends ChangeNotifier {
   /// follows during their turn.
   ValueListenable<double> get voiceLevel => _ear.level;
 
+  bool _micOpen = false;
+
+  /// Whether the lesson has the microphone (or is opening it). Opening the
+  /// mic takes audio focus, which the reader would otherwise mistake for a
+  /// phone call and stop the lesson over — it checks this first.
+  bool get ownsMic => _micOpen;
+
   /// Bumped whenever the lesson moves on or stops, so callbacks from an
   /// earlier step (the teacher's audio ending, timers) are ignored.
   int _epoch = 0;
@@ -273,6 +280,7 @@ class HifzController extends ChangeNotifier {
     _epoch++;
     _cancelTimers();
     await _ear.cancel();
+    _micOpen = false;
     if (teaching) await _teacher.stop();
   }
 
@@ -318,6 +326,7 @@ class HifzController extends ChangeNotifier {
     if (ayah == null) return;
     final epoch = ++_epoch;
     _setResults(ayah, [for (final w in ayah.words) HifzWordResult(w, HifzWordStatus.pending)]);
+    _micOpen = true;
     try {
       await _ear.start(ayah.words, (results) {
         if (epoch != _epoch) return;
@@ -330,6 +339,7 @@ class HifzController extends ChangeNotifier {
         }
       });
     } on HifzEarException catch (e) {
+      _micOpen = false;
       if (epoch == _epoch) _fail(_errorOf(e.error));
       return;
     }
@@ -364,6 +374,7 @@ class HifzController extends ChangeNotifier {
     _cancelTimers();
     _setPhase(HifzPhase.checking);
     final results = await _ear.finish();
+    _micOpen = false;
     if (epoch != _epoch || _disposed) return;
 
     _setResults(ayah, HifzLessonRules.finalize(results.isEmpty ? ayah.results : results));

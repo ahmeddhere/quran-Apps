@@ -618,9 +618,11 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
       unawaited(_playbackState.pause());
     }
     // A lesson cannot sensibly pause mid-turn (the mic would hear the call):
-    // it stops, and the reader starts it again when they are ready.
+    // it stops, and the reader starts it again when they are ready. Not when
+    // the "call" is the lesson's own microphone taking audio focus, which
+    // reaches here as an interruption too.
     final hifz = _hifz;
-    if (hifz != null && hifz.isActive) unawaited(hifz.stop());
+    if (hifz != null && hifz.isActive && !hifz.ownsMic) unawaited(hifz.stop());
     if (_isAutoScrolling) _pauseAutoScroll();
   }
 

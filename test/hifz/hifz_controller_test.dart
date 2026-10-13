@@ -226,4 +226,32 @@ void main() {
     ear.level.value = 0.6;
     expect(hifz.voiceLevel.value, 0.6);
   });
+
+  test('the lesson owns the mic from the moment it starts opening it until the turn ends', () {
+    fakeAsync((async) {
+      setUpLesson(fallback: Try.silent);
+      ear.startDelay = const Duration(seconds: 2); // opening the mic is slow
+      hifz.start(range(1, 1));
+      async.elapse(const Duration(seconds: 1));
+      expect(hifz.phase, HifzPhase.teacher);
+      expect(hifz.ownsMic, isFalse, reason: 'the teacher is still reciting');
+
+      async.elapse(FakeTeacher.length);
+      // The teacher has finished and the mic is being opened — the moment the
+      // platform reports "another app took audio focus" — but the phase is
+      // still "teacher". The reader must not take that for a phone call.
+      expect(hifz.phase, HifzPhase.teacher);
+      expect(hifz.ownsMic, isTrue, reason: 'ignore the audio-focus event our own mic causes');
+
+      async.elapse(const Duration(seconds: 3));
+      expect(hifz.phase, HifzPhase.student);
+      expect(hifz.ownsMic, isTrue);
+
+      hifz.finishTurn();
+      async.elapse(const Duration(milliseconds: 100));
+      expect(hifz.ownsMic, isFalse, reason: 'the mic is closed after the turn');
+      hifz.stop();
+      async.flushMicrotasks();
+    });
+  });
 }

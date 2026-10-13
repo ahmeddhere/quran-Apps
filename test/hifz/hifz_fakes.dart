@@ -54,6 +54,9 @@ class FakeEar implements HifzEar {
   List<HifzWordResult> _last = const [];
   DateTime? _lastVoice;
 
+  /// How long opening the mic takes (the real one waits on the platform).
+  Duration startDelay = Duration.zero;
+
   FakeEar({this.script = const [], this.fallback = Try.good});
 
   @override
@@ -73,6 +76,7 @@ class FakeEar implements HifzEar {
   Future<void> start(List<HifzWord> words, void Function(List<HifzWordResult>) onUpdate) async {
     final kind = turns < script.length ? script[turns] : fallback;
     turns++;
+    if (startDelay > Duration.zero) await Future<void>.delayed(startDelay);
     _lastVoice = null;
     _last = [for (final w in words) HifzWordResult(w, HifzWordStatus.pending)];
     if (kind == Try.silent) return;
