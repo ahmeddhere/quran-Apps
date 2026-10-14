@@ -401,6 +401,39 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsSubacAiSubtitle => 'يسمع دورك ويُظهر كل كلمة تقولها صحيحة';
 
   @override
+  String get settingsSubacRules => 'كيف يعمل التسميع الذكي';
+
+  @override
+  String get settingsSubacRulesSubtitle => 'القواعد في أسطر قليلة';
+
+  @override
+  String get subacRulesTitle => 'كيف يعمل التسميع الذكي';
+
+  @override
+  String get subacRulesGotIt => 'فهمت';
+
+  @override
+  String get subacRuleListen => 'استمع إلى القارئ وهو يتلو آية.';
+
+  @override
+  String get subacRuleRecite =>
+      'ثم اقرأ الآية التالية من حفظك. الهاتف يستمع إليك.';
+
+  @override
+  String get subacRuleRight => 'كل كلمة تقولها صحيحة تظهر باللون الأخضر.';
+
+  @override
+  String get subacRuleWrong =>
+      'الكلمة الخاطئة أو الناقصة أو القريبة تبقى مخفية بغطاء أحمر أو أصفر.';
+
+  @override
+  String get subacRuleAgain => 'ثم أعد الآية لتصحيح الكلمات المغطاة.';
+
+  @override
+  String get subacRuleHint =>
+      'ما زالت خاطئة بعد محاولتين؟ تظهر الكلمة كتلميح، ثم تحاول مرة أخيرة.';
+
+  @override
   String get subacSayAgain => 'أعدها مرة أخرى';
 
   @override

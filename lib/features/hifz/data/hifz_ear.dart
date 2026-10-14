@@ -159,8 +159,9 @@ class OnDeviceEar implements HifzEar {
     _assets ??= await HifzAssets.load();
     if (_engine != null) return;
     if (!await _store.isInstalled()) {
-      if (!_store.isConfigured)
+      if (!_store.isConfigured) {
         throw const HifzEarException(HifzEarError.modelNotConfigured);
+      }
       try {
         await _store.download(onProgress: onDownload);
       } catch (e) {

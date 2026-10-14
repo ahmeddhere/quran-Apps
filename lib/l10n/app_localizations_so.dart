@@ -414,6 +414,41 @@ class AppLocalizationsSo extends AppLocalizations {
       'Wuu dhegeystaa jilkaaga oo muujiyaa eray kasta oo aad si sax ah u tiraahdo';
 
   @override
+  String get settingsSubacRules => 'Sida Subac AI u shaqeeyo';
+
+  @override
+  String get settingsSubacRulesSubtitle => 'Xeerarka, in yar oo xariijin ah';
+
+  @override
+  String get subacRulesTitle => 'Sida Subac AI u shaqeeyo';
+
+  @override
+  String get subacRulesGotIt => 'Waan fahmay';
+
+  @override
+  String get subacRuleListen => 'Dhegeyso akhristaha oo aayad dhigaya.';
+
+  @override
+  String get subacRuleRecite =>
+      'Kadib aayadda xigta ka dheh xifdi. Taleefanku wuu dhegeystaa.';
+
+  @override
+  String get subacRuleRight =>
+      'Eray kasta oo aad si sax ah u tiraahdo wuxuu ka muuqdaa cagaar.';
+
+  @override
+  String get subacRuleWrong =>
+      'Erayga khaldan, ka tagay ama ku dhow wuu qarsoon yahay, isagoo leh dabool casaan ama jaalle ah.';
+
+  @override
+  String get subacRuleAgain =>
+      'Kadib mar kale dheh aayadda si aad u saxdo erayada la daboolay.';
+
+  @override
+  String get subacRuleHint =>
+      'Weli waa khaldan yahay labo isku day kadib? Erayga waa la tusayaa tilmaan ahaan, mar kalena waad isku daydaa.';
+
+  @override
   String get subacSayAgain => 'Mar kale dheh';
 
   @override

@@ -45,10 +45,12 @@ class HifzBlockRepository implements HifzLessonSource {
     final counts = {
       for (final s in metadata.getSurahs()) s.number: s.ayahCount,
     };
-    if (pos.ayah < (counts[pos.surah] ?? 0))
+    if (pos.ayah < (counts[pos.surah] ?? 0)) {
       return AyahPosition(pos.surah, pos.ayah + 1);
-    if (counts.containsKey(pos.surah + 1))
+    }
+    if (counts.containsKey(pos.surah + 1)) {
       return AyahPosition(pos.surah + 1, 1);
+    }
     return null;
   }
 

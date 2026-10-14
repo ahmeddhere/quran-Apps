@@ -802,6 +802,66 @@ abstract class AppLocalizations {
   /// **'Hears your turn and shows each word you say right'**
   String get settingsSubacAiSubtitle;
 
+  /// No description provided for @settingsSubacRules.
+  ///
+  /// In en, this message translates to:
+  /// **'How Subac AI works'**
+  String get settingsSubacRules;
+
+  /// No description provided for @settingsSubacRulesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The rules, in a few lines'**
+  String get settingsSubacRulesSubtitle;
+
+  /// No description provided for @subacRulesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How Subac AI works'**
+  String get subacRulesTitle;
+
+  /// No description provided for @subacRulesGotIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get subacRulesGotIt;
+
+  /// No description provided for @subacRuleListen.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen to the reciter say one ayah.'**
+  String get subacRuleListen;
+
+  /// No description provided for @subacRuleRecite.
+  ///
+  /// In en, this message translates to:
+  /// **'Then say the next ayah from memory. The phone listens.'**
+  String get subacRuleRecite;
+
+  /// No description provided for @subacRuleRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Each word you say right appears in green.'**
+  String get subacRuleRight;
+
+  /// No description provided for @subacRuleWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'A wrong, missed or close word stays hidden, with a red or yellow cover.'**
+  String get subacRuleWrong;
+
+  /// No description provided for @subacRuleAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Then say the ayah again to fix the covered words.'**
+  String get subacRuleAgain;
+
+  /// No description provided for @subacRuleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Still wrong after two tries? The word is shown as a hint, and you try once more.'**
+  String get subacRuleHint;
+
   /// No description provided for @subacSayAgain.
   ///
   /// In en, this message translates to:

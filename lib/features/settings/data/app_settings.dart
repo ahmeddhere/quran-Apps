@@ -117,6 +117,14 @@ class AppSettings {
   Future<void> setSubacAiListening({required bool value}) =>
       _prefs.setBool(PreferenceKeys.subacAiListening, value);
 
+  /// Whether the reader has been shown how Subac AI works (it opens by itself
+  /// the first time a listened session starts).
+  bool getSubacRulesSeen() =>
+      _prefs.getBool(PreferenceKeys.subacRulesSeen) ?? false;
+
+  Future<void> setSubacRulesSeen() =>
+      _prefs.setBool(PreferenceKeys.subacRulesSeen, true);
+
   /// Whether the first-launch permission step is finished. Defaults to false.
   bool getPermissionsOnboarded() =>
       _prefs.getBool(PreferenceKeys.permissionsOnboarded) ?? false;

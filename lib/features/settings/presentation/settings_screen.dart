@@ -10,6 +10,7 @@ import '../../../l10n/l10n.dart';
 import '../../audio/presentation/audio_manager_screen.dart';
 import '../../subac/domain/subac_setup.dart';
 import '../../subac/presentation/subac_labels.dart';
+import '../../subac/presentation/subac_rules_sheet.dart';
 import '../data/app_settings.dart';
 import '../domain/app_language.dart';
 import '../domain/download_amount.dart';
@@ -582,6 +583,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 setState(() => _subacAiListening = value);
                 unawaited(_appSettings.setSubacAiListening(value: value));
               },
+            ),
+            ListTile(
+              leading: const Icon(
+                FlutterRemix.question_line,
+                size: AppIconSize.listInline,
+              ),
+              title: Text(l10n.settingsSubacRules),
+              subtitle: Text(l10n.settingsSubacRulesSubtitle),
+              onTap: () => unawaited(showSubacRules(context)),
             ),
           ],
         ),

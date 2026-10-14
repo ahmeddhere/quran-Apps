@@ -28,6 +28,7 @@ import '../../../subac/domain/subac_phase.dart';
 import '../../../subac/domain/subac_range_resolver.dart';
 import '../../../subac/domain/subac_setup.dart';
 import '../../../subac/presentation/subac_range_download.dart';
+import '../../../subac/presentation/subac_rules_sheet.dart';
 import '../../../subac/presentation/widgets/subac_curtain.dart';
 import '../../../tags/domain/tag_repository.dart';
 import '../../../tags/presentation/widgets/tag_picker_sheet.dart';
@@ -406,6 +407,8 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
       return;
     }
 
+    await showSubacRulesFirstTime(context, settings);
+    if (!mounted) return;
     final ready = await downloadSubacRange(context, subac, bounds);
     if (!ready || !mounted) return;
     await subac.start(

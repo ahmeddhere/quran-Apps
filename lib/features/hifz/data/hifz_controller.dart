@@ -267,8 +267,9 @@ class HifzController extends ChangeNotifier {
     }
     if (epoch != _epoch) return;
 
-    if (!await _prepareAudio(_ayahs.first.ayah, _ayahs.last.ayah, epoch))
+    if (!await _prepareAudio(_ayahs.first.ayah, _ayahs.last.ayah, epoch)) {
       return;
+    }
     await _teacherTurn();
   }
 

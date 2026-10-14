@@ -64,8 +64,9 @@ class HifzWordMarks extends StatelessWidget {
         continue;
       }
       final last = lastWords[key];
-      if (last == null || box.wordPosition > last.wordPosition)
+      if (last == null || box.wordPosition > last.wordPosition) {
         lastWords[key] = box;
+      }
       final status = marks[(box.suraNumber, box.ayahNumber, box.wordPosition)];
       final color = status == null ? null : wordColor(status);
       if (color != null) words.add((_rectOf(box), color));

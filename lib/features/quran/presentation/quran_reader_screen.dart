@@ -42,6 +42,7 @@ import '../../subac/domain/subac_phase.dart';
 import '../../subac/domain/subac_range_resolver.dart';
 import '../../subac/domain/subac_setup.dart';
 import '../../subac/presentation/subac_range_download.dart';
+import '../../subac/presentation/subac_rules_sheet.dart';
 import '../../subac/presentation/widgets/subac_turn_banner.dart';
 import '../../tools/presentation/tools_screen.dart';
 import '../../translation/domain/reader_content_mode.dart';
@@ -2745,6 +2746,8 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
     final reciterStarts = settings.getSubacReciterStarts();
     final reviewMode = settings.getSubacReviewMode();
 
+    await showSubacRulesFirstTime(context, settings);
+    if (!mounted) return;
     setState(() => _subacPreparing = true);
     final ready = await downloadSubacRange(context, subac, bounds);
     if (!mounted) return;

@@ -407,6 +407,40 @@ class AppLocalizationsEn extends AppLocalizations {
       'Hears your turn and shows each word you say right';
 
   @override
+  String get settingsSubacRules => 'How Subac AI works';
+
+  @override
+  String get settingsSubacRulesSubtitle => 'The rules, in a few lines';
+
+  @override
+  String get subacRulesTitle => 'How Subac AI works';
+
+  @override
+  String get subacRulesGotIt => 'Got it';
+
+  @override
+  String get subacRuleListen => 'Listen to the reciter say one ayah.';
+
+  @override
+  String get subacRuleRecite =>
+      'Then say the next ayah from memory. The phone listens.';
+
+  @override
+  String get subacRuleRight => 'Each word you say right appears in green.';
+
+  @override
+  String get subacRuleWrong =>
+      'A wrong, missed or close word stays hidden, with a red or yellow cover.';
+
+  @override
+  String get subacRuleAgain =>
+      'Then say the ayah again to fix the covered words.';
+
+  @override
+  String get subacRuleHint =>
+      'Still wrong after two tries? The word is shown as a hint, and you try once more.';
+
+  @override
   String get subacSayAgain => 'Say it again';
 
   @override
