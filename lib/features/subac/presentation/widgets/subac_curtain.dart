@@ -26,8 +26,11 @@ class SubacCurtain extends StatefulWidget {
   /// Hidden ayahs on this page, each mapped to the line rects (in page-layout
   /// pixels) covering the whole ayah — words and number roundel. Keyed by a
   /// stable `(surah, ayah)` record so an ayah keeps its identity — and so
-  /// animates its fade-out — as it leaves the map.
-  final Map<(int, int), List<Rect>> hiddenAyahs;
+  /// animates its fade-out — as it leaves the map. An ayah the reader is
+  /// reciting with AI listening is covered word by word instead, one
+  /// `(surah, ayah, wordPosition)` key per word, so each word's cover fades
+  /// on its own as the word is said right.
+  final Map<Object, List<Rect>> hiddenAyahs;
 
   const SubacCurtain({
     super.key,
@@ -45,7 +48,7 @@ class SubacCurtain extends StatefulWidget {
 class _SubacCurtainState extends State<SubacCurtain> {
   /// Ayahs that were hidden last build and are not now — kept a moment longer
   /// so their strips animate from opaque to clear rather than vanishing.
-  final Map<(int, int), List<Rect>> _fadingOut = {};
+  final Map<Object, List<Rect>> _fadingOut = {};
 
   @override
   void didUpdateWidget(SubacCurtain oldWidget) {
@@ -77,7 +80,7 @@ class _SubacCurtainState extends State<SubacCurtain> {
     final scale = page.width / widget.pageWidth;
 
     final tiles = <Widget>[];
-    void addTiles((int, int) key, List<Rect> rects, {required bool covered}) {
+    void addTiles(Object key, List<Rect> rects, {required bool covered}) {
       for (var i = 0; i < rects.length; i++) {
         final rect = rects[i];
         tiles.add(

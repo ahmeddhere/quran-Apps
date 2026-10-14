@@ -385,7 +385,10 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
   /// [ayah] on top of a running one would leave two clashing at once.
   Future<void> _startSubacFromAyah(SelectedAyah ayah) async {
     final subac = context.read<SubacController>();
+    // A Macalin lesson shares the mic and the speech model with Subac.
+    final hifz = context.read<HifzController>();
     if (subac.isActive) await subac.stop();
+    if (hifz.isActive) await hifz.stop();
     if (!mounted) return;
 
     final metadata = context.read<QuranMetadataRepository>();
@@ -411,6 +414,7 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
         end: bounds.end,
         reciterStarts: settings.getSubacReciterStarts(),
         reviewMode: settings.getSubacReviewMode(),
+        aiListening: settings.getSubacAiListening(),
       ),
     );
   }
@@ -636,14 +640,25 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
   /// tashkeel and the seam between adjacent lines are covered too. Keyed by
   /// `(surah, ayah)` so [SubacCurtain] can animate each ayah's reveal
   /// independently.
-  Map<(int, int), List<Rect>> _subacHiddenAyahs(
+  Map<Object, List<Rect>> _subacHiddenAyahs(
     PageLayout layout,
     SubacController subac,
   ) {
     final boxesByAyah = <(int, int), List<WordBbox>>{};
+    final words = <Object, List<Rect>>{};
     for (final box in layout.wordBboxes) {
       if (!subac.isInRange(box.suraNumber, box.ayahNumber)) continue;
       if (subac.isRevealed(box.suraNumber, box.ayahNumber)) continue;
+      // The ayah being recited with AI listening: each word keeps its own
+      // cover until it is said right; the number stays covered till the end.
+      final hidden = subac.hiddenWordsOf(box.suraNumber, box.ayahNumber);
+      if (hidden != null) {
+        if (box.wordPosition <= 0 || hidden.contains(box.wordPosition)) {
+          final key = (box.suraNumber, box.ayahNumber, box.wordPosition);
+          (words[key] ??= <Rect>[]).add(_bleedCurtainRect(_rectOf(box)));
+        }
+        continue;
+      }
       (boxesByAyah[(box.suraNumber, box.ayahNumber)] ??= <WordBbox>[]).add(box);
     }
     return {
@@ -652,8 +667,16 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
           for (final line in AyahHighlightGeometry.lines(entry.value))
             _bleedCurtainRect(line),
         ],
+      ...words,
     };
   }
+
+  static Rect _rectOf(WordBbox box) => Rect.fromLTRB(
+    box.minX.toDouble(),
+    box.minY.toDouble(),
+    box.maxX.toDouble(),
+    box.maxY.toDouble(),
+  );
 
   /// Grows a curtain line strip past the tight glyph box — more vertically
   /// (Arabic marks stack well above and below the letters) than horizontally
@@ -709,14 +732,24 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
     final selected = _selected;
 
     final hiddenAyahs = layout == null || !subacActive
-        ? const <(int, int), List<Rect>>{}
+        ? const <Object, List<Rect>>{}
         : _subacHiddenAyahs(layout, subac);
+
+    // With AI listening, the reader's words: green once said right, and the
+    // yellow / red tint of a word still under its cover; then the ring.
+    final subacMarks = subacActive && subac.aiActive
+        ? subac.marks
+        : const <(int, int, int), HifzWordStatus>{};
+    final subacGrades = subacActive && subac.aiActive
+        ? subac.grades
+        : const <(int, int), HifzAyahGrade>{};
 
     // The verse just recited from memory, shown only for the review moment:
     // during [SubacPhase.userReading] the ayah is still under the curtain and
     // a mark would poke out around it and give the hidden verse's place away.
     final subacReviewAyah =
         subacActive &&
+            !subac.aiActive &&
             subac.phase == SubacPhase.userReview &&
             subac.currentAyah != null
         ? subac.currentAyah
@@ -791,6 +824,17 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
                 pageHeight: layout.height,
                 color: colors.pageBackground,
                 hiddenAyahs: hiddenAyahs,
+              ),
+            // Over the curtain: a word still hidden shows its yellow / red
+            // tint through its cover, never its text.
+            if (layout != null &&
+                (subacMarks.isNotEmpty || subacGrades.isNotEmpty) &&
+                constraints.biggest.isFinite)
+              HifzWordMarks(
+                layout: layout,
+                renderedSize: constraints.biggest,
+                marks: subacMarks,
+                grades: subacGrades,
               ),
             // A reader's interlinear word notes — rendered above every wash
             // and the Subac curtain (a note is the reader's own mark, not

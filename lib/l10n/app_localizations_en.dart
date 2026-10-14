@@ -400,6 +400,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSubacReviewSubtitle => 'Reveal the verse you read for 5s';
 
   @override
+  String get settingsSubacAi => 'AI listening';
+
+  @override
+  String get settingsSubacAiSubtitle =>
+      'Hears your turn and shows each word you say right';
+
+  @override
+  String get subacSayAgain => 'Say it again';
+
+  @override
+  String get subacGettingReady => 'Getting ready';
+
+  @override
   String get subacWhoReciter => 'Reciter';
 
   @override

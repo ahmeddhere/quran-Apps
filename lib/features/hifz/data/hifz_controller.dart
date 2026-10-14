@@ -111,13 +111,19 @@ class HifzController extends ChangeNotifier {
   /// After the last word is reached, how long to let its tail come through.
   static const Duration endGrace = Duration(milliseconds: 700);
 
+  /// Whether [dispose] disposes the ear too; false when it is shared (the
+  /// reader screen lends the same one to Subac and disposes it itself).
+  final bool _ownsEar;
+
   HifzController({
     required HifzTeacher teacher,
     required HifzEar ear,
     required HifzLessonSource source,
+    bool ownsEar = true,
   })  : _teacher = teacher,
         _ear = ear,
-        _source = source;
+        _source = source,
+        _ownsEar = ownsEar;
 
   HifzPhase _phase = HifzPhase.idle;
   HifzPhase get phase => _phase;
@@ -501,7 +507,7 @@ class HifzController extends ChangeNotifier {
     _cancelTimers();
     unawaited(_ear.cancel());
     if (teaching) unawaited(_teacher.stop());
-    _ear.dispose();
+    if (_ownsEar) _ear.dispose();
     super.dispose();
   }
 }

@@ -254,6 +254,7 @@ class _SubacSetupScreenState extends State<SubacSetupScreen> {
       end: bounds.end,
       reciterStarts: _reciterStarts,
       reviewMode: _reviewMode,
+      aiListening: _appSettings.getSubacAiListening(),
     );
     final startPage = _metadata.pageForAyah(
       bounds.start.surah,

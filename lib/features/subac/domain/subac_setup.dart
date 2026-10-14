@@ -57,11 +57,17 @@ class SubacSetup {
   /// window, or straight on to the next ayah.
   final SubacReviewMode reviewMode;
 
+  /// Whether the phone listens on the reader's turns and reveals each word
+  /// as they say it right (Subac Options → AI listening). Without it — or
+  /// without the speech model or the mic — a turn is a silent timer.
+  final bool aiListening;
+
   const SubacSetup({
     required this.start,
     required this.end,
     required this.reciterStarts,
     required this.reviewMode,
+    this.aiListening = false,
   });
 
   @override
@@ -70,13 +76,15 @@ class SubacSetup {
       other.start == start &&
       other.end == end &&
       other.reciterStarts == reciterStarts &&
-      other.reviewMode == reviewMode;
+      other.reviewMode == reviewMode &&
+      other.aiListening == aiListening;
 
   @override
-  int get hashCode => Object.hash(start, end, reciterStarts, reviewMode);
+  int get hashCode =>
+      Object.hash(start, end, reciterStarts, reviewMode, aiListening);
 
   @override
   String toString() =>
       'SubacSetup($start → $end, reciterStarts: $reciterStarts, '
-      'reviewMode: ${reviewMode.name})';
+      'reviewMode: ${reviewMode.name}, aiListening: $aiListening)';
 }

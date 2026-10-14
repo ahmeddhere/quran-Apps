@@ -24,7 +24,10 @@ class FakeTeacher implements HifzTeacher {
       log.add('prepare ${_p(first)}-${_p(last)}');
 
   @override
-  Future<void> recite(AyahPosition ayah, {required void Function(Duration) onEnded}) async {
+  Future<void> recite(
+    AyahPosition ayah, {
+    required void Function(Duration) onEnded,
+  }) async {
     log.add('recite ${_p(ayah)}');
     _playing = Timer(length, () => onEnded(length));
   }
@@ -36,13 +39,14 @@ class FakeTeacher implements HifzTeacher {
   }
 
   List<String> get recited => [
-        for (final e in log)
-          if (e.startsWith('recite ')) e.substring(7),
-      ];
+    for (final e in log)
+      if (e.startsWith('recite ')) e.substring(7),
+  ];
 }
 
-/// How the reader does on one turn.
-enum Try { good, bad, silent }
+/// How the reader does on one turn: every word right, only the first (the
+/// rest never reached), every word but the first only close, or nothing.
+enum Try { good, bad, close, silent }
 
 class FakeEar implements HifzEar {
   bool permission = true;
@@ -63,7 +67,10 @@ class FakeEar implements HifzEar {
   void warmUp() {}
 
   @override
-  Future<void> prepare({void Function(double)? onDownload, VoidCallback? onLoading}) async {
+  Future<void> prepare({
+    void Function(double)? onDownload,
+    VoidCallback? onLoading,
+  }) async {
     if (prepareError != null) throw HifzEarException(prepareError!);
     onDownload?.call(0.5);
     onLoading?.call();
@@ -73,7 +80,10 @@ class FakeEar implements HifzEar {
   Future<bool> requestPermission() async => permission;
 
   @override
-  Future<void> start(List<HifzWord> words, void Function(List<HifzWordResult>) onUpdate) async {
+  Future<void> start(
+    List<HifzWord> words,
+    void Function(List<HifzWordResult>) onUpdate,
+  ) async {
     final kind = turns < script.length ? script[turns] : fallback;
     turns++;
     if (startDelay > Duration.zero) await Future<void>.delayed(startDelay);
@@ -87,7 +97,11 @@ class FakeEar implements HifzEar {
         for (var i = 0; i < words.length; i++)
           HifzWordResult(
             words[i],
-            kind == Try.good || i == 0 ? HifzWordStatus.correct : HifzWordStatus.pending,
+            kind == Try.good || i == 0
+                ? HifzWordStatus.correct
+                : kind == Try.close
+                ? HifzWordStatus.unclear
+                : HifzWordStatus.pending,
           ),
       ];
       onUpdate(_last);
@@ -119,20 +133,35 @@ class FakeSource implements HifzLessonSource {
 
   @override
   List<AyahPosition> between(AyahPosition from, AyahPosition to) => [
-        for (var s = from.surah; s <= to.surah; s++)
-          for (var a = s == from.surah ? from.ayah : 1; a <= (s == to.surah ? to.ayah : counts[s]!); a++)
-            AyahPosition(s, a),
-      ];
+    for (var s = from.surah; s <= to.surah; s++)
+      for (
+        var a = s == from.surah ? from.ayah : 1;
+        a <= (s == to.surah ? to.ayah : counts[s]!);
+        a++
+      )
+        AyahPosition(s, a),
+  ];
 
   @override
   AyahPosition? after(AyahPosition pos) {
-    if (pos.ayah < counts[pos.surah]!) return AyahPosition(pos.surah, pos.ayah + 1);
-    return counts.containsKey(pos.surah + 1) ? AyahPosition(pos.surah + 1, 1) : null;
+    if (pos.ayah < counts[pos.surah]!) {
+      return AyahPosition(pos.surah, pos.ayah + 1);
+    }
+    return counts.containsKey(pos.surah + 1)
+        ? AyahPosition(pos.surah + 1, 1)
+        : null;
   }
 
   @override
   Future<List<HifzWord>> wordsOf(AyahPosition pos) async => [
-        for (var i = 0; i < 3; i++)
-          HifzWord(index: i, display: 'w$i', letters: 'ب', surah: pos.surah, ayah: pos.ayah, position: i + 1),
-      ];
+    for (var i = 0; i < 3; i++)
+      HifzWord(
+        index: i,
+        display: 'w$i',
+        letters: 'ب',
+        surah: pos.surah,
+        ayah: pos.ayah,
+        position: i + 1,
+      ),
+  ];
 }

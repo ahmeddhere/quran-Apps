@@ -108,6 +108,15 @@ class AppSettings {
   Future<void> setSubacReviewMode(SubacReviewMode mode) =>
       _prefs.setString(PreferenceKeys.subacReviewMode, mode.name);
 
+  /// Whether Subac listens on the reader's turns and shows each word they
+  /// say right. Defaults to true; a session falls back to timed turns when
+  /// the mic or the speech model cannot be had.
+  bool getSubacAiListening() =>
+      _prefs.getBool(PreferenceKeys.subacAiListening) ?? true;
+
+  Future<void> setSubacAiListening({required bool value}) =>
+      _prefs.setBool(PreferenceKeys.subacAiListening, value);
+
   /// Whether the first-launch permission step is finished. Defaults to false.
   bool getPermissionsOnboarded() =>
       _prefs.getBool(PreferenceKeys.permissionsOnboarded) ?? false;

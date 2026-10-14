@@ -18,6 +18,7 @@ class PreferenceKeys {
   static const String subacStartFrom = 'subac_start_from';
   static const String subacReciterStarts = 'subac_reciter_starts';
   static const String subacReviewMode = 'subac_review_mode';
+  static const String subacAiListening = 'subac_ai_listening';
 
   static const String pageType = 'reading_page_type';
   static const String showPageInfo = 'reading_show_page_info';

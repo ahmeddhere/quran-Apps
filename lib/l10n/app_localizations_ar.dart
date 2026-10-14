@@ -394,6 +394,18 @@ class AppLocalizationsAr extends AppLocalizations {
       'إظهار الآية التي قرأتها لمدة 5 ثوانٍ';
 
   @override
+  String get settingsSubacAi => 'الاستماع الذكي';
+
+  @override
+  String get settingsSubacAiSubtitle => 'يسمع دورك ويُظهر كل كلمة تقولها صحيحة';
+
+  @override
+  String get subacSayAgain => 'أعدها مرة أخرى';
+
+  @override
+  String get subacGettingReady => 'جارٍ التجهيز';
+
+  @override
   String get subacWhoReciter => 'القارئ';
 
   @override

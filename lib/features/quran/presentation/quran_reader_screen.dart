@@ -557,6 +557,9 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
   /// is provided to its subtree so [AyahHighlightLayer] can mark words.
   HifzController? _hifz;
 
+  /// The mic and speech model Subac and Macalin share; disposed after both.
+  HifzEar? _ear;
+
   /// Routes the ayah in focus — recited, or moved to by a Subac silent phase —
   /// onto the page that shows it, in whichever view (paginated leaf, continuous
   /// list) is up. Created once alongside [_subac], and rebuilt if the app ever
@@ -613,7 +616,8 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
       // Subac owns pausing its own audio/timer phases correctly — going
       // through it, rather than pausing [_playbackState] directly, is what
       // keeps its `isPaused` flag (and so its own resume button) in sync.
-      unawaited(subac.pause());
+      // Not when the "call" is Subac's own mic taking audio focus.
+      if (!subac.ownsMic) unawaited(subac.pause());
     } else {
       unawaited(_playbackState.pause());
     }
@@ -1155,10 +1159,17 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
     // Built once, from providers that sit above this screen. Subac is a
     // reading activity, so the reader owns it and provides it downward — see
     // [build] — rather than it living app-wide.
+    // One ear — the mic and the speech model — for both Subac and Macalin:
+    // only one of them runs at a time, and the model is too big to open
+    // twice.
+    final ear = _ear ??= OnDeviceEar();
+    final words = HifzBlockRepository(context.read<QuranMetadataRepository>());
     _subac ??= SubacController(
       playback: context.read<AudioDownloadController>().playback,
       playbackState: _playbackState,
       quranMetadata: context.read<QuranMetadataRepository>(),
+      ear: ear,
+      words: words,
     )..addListener(_onSubacChanged);
 
     _hifz ??= HifzController(
@@ -1166,8 +1177,9 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
         context.read<AudioDownloadController>(),
         subac: _subac,
       ),
-      ear: OnDeviceEar(),
-      source: HifzBlockRepository(context.read<QuranMetadataRepository>()),
+      ear: ear,
+      source: words,
+      ownsEar: false,
     )..addListener(_onHifzChanged);
 
     // The standalone Subac tool already resolved its range and downloaded
@@ -1351,6 +1363,7 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
     _hifz
       ?..removeListener(_onHifzChanged)
       ..dispose();
+    _ear?.dispose();
     _readingProgress?.commitCurrentPage(_currentPage);
     if (_quranMetadata?.getPage(_currentPage) case final page?) {
       _readingSessions?.commitPosition(
@@ -2704,7 +2717,9 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
       return;
     }
     if (_subacPreparing) return;
-    if (_hifzActive) unawaited(_hifz!.stop());
+    // Awaited: the lesson shares the mic, which must be free before Subac.
+    if (_hifzActive) await _hifz!.stop();
+    if (!mounted) return;
 
     final metadata = context.read<QuranMetadataRepository>();
     final settings = context.read<AppSettings>();
@@ -2737,6 +2752,7 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
         end: bounds.end,
         reciterStarts: reciterStarts,
         reviewMode: reviewMode,
+        aiListening: settings.getSubacAiListening(),
       ),
     );
   }

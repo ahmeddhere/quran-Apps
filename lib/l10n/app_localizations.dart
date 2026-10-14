@@ -790,6 +790,30 @@ abstract class AppLocalizations {
   /// **'Reveal the verse you read for 5s'**
   String get settingsSubacReviewSubtitle;
 
+  /// No description provided for @settingsSubacAi.
+  ///
+  /// In en, this message translates to:
+  /// **'AI listening'**
+  String get settingsSubacAi;
+
+  /// No description provided for @settingsSubacAiSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hears your turn and shows each word you say right'**
+  String get settingsSubacAiSubtitle;
+
+  /// No description provided for @subacSayAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Say it again'**
+  String get subacSayAgain;
+
+  /// No description provided for @subacGettingReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting ready'**
+  String get subacGettingReady;
+
   /// No description provided for @subacWhoReciter.
   ///
   /// In en, this message translates to:

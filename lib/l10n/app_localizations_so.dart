@@ -406,6 +406,19 @@ class AppLocalizationsSo extends AppLocalizations {
       'Muuji aayadda aad akhriday 5 ilbiriqsi';
 
   @override
+  String get settingsSubacAi => 'Dhegeysi AI';
+
+  @override
+  String get settingsSubacAiSubtitle =>
+      'Wuu dhegeystaa jilkaaga oo muujiyaa eray kasta oo aad si sax ah u tiraahdo';
+
+  @override
+  String get subacSayAgain => 'Mar kale dheh';
+
+  @override
+  String get subacGettingReady => 'Diyaarin';
+
+  @override
   String get subacWhoReciter => 'Qaariga';
 
   @override

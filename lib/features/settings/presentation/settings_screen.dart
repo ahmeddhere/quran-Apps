@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
@@ -42,6 +44,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late SubacStartFrom _subacStartFrom;
   late bool _subacReciterStarts;
   late SubacReviewMode _subacReviewMode;
+  late bool _subacAiListening;
 
   @override
   void initState() {
@@ -53,6 +56,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _subacStartFrom = _appSettings.getSubacStartFrom();
     _subacReciterStarts = _appSettings.getSubacReciterStarts();
     _subacReviewMode = _appSettings.getSubacReviewMode();
+    _subacAiListening = _appSettings.getSubacAiListening();
   }
 
   Future<void> _pickSubacRangeMode() async {
@@ -565,6 +569,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
               subtitle: Text(l10n.settingsSubacReviewSubtitle),
               trailing: Text(_subacReviewMode.shortLabel(l10n)),
               onTap: _pickSubacReviewMode,
+            ),
+            SwitchListTile(
+              secondary: const Icon(
+                FlutterRemix.mic_2_line,
+                size: AppIconSize.listInline,
+              ),
+              title: Text(l10n.settingsSubacAi),
+              subtitle: Text(l10n.settingsSubacAiSubtitle),
+              value: _subacAiListening,
+              onChanged: (value) {
+                setState(() => _subacAiListening = value);
+                unawaited(_appSettings.setSubacAiListening(value: value));
+              },
             ),
           ],
         ),

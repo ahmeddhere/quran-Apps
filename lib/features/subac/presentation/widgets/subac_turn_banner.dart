@@ -5,8 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_tokens.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../audio/data/audio_download_controller.dart';
+import '../../../hifz/presentation/widgets/macalin_card.dart';
 import '../../data/subac_controller.dart';
 import '../../domain/subac_phase.dart';
 
@@ -117,10 +120,19 @@ class _SubacFloatingBannerState extends State<SubacFloatingBanner> {
   }
 }
 
-/// Slim pill shown over the reader while a Subac session runs: says whose
-/// turn it is, counts down the reader's own turn, and offers Pause/Resume
-/// and Stop — kept to one short line so it hides as little of the page as
-/// possible.
+/// The pill shown over the reader while a Subac session runs — icons only,
+/// like Macalin's, so it hides as little of the page as it can:
+///
+///  * the reciter's turn → headphones;
+///  * your turn, timed → a mic in a ring that runs down with the time left;
+///  * your turn, listened → the red mic light, its halo following your
+///    voice, and ✓ to say you are done;
+///  * a try with words to fix → ↻ (say it again);
+///  * the review moment → an eye;
+///  * the end → a check, or with listening "7/10" and ↻ for the weak ayahs.
+///
+/// Pause/Resume and ✕ (Stop) sit at its end. The words live in the screen
+/// reader's label and the buttons' tooltips.
 class SubacTurnBanner extends StatefulWidget {
   const SubacTurnBanner({super.key});
 
@@ -150,215 +162,263 @@ class _SubacTurnBannerState extends State<SubacTurnBanner> {
   @override
   Widget build(BuildContext context) {
     final subac = context.watch<SubacController>();
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final l10n = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
+    final colors = AppColors.of(context);
 
     if (!subac.isActive) {
       if (!subac.isPreparing) return const SizedBox.shrink();
       final downloads = context.watch<AudioDownloadController>();
-      final progress = downloads.progress;
-      return _Pill(
-        accent: scheme.primary,
-        icon: FlutterRemix.download_2_line,
-        title: progress == null
-            ? context.l10n.commonPreparing
-            : context.l10n.audioDownloadingProgress(
-                progress.completed,
-                progress.total,
-              ),
-        fraction: progress?.fraction,
-        showBar: true,
-        trailing: [
-          _PillButton(
-            tooltip: context.l10n.commonCancel,
-            icon: FlutterRemix.close_line,
-            color: scheme.error,
-            onPressed: downloads.cancelDownload,
+      final audio = downloads.progress;
+      final model = subac.modelProgress;
+      final fraction = model ?? audio?.fraction;
+      final label = model != null
+          ? l10n.macalinDownloading((model * 100).round())
+          : audio != null
+          ? l10n.audioDownloadingProgress(audio.completed, audio.total)
+          : l10n.subacGettingReady;
+      return _Shell(
+        label: label,
+        children: [
+          MacalinBadge(
+            background: scheme.primaryContainer,
+            child: CircularProgressIndicator(
+              value: fraction,
+              strokeWidth: 3,
+              color: scheme.onPrimaryContainer,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          MacalinStopButton(
+            onStop: () {
+              downloads.cancelDownload();
+              unawaited(subac.stop());
+            },
           ),
         ],
       );
     }
 
     final phase = subac.phase;
-    final isYourTurn =
-        phase == SubacPhase.userReading || phase == SubacPhase.userReview;
-    final accent = isYourTurn ? scheme.tertiary : scheme.primary;
+    final paused = subac.isPaused;
+    final position = Text(
+      '${subac.position}/${subac.total}',
+      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+        color: scheme.onSurfaceVariant,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+    final pauseButton = IconButton(
+      tooltip: paused ? l10n.commonResume : l10n.commonPause,
+      onPressed: () => unawaited(subac.togglePauseResume()),
+      iconSize: 22,
+      constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+      color: scheme.onSurface,
+      icon: Icon(paused ? FlutterRemix.play_fill : FlutterRemix.pause_fill),
+    );
+    final stop = MacalinStopButton(onStop: () => unawaited(subac.stop()));
 
-    final (IconData icon, String title) = subac.isPaused
-        ? (FlutterRemix.pause_circle_line, context.l10n.audioPaused)
-        : switch (phase) {
-            SubacPhase.reciterPlaying => (
-              FlutterRemix.headphone_line,
-              context.l10n.subacListen,
+    if (phase == SubacPhase.completed) {
+      if (subac.aiActive && subac.recalledCount > 0) {
+        final hasWeak = subac.weakAyahs.isNotEmpty;
+        return _Shell(
+          label: l10n.hifzLessonSummary(
+            subac.recalledWell,
+            subac.recalledCount,
+          ),
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              child: ExcludeSemantics(
+                child: Text(
+                  '${subac.recalledWell}/${subac.recalledCount}',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
             ),
-            SubacPhase.userReading => (
-              FlutterRemix.mic_line,
-              context.l10n.subacYourTurn,
+            if (hasWeak) ...[
+              MacalinRoundButton(
+                icon: FlutterRemix.restart_line,
+                tooltip: l10n.hifzRepeatWeak,
+                onPressed: () => unawaited(subac.startWeak()),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+            ],
+            MacalinRoundButton(
+              icon: FlutterRemix.check_line,
+              tooltip: l10n.hifzDone,
+              filled: !hasWeak,
+              onPressed: () => unawaited(subac.stop()),
             ),
-            SubacPhase.userReview => (
-              FlutterRemix.eye_line,
-              context.l10n.subacCheck,
-            ),
-            SubacPhase.completed => (
+          ],
+        );
+      }
+      return _Shell(
+        label: l10n.subacDone,
+        children: [
+          MacalinBadge(
+            background: colors.successContainer,
+            child: Icon(
               FlutterRemix.check_double_line,
-              context.l10n.subacDone,
+              color: colors.onSuccessContainer,
+              size: 26,
             ),
-            null => (FlutterRemix.repeat_2_line, context.l10n.subacName),
-          };
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          stop,
+        ],
+      );
+    }
 
+    if (paused) {
+      return _Shell(
+        label: l10n.audioPaused,
+        children: [
+          MacalinBadge(
+            background: scheme.surfaceContainerHighest,
+            child: Icon(
+              FlutterRemix.pause_line,
+              color: scheme.onSurfaceVariant,
+              size: 26,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          position,
+          pauseButton,
+          stop,
+        ],
+      );
+    }
+
+    // Your turn, listened to: the mic light and ✓.
+    if (phase == SubacPhase.userReading && subac.aiActive) {
+      final Widget state;
+      final String label;
+      if (subac.isListening && subac.voiceLevel != null) {
+        state = MacalinListeningMic(
+          level: subac.voiceLevel!,
+          label: l10n.macalinListening,
+        );
+        label = subac.recallTry > 1 ? l10n.subacSayAgain : l10n.subacYourTurn;
+      } else if (subac.isBetweenTries) {
+        state = MacalinBadge(
+          background: colors.warningContainer,
+          child: Icon(
+            FlutterRemix.restart_line,
+            color: colors.onWarningContainer,
+            size: 26,
+          ),
+        );
+        label = l10n.subacSayAgain;
+      } else {
+        state = MacalinBadge(
+          background: scheme.errorContainer,
+          child: CircularProgressIndicator(
+            strokeWidth: 3,
+            color: scheme.onErrorContainer,
+          ),
+        );
+        label = l10n.hifzChecking;
+      }
+      return _Shell(
+        label: label,
+        children: [
+          state,
+          if (subac.isListening) ...[
+            const SizedBox(width: AppSpacing.sm),
+            MacalinRoundButton(
+              icon: FlutterRemix.check_line,
+              tooltip: l10n.hifzDoneTurn,
+              onPressed: () => unawaited(subac.finishTurn()),
+            ),
+          ],
+          const SizedBox(width: AppSpacing.xs),
+          pauseButton,
+          stop,
+        ],
+      );
+    }
+
+    final (
+      IconData icon,
+      String label,
+      Color tint,
+      Color ink,
+    ) = switch (phase) {
+      SubacPhase.userReading => (
+        FlutterRemix.mic_line,
+        l10n.subacYourTurn,
+        scheme.tertiaryContainer,
+        scheme.onTertiaryContainer,
+      ),
+      SubacPhase.userReview => (
+        FlutterRemix.eye_line,
+        l10n.subacCheck,
+        scheme.tertiaryContainer,
+        scheme.onTertiaryContainer,
+      ),
+      _ => (
+        FlutterRemix.headphone_line,
+        l10n.subacListen,
+        scheme.primaryContainer,
+        scheme.onPrimaryContainer,
+      ),
+    };
+
+    // A timed turn: a ring round the icon runs down with the time left.
     final remaining = subac.turnRemaining;
     final length = subac.turnLength;
     final fraction =
         (remaining != null && length != null && length > Duration.zero)
         ? (remaining.inMilliseconds / length.inMilliseconds).clamp(0.0, 1.0)
         : null;
-    final seconds = remaining == null
-        ? null
-        : (remaining.inMilliseconds / 1000).ceil();
 
-    return _Pill(
-      accent: accent,
-      icon: icon,
-      title: isYourTurn && seconds != null && !subac.isPaused
-          ? context.l10n.subacCountdown(title, seconds)
-          : title,
-      detail: '${subac.position}/${subac.total}',
-      fraction: fraction,
-      showBar: isYourTurn,
-      trailing: [
-        _PillButton(
-          tooltip: subac.isPaused
-              ? context.l10n.commonResume
-              : context.l10n.commonPause,
-          icon: subac.isPaused
-              ? FlutterRemix.play_fill
-              : FlutterRemix.pause_fill,
-          color: scheme.onSurface,
-          onPressed: () => unawaited(subac.togglePauseResume()),
+    return _Shell(
+      label: label,
+      children: [
+        Stack(
+          alignment: Alignment.center,
+          children: [
+            MacalinBadge(
+              background: tint,
+              child: Icon(icon, color: ink, size: 26),
+            ),
+            if (fraction != null)
+              SizedBox.square(
+                dimension: MacalinCard.iconSize,
+                child: CircularProgressIndicator(
+                  value: fraction,
+                  strokeWidth: 3,
+                  color: ink,
+                ),
+              ),
+          ],
         ),
-        _PillButton(
-          tooltip: context.l10n.subacStop,
-          icon: FlutterRemix.stop_fill,
-          color: scheme.error,
-          onPressed: () => unawaited(subac.stop()),
-        ),
+        const SizedBox(width: AppSpacing.sm),
+        position,
+        pauseButton,
+        stop,
       ],
     );
   }
 }
 
-/// The pill itself: icon, bold label, optional small detail, buttons, and an
-/// optional thin progress line along the bottom edge.
-class _Pill extends StatelessWidget {
-  final Color accent;
-  final IconData icon;
-  final String title;
-  final String? detail;
-  final double? fraction;
-  final bool showBar;
-  final List<Widget> trailing;
+/// The pill around one state, announced to a screen reader as it changes.
+class _Shell extends StatelessWidget {
+  final String label;
+  final List<Widget> children;
 
-  const _Pill({
-    required this.accent,
-    required this.icon,
-    required this.title,
-    this.detail,
-    required this.fraction,
-    required this.showBar,
-    required this.trailing,
-  });
+  const _Shell({required this.label, required this.children});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-
-    return Material(
-      color: scheme.surface,
-      elevation: 4,
-      shadowColor: Colors.black.withValues(alpha: 0.3),
-      shape: StadiumBorder(side: BorderSide(color: accent, width: 1.5)),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: [
-          Padding(
-            padding: const EdgeInsetsDirectional.only(start: 6, end: 2),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Hints that the pill can be dragged off the ayah it covers
-                // — see [SubacFloatingBanner].
-                Icon(
-                  Icons.drag_indicator,
-                  color: scheme.onSurfaceVariant,
-                  size: 16,
-                ),
-                const SizedBox(width: 2),
-                Icon(icon, color: accent, size: 18),
-                const SizedBox(width: 6),
-                Text(
-                  title,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: accent,
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-                if (detail != null) ...[
-                  const SizedBox(width: 8),
-                  Text(
-                    detail!,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-                const SizedBox(width: 4),
-                ...trailing,
-              ],
-            ),
-          ),
-          if (showBar)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: LinearProgressIndicator(
-                value: fraction,
-                minHeight: 3,
-                color: accent,
-                backgroundColor: Colors.transparent,
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PillButton extends StatelessWidget {
-  final String tooltip;
-  final IconData icon;
-  final Color color;
-  final VoidCallback onPressed;
-
-  const _PillButton({
-    required this.tooltip,
-    required this.icon,
-    required this.color,
-    required this.onPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: tooltip,
-      icon: Icon(icon, size: 18),
-      color: color,
-      onPressed: onPressed,
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-      visualDensity: VisualDensity.compact,
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      label: label,
+      child: MacalinPillShell(children: children),
     );
   }
 }
