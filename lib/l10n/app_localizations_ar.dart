@@ -437,6 +437,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get subacSayAgain => 'أعدها مرة أخرى';
 
   @override
+  String subacStatsSummary(int good, int fixed, int hinted) {
+    return '$good صحيحة، $fixed صُحّحت في المحاولة الثانية، $hinted احتاجت تلميحًا';
+  }
+
+  @override
   String get subacGettingReady => 'جارٍ التجهيز';
 
   @override

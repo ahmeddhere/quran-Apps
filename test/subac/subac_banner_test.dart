@@ -127,9 +127,10 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('the end pill shows the score and ✓; with a weak ayah, ↻ too', (
+  testWidgets('the end pill shows the tally and ✓; with a weak ayah, ↻ too', (
     tester,
   ) async {
+    final handle = tester.ensureSemantics();
     await pump(tester, FakeEar(script: [Try.bad, Try.bad, Try.bad]));
     unawaited(subac.start(setup));
     await tester.pump(const Duration(milliseconds: 100));
@@ -142,14 +143,25 @@ void main() {
       await tester.pump(SubacController.betweenTries);
     }
     await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(milliseconds: 100));
 
     expect(subac.phase, SubacPhase.completed);
-    expect(find.text('0/1'), findsOneWidget);
+    // The tally: nothing right, nothing fixed, one ayah that needed a hint —
+    // three figures, each next to its own colour.
+    expect(find.text('0'), findsNWidgets(2));
+    expect(find.text('1'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(
+        '0 right, 0 fixed on a second try, 1 needed a hint',
+      ),
+      findsOneWidget,
+    );
     expect(find.byTooltip('Repeat weak ayahs'), findsOneWidget);
     expect(find.byTooltip('Done'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Done'));
     await tester.pump(const Duration(milliseconds: 100));
     expect(subac.isActive, isFalse);
+    handle.dispose();
   });
 }

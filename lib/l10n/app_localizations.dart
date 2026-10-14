@@ -868,6 +868,12 @@ abstract class AppLocalizations {
   /// **'Say it again'**
   String get subacSayAgain;
 
+  /// No description provided for @subacStatsSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{good} right, {fixed} fixed on a second try, {hinted} needed a hint'**
+  String subacStatsSummary(int good, int fixed, int hinted);
+
   /// No description provided for @subacGettingReady.
   ///
   /// In en, this message translates to:

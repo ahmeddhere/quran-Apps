@@ -203,6 +203,21 @@ class SubacController extends ChangeNotifier {
           .length ??
       0;
 
+  int _gradeCount(SubacRecallGrade grade) =>
+      _session?.recalls.values
+          .where((r) => r.settled && r.grade == grade)
+          .length ??
+      0;
+
+  /// Listened ayahs right on the first try.
+  int get recalledGood => _gradeCount(SubacRecallGrade.good);
+
+  /// Listened ayahs fixed on the second try, no hint.
+  int get recalledFixed => _gradeCount(SubacRecallGrade.fixed);
+
+  /// Listened ayahs that needed a hint.
+  int get recalledHinted => _gradeCount(SubacRecallGrade.hinted);
+
   /// Listened ayahs that needed a hint — what ↻ goes over again.
   List<AyahPosition> get weakAyahs => [
     for (final r in _session?.recalls.values ?? const <SubacRecall>[])

@@ -9,6 +9,8 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../audio/data/audio_download_controller.dart';
+import '../../../hifz/presentation/widgets/hifz_word_marks.dart'
+    show macalinYellow;
 import '../../../hifz/presentation/widgets/macalin_card.dart';
 import '../../data/subac_controller.dart';
 import '../../domain/subac_phase.dart';
@@ -222,19 +224,26 @@ class _SubacTurnBannerState extends State<SubacTurnBanner> {
       if (subac.aiActive && subac.recalledCount > 0) {
         final hasWeak = subac.weakAyahs.isNotEmpty;
         return _Shell(
-          label: l10n.hifzLessonSummary(
-            subac.recalledWell,
-            subac.recalledCount,
+          label: l10n.subacStatsSummary(
+            subac.recalledGood,
+            subac.recalledFixed,
+            subac.recalledHinted,
           ),
           children: [
+            // The ayahs' tally — green right, yellow fixed, red needed a
+            // hint — each its own colour *and* its own number.
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
               child: ExcludeSemantics(
-                child: Text(
-                  '${subac.recalledWell}/${subac.recalledCount}',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _Stat(color: colors.success, count: subac.recalledGood),
+                    const SizedBox(width: AppSpacing.md),
+                    _Stat(color: macalinYellow, count: subac.recalledFixed),
+                    const SizedBox(width: AppSpacing.md),
+                    _Stat(color: scheme.error, count: subac.recalledHinted),
+                  ],
                 ),
               ),
             ),
@@ -419,6 +428,36 @@ class _Shell extends StatelessWidget {
       liveRegion: true,
       label: label,
       child: MacalinPillShell(children: children),
+    );
+  }
+}
+
+/// One figure of the end tally: a coloured dot and the number of ayahs.
+class _Stat extends StatelessWidget {
+  final Color color;
+  final int count;
+
+  const _Stat({required this.color, required this.count});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 14,
+          height: 14,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        Text(
+          '$count',
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
     );
   }
 }

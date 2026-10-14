@@ -444,6 +444,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get subacSayAgain => 'Say it again';
 
   @override
+  String subacStatsSummary(int good, int fixed, int hinted) {
+    return '$good right, $fixed fixed on a second try, $hinted needed a hint';
+  }
+
+  @override
   String get subacGettingReady => 'Getting ready';
 
   @override

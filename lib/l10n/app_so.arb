@@ -128,6 +128,7 @@
   "subacRuleAgain": "Kadib mar kale dheh aayadda si aad u saxdo erayada la daboolay.",
   "subacRuleHint": "Weli waa khaldan yahay labo isku day kadib? Erayga waa la tusayaa tilmaan ahaan, mar kalena waad isku daydaa.",
   "subacSayAgain": "Mar kale dheh",
+  "subacStatsSummary": "{good} sax, {fixed} lagu saxay isku day labaad, {hinted} u baahday tilmaan",
   "subacGettingReady": "Diyaarin",
   "subacWhoReciter": "Qaariga",
   "subacWhoYou": "Adiga",

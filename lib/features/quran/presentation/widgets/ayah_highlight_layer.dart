@@ -636,42 +636,67 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
   }
 
   /// One line strip per ayah on this page that sits inside [subac]'s range
-  /// but whose turn has not yet come. Covers the ayah's words *and* its
-  /// `wordPosition == 0` number roundel — nothing of a hidden ayah should be
-  /// legible, or the reader could just read ahead. Each strip is bled a
-  /// little past the tight glyph boxes (see [_bleedCurtainRect]) so stacked
-  /// tashkeel and the seam between adjacent lines are covered too. Keyed by
-  /// `(surah, ayah)` so [SubacCurtain] can animate each ayah's reveal
-  /// independently.
+  /// but whose turn has not yet come: the page reads as clean paper where a
+  /// hidden ayah is. Covers the ayah's words and the small marks round them
+  /// (stop signs and the like, which are `wordPosition == 0` too) — nothing
+  /// of its text may be legible, or the reader could just read ahead — but
+  /// *not* its number badge: the badges stay, so the reader can see where
+  /// each ayah ends. Each strip is bled a little past the tight glyph boxes
+  /// (see [_bleedCurtainRect]) so stacked tashkeel and the seam between
+  /// adjacent lines are covered too. Keyed by `(surah, ayah)` so
+  /// [SubacCurtain] can animate each ayah's reveal independently.
   Map<Object, List<Rect>> _subacHiddenAyahs(
     PageLayout layout,
     SubacController subac,
   ) {
-    final boxesByAyah = <(int, int), List<WordBbox>>{};
-    final words = <Object, List<Rect>>{};
+    // The ayahs to cover, with each one's boxes and its number badge.
+    final boxes = <(int, int), List<WordBbox>>{};
+    final lastWord = <(int, int), WordBbox>{};
+    final marks = <(int, int), List<WordBbox>>{};
     for (final box in layout.wordBboxes) {
       if (!subac.isInRange(box.suraNumber, box.ayahNumber)) continue;
       if (subac.isRevealed(box.suraNumber, box.ayahNumber)) continue;
+      final key = (box.suraNumber, box.ayahNumber);
+      (boxes[key] ??= <WordBbox>[]).add(box);
+      if (box.wordPosition <= 0) {
+        (marks[key] ??= <WordBbox>[]).add(box);
+      } else if (lastWord[key] == null ||
+          box.wordPosition > lastWord[key]!.wordPosition) {
+        lastWord[key] = box;
+      }
+    }
+    final badge = <(int, int), WordBbox?>{
+      for (final key in boxes.keys)
+        key: HifzWordMarks.roundelOf(marks[key], lastWord[key]),
+    };
+
+    final lines = <Object, List<Rect>>{};
+    final words = <Object, List<Rect>>{};
+    for (final entry in boxes.entries) {
+      final key = entry.key;
+      final covered = [
+        for (final box in entry.value)
+          if (!identical(box, badge[key])) box,
+      ];
       // The ayah being recited with AI listening: each word keeps its own
-      // cover until it is said right; the number stays covered till the end.
-      final hidden = subac.hiddenWordsOf(box.suraNumber, box.ayahNumber);
+      // cover until it is said right; its marks stay covered till the end.
+      final hidden = subac.hiddenWordsOf(key.$1, key.$2);
       if (hidden != null) {
-        if (box.wordPosition <= 0 || hidden.contains(box.wordPosition)) {
-          final key = (box.suraNumber, box.ayahNumber, box.wordPosition);
-          (words[key] ??= <Rect>[]).add(_bleedCurtainRect(_rectOf(box)));
+        for (final box in covered) {
+          if (box.wordPosition <= 0 || hidden.contains(box.wordPosition)) {
+            (words[(key.$1, key.$2, box.wordPosition)] ??= <Rect>[]).add(
+              _bleedCurtainRect(_rectOf(box), word: true),
+            );
+          }
         }
         continue;
       }
-      (boxesByAyah[(box.suraNumber, box.ayahNumber)] ??= <WordBbox>[]).add(box);
+      lines[key] = [
+        for (final line in AyahHighlightGeometry.lines(covered))
+          _bleedCurtainRect(line),
+      ];
     }
-    return {
-      for (final entry in boxesByAyah.entries)
-        entry.key: [
-          for (final line in AyahHighlightGeometry.lines(entry.value))
-            _bleedCurtainRect(line),
-        ],
-      ...words,
-    };
+    return {...lines, ...words};
   }
 
   static Rect _rectOf(WordBbox box) => Rect.fromLTRB(
@@ -684,9 +709,11 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
   /// Grows a curtain line strip past the tight glyph box — more vertically
   /// (Arabic marks stack well above and below the letters) than horizontally
   /// — so no ink of a hidden ayah peeks out around its cover.
-  static Rect _bleedCurtainRect(Rect line) {
-    final vertical = line.height * 0.12;
-    final horizontal = line.height * 0.04;
+  static Rect _bleedCurtainRect(Rect line, {bool word = false}) {
+    // A single word's box is tighter than a line's: its marks and the gaps
+    // between words need more room, or specks of a hidden word peek out.
+    final vertical = line.height * (word ? 0.28 : 0.18);
+    final horizontal = line.height * (word ? 0.06 : 0.07);
     return Rect.fromLTRB(
       line.left - horizontal,
       line.top - vertical,

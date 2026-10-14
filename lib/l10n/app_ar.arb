@@ -128,6 +128,7 @@
   "subacRuleAgain": "ثم أعد الآية لتصحيح الكلمات المغطاة.",
   "subacRuleHint": "ما زالت خاطئة بعد محاولتين؟ تظهر الكلمة كتلميح، ثم تحاول مرة أخيرة.",
   "subacSayAgain": "أعدها مرة أخرى",
+  "subacStatsSummary": "{good} صحيحة، {fixed} صُحّحت في المحاولة الثانية، {hinted} احتاجت تلميحًا",
   "subacGettingReady": "جارٍ التجهيز",
   "subacWhoReciter": "القارئ",
   "subacWhoYou": "أنت",

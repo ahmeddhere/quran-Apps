@@ -243,6 +243,14 @@
   "subacRuleAgain": "Then say the ayah again to fix the covered words.",
   "subacRuleHint": "Still wrong after two tries? The word is shown as a hint, and you try once more.",
   "subacSayAgain": "Say it again",
+  "subacStatsSummary": "{good} right, {fixed} fixed on a second try, {hinted} needed a hint",
+  "@subacStatsSummary": {
+    "placeholders": {
+      "good": {"type": "int"},
+      "fixed": {"type": "int"},
+      "hinted": {"type": "int"}
+    }
+  },
   "subacGettingReady": "Getting ready",
   "subacWhoReciter": "Reciter",
   "subacWhoYou": "You",

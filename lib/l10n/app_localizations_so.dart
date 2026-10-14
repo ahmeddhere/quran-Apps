@@ -452,6 +452,11 @@ class AppLocalizationsSo extends AppLocalizations {
   String get subacSayAgain => 'Mar kale dheh';
 
   @override
+  String subacStatsSummary(int good, int fixed, int hinted) {
+    return '$good sax, $fixed lagu saxay isku day labaad, $hinted u baahday tilmaan';
+  }
+
+  @override
   String get subacGettingReady => 'Diyaarin';
 
   @override
