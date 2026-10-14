@@ -78,8 +78,9 @@ class SubacController extends ChangeNotifier {
   /// After the last word is reached, how long to let its tail come through.
   static const Duration endGrace = Duration(milliseconds: 700);
 
-  /// The beat between one try and the next, showing what is left to fix.
-  static const Duration betweenTries = Duration(milliseconds: 1200);
+  /// The beat between one try and the next, showing what is left to fix —
+  /// short, so the reader is not already speaking before the mic is open.
+  static const Duration betweenTries = Duration(milliseconds: 600);
 
   SubacController({
     required this.playback,

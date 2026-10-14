@@ -114,6 +114,35 @@ void main() {
     },
   );
 
+  test('second try: a word not yet said shows no colour; one said right turns '
+      'green at once and its old red is gone', () {
+    final r = recall()..beginTry();
+    r.endTry(said([_c, _w, _u, _p]));
+    // Between tries the words to fix keep last try's colours.
+    expect(r.markOf(1), _w);
+    expect(r.markOf(2), _u);
+    expect(r.markOf(3), HifzWordStatus.missed);
+
+    r.beginTry();
+    for (final i in [1, 2, 3]) {
+      expect(r.markOf(i), isNull, reason: 'word $i not reached this try');
+      expect(r.isShown(i), isFalse);
+    }
+    expect(r.markOf(0), _c, reason: 'a right word stays green');
+
+    // Said right now: green and shown, even while later words are unreached.
+    r.hear(said([_c, _c, _p, _p]));
+    expect(r.markOf(1), _c);
+    expect(r.isShown(1), isTrue);
+    expect(r.markOf(2), isNull);
+    expect(r.markOf(3), isNull);
+
+    // Said wrong again this try: red, still hidden.
+    r.hear(said([_c, _c, _w, _p]));
+    expect(r.markOf(2), _w);
+    expect(r.isShown(2), isFalse);
+  });
+
   test('once settled every word shows', () {
     final r = recall()..beginTry();
     r.endTry(said([_c, _p, _p, _p]));

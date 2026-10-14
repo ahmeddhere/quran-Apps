@@ -103,12 +103,14 @@ void main() {
   }
 
   /// One try: the reader speaks after a second; then silence ends the turn
-  /// (or, all words reached, the end grace does).
-  void oneTry(FakeAsync async) {
+  /// (or, all words reached, the end grace does). Steps forward until the
+  /// try has ended — the controller is between tries, or the ayah is done.
+  void oneTry(FakeAsync async, SubacController c) {
     async.elapse(const Duration(seconds: 1));
-    async.elapse(
-      SubacController.silenceToFinish + const Duration(milliseconds: 400),
-    );
+    for (var i = 0; i < 100 && c.isListening; i++) {
+      async.elapse(const Duration(milliseconds: 100));
+      async.flushMicrotasks();
+    }
     async.flushMicrotasks();
   }
 
@@ -182,7 +184,7 @@ void main() {
         final c = build(ear);
         toFirstTurn(async, c);
 
-        oneTry(async);
+        oneTry(async, c);
         expect(c.isBetweenTries, isTrue);
         expect(c.phase, SubacPhase.userReading);
         expect(c.hiddenWordsOf(1, 2), {
@@ -195,6 +197,11 @@ void main() {
         async.flushMicrotasks();
         expect(c.isListening, isTrue);
         expect(c.recallTry, 2);
+        expect(
+          c.marks[(1, 2, 2)],
+          isNull,
+          reason: 'a word not said yet this try shows no old red',
+        );
 
         async.elapse(const Duration(seconds: 1) + SubacController.endGrace);
         async.flushMicrotasks();
@@ -220,10 +227,10 @@ void main() {
         final c = build(ear);
         toFirstTurn(async, c);
 
-        oneTry(async);
+        oneTry(async, c);
         async.elapse(SubacController.betweenTries);
         async.flushMicrotasks();
-        oneTry(async);
+        oneTry(async, c);
         expect(c.isBetweenTries, isTrue);
         expect(c.hiddenWordsOf(1, 2), isEmpty, reason: 'the hints are shown');
         expect(
@@ -235,7 +242,7 @@ void main() {
         async.elapse(SubacController.betweenTries);
         async.flushMicrotasks();
         expect(c.recallTry, 3);
-        oneTry(async);
+        oneTry(async, c);
 
         expect(
           c.currentAyah,
@@ -333,7 +340,7 @@ void main() {
 
         // Ayah 2: three bad tries, then the reciter takes ayah 3.
         for (var t = 0; t < 3; t++) {
-          oneTry(async);
+          oneTry(async, c);
           async.elapse(SubacController.betweenTries);
           async.flushMicrotasks();
         }

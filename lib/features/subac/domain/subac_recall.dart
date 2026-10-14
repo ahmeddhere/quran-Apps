@@ -55,8 +55,18 @@ class SubacRecall {
 
   bool _scored(int i) => !words[i].optional && words[i].position > 0;
 
-  /// Clears what the last attempt heard, ready for the next try.
-  void beginTry() => _live = [for (final _ in words) HifzWordStatus.pending];
+  /// Whether a try is open (the mic is on, or about to be). Between tries
+  /// the words still to fix show how they went last time; during a try a
+  /// word wears a colour only once the reader has said it *this* try — a
+  /// word not reached yet shows none, and a word just said right does not
+  /// keep last try's red while the recogniser catches up.
+  bool _trying = false;
+
+  /// Opens a try: clears what the last one heard.
+  void beginTry() {
+    _live = [for (final _ in words) HifzWordStatus.pending];
+    _trying = true;
+  }
 
   /// What the mic has heard so far this try.
   void hear(List<HifzWordResult> results) {
@@ -75,7 +85,8 @@ class SubacRecall {
         _best[i] = finals[i].status;
       }
     }
-    beginTry();
+    _live = [for (final _ in words) HifzWordStatus.pending];
+    _trying = false;
     tries++;
     if (tries >= maxTries) return false;
     final open = [
@@ -118,8 +129,9 @@ class SubacRecall {
       return hinted.contains(i) ? HifzWordStatus.wrong : HifzWordStatus.correct;
     }
     if (hinted.contains(i)) return HifzWordStatus.wrong;
-    // Heard this try: how it went. Not yet reached this try: how it went
-    // last time, so the reader sees what is left to fix.
+    // Heard this try: how it went. Not yet heard: none while the reader is
+    // reciting; between tries, how it went last time, so they see what is
+    // left to fix.
     final now = switch (live) {
       HifzWordStatus.unclear ||
       HifzWordStatus.wrong ||
@@ -127,6 +139,7 @@ class SubacRecall {
       _ => null,
     };
     if (now != null) return now;
+    if (_trying) return null;
     return switch (best) {
       HifzWordStatus.unclear ||
       HifzWordStatus.wrong ||
