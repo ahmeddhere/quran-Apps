@@ -286,6 +286,10 @@ class MacalinRoundButton extends StatelessWidget {
           ? IconButton.filled(
               onPressed: onPressed,
               tooltip: tooltip,
+              style: IconButton.styleFrom(
+                backgroundColor: scheme.primary,
+                foregroundColor: scheme.onPrimary,
+              ),
               icon: Icon(icon),
             )
           : IconButton.outlined(
@@ -324,7 +328,11 @@ class MacalinBadge extends StatelessWidget {
   final Color background;
   final Widget child;
 
-  const MacalinBadge({super.key, required this.background, required this.child});
+  const MacalinBadge({
+    super.key,
+    required this.background,
+    required this.child,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -347,7 +355,11 @@ class MacalinListeningMic extends StatelessWidget {
   final ValueListenable<double> level;
   final String label;
 
-  const MacalinListeningMic({super.key, required this.level, required this.label});
+  const MacalinListeningMic({
+    super.key,
+    required this.level,
+    required this.label,
+  });
 
   @override
   Widget build(BuildContext context) {

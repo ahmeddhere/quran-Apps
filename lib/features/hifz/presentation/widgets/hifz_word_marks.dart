@@ -42,17 +42,17 @@ class HifzWordMarks extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final colors = AppColors.of(context);
     Color? wordColor(HifzWordStatus s) => switch (s) {
-          HifzWordStatus.correct => colors.success,
-          HifzWordStatus.unclear => macalinYellow,
-          HifzWordStatus.wrong || HifzWordStatus.missed => scheme.error,
-          HifzWordStatus.current => scheme.primary,
-          _ => null,
-        };
+      HifzWordStatus.correct => colors.success,
+      HifzWordStatus.unclear => macalinYellow,
+      HifzWordStatus.wrong || HifzWordStatus.missed => scheme.error,
+      HifzWordStatus.current => scheme.primary,
+      _ => null,
+    };
     Color ringColor(HifzAyahGrade g) => switch (g) {
-          HifzAyahGrade.good => colors.success,
-          HifzAyahGrade.retried => macalinYellow,
-          HifzAyahGrade.weak => scheme.error,
-        };
+      HifzAyahGrade.good => colors.success,
+      HifzAyahGrade.retried => macalinYellow,
+      HifzAyahGrade.weak => scheme.error,
+    };
 
     final words = <(Rect, Color)>[];
     final roundels = <(int, int), List<WordBbox>>{};
@@ -64,7 +64,8 @@ class HifzWordMarks extends StatelessWidget {
         continue;
       }
       final last = lastWords[key];
-      if (last == null || box.wordPosition > last.wordPosition) lastWords[key] = box;
+      if (last == null || box.wordPosition > last.wordPosition)
+        lastWords[key] = box;
       final status = marks[(box.suraNumber, box.ayahNumber, box.wordPosition)];
       final color = status == null ? null : wordColor(status);
       if (color != null) words.add((_rectOf(box), color));
@@ -72,11 +73,14 @@ class HifzWordMarks extends StatelessWidget {
 
     final rings = <(Rect, Color)>[
       for (final entry in grades.entries)
-        if (roundelOf(roundels[entry.key], lastWords[entry.key]) case final box?)
+        if (roundelOf(roundels[entry.key], lastWords[entry.key])
+            case final box?)
           (_rectOf(box), ringColor(entry.value)),
     ];
 
-    if ((words.isEmpty && rings.isEmpty) || layout.width <= 0 || layout.height <= 0) {
+    if ((words.isEmpty && rings.isEmpty) ||
+        layout.width <= 0 ||
+        layout.height <= 0) {
       return const SizedBox.shrink();
     }
     return IgnorePointer(
@@ -93,11 +97,11 @@ class HifzWordMarks extends StatelessWidget {
   }
 
   static Rect _rectOf(WordBbox box) => Rect.fromLTRB(
-        box.minX.toDouble(),
-        box.minY.toDouble(),
-        box.maxX.toDouble(),
-        box.maxY.toDouble(),
-      );
+    box.minX.toDouble(),
+    box.minY.toDouble(),
+    box.maxX.toDouble(),
+    box.maxY.toDouble(),
+  );
 
   /// An ayah's number roundel, from its position-0 boxes. A page puts more
   /// than the roundel at position 0 — Surah headers, the basmala line, and
@@ -119,7 +123,8 @@ class HifzWordMarks extends StatelessWidget {
     for (final box in pool.skip(1)) {
       final bigger = area(box) > area(best);
       final same = area(box) == area(best);
-      final onLastLine = lastWord != null && box.lineNumber == lastWord.lineNumber;
+      final onLastLine =
+          lastWord != null && box.lineNumber == lastWord.lineNumber;
       if (bigger || (same && onLastLine)) best = box;
     }
     return best;

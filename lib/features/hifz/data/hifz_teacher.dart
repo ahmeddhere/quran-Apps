@@ -13,7 +13,10 @@ abstract class HifzTeacher {
   /// Recites [ayah]; [onEnded] gets how long it took. Completes once
   /// playback has started (or turned out to be impossible — then [onEnded]
   /// is called at once with [Duration.zero]).
-  Future<void> recite(AyahPosition ayah, {required void Function(Duration) onEnded});
+  Future<void> recite(
+    AyahPosition ayah, {
+    required void Function(Duration) onEnded,
+  });
 
   Future<void> stop();
 }

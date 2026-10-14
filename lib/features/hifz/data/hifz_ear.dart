@@ -14,7 +14,13 @@ import 'log_mel_extractor.dart';
 import 'streaming_asr_engine.dart';
 
 /// Why the ear could not get ready or listen.
-enum HifzEarError { modelNotConfigured, downloadFailed, modelFailed, micDenied, micFailed }
+enum HifzEarError {
+  modelNotConfigured,
+  downloadFailed,
+  modelFailed,
+  micDenied,
+  micFailed,
+}
 
 class HifzEarException implements Exception {
   final HifzEarError error;
@@ -35,14 +41,20 @@ abstract class HifzEar {
   /// Makes the ear ready: downloads the speech model on first use
   /// ([onDownload] gets 0..1) and opens it ([onLoading] just before).
   /// Throws [HifzEarException].
-  Future<void> prepare({void Function(double)? onDownload, VoidCallback? onLoading});
+  Future<void> prepare({
+    void Function(double)? onDownload,
+    VoidCallback? onLoading,
+  });
 
   /// Asks for the microphone if needed; whether it may be used.
   Future<bool> requestPermission();
 
   /// Starts listening for the reader reciting [words]; [onUpdate] gets the
   /// live per-word results. Throws [HifzEarException] if the mic fails.
-  Future<void> start(List<HifzWord> words, void Function(List<HifzWordResult>) onUpdate);
+  Future<void> start(
+    List<HifzWord> words,
+    void Function(List<HifzWordResult>) onUpdate,
+  );
 
   /// Ends the turn: stops the mic, recognises what is left, and returns the
   /// final results (words not reached still pending).
@@ -81,6 +93,7 @@ class OnDeviceEar implements HifzEar {
 
   /// The model being opened, shared by [warmUp] and [prepare].
   Future<StreamingAsrEngine>? _opening;
+
   /// Created on first use: a recorder claims the platform's audio plugin, and
   /// the reader builds this ear long before (if ever) a lesson needs the mic.
   AudioRecorder? _recorderInstance;
@@ -121,7 +134,9 @@ class OnDeviceEar implements HifzEar {
     return _opening ??= () async {
       final watch = Stopwatch()..start();
       try {
-        final engine = await StreamingAsrEngine.openInBackground(await _store.modelFile());
+        final engine = await StreamingAsrEngine.openInBackground(
+          await _store.modelFile(),
+        );
         debugPrint('Hifz: model opened in ${watch.elapsedMilliseconds} ms');
         if (_disposed) {
           engine.dispose();
@@ -137,11 +152,15 @@ class OnDeviceEar implements HifzEar {
   }
 
   @override
-  Future<void> prepare({void Function(double)? onDownload, VoidCallback? onLoading}) async {
+  Future<void> prepare({
+    void Function(double)? onDownload,
+    VoidCallback? onLoading,
+  }) async {
     _assets ??= await HifzAssets.load();
     if (_engine != null) return;
     if (!await _store.isInstalled()) {
-      if (!_store.isConfigured) throw const HifzEarException(HifzEarError.modelNotConfigured);
+      if (!_store.isConfigured)
+        throw const HifzEarException(HifzEarError.modelNotConfigured);
       try {
         await _store.download(onProgress: onDownload);
       } catch (e) {
@@ -162,7 +181,10 @@ class OnDeviceEar implements HifzEar {
   Future<bool> requestPermission() => _recorder.hasPermission();
 
   @override
-  Future<void> start(List<HifzWord> words, void Function(List<HifzWordResult>) onUpdate) async {
+  Future<void> start(
+    List<HifzWord> words,
+    void Function(List<HifzWordResult>) onUpdate,
+  ) async {
     await cancel();
     // A step left over from a turn cut short must finish before the model's
     // caches are reset, or it would write stale caches back.
@@ -177,13 +199,15 @@ class OnDeviceEar implements HifzEar {
     );
     _turn = turn;
     try {
-      final stream = await _recorder.startStream(const RecordConfig(
-        encoder: AudioEncoder.pcm16bits,
-        sampleRate: LogMelExtractor.sampleRate,
-        numChannels: 1,
-        // autoGain / echoCancel / noiseSuppress stay at their default (off):
-        // the model was trained on unprocessed phone audio.
-      ));
+      final stream = await _recorder.startStream(
+        const RecordConfig(
+          encoder: AudioEncoder.pcm16bits,
+          sampleRate: LogMelExtractor.sampleRate,
+          numChannels: 1,
+          // autoGain / echoCancel / noiseSuppress stay at their default (off):
+          // the model was trained on unprocessed phone audio.
+        ),
+      );
       if (!identical(_turn, turn)) {
         await _recorder.stop();
         return;
@@ -264,13 +288,21 @@ class OnDeviceEar implements HifzEar {
     const n = StreamingAsrEngine.chunkFrames;
     while (turn.pending.length >= n || (flush && turn.pending.isNotEmpty)) {
       final take = turn.pending.length >= n ? n : turn.pending.length;
-      final chunk = packChunk(turn.pending.sublist(0, take), _assets!.cmvnMean, _assets!.cmvnStd);
+      final chunk = packChunk(
+        turn.pending.sublist(0, take),
+        _assets!.cmvnMean,
+        _assets!.cmvnStd,
+      );
       turn.pending.removeRange(0, take);
       _pipeline = _pipeline.then((_) => _recognise(turn, chunk, take));
     }
   }
 
-  Future<void> _recognise(_Turn turn, Float32List chunk, int validFrames) async {
+  Future<void> _recognise(
+    _Turn turn,
+    Float32List chunk,
+    int validFrames,
+  ) async {
     final engine = _engine;
     if (engine == null || _disposed || !identical(_turn, turn)) return;
     try {
@@ -311,13 +343,22 @@ class _Turn {
   DateTime? lastVoice;
   final DateTime startedAt = clock.now();
 
-  _Turn({required this.mel, required this.decoder, required this.matcher, required this.onUpdate});
+  _Turn({
+    required this.mel,
+    required this.decoder,
+    required this.matcher,
+    required this.onUpdate,
+  });
 }
 
 /// Normalises log-mel frames with the fixed CMVN and lays them out
 /// channel-major ([LogMelExtractor.nMels] × [StreamingAsrEngine.chunkFrames]),
 /// zero-padding a short final chunk — the recogniser's input layout.
-Float32List packChunk(List<Float32List> frames, Float32List mean, Float32List std) {
+Float32List packChunk(
+  List<Float32List> frames,
+  Float32List mean,
+  Float32List std,
+) {
   const n = StreamingAsrEngine.chunkFrames;
   final out = Float32List(LogMelExtractor.nMels * n);
   for (var t = 0; t < frames.length; t++) {

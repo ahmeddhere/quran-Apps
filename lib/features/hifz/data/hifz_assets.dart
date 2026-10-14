@@ -33,11 +33,13 @@ class HifzAssets {
 
   static Future<HifzAssets> _load(AssetBundle bundle) async {
     final fb = await bundle.load('$_dir/mel_filterbank.f32');
-    final cmvn = jsonDecode(await bundle.loadString('$_dir/cmvn.json'))
-        as Map<String, dynamic>;
-    final vocab = (jsonDecode(await bundle.loadString('$_dir/vocab.json'))
-            as List<dynamic>)
-        .cast<String>();
+    final cmvn =
+        jsonDecode(await bundle.loadString('$_dir/cmvn.json'))
+            as Map<String, dynamic>;
+    final vocab =
+        (jsonDecode(await bundle.loadString('$_dir/vocab.json'))
+                as List<dynamic>)
+            .cast<String>();
     return HifzAssets(
       filterbank: float32FromLittleEndian(fb),
       cmvnMean: _floats(cmvn['tlog_mean']),
@@ -47,8 +49,8 @@ class HifzAssets {
   }
 
   static Float32List _floats(dynamic list) => Float32List.fromList(
-        (list as List<dynamic>).map((e) => (e as num).toDouble()).toList(),
-      );
+    (list as List<dynamic>).map((e) => (e as num).toDouble()).toList(),
+  );
 }
 
 /// Reads a little-endian float32 file without assuming the asset's byte

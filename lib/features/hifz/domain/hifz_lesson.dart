@@ -17,24 +17,30 @@ class HifzLessonRules {
   static double score(List<HifzWordResult> results) {
     final scored = results.where((r) => !r.word.optional).toList();
     if (scored.isEmpty) return 1;
-    final correct = scored.where((r) => r.status == HifzWordStatus.correct).length;
+    final correct = scored
+        .where((r) => r.status == HifzWordStatus.correct)
+        .length;
     return correct / scored.length;
   }
 
-  static bool passed(List<HifzWordResult> results) => score(results) >= passRatio;
+  static bool passed(List<HifzWordResult> results) =>
+      score(results) >= passRatio;
 
   /// The results once the reader's turn is over: words never reached count
   /// as missed (an optional basmala left out stays neutral).
   static List<HifzWordResult> finalize(List<HifzWordResult> results) => [
-        for (final r in results)
-          if (r.status == HifzWordStatus.pending || r.status == HifzWordStatus.current)
-            HifzWordResult(
-              r.word,
-              r.word.optional ? HifzWordStatus.skippedOptional : HifzWordStatus.missed,
-            )
-          else
-            r,
-      ];
+    for (final r in results)
+      if (r.status == HifzWordStatus.pending ||
+          r.status == HifzWordStatus.current)
+        HifzWordResult(
+          r.word,
+          r.word.optional
+              ? HifzWordStatus.skippedOptional
+              : HifzWordStatus.missed,
+        )
+      else
+        r,
+  ];
 
   /// Whether the reader has got through every word: the last word is no
   /// longer pending or being spoken. Their turn can then end without waiting
@@ -78,7 +84,9 @@ class HifzAyahProgress {
   bool settled = false;
 
   HifzAyahProgress(this.ayah, this.words)
-      : results = [for (final w in words) HifzWordResult(w, HifzWordStatus.pending)];
+    : results = [
+        for (final w in words) HifzWordResult(w, HifzWordStatus.pending),
+      ];
 
   bool get finished => passed || tries >= HifzLessonRules.maxTries;
 

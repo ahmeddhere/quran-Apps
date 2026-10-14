@@ -1308,12 +1308,16 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
     if (subac.phase == SubacPhase.completed && !_subacCompletionHandled) {
       _subacCompletionHandled = true;
       HapticFeedback.lightImpact();
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text(context.l10n.readerSubacComplete)),
-        );
-      unawaited(subac.stop());
+      // A listened session stays up on its end pill — the score, the rings
+      // on the page, ↻ for the weak ayahs — until the reader taps ✓.
+      if (!(subac.aiActive && subac.recalledCount > 0)) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(content: Text(context.l10n.readerSubacComplete)),
+          );
+        unawaited(subac.stop());
+      }
     }
 
     if (!subac.isActive) {

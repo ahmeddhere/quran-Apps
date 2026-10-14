@@ -251,10 +251,14 @@ class _WindowAligner {
       j0 += total;
 
       if (w.optional && matched == 0 && skips == total) {
-        out.add(HifzWordResult(
-          w,
-          k <= frontier ? HifzWordStatus.skippedOptional : HifzWordStatus.pending,
-        ));
+        out.add(
+          HifzWordResult(
+            w,
+            k <= frontier
+                ? HifzWordStatus.skippedOptional
+                : HifzWordStatus.pending,
+          ),
+        );
         continue;
       }
       if (k > frontier) {

@@ -104,25 +104,22 @@ class StreamingAsrEngine {
   /// already normalised; [validFrames] ≤ [chunkFrames] are real (the rest is
   /// zero padding at the end of a recording).
   Future<List<int>> step(Float32List features, int validFrames) async {
-    final signal = OrtValueTensor.createTensorWithDataList(
-      features,
-      [1, melBins, chunkFrames],
-    );
+    final signal = OrtValueTensor.createTensorWithDataList(features, [
+      1,
+      melBins,
+      chunkFrames,
+    ]);
     final length = OrtValueTensor.createTensorWithDataList(
       Int64List.fromList([validFrames]),
       [1],
     );
-    final outputs = await _session.runAsync(
-      _runOptions,
-      {
-        'audio_signal': signal,
-        'length': length,
-        'cache_last_channel': _cacheChannel!,
-        'cache_last_time': _cacheTime!,
-        'cache_last_channel_len': _cacheLen!,
-      },
-      _outputNames,
-    );
+    final outputs = await _session.runAsync(_runOptions, {
+      'audio_signal': signal,
+      'length': length,
+      'cache_last_channel': _cacheChannel!,
+      'cache_last_time': _cacheTime!,
+      'cache_last_channel_len': _cacheLen!,
+    }, _outputNames);
     signal.release();
     length.release();
     if (outputs == null || outputs.length != _outputNames.length) {
@@ -138,9 +135,7 @@ class StreamingAsrEngine {
     final value = logprobs.value as List<dynamic>; // [1][T][1025]
     logprobs.release();
     final frames = value.first as List<dynamic>;
-    return [
-      for (final frame in frames) _argmax(frame as List<dynamic>),
-    ];
+    return [for (final frame in frames) _argmax(frame as List<dynamic>)];
   }
 
   static int _argmax(List<dynamic> row) {

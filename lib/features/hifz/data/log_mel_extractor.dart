@@ -139,11 +139,11 @@ class _Fft {
   final Float64List _re, _im;
 
   _Fft(this.n)
-      : _rev = Int32List(n),
-        _cos = Float64List(n ~/ 2),
-        _sin = Float64List(n ~/ 2),
-        _re = Float64List(n),
-        _im = Float64List(n) {
+    : _rev = Int32List(n),
+      _cos = Float64List(n ~/ 2),
+      _sin = Float64List(n ~/ 2),
+      _re = Float64List(n),
+      _im = Float64List(n) {
     final bits = (math.log(n) / math.ln2).round();
     for (var i = 0; i < n; i++) {
       var r = 0, x = i;

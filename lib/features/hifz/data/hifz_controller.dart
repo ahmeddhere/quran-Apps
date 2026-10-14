@@ -38,7 +38,8 @@ class HifzSettings {
     this.onlyRange = true,
   });
 
-  HifzSettings copyWith({int? eachRepeat, int? setRepeat, bool? onlyRange}) => HifzSettings(
+  HifzSettings copyWith({int? eachRepeat, int? setRepeat, bool? onlyRange}) =>
+      HifzSettings(
         from: from,
         to: to,
         eachRepeat: eachRepeat ?? this.eachRepeat,
@@ -76,7 +77,14 @@ enum HifzPhase {
   error,
 }
 
-enum HifzError { modelNotConfigured, downloadFailed, modelFailed, micDenied, micFailed, audioFailed }
+enum HifzError {
+  modelNotConfigured,
+  downloadFailed,
+  modelFailed,
+  micDenied,
+  micFailed,
+  audioFailed,
+}
 
 /// A teacher-led Macalin lesson on the Mushaf, controlled from one card
 /// (`MacalinCard`): Stop, the reader's mic, and — at the end — Repeat weak
@@ -120,10 +128,10 @@ class HifzController extends ChangeNotifier {
     required HifzEar ear,
     required HifzLessonSource source,
     bool ownsEar = true,
-  })  : _teacher = teacher,
-        _ear = ear,
-        _source = source,
-        _ownsEar = ownsEar;
+  }) : _teacher = teacher,
+       _ear = ear,
+       _source = source,
+       _ownsEar = ownsEar;
 
   HifzPhase _phase = HifzPhase.idle;
   HifzPhase get phase => _phase;
@@ -147,7 +155,8 @@ class HifzController extends ChangeNotifier {
 
   int _index = 0;
   int get currentIndex => _index;
-  HifzAyahProgress? get current => _index < _ayahs.length ? _ayahs[_index] : null;
+  HifzAyahProgress? get current =>
+      _index < _ayahs.length ? _ayahs[_index] : null;
 
   int _round = 1;
 
@@ -166,27 +175,27 @@ class HifzController extends ChangeNotifier {
   /// Every marked word of the lesson, keyed by `(surah, ayah, wordPosition)`
   /// — what the page paints. Words not yet recited are left out.
   Map<(int, int, int), HifzWordStatus> get marks => _marks ??= {
-        for (final a in _ayahs)
-          for (final r in a.results)
-            if (r.word.position > 0 &&
-                r.status != HifzWordStatus.pending &&
-                r.status != HifzWordStatus.skippedOptional)
-              (r.word.surah, r.word.ayah, r.word.position): r.status,
-      };
+    for (final a in _ayahs)
+      for (final r in a.results)
+        if (r.word.position > 0 &&
+            r.status != HifzWordStatus.pending &&
+            r.status != HifzWordStatus.skippedOptional)
+          (r.word.surah, r.word.ayah, r.word.position): r.status,
+  };
 
   /// How each ayah the lesson is done with went, keyed by `(surah, ayah)` —
   /// the ring the page draws round its number.
   Map<(int, int), HifzAyahGrade> get grades => {
-        for (final a in _ayahs)
-          (a.ayah.surah, a.ayah.ayah): ?a.grade,
-      };
+    for (final a in _ayahs) (a.ayah.surah, a.ayah.ayah): ?a.grade,
+  };
 
   /// The ayahs that needed a retry or are still weak — what "Repeat weak
   /// ayahs" goes over.
   List<AyahPosition> get weakAyahs => [
-        for (final a in _ayahs)
-          if (a.grade == HifzAyahGrade.retried || a.grade == HifzAyahGrade.weak) a.ayah,
-      ];
+    for (final a in _ayahs)
+      if (a.grade == HifzAyahGrade.retried || a.grade == HifzAyahGrade.weak)
+        a.ayah,
+  ];
 
   /// How loud the mic hears the reader, 0..1 — what the mic bubble's halo
   /// follows during their turn.
@@ -258,7 +267,8 @@ class HifzController extends ChangeNotifier {
     }
     if (epoch != _epoch) return;
 
-    if (!await _prepareAudio(_ayahs.first.ayah, _ayahs.last.ayah, epoch)) return;
+    if (!await _prepareAudio(_ayahs.first.ayah, _ayahs.last.ayah, epoch))
+      return;
     await _teacherTurn();
   }
 
@@ -283,7 +293,8 @@ class HifzController extends ChangeNotifier {
 
   /// Stops whatever is sounding or listening, without leaving the lesson.
   Future<void> _halt() async {
-    final teaching = _phase == HifzPhase.teacher || _phase == HifzPhase.preparingAudio;
+    final teaching =
+        _phase == HifzPhase.teacher || _phase == HifzPhase.preparingAudio;
     _epoch++;
     _cancelTimers();
     await _ear.cancel();
@@ -293,7 +304,11 @@ class HifzController extends ChangeNotifier {
 
   // ---- the lesson ------------------------------------------------------------
 
-  Future<bool> _prepareAudio(AyahPosition first, AyahPosition last, int epoch) async {
+  Future<bool> _prepareAudio(
+    AyahPosition first,
+    AyahPosition last,
+    int epoch,
+  ) async {
     _setPhase(HifzPhase.preparingAudio);
     try {
       await _teacher.prepare(first, last);
@@ -317,11 +332,14 @@ class HifzController extends ChangeNotifier {
     }
     _setPhase(HifzPhase.teacher);
     try {
-      await _teacher.recite(ayah.ayah, onEnded: (length) {
-        if (epoch != _epoch) return;
-        _teacherLength = length;
-        unawaited(_studentTurn());
-      });
+      await _teacher.recite(
+        ayah.ayah,
+        onEnded: (length) {
+          if (epoch != _epoch) return;
+          _teacherLength = length;
+          unawaited(_studentTurn());
+        },
+      );
     } catch (e) {
       debugPrint('Hifz: teacher playback failed: $e');
       if (epoch == _epoch) _fail(HifzError.audioFailed);
@@ -332,14 +350,18 @@ class HifzController extends ChangeNotifier {
     final ayah = current;
     if (ayah == null) return;
     final epoch = ++_epoch;
-    _setResults(ayah, [for (final w in ayah.words) HifzWordResult(w, HifzWordStatus.pending)]);
+    _setResults(ayah, [
+      for (final w in ayah.words) HifzWordResult(w, HifzWordStatus.pending),
+    ]);
     _micOpen = true;
     try {
       await _ear.start(ayah.words, (results) {
         if (epoch != _epoch) return;
         _setResults(ayah, results);
         _notify();
-        if (_phase == HifzPhase.student && _endTimer == null && HifzLessonRules.reachedEnd(results)) {
+        if (_phase == HifzPhase.student &&
+            _endTimer == null &&
+            HifzLessonRules.reachedEnd(results)) {
           _endTimer = Timer(endGrace, () {
             if (epoch == _epoch) unawaited(finishTurn());
           });
@@ -384,7 +406,10 @@ class HifzController extends ChangeNotifier {
     _micOpen = false;
     if (epoch != _epoch || _disposed) return;
 
-    _setResults(ayah, HifzLessonRules.finalize(results.isEmpty ? ayah.results : results));
+    _setResults(
+      ayah,
+      HifzLessonRules.finalize(results.isEmpty ? ayah.results : results),
+    );
     ayah
       ..tries += 1
       ..passed = HifzLessonRules.passed(ayah.results);
@@ -453,7 +478,9 @@ class HifzController extends ChangeNotifier {
       ..passed = false
       ..hadWeakTry = keepWeakHistory && a.hadWeakTry
       ..settled = false
-      ..results = [for (final w in a.words) HifzWordResult(w, HifzWordStatus.pending)];
+      ..results = [
+        for (final w in a.words) HifzWordResult(w, HifzWordStatus.pending),
+      ];
     _marks = null;
   }
 
@@ -466,12 +493,12 @@ class HifzController extends ChangeNotifier {
       a.surah > b.surah || (a.surah == b.surah && a.ayah > b.ayah);
 
   static HifzError _errorOf(HifzEarError e) => switch (e) {
-        HifzEarError.modelNotConfigured => HifzError.modelNotConfigured,
-        HifzEarError.downloadFailed => HifzError.downloadFailed,
-        HifzEarError.modelFailed => HifzError.modelFailed,
-        HifzEarError.micDenied => HifzError.micDenied,
-        HifzEarError.micFailed => HifzError.micFailed,
-      };
+    HifzEarError.modelNotConfigured => HifzError.modelNotConfigured,
+    HifzEarError.downloadFailed => HifzError.downloadFailed,
+    HifzEarError.modelFailed => HifzError.modelFailed,
+    HifzEarError.micDenied => HifzError.micDenied,
+    HifzEarError.micFailed => HifzError.micFailed,
+  };
 
   void _cancelTimers() {
     _turnTimer?.cancel();
@@ -488,8 +515,10 @@ class HifzController extends ChangeNotifier {
 
   void _setPhase(HifzPhase phase) {
     if (phase != _phase) {
-      debugPrint('Macalin: ${_phase.name} -> ${phase.name}'
-          '${current == null ? '' : ' (ayah ${current!.ayah.surah}:${current!.ayah.ayah}, try ${current!.tries + 1})'}');
+      debugPrint(
+        'Macalin: ${_phase.name} -> ${phase.name}'
+        '${current == null ? '' : ' (ayah ${current!.ayah.surah}:${current!.ayah.ayah}, try ${current!.tries + 1})'}',
+      );
     }
     _phase = phase;
     _notify();
@@ -501,7 +530,8 @@ class HifzController extends ChangeNotifier {
 
   @override
   void dispose() {
-    final teaching = _phase == HifzPhase.teacher || _phase == HifzPhase.preparingAudio;
+    final teaching =
+        _phase == HifzPhase.teacher || _phase == HifzPhase.preparingAudio;
     _disposed = true;
     _epoch++;
     _cancelTimers();

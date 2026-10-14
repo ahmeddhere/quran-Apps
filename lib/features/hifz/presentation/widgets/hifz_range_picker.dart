@@ -43,11 +43,13 @@ Future<void> openHifzRangePicker(
     await hifz.stop();
     return;
   }
-  await hifz.start(HifzSettings(
-    from: range.$1,
-    to: range.$2,
-    eachRepeat: choice.eachRepeat,
-    setRepeat: choice.setRepeat,
-    onlyRange: choice.onlyRange,
-  ));
+  await hifz.start(
+    HifzSettings(
+      from: range.$1,
+      to: range.$2,
+      eachRepeat: choice.eachRepeat,
+      setRepeat: choice.setRepeat,
+      onlyRange: choice.onlyRange,
+    ),
+  );
 }

@@ -26,21 +26,29 @@ class HifzBlockRepository implements HifzLessonSource {
 
   @override
   List<AyahPosition> between(AyahPosition from, AyahPosition to) {
-    final counts = {for (final s in metadata.getSurahs()) s.number: s.ayahCount};
+    final counts = {
+      for (final s in metadata.getSurahs()) s.number: s.ayahCount,
+    };
     return [
       for (var s = from.surah; s <= to.surah; s++)
-        for (var a = s == from.surah ? from.ayah : 1;
-            a <= (s == to.surah ? to.ayah : counts[s] ?? 0);
-            a++)
+        for (
+          var a = s == from.surah ? from.ayah : 1;
+          a <= (s == to.surah ? to.ayah : counts[s] ?? 0);
+          a++
+        )
           AyahPosition(s, a),
     ];
   }
 
   @override
   AyahPosition? after(AyahPosition pos) {
-    final counts = {for (final s in metadata.getSurahs()) s.number: s.ayahCount};
-    if (pos.ayah < (counts[pos.surah] ?? 0)) return AyahPosition(pos.surah, pos.ayah + 1);
-    if (counts.containsKey(pos.surah + 1)) return AyahPosition(pos.surah + 1, 1);
+    final counts = {
+      for (final s in metadata.getSurahs()) s.number: s.ayahCount,
+    };
+    if (pos.ayah < (counts[pos.surah] ?? 0))
+      return AyahPosition(pos.surah, pos.ayah + 1);
+    if (counts.containsKey(pos.surah + 1))
+      return AyahPosition(pos.surah + 1, 1);
     return null;
   }
 
@@ -53,28 +61,37 @@ class HifzBlockRepository implements HifzLessonSource {
     final tokens = await metadata.getAyahWords(pos.surah, pos.ayah);
     final words = <HifzWord>[];
     if (pos.ayah == 1 && pos.surah != 1 && pos.surah != 9) {
-      for (final b in const ['بِسْمِ', 'اللَّهِ', 'الرَّحْمَـٰنِ', 'الرَّحِيمِ']) {
-        words.add(HifzWord(
-          index: words.length,
-          display: b,
-          letters: hifzLetters(b),
-          surah: pos.surah,
-          ayah: pos.ayah,
-          optional: true,
-        ));
+      for (final b in const [
+        'بِسْمِ',
+        'اللَّهِ',
+        'الرَّحْمَـٰنِ',
+        'الرَّحِيمِ',
+      ]) {
+        words.add(
+          HifzWord(
+            index: words.length,
+            display: b,
+            letters: hifzLetters(b),
+            surah: pos.surah,
+            ayah: pos.ayah,
+            optional: true,
+          ),
+        );
       }
     }
     for (var i = 0; i < tokens.length; i++) {
       final letters = hifzLetters(tokens[i]);
       if (letters.isEmpty) continue;
-      words.add(HifzWord(
-        index: words.length,
-        display: tokens[i],
-        letters: letters,
-        surah: pos.surah,
-        ayah: pos.ayah,
-        position: i + 1,
-      ));
+      words.add(
+        HifzWord(
+          index: words.length,
+          display: tokens[i],
+          letters: letters,
+          surah: pos.surah,
+          ayah: pos.ayah,
+          position: i + 1,
+        ),
+      );
     }
     return words;
   }
@@ -90,19 +107,23 @@ class HifzBlockRepository implements HifzLessonSource {
       for (final token in text.split(RegExp(r'\s+'))) {
         final letters = hifzLetters(token);
         if (letters.isEmpty) continue;
-        words.add(HifzWord(
-          index: words.length,
-          display: token,
-          letters: letters,
-          surah: surah,
-          ayah: ayah,
-        ));
+        words.add(
+          HifzWord(
+            index: words.length,
+            display: token,
+            letters: letters,
+            surah: surah,
+            ayah: ayah,
+          ),
+        );
       }
-      final hasBasmala = ayah == 1 &&
+      final hasBasmala =
+          ayah == 1 &&
           surah != 1 &&
           surah != 9 &&
           words.length - start >= 4 &&
-          words.sublist(start, start + 4).map((w) => w.letters).join() == _basmala;
+          words.sublist(start, start + 4).map((w) => w.letters).join() ==
+              _basmala;
       if (hasBasmala) {
         for (var k = start; k < start + 4; k++) {
           final w = words[k];

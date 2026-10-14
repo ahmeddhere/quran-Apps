@@ -65,7 +65,10 @@ class HifzModelStore {
       http.Request('GET', Uri.parse(modelUrl)),
     );
     if (response.statusCode != 200) {
-      throw HttpException('HTTP ${response.statusCode}', uri: Uri.parse(modelUrl));
+      throw HttpException(
+        'HTTP ${response.statusCode}',
+        uri: Uri.parse(modelUrl),
+      );
     }
     final total = response.contentLength ?? sizeBytes;
     final sink = part.openWrite();
@@ -90,7 +93,6 @@ class HifzModelStore {
     if (file.existsSync()) await file.delete();
     return part.rename(file.path);
   }
-
 }
 
 class _DigestSink implements Sink<crypto.Digest> {
