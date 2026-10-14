@@ -363,13 +363,14 @@ class AppLocalizationsAr extends AppLocalizations {
       'التنقّل بين الصفحات باستخدام أزرار الصوت';
 
   @override
-  String get settingsSectionSubacOptions => 'خيارات التسميع';
+  String get settingsSectionSubacOptions => 'خيارات التسميع الذكي';
 
   @override
   String get settingsSubacRange => 'النطاق';
 
   @override
-  String get settingsSubacRangeSubtitle => 'يُحدَّد مسبقًا عند فتح التسميع';
+  String get settingsSubacRangeSubtitle =>
+      'يُحدَّد مسبقًا عند فتح التسميع الذكي';
 
   @override
   String get settingsSubacStartFrom => 'البدء من';
@@ -384,7 +385,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsSubacFirstReciterSubtitle => 'من يقرأ الآية الأولى';
 
   @override
-  String get settingsSubacFirstReciterDialog => 'القارئ الأول في التسميع';
+  String get settingsSubacFirstReciterDialog => 'القارئ الأول في التسميع الذكي';
 
   @override
   String get settingsSubacReview => 'المراجعة بعد دورك';
@@ -646,10 +647,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get audioRangeOnly => 'تشغيل الآيات أعلاه فقط';
 
   @override
-  String get subacResume => 'استئناف التسميع';
+  String get subacResume => 'استئناف التسميع الذكي';
 
   @override
-  String get subacPause => 'إيقاف التسميع مؤقتًا';
+  String get subacPause => 'إيقاف التسميع الذكي مؤقتًا';
 
   @override
   String get audioSelectReciter => 'اختر قارئًا';
@@ -675,22 +676,22 @@ class AppLocalizationsAr extends AppLocalizations {
   String get audioReadyToPlay => 'جاهز للتشغيل';
 
   @override
-  String get subacStatusPaused => 'التسميع متوقف مؤقتًا';
+  String get subacStatusPaused => 'التسميع الذكي متوقف مؤقتًا';
 
   @override
-  String get subacStatusListen => 'التسميع — استمع';
+  String get subacStatusListen => 'التسميع الذكي — استمع';
 
   @override
-  String get subacStatusYourTurn => 'التسميع — دورك';
+  String get subacStatusYourTurn => 'التسميع الذكي — دورك';
 
   @override
-  String get subacStatusReview => 'التسميع — مراجعة';
+  String get subacStatusReview => 'التسميع الذكي — مراجعة';
 
   @override
-  String get subacStatusComplete => 'اكتمل التسميع';
+  String get subacStatusComplete => 'اكتمل التسميع الذكي';
 
   @override
-  String get subacName => 'التسميع';
+  String get subacName => 'التسميع الذكي';
 
   @override
   String get audioAllReciters => 'كل القراء';
@@ -1626,13 +1627,13 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get readerSubacComplete => 'اكتمل التسميع — أحسنت التلاوة';
+  String get readerSubacComplete => 'اكتمل التسميع الذكي — أحسنت التلاوة';
 
   @override
   String get readerAutoScrollEnd => 'توقف التمرير التلقائي — نهاية المصحف';
 
   @override
-  String get readerSubacUnavailable => 'التسميع غير متاح في هذه الصفحة';
+  String get readerSubacUnavailable => 'التسميع الذكي غير متاح في هذه الصفحة';
 
   @override
   String get readerAiSearchComingSoon => 'البحث الذكي قادم قريبًا';
@@ -1776,10 +1777,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get ayahActionSubacTooltip => 'احفظ بدءًا من هذه الآية';
 
   @override
-  String get ayahActionHifz => 'المعلّم';
+  String get ayahActionHifz => 'المعلّم الذكي';
 
   @override
-  String get ayahActionHifzTooltip => 'اقرأ بعد المعلّم وتحقق من هذه الآية';
+  String get ayahActionHifzTooltip =>
+      'اقرأ بعد المعلّم الذكي وتحقق من هذه الآية';
 
   @override
   String get hifzStartLesson => 'ابدأ الدرس';
@@ -1898,11 +1900,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String subacSetupTitle(String step) {
-    return 'التسميع — $step';
+    return 'التسميع الذكي — $step';
   }
 
   @override
-  String get subacStart => 'ابدأ التسميع';
+  String get subacStart => 'ابدأ التسميع الذكي';
 
   @override
   String get subacPreparingAudio => 'جارٍ تجهيز الصوت…';
@@ -1954,7 +1956,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get subacStop => 'إيقاف التسميع';
+  String get subacStop => 'إيقاف التسميع الذكي';
 
   @override
   String get tafsirDownloadsTitle => 'صوت التفسير';

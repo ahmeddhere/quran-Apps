@@ -370,13 +370,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Navigate between pages using volume keys';
 
   @override
-  String get settingsSectionSubacOptions => 'Subac Options';
+  String get settingsSectionSubacOptions => 'Subac AI Options';
 
   @override
   String get settingsSubacRange => 'Range';
 
   @override
-  String get settingsSubacRangeSubtitle => 'Preselected when Subac opens';
+  String get settingsSubacRangeSubtitle => 'Preselected when Subac AI opens';
 
   @override
   String get settingsSubacStartFrom => 'Start from';
@@ -391,7 +391,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSubacFirstReciterSubtitle => 'Who takes the first verse';
 
   @override
-  String get settingsSubacFirstReciterDialog => 'Subac first reciter';
+  String get settingsSubacFirstReciterDialog => 'Subac AI first reciter';
 
   @override
   String get settingsSubacReview => 'Review after your turn';
@@ -649,10 +649,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get audioRangeOnly => 'Only play the above verses';
 
   @override
-  String get subacResume => 'Resume Subac';
+  String get subacResume => 'Resume Subac AI';
 
   @override
-  String get subacPause => 'Pause Subac';
+  String get subacPause => 'Pause Subac AI';
 
   @override
   String get audioSelectReciter => 'Select a reciter';
@@ -678,22 +678,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get audioReadyToPlay => 'Ready to play';
 
   @override
-  String get subacStatusPaused => 'Subac paused';
+  String get subacStatusPaused => 'Subac AI paused';
 
   @override
-  String get subacStatusListen => 'Subac — listen';
+  String get subacStatusListen => 'Subac AI — listen';
 
   @override
-  String get subacStatusYourTurn => 'Subac — your turn';
+  String get subacStatusYourTurn => 'Subac AI — your turn';
 
   @override
-  String get subacStatusReview => 'Subac — review';
+  String get subacStatusReview => 'Subac AI — review';
 
   @override
-  String get subacStatusComplete => 'Subac complete';
+  String get subacStatusComplete => 'Subac AI complete';
 
   @override
-  String get subacName => 'Subac';
+  String get subacName => 'Subac AI';
 
   @override
   String get audioAllReciters => 'All reciters';
@@ -1631,13 +1631,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get readerSubacComplete => 'Subac complete — well recited';
+  String get readerSubacComplete => 'Subac AI complete — well recited';
 
   @override
   String get readerAutoScrollEnd => 'Auto-scroll stopped — end of the Mushaf';
 
   @override
-  String get readerSubacUnavailable => 'Subac is unavailable on this page';
+  String get readerSubacUnavailable => 'Subac AI is unavailable on this page';
 
   @override
   String get readerAiSearchComingSoon => 'AI Search is coming soon';
@@ -1782,7 +1782,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ayahActionSubacTooltip => 'Memorise from this ayah';
 
   @override
-  String get ayahActionHifz => 'Macalin';
+  String get ayahActionHifz => 'Macalin AI';
 
   @override
   String get ayahActionHifzTooltip =>
@@ -1905,11 +1905,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String subacSetupTitle(String step) {
-    return 'Subac — $step';
+    return 'Subac AI — $step';
   }
 
   @override
-  String get subacStart => 'Start Subac';
+  String get subacStart => 'Start Subac AI';
 
   @override
   String get subacPreparingAudio => 'Preparing audio…';
@@ -1962,7 +1962,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get subacStop => 'Stop Subac';
+  String get subacStop => 'Stop Subac AI';
 
   @override
   String get tafsirDownloadsTitle => 'Tafsiir audio';

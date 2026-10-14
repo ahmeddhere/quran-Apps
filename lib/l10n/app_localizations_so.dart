@@ -373,14 +373,14 @@ class AppLocalizationsSo extends AppLocalizations {
       'Bogagga ku kala gudub badhamada codka';
 
   @override
-  String get settingsSectionSubacOptions => 'Doorashooyinka Subaca';
+  String get settingsSectionSubacOptions => 'Doorashooyinka Subac AI';
 
   @override
   String get settingsSubacRange => 'Xadka';
 
   @override
   String get settingsSubacRangeSubtitle =>
-      'Horay loo doortay marka Subacu furmo';
+      'Horay loo doortay marka Subac AI furmo';
 
   @override
   String get settingsSubacStartFrom => 'Ka bilow';
@@ -396,7 +396,8 @@ class AppLocalizationsSo extends AppLocalizations {
       'Cidda akhrinaysa aayadda koowaad';
 
   @override
-  String get settingsSubacFirstReciterDialog => 'Akhristaha koowaad ee Subaca';
+  String get settingsSubacFirstReciterDialog =>
+      'Akhristaha koowaad ee Subac AI';
 
   @override
   String get settingsSubacReview => 'Dib u eeg dooradaada kadib';
@@ -659,10 +660,10 @@ class AppLocalizationsSo extends AppLocalizations {
   String get audioRangeOnly => 'Ku ekow aayadahan oo kaliya';
 
   @override
-  String get subacResume => 'Sii wad Subaca';
+  String get subacResume => 'Sii wad Subac AI';
 
   @override
-  String get subacPause => 'Hakad Subaca';
+  String get subacPause => 'Hakad Subac AI';
 
   @override
   String get audioSelectReciter => 'Dooro qaari';
@@ -688,22 +689,22 @@ class AppLocalizationsSo extends AppLocalizations {
   String get audioReadyToPlay => 'Diyaar u ah in la daaro';
 
   @override
-  String get subacStatusPaused => 'Subacu waa hakad';
+  String get subacStatusPaused => 'Subac AI waa hakad';
 
   @override
-  String get subacStatusListen => 'Subac — dhageyso';
+  String get subacStatusListen => 'Subac AI — dhageyso';
 
   @override
-  String get subacStatusYourTurn => 'Subac — waa kaa';
+  String get subacStatusYourTurn => 'Subac AI — waa kaa';
 
   @override
-  String get subacStatusReview => 'Subac — dib u eeg';
+  String get subacStatusReview => 'Subac AI — dib u eeg';
 
   @override
-  String get subacStatusComplete => 'Subacu waa dhammaaday';
+  String get subacStatusComplete => 'Subac AI waa dhammaaday';
 
   @override
-  String get subacName => 'Subac';
+  String get subacName => 'Subac AI';
 
   @override
   String get audioAllReciters => 'Dhammaan qaarriyada';
@@ -1643,14 +1644,14 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get readerSubacComplete =>
-      'Subacu waa dhammaaday — si fiican ayaad u akhriday';
+      'Subac AI waa dhammaaday — si fiican ayaad u akhriday';
 
   @override
   String get readerAutoScrollEnd =>
       'Dhaqdhaqaaqa tooska ah wuu istaagay — dhammaadka Kitaabka';
 
   @override
-  String get readerSubacUnavailable => 'Subac laguma heli karo boggan';
+  String get readerSubacUnavailable => 'Subac AI laguma heli karo boggan';
 
   @override
   String get readerAiSearchComingSoon => 'Raadinta AI dhawaan ayay imanaysaa';
@@ -1798,7 +1799,7 @@ class AppLocalizationsSo extends AppLocalizations {
   String get ayahActionSubacTooltip => 'Ka xifdi aayaddan';
 
   @override
-  String get ayahActionHifz => 'Macalin';
+  String get ayahActionHifz => 'Macalin AI';
 
   @override
   String get ayahActionHifzTooltip => 'Ku celi macalinka oo hubi aayaddan';
@@ -1922,11 +1923,11 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String subacSetupTitle(String step) {
-    return 'Subac — $step';
+    return 'Subac AI — $step';
   }
 
   @override
-  String get subacStart => 'Bilow Subaca';
+  String get subacStart => 'Bilow Subac AI';
 
   @override
   String get subacPreparingAudio => 'Codka waa la diyaarinayaa…';
@@ -1979,7 +1980,7 @@ class AppLocalizationsSo extends AppLocalizations {
   }
 
   @override
-  String get subacStop => 'Jooji Subaca';
+  String get subacStop => 'Jooji Subac AI';
 
   @override
   String get tafsirDownloadsTitle => 'Codka Tafsiirka';

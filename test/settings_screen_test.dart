@@ -220,9 +220,9 @@ void main() {
       'install', (tester) async {
     await pumpApp(tester);
     await openSettings(tester);
-    await revealRow(tester, 'Subac Options');
+    await revealRow(tester, 'Subac AI Options');
 
-    expect(find.text('Subac Options'), findsOneWidget);
+    expect(find.text('Subac AI Options'), findsOneWidget);
 
     await revealRow(tester, 'Range');
     final rangeRow = find.widgetWithText(ListTile, 'Range');

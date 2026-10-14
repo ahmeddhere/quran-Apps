@@ -733,7 +733,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSectionSubacOptions.
   ///
   /// In en, this message translates to:
-  /// **'Subac Options'**
+  /// **'Subac AI Options'**
   String get settingsSectionSubacOptions;
 
   /// No description provided for @settingsSubacRange.
@@ -745,7 +745,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSubacRangeSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Preselected when Subac opens'**
+  /// **'Preselected when Subac AI opens'**
   String get settingsSubacRangeSubtitle;
 
   /// No description provided for @settingsSubacStartFrom.
@@ -775,7 +775,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSubacFirstReciterDialog.
   ///
   /// In en, this message translates to:
-  /// **'Subac first reciter'**
+  /// **'Subac AI first reciter'**
   String get settingsSubacFirstReciterDialog;
 
   /// No description provided for @settingsSubacReview.
@@ -1237,13 +1237,13 @@ abstract class AppLocalizations {
   /// No description provided for @subacResume.
   ///
   /// In en, this message translates to:
-  /// **'Resume Subac'**
+  /// **'Resume Subac AI'**
   String get subacResume;
 
   /// No description provided for @subacPause.
   ///
   /// In en, this message translates to:
-  /// **'Pause Subac'**
+  /// **'Pause Subac AI'**
   String get subacPause;
 
   /// No description provided for @audioSelectReciter.
@@ -1291,37 +1291,37 @@ abstract class AppLocalizations {
   /// No description provided for @subacStatusPaused.
   ///
   /// In en, this message translates to:
-  /// **'Subac paused'**
+  /// **'Subac AI paused'**
   String get subacStatusPaused;
 
   /// No description provided for @subacStatusListen.
   ///
   /// In en, this message translates to:
-  /// **'Subac — listen'**
+  /// **'Subac AI — listen'**
   String get subacStatusListen;
 
   /// No description provided for @subacStatusYourTurn.
   ///
   /// In en, this message translates to:
-  /// **'Subac — your turn'**
+  /// **'Subac AI — your turn'**
   String get subacStatusYourTurn;
 
   /// No description provided for @subacStatusReview.
   ///
   /// In en, this message translates to:
-  /// **'Subac — review'**
+  /// **'Subac AI — review'**
   String get subacStatusReview;
 
   /// No description provided for @subacStatusComplete.
   ///
   /// In en, this message translates to:
-  /// **'Subac complete'**
+  /// **'Subac AI complete'**
   String get subacStatusComplete;
 
-  /// Name of the Subac (alternating memorisation recitation) feature.
+  /// Name of the Subac AI (alternating memorisation recitation) feature.
   ///
   /// In en, this message translates to:
-  /// **'Subac'**
+  /// **'Subac AI'**
   String get subacName;
 
   /// No description provided for @audioAllReciters.
@@ -2898,7 +2898,7 @@ abstract class AppLocalizations {
   /// No description provided for @readerSubacComplete.
   ///
   /// In en, this message translates to:
-  /// **'Subac complete — well recited'**
+  /// **'Subac AI complete — well recited'**
   String get readerSubacComplete;
 
   /// No description provided for @readerAutoScrollEnd.
@@ -2910,7 +2910,7 @@ abstract class AppLocalizations {
   /// No description provided for @readerSubacUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Subac is unavailable on this page'**
+  /// **'Subac AI is unavailable on this page'**
   String get readerSubacUnavailable;
 
   /// No description provided for @readerAiSearchComingSoon.
@@ -3186,7 +3186,7 @@ abstract class AppLocalizations {
   /// No description provided for @ayahActionHifz.
   ///
   /// In en, this message translates to:
-  /// **'Macalin'**
+  /// **'Macalin AI'**
   String get ayahActionHifz;
 
   /// No description provided for @ayahActionHifzTooltip.
@@ -3408,13 +3408,13 @@ abstract class AppLocalizations {
   /// No description provided for @subacSetupTitle.
   ///
   /// In en, this message translates to:
-  /// **'Subac — {step}'**
+  /// **'Subac AI — {step}'**
   String subacSetupTitle(String step);
 
   /// No description provided for @subacStart.
   ///
   /// In en, this message translates to:
-  /// **'Start Subac'**
+  /// **'Start Subac AI'**
   String get subacStart;
 
   /// No description provided for @subacPreparingAudio.
@@ -3510,7 +3510,7 @@ abstract class AppLocalizations {
   /// No description provided for @subacStop.
   ///
   /// In en, this message translates to:
-  /// **'Stop Subac'**
+  /// **'Stop Subac AI'**
   String get subacStop;
 
   /// No description provided for @tafsirDownloadsTitle.
