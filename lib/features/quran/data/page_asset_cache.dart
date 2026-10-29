@@ -1,262 +1,163 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../core/constants/mushaf.dart';
-import '../domain/page_layout.dart';
-import 'quran_image_config.dart';
+import 'mushaf_width.dart';
 
-/// One page's cached assets: the image bytes and its layout.
-@immutable
-class CachedPageAssets {
-  final Uint8List imageBytes;
-  final PageLayout layout;
-
-  const CachedPageAssets({required this.imageBytes, required this.layout});
-}
-
-/// On-disk store for the 604 Mushaf pages fetched from the `quran-image`
-/// server.
+/// The Mushaf files of one width on disk — Quran Android's `QuranFileUtils`.
 ///
-/// Permanent within one *identity*: every page is written once and never
-/// re-fetched while it is on disk. The identity is everything that decides
-/// what a page image looks like — the width it was rendered at, its shape
-/// (always the server's fixed 1:φ) and the server's layout version — and it
-/// is the directory the pages live in, so pages of a different width, shape
-/// or version can never be read back as this one's.
-///
-/// Layout on disk:
 /// ```
-/// <support>/mushaf_pages/w<width>_phi_l<layoutVersion>/<page>.png
-///                                                     <page>.layout.json
-/// <support>/mushaf_pages/active_w<width>     the set this width reads from
+/// <root>/lines_<W>/<page>/<1..15>.png   the fifteen line images of every page
+/// <root>/lines_<W>/.v<N>                "this set is image version N"
+/// <root>/databases/lineinfo_<W>.db      where every word is, in those pixels
+/// <root>/lines_<W>.zip(.part)           a download in progress
 /// ```
 ///
-/// More than one version can sit side by side: when the server moves to a new
-/// layout version, the new set is downloaded next to the complete old one,
-/// which stays the one the reader shows until every new page is in (see
-/// `MushafDownloadController`). [markActive] then points `active_w<width>` at
-/// the new set, [openActive] picks it on the next launch, and [pruneExcept]
-/// removes the old one.
+/// The lines are what a zip extracts to, so this class never writes one except
+/// the repair path ([writeLine]): a line that is missing or damaged is fetched
+/// on its own and put where the zip would have put it.
 ///
-/// Anything an older build left directly under `mushaf_pages/` (a flat
-/// `<page>.png`, or a `v<version>/w<width>a<aspect>/` directory) was fetched
-/// at a device-specific shape and is deliberately **not** migrated: it is
-/// simply ignored, the first-run download fetches the φ pages afresh, and
-/// [pruneExcept] deletes it once a φ set is complete.
+/// There is exactly one width per install (see [MushafWidth]), so there is no
+/// identity beyond it: no version directories, no pointers, nothing to prune. A
+/// new image version is the same files replaced in place.
 class PageAssetCache {
-  static const String _rootDirName = 'mushaf_pages';
+  /// Where the set lives, e.g. `<support>/mushaf`.
+  final Directory root;
 
-  /// The server `LAYOUT_VERSION` a fresh install downloads when the server's
-  /// manifest cannot be read. Normally the app asks the server which version
-  /// it is on (`QuranImageClient.fetchLayoutVersion`) and uses that, so a
-  /// server change reaches every device without an app release; this only
-  /// names the directory to start in before that answer arrives.
-  static const int bundledLayoutVersion = 4;
+  /// The width of every line image in this set — one of [MushafWidth.buckets].
+  final int width;
 
-  /// The one page shape the app asks for. Spelled into the directory name so
-  /// the cache states what it holds.
-  static const String _shape = 'phi';
+  const PageAssetCache({required this.root, required this.width});
 
-  static final RegExp _dirPattern = RegExp(r'^w(\d+)_phi_l(\d+)$');
+  int get lineHeight => MushafWidth.lineHeightFor(width);
 
-  final Directory _root;
-  final Directory _dir;
+  Directory get linesDir => Directory(p.join(root.path, 'lines_$width'));
+  Directory get databasesDir => Directory(p.join(root.path, 'databases'));
 
-  /// The render width this set was fetched at.
-  final int renderWidth;
+  Directory pageDir(int page) => Directory(p.join(linesDir.path, '$page'));
 
-  /// The server layout version every page in this set was rendered under.
-  final int layoutVersion;
+  /// Line [line] (1 … 15) of [page].
+  File lineFile(int page, int line) =>
+      File(p.join(linesDir.path, '$page', '$line.png'));
 
-  PageAssetCache._(
-    this._root,
-    this._dir, {
-    required this.renderWidth,
-    required this.layoutVersion,
-  });
+  File get lineInfoFile =>
+      File(p.join(databasesDir.path, 'lineinfo_$width.db'));
 
-  /// Opens (creating if needed) the cache directory for pages rendered at
-  /// [renderWidth] under server [layoutVersion].
-  static Future<PageAssetCache> open({
-    required Directory supportDir,
-    required int renderWidth,
-    int layoutVersion = bundledLayoutVersion,
-  }) async {
-    final root = Directory(p.join(supportDir.path, _rootDirName));
-    final dir = Directory(
-      p.join(root.path, dirNameFor(renderWidth, layoutVersion: layoutVersion)),
-    );
-    await dir.create(recursive: true);
-    return PageAssetCache._(
-      root,
-      dir,
-      renderWidth: renderWidth,
-      layoutVersion: layoutVersion,
-    );
+  File get zipFile => File(p.join(root.path, 'lines_$width.zip'));
+  File get lineInfoZipFile => File(p.join(root.path, 'lineinfo_$width.zip'));
+  File patchZipFile(int version) =>
+      File(p.join(root.path, 'patch_lines_${width}_v$version.zip'));
+
+  // ---- versions ---------------------------------------------------------- #
+
+  /// Whether this set is image version [version] — Quran Android's
+  /// `isVersion`: the empty `.v<N>` file the zip carries. Version 1 and below
+  /// are true for any set that has its files: there was nothing before the
+  /// first version to patch from.
+  bool hasVersion(int version) =>
+      version <= 1 || File(p.join(linesDir.path, '.v$version')).existsSync();
+
+  /// Stamps [version], for a set that came without the marker.
+  Future<void> markVersion(int version) async {
+    await linesDir.create(recursive: true);
+    await File(p.join(linesDir.path, '.v$version')).create();
+    await File(p.join(linesDir.path, '.nomedia')).create();
   }
 
-  /// The set this device should read from at [renderWidth]:
-  ///
-  ///  1. the one `active_w<width>` points at, if it is verified — the newest
-  ///     set a download finished, even when that is a server roll-back to a
-  ///     lower version;
-  ///  2. otherwise the highest-version [isVerified] set;
-  ///  3. otherwise the highest-version set that is merely [isComplete] — one
-  ///     a build finished before verification was recorded.
-  ///     `MushafDownloadController` verifies it before anything is pruned
-  ///     against it;
-  ///  4. otherwise the [bundledLayoutVersion] directory, which the first-run
-  ///     download fills (after switching to the server's own version if it
-  ///     differs — see `MushafPageStore.retarget`).
-  ///
-  /// A set that has every file but never passed verification — a background
-  /// update that stalled at its last step — is never preferred over a
-  /// verified one, so it can never become the set the old one is pruned for.
-  static Future<PageAssetCache> openActive({
-    required Directory supportDir,
-    required int renderWidth,
-  }) async {
-    final root = Directory(p.join(supportDir.path, _rootDirName));
-    final pointer = _activeFile(root, renderWidth);
-    if (pointer.existsSync()) {
-      try {
-        final version = int.parse((await pointer.readAsString()).trim());
-        final cache = await open(
-          supportDir: supportDir,
-          renderWidth: renderWidth,
-          layoutVersion: version,
-        );
-        if (cache.isVerified) return cache;
-      } on Object catch (error) {
-        debugPrint(
-          'PageAssetCache: ignoring unreadable active pointer ($error)',
-        );
-      }
-    }
+  /// Whether a full [findProblems] pass already came back clean for image
+  /// version [version]. The pass reads the header and tail of all 9,060 lines,
+  /// so it is run once, not on every launch.
+  bool isVerified(int version) =>
+      File(p.join(linesDir.path, '.verified_v$version')).existsSync();
 
-    if (root.existsSync()) {
-      final versions = <int>[
-        for (final entity in root.listSync())
-          if (entity is Directory)
-            if (_dirPattern.firstMatch(p.basename(entity.path))
-                case final match?)
-              if (int.parse(match.group(1)!) == renderWidth)
-                int.parse(match.group(2)!),
-      ]..sort((a, b) => b.compareTo(a));
-      final candidates = [
-        for (final version in versions)
-          await open(
-            supportDir: supportDir,
-            renderWidth: renderWidth,
-            layoutVersion: version,
-          ),
-      ];
-      for (final cache in candidates) {
-        if (cache.isVerified) return cache;
-      }
-      for (final cache in candidates) {
-        if (cache.isComplete) return cache;
-      }
-    }
-
-    return open(supportDir: supportDir, renderWidth: renderWidth);
+  Future<void> markVerified(int version) async {
+    await linesDir.create(recursive: true);
+    await File(p.join(linesDir.path, '.verified_v$version')).create();
   }
 
-  /// `w<width>_phi_l<layoutVersion>` — the cache identity, see class doc.
-  @visibleForTesting
-  static String dirNameFor(
-    int renderWidth, {
-    int layoutVersion = bundledLayoutVersion,
-  }) => 'w${renderWidth}_${_shape}_l$layoutVersion';
+  Future<void> clearVerified() async {
+    if (!await linesDir.exists()) return;
+    await for (final entity in linesDir.list(followLinks: false)) {
+      if (entity is File && p.basename(entity.path).startsWith('.verified_v')) {
+        await entity.delete();
+      }
+    }
+  }
 
-  static File _activeFile(Directory root, int renderWidth) =>
-      File(p.join(root.path, 'active_w$renderWidth'));
+  // ---- the device's width ------------------------------------------------ #
 
-  /// Whether all 604 pages have both files on disk — existence only, like
-  /// [has]. A set is only ever made the one the reader shows once it is.
-  bool get isComplete {
+  static File _widthFile(Directory root) => File(p.join(root.path, 'width'));
+
+  /// The width this device settled on the last time a set was verified whole,
+  /// or null if none was. Read before measuring the screen: a measurement
+  /// taken before the first frame can come back empty, or in logical pixels,
+  /// and pick another bucket — a whole second set to download for nothing.
+  static int? pinnedWidth(Directory root) {
+    try {
+      final file = _widthFile(root);
+      if (!file.existsSync()) return null;
+      final width = int.tryParse(file.readAsStringSync().trim());
+      return MushafWidth.buckets.contains(width) ? width : null;
+    } on FileSystemException {
+      return null;
+    }
+  }
+
+  /// Makes [width] the one [pinnedWidth] returns from now on.
+  Future<void> pinWidth() async {
+    await root.create(recursive: true);
+    await _widthFile(root).writeAsString('$width', flush: true);
+  }
+
+  // ---- files ------------------------------------------------------------- #
+
+  bool hasLine(int page, int line) => lineFile(page, line).existsSync();
+
+  /// Quran Android's `haveAllImages`: every page has a folder with its fifteen
+  /// lines. A count of files, not a check of each — [findProblems] is the real
+  /// one.
+  bool get hasEveryLineFile {
+    if (!linesDir.existsSync()) return false;
     for (var page = Mushaf.firstPage; page <= Mushaf.lastPage; page++) {
-      if (!has(page)) return false;
+      final dir = pageDir(page);
+      if (!dir.existsSync()) return false;
+      var count = 0;
+      for (final entity in dir.listSync(followLinks: false)) {
+        if (entity is File && entity.path.endsWith('.png')) count++;
+      }
+      if (count < MushafWidth.linesPerPage) return false;
     }
     return true;
   }
 
-  File get _verifiedFile => File(p.join(_dir.path, '.verified'));
+  bool get hasLineInfo => lineInfoFile.existsSync();
 
-  /// Whether every page is on disk **and** the whole set passed
-  /// verification (each PNG paired with its own layout — see [isReadable]).
-  /// Only such a set is ever pruned for.
-  bool get isVerified => _verifiedFile.existsSync() && isComplete;
-
-  /// Records that every page was downloaded and verified, and makes this set
-  /// the one [openActive] returns for its width from now on.
-  Future<void> markActive() async {
-    try {
-      await _atomicWrite(_verifiedFile, utf8.encode('$layoutVersion'));
-      await _atomicWrite(
-        _activeFile(_root, renderWidth),
-        utf8.encode('$layoutVersion'),
-      );
-    } on Object catch (error) {
-      debugPrint(
-        'PageAssetCache: could not mark l$layoutVersion active ($error)',
-      );
-    }
+  /// Writes one line the way the zip would have, atomically, so a line that is
+  /// half written is never mistaken for a line.
+  Future<void> writeLine(int page, int line, Uint8List bytes) async {
+    await pageDir(page).create(recursive: true);
+    final target = lineFile(page, line);
+    final tmp = File('${target.path}.tmp');
+    await tmp.writeAsBytes(bytes, flush: true);
+    await tmp.rename(target.path);
   }
 
-  /// Deletes everything under `mushaf_pages/` except the sets in [keep] and
-  /// the `active_w*` pointers: superseded versions, sets for a width this
-  /// device no longer renders at, partial downloads of a version the server
-  /// has since left, and anything an older build left behind. Best effort.
-  ///
-  /// The first set in [keep] is the one being read, and nothing is deleted
-  /// unless it [isVerified]: a device never loses its old pages to a
-  /// replacement that has not been fully downloaded and verified.
-  static Future<void> pruneExcept(List<PageAssetCache> keep) async {
-    if (keep.isEmpty || !keep.first.isVerified) return;
-    final root = keep.first._root;
-    if (!root.existsSync()) return;
-    final kept = {for (final cache in keep) p.normalize(cache._dir.path)};
-    await for (final entity in root.list()) {
-      final name = p.basename(entity.path);
-      if (kept.contains(p.normalize(entity.path))) continue;
-      if (entity is File && name.startsWith('active_w')) continue;
-      try {
-        await entity.delete(recursive: true);
-      } on Object catch (error) {
-        debugPrint('PageAssetCache: could not prune $name ($error)');
-      }
-    }
+  Future<void> deleteLine(int page, int line) async {
+    final file = lineFile(page, line);
+    if (await file.exists()) await file.delete();
   }
 
-  /// The extension follows [QuranImageConfig.imageFormat] rather than being
-  /// spelled out here, so a cached file is always named for what the client
-  /// actually asked the server for.
-  File _imageFile(int page) =>
-      File(p.join(_dir.path, '$page.${QuranImageConfig.imageFormat}'));
-  File _layoutFile(int page) => File(p.join(_dir.path, '$page.layout.json'));
-
-  /// Whether [page]'s image and layout are both on disk — a cheap existence
-  /// check, no read or decode. Used by the initial-download flow to skip pages
-  /// a previous, interrupted run already fetched, and to sweep the cache on
-  /// launch before trusting the completion flag.
-  bool has(int page) =>
-      _imageFile(page).existsSync() && _layoutFile(page).existsSync();
-
-  /// The pixel size a PNG declares in its header, or null if [bytes] are not
-  /// a PNG. Read straight from the IHDR chunk (bytes 16..23), so it costs
-  /// nothing like a decode.
+  /// The pixel size a PNG declares in its header, or null if [bytes] are not a
+  /// PNG. Read straight from the IHDR chunk, so it costs nothing like a decode.
   static (int, int)? pngSize(List<int> bytes) {
     const signature = [137, 80, 78, 71, 13, 10, 26, 10];
     if (bytes.length < 24) return null;
     for (var i = 0; i < signature.length; i++) {
       if (bytes[i] != signature[i]) return null;
     }
-    // The first chunk must be IHDR (bytes 12..15).
     if (String.fromCharCodes(bytes.sublist(12, 16)) != 'IHDR') return null;
     int u32(int at) =>
         (bytes[at] << 24) |
@@ -266,191 +167,94 @@ class PageAssetCache {
     return (u32(16), u32(20));
   }
 
-  /// Why [png] and [layout] are not one page's pair, or null if they are:
-  /// the image must be a PNG of exactly the pixel size the layout's word boxes
-  /// are measured in. A PNG of one width (or version) beside the layout of
-  /// another would put every highlight in the wrong place.
-  static String? pairMismatch(List<int> png, PageLayout layout) {
-    final size = pngSize(png);
-    if (size == null) return 'image is not a PNG';
-    final (width, height) = size;
-    if (width != layout.width.round() || height != layout.height.round()) {
-      return 'image is ${width}x$height but its layout is '
-          '${layout.width.round()}x${layout.height.round()}';
-    }
-    return null;
-  }
-
-  /// Why a cached layout's own `layout_version` stamp disagrees with this
-  /// set's, or null. A layout written before the stamp existed carries none
-  /// and is taken to be its directory's.
-  String? _versionMismatch(Map<String, dynamic> json) {
-    final stamped = json['layout_version'];
-    if (stamped == null || stamped == layoutVersion) return null;
-    return 'layout stamped v$stamped in the v$layoutVersion set';
-  }
-
-  /// Whether [page]'s image and layout are both on disk, the image is
-  /// non-empty, the layout JSON parses to a page with word boxes, and the two
-  /// are a pair: the PNG header's size equals the layout's size, and the
-  /// layout's version stamp is this set's (see [pairMismatch]).
+  /// Whether line [line] of [page] is on disk as a complete image of this set:
+  /// a PNG of exactly `width × lineHeight`, whole to its last chunk.
   ///
-  /// Heavier than [has] — it reads and parses the layout — so the first-run
-  /// download runs it once over all 604 pages before the Mushaf is declared
-  /// ready (see `MushafDownloadController`). It deliberately does **not** decode
-  /// the image: that is the reader's job, and a byte-complete PNG that the
-  /// server produced decodes. A half-written entry reads as not readable and is
-  /// re-fetched, never as an error.
-  Future<bool> isReadable(int page) async {
-    final imageFile = _imageFile(page);
-    final layoutFile = _layoutFile(page);
-    if (!imageFile.existsSync() || !layoutFile.existsSync()) return false;
+  /// Stronger than Quran Android's `QuranPartialPageChecker`, which decodes
+  /// every page at 1/16 scale and looks for a blank last few rows: the end of a
+  /// PNG is a fixed `IEND` chunk, so a truncated file — the thing that check
+  /// exists to find — is recognised by its tail, and one that was the wrong
+  /// size to begin with (another width's line, say) by its header.
+  Future<String?> lineProblem(int page, int line) async {
+    final file = lineFile(page, line);
+    RandomAccessFile? handle;
     try {
-      if (await imageFile.length() <= 0) return false;
-      final header = await _readHeader(imageFile);
-      final decoded = jsonDecode(await layoutFile.readAsString());
-      if (decoded is! Map<String, dynamic>) return false;
-      final layout = PageLayout.fromJson(decoded);
-      final mismatch =
-          _versionMismatch(decoded) ?? pairMismatch(header, layout);
-      if (mismatch != null) {
-        debugPrint('PageAssetCache: page $page is not a pair ($mismatch)');
-        return false;
+      if (!await file.exists()) return 'missing';
+      handle = await file.open();
+      final length = await handle.length();
+      if (length < 57) return 'too short to be a line ($length bytes)';
+      final header = await handle.read(24);
+      final size = pngSize(header);
+      if (size == null) return 'not a PNG';
+      if (size.$1 != width || size.$2 != lineHeight) {
+        return 'is ${size.$1}x${size.$2}, not ${width}x$lineHeight';
       }
-      return layout.wordBboxes.isNotEmpty;
-    } on Object catch (error) {
-      debugPrint('PageAssetCache: page $page not readable ($error)');
-      return false;
-    }
-  }
-
-  /// [page]'s assets if both the image and the layout are on disk and readable,
-  /// else null. A half-written or corrupt entry reads as a miss (and is
-  /// re-fetched), never as an error.
-  Future<CachedPageAssets?> read(int page) async {
-    final imageFile = _imageFile(page);
-    final layoutFile = _layoutFile(page);
-    if (!imageFile.existsSync() || !layoutFile.existsSync()) return null;
-    try {
-      final imageBytes = await imageFile.readAsBytes();
-      if (imageBytes.isEmpty) return null;
-      final decoded = jsonDecode(await layoutFile.readAsString());
-      if (decoded is! Map<String, dynamic>) return null;
-      final layout = PageLayout.fromJson(decoded);
-      final mismatch =
-          _versionMismatch(decoded) ?? pairMismatch(imageBytes, layout);
-      if (mismatch != null) {
-        debugPrint('PageAssetCache: page $page is not a pair ($mismatch)');
-        return null;
+      await handle.setPosition(length - 12);
+      final tail = await handle.read(12);
+      if (String.fromCharCodes(tail.sublist(4, 8)) != 'IEND') {
+        return 'truncated (no IEND chunk)';
       }
-      return CachedPageAssets(imageBytes: imageBytes, layout: layout);
-    } on Object catch (error) {
-      debugPrint('PageAssetCache: unreadable entry for page $page ($error)');
       return null;
-    }
-  }
-
-  /// Writes [page]'s assets. Best effort: a cache that cannot be written just
-  /// means the next open of this page hits the network again. A PNG and
-  /// layout that are not a pair ([pairMismatch]) are refused outright, and
-  /// the layout is stamped with this set's version so a read can tell.
-  Future<void> write(
-    int page, {
-    required Uint8List imageBytes,
-    required PageLayout layout,
-  }) async {
-    final mismatch = pairMismatch(imageBytes, layout);
-    if (mismatch != null) {
-      debugPrint('PageAssetCache: refusing page $page ($mismatch)');
-      return;
-    }
-    try {
-      await _atomicWrite(_imageFile(page), imageBytes);
-      await _atomicWrite(
-        _layoutFile(page),
-        utf8.encode(jsonEncode(_layoutToJson(page, layout, layoutVersion))),
-      );
-    } on Object catch (error) {
-      debugPrint('PageAssetCache: could not cache page $page ($error)');
-    }
-  }
-
-  /// Deletes [page]'s cached files (image, layout). Best effort — used by
-  /// the first-run verification to force a re-fetch of an entry that turned out
-  /// to be truncated or corrupt.
-  Future<void> evict(int page) async {
-    for (final file in [_imageFile(page), _layoutFile(page)]) {
-      try {
-        if (file.existsSync()) await file.delete();
-      } on Object catch (_) {
-        // A leftover file just means the next write overwrites it.
-      }
-    }
-  }
-
-  /// The inverse of [PageLayout.fromJson] — every field it reads must be
-  /// written here, or a page read back from disk loses geometry (the ink
-  /// extent the running header and folio are placed by) that the same page
-  /// had when it came off the network.
-  static Map<String, dynamic> _layoutToJson(
-    int page,
-    PageLayout layout,
-    int layoutVersion,
-  ) => {
-    'page': page,
-    'layout_version': layoutVersion,
-    'width': layout.width,
-    'height': layout.height,
-    if (layout.inkTop != null) 'ink_top': layout.inkTop,
-    if (layout.inkBottom != null) 'ink_bottom': layout.inkBottom,
-    if (layout.lineHeight != null) 'line_height': layout.lineHeight,
-    'words': [
-      for (final w in layout.wordBboxes)
-        {
-          'sura': w.suraNumber,
-          'ayah': w.ayahNumber,
-          'word': w.wordPosition,
-          'line': w.lineNumber,
-          'min_x': w.minX,
-          'max_x': w.maxX,
-          'min_y': w.minY,
-          'max_y': w.maxY,
-        },
-    ],
-  };
-
-  /// The width / height every page of this set is rendered at — read from the
-  /// first cached layout, since a set holds one width at the server's fixed
-  /// shape — or null when nothing is cached yet.
-  double? pageAspectRatio() {
-    for (var page = Mushaf.firstPage; page <= Mushaf.lastPage; page++) {
-      final file = _layoutFile(page);
-      if (!file.existsSync()) continue;
-      try {
-        final decoded = jsonDecode(file.readAsStringSync());
-        if (decoded is! Map<String, dynamic>) continue;
-        final width = (decoded['width'] as num).toDouble();
-        final height = (decoded['height'] as num).toDouble();
-        if (width > 0 && height > 0) return width / height;
-      } on Object catch (_) {
-        continue;
-      }
-    }
-    return null;
-  }
-
-  static Future<List<int>> _readHeader(File file) async {
-    final handle = await file.open();
-    try {
-      return await handle.read(24);
+    } on FileSystemException catch (error) {
+      return 'unreadable (${error.message})';
     } finally {
-      await handle.close();
+      await handle?.close();
     }
   }
 
-  static Future<void> _atomicWrite(File file, List<int> bytes) async {
-    final tmp = File('${file.path}.tmp');
-    await tmp.writeAsBytes(bytes, flush: true);
-    await tmp.rename(file.path);
+  /// Every line of [page] that is missing or damaged: row (1 … 15) → why.
+  Future<Map<int, String>> pageProblems(int page) async {
+    final problems = <int, String>{};
+    for (var line = 1; line <= MushafWidth.linesPerPage; line++) {
+      final problem = await lineProblem(page, line);
+      if (problem != null) problems[line] = problem;
+    }
+    return problems;
+  }
+
+  /// Every line that is missing or damaged, as `(page, line)` → why — empty
+  /// when the set is whole. Run once the files are in place, before the Mushaf
+  /// is opened. [onProgress] counts pages checked.
+  Future<Map<(int, int), String>> findProblems({
+    void Function(int pagesChecked)? onProgress,
+    int concurrency = 8,
+  }) async {
+    final problems = <(int, int), String>{};
+    var next = Mushaf.firstPage;
+    var checked = 0;
+    Future<void> worker() async {
+      while (true) {
+        final page = next++;
+        if (page > Mushaf.lastPage) return;
+        final found = await pageProblems(page);
+        found.forEach((line, why) => problems[(page, line)] = why);
+        onProgress?.call(++checked);
+      }
+    }
+
+    await Future.wait([for (var i = 0; i < concurrency; i++) worker()]);
+    return problems;
+  }
+
+  /// Removes everything for this width — the lines, their markers, the database
+  /// and any download in flight — so the next run starts from nothing. For a set
+  /// that turned out not to be a set.
+  Future<void> clear() async {
+    for (final entity in [linesDir, lineInfoFile]) {
+      try {
+        if (await entity.exists()) await entity.delete(recursive: true);
+      } on FileSystemException {
+        // Best effort: a leftover is overwritten by the next extraction.
+      }
+    }
+    for (final file in [zipFile, lineInfoZipFile]) {
+      for (final f in [file, File('${file.path}.part')]) {
+        try {
+          if (await f.exists()) await f.delete();
+        } on FileSystemException {
+          // As above.
+        }
+      }
+    }
   }
 }

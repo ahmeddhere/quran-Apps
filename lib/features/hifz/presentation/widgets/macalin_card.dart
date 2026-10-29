@@ -15,8 +15,9 @@ import '../../domain/hifz_lesson.dart';
 /// else, so the Mushaf stays in view. There is no player bar and no sheet.
 ///
 ///  * the teacher recites → a headphones icon;
-///  * the reader's turn → a red mic whose halo grows with their voice (a
-///    light, not a button) and a ✓ button that ends the turn;
+///  * the reader's turn → a mic button they tap when ready to repeat it;
+///  * reciting → a red mic whose halo grows with their voice (a light, not
+///    a button) and a ✓ button that ends the turn;
 ///  * after a try → a ✓ (well done) or a ↻ (listen again);
 ///  * while the model or the recitation downloads → a spinner;
 ///  * at the end → "4/5", then ↻ to repeat the weak ayahs and ✓ to finish.
@@ -127,6 +128,18 @@ class MacalinCard extends StatelessWidget {
           ),
           title: l10n.macalinListen,
           subtitle: ayah == null ? null : l10n.macalinListenSub(ayah),
+          onStop: hifz.stop,
+        );
+      case HifzPhase.yourTurn:
+        return _Card(
+          key: const ValueKey('yourTurn'),
+          icon: MacalinRoundButton(
+            icon: FlutterRemix.mic_line,
+            tooltip: l10n.macalinYourTurn,
+            onPressed: () => unawaited(hifz.startTurn()),
+          ),
+          title: l10n.macalinYourTurn,
+          subtitle: ayah == null ? null : l10n.macalinYourTurnSub(ayah),
           onStop: hifz.stop,
         );
       case HifzPhase.student:

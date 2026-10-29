@@ -335,13 +335,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsNotifySubtitle => 'Remind me if I haven\'t read my Khatma';
 
   @override
-  String get settingsReminderTime => 'Reminder time';
-
-  @override
-  String get settingsReminderTimeSubtitle =>
-      'When to remind you, if you haven\'t read';
-
-  @override
   String get settingsShowPageInfo => 'Show page info';
 
   @override
@@ -394,61 +387,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSubacFirstReciterDialog => 'Subac AI first reciter';
 
   @override
-  String get settingsSubacReview => 'Review after your turn';
-
-  @override
-  String get settingsSubacReviewSubtitle => 'Reveal the verse you read for 5s';
-
-  @override
-  String get settingsSubacAi => 'AI listening';
-
-  @override
-  String get settingsSubacAiSubtitle =>
-      'Hears your turn and shows each word you say right';
-
-  @override
-  String get settingsSubacRules => 'How Subac AI works';
-
-  @override
-  String get settingsSubacRulesSubtitle => 'The rules, in a few lines';
-
-  @override
-  String get subacRulesTitle => 'How Subac AI works';
-
-  @override
-  String get subacRulesGotIt => 'Got it';
-
-  @override
-  String get subacRuleListen => 'Listen to the reciter say one ayah.';
-
-  @override
-  String get subacRuleRecite =>
-      'Then say the next ayah from memory. The phone listens.';
-
-  @override
-  String get subacRuleRight => 'Each word you say right appears in green.';
-
-  @override
-  String get subacRuleWrong =>
-      'A wrong, missed or close word stays hidden, with a red or yellow cover.';
-
-  @override
-  String get subacRuleAgain =>
-      'Then say the ayah again to fix the covered words.';
-
-  @override
-  String get subacRuleHint =>
-      'Still wrong after two tries? The word is shown as a hint, and you try once more.';
-
-  @override
-  String get subacSayAgain => 'Say it again';
-
-  @override
-  String subacStatsSummary(int good, int fixed, int hinted) {
-    return '$good right, $fixed fixed on a second try, $hinted needed a hint';
-  }
-
-  @override
   String get subacGettingReady => 'Getting ready';
 
   @override
@@ -456,6 +394,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get subacWhoYou => 'You';
+
+  @override
+  String get scrollingModeContinuous => 'Non-stop';
 
   @override
   String get scrollingModeThuluth => 'Thuluth';
@@ -474,6 +415,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scrollingModeXisbi => 'Xisbi';
+
+  @override
+  String get scrollingModeContinuousDescription =>
+      'Read straight through, from one Juz\' or Hizb into the next';
 
   @override
   String get scrollingModeThuluthDescription =>
@@ -528,18 +473,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get subacStartSelectedRange => 'Selected range';
-
-  @override
-  String get subacReviewFiveSeconds => 'Review for 5 seconds';
-
-  @override
-  String get subacReviewSkip => 'Skip review';
-
-  @override
-  String get subacReviewFiveSecondsShort => 'Review 5s';
-
-  @override
-  String get subacReviewSkipShort => 'Skip';
 
   @override
   String indexSurahSubtitle(int count, String type) {
@@ -611,6 +544,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adkarResetDhikr => 'Reset this dhikr';
+
+  @override
+  String adkarRepeatTimes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count times',
+      two: 'Twice',
+      one: 'Once',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get adhkarMorning => 'Morning';
+
+  @override
+  String get adhkarEvening => 'Evening';
+
+  @override
+  String get adhkarSource => 'From Ḥiṣn al-Muslim';
 
   @override
   String audioSurahsDownloaded(int count) {
@@ -697,7 +651,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get audioSelectReciter => 'Select a reciter';
 
   @override
-  String get audioSelectReciterTitle => 'Select a Reciter';
+  String get audioSelectReciterTitle => 'Select a reciter';
 
   @override
   String audioDownloadingProgress(int completed, int total) {
@@ -726,9 +680,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get subacStatusYourTurn => 'Subac AI — your turn';
 
   @override
-  String get subacStatusReview => 'Subac AI — review';
-
-  @override
   String get subacStatusComplete => 'Subac AI complete';
 
   @override
@@ -739,6 +690,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get audioNotDownloaded => 'Not downloaded';
+
+  @override
+  String get audioSearchReciters => 'Search reciters';
+
+  @override
+  String get audioCurrentReciter => 'Current reciter';
+
+  @override
+  String get audioOnThisPhone => 'On this phone';
+
+  @override
+  String get audioSavedTag => 'Saved';
 
   @override
   String tafsirNotAvailableYet(int surah, int ayah) {
@@ -1136,6 +1099,76 @@ class AppLocalizationsEn extends AppLocalizations {
   String hadithNumberRangeHint(String range) {
     return 'Hadith number ($range)';
   }
+
+  @override
+  String get hadithAudioListen => 'Listen to this hadith';
+
+  @override
+  String hadithAudioTrackTitle(String book, int number) {
+    return '$book, hadith $number';
+  }
+
+  @override
+  String get hadithAudioPlayThis => 'Play the hadith on screen';
+
+  @override
+  String get hadithAudioLoading => 'Loading audio…';
+
+  @override
+  String get hadithAudioNotRecorded => 'This hadith hasn\'t been recorded yet.';
+
+  @override
+  String get hadithAudioNoInternet =>
+      'No internet connection. Connect and try again.';
+
+  @override
+  String get hadithAudioServerUnavailable =>
+      'The audio server is not responding. Try again later.';
+
+  @override
+  String get hadithAudioNoSpace =>
+      'Not enough storage on your phone to load this audio.';
+
+  @override
+  String hadithAudioBackSeconds(int seconds) {
+    return 'Back $seconds seconds';
+  }
+
+  @override
+  String hadithAudioForwardSeconds(int seconds) {
+    return 'Forward $seconds seconds';
+  }
+
+  @override
+  String hadithAudioNumber(int number) {
+    return 'Hadith $number';
+  }
+
+  @override
+  String get hadithAudioPrevious => 'Previous hadith';
+
+  @override
+  String get hadithAudioNext => 'Next hadith';
+
+  @override
+  String get hadithAudioRange => 'Hadith range';
+
+  @override
+  String get hadithAudioRangeEachRepeat => 'Repeat hadith';
+
+  @override
+  String get hadithAudioRangeOnly => 'Only play the above hadiths';
+
+  @override
+  String get hadithAudioRepeatInfinite => 'Repeat hadith (∞) — tap for 1×';
+
+  @override
+  String hadithAudioRepeatCount(int count, String nextCount) {
+    return 'Repeat hadith ($count×) — tap for $nextCount';
+  }
+
+  @override
+  String get hadithAudioRepeatOff => 'Repeat hadith — tap for 2×';
 
   @override
   String get hijriMonth1 => 'Muharram';
@@ -1679,9 +1712,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get readerSubacUnavailable => 'Subac AI is unavailable on this page';
 
   @override
-  String get readerAiSearchComingSoon => 'AI Search is coming soon';
-
-  @override
   String get readerToggleBars => 'Show or hide the bars';
 
   @override
@@ -1798,9 +1828,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get topBarMoreOptions => 'More options';
-
-  @override
-  String get topBarAiSearch => 'AI Search';
 
   @override
   String get ayahActionTilawa => 'Tilawa';
@@ -1940,9 +1967,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get subacStepWhoStarts => 'Who starts';
 
   @override
-  String get subacStepReview => 'Review';
-
-  @override
   String subacSetupTitle(String step) {
     return 'Subac AI — $step';
   }
@@ -1981,16 +2005,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get subacYouFirstSubtitle => 'Your turn comes first, from memory';
 
   @override
-  String get subacAfterYourTurn => 'After your turn';
-
-  @override
   String get subacListen => 'Listen';
 
   @override
   String get subacYourTurn => 'Your turn';
-
-  @override
-  String get subacCheck => 'Check';
 
   @override
   String get subacDone => 'Done';
@@ -2091,4 +2109,441 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get macalinListening => 'The phone is listening';
+
+  @override
+  String get commonHelp => 'Help';
+
+  @override
+  String get helpIntro => 'Tap a topic to see how it works, step by step.';
+
+  @override
+  String helpStepNumber(int number) {
+    return 'Step $number';
+  }
+
+  @override
+  String get helpReadingTitle => 'Reading the Mushaf';
+
+  @override
+  String get helpReadingStep1 =>
+      'Swipe the page, or tap its left or right edge, to turn pages.';
+
+  @override
+  String get helpReadingStep2 =>
+      'Tap the middle of the page to show or hide the top and bottom bars.';
+
+  @override
+  String get helpReadingStep3 =>
+      'The app opens where you stopped last time, so you can carry on reading.';
+
+  @override
+  String get helpReadingStep4 =>
+      'Tap the sun or moon button at the top to switch between light and dark.';
+
+  @override
+  String get helpFindTitle => 'Finding a Surah or page';
+
+  @override
+  String get helpFindStep1 =>
+      'Tap ☰ at the top to open the Index. Choose a Surah under Index, a Juz\' or Hizb under Parts, or a saved page under Bookmarks.';
+
+  @override
+  String get helpFindStep2 =>
+      'Tap the search bar at the top and type a word to search the Mushaf. Tap a result to go to its page.';
+
+  @override
+  String get helpFindStep3 =>
+      'Tap ⋮, then Go To Page. Type a page number, or choose a Surah and verse, then tap Go.';
+
+  @override
+  String get helpBookmarksTitle => 'Bookmarks';
+
+  @override
+  String get helpBookmarksStep1 =>
+      'Tap the bookmark button at the top to save the page you are on.';
+
+  @override
+  String get helpBookmarksStep2 => 'Tap it again to remove the bookmark.';
+
+  @override
+  String get helpBookmarksStep3 =>
+      'Find all your bookmarks in the Index, under Bookmarks.';
+
+  @override
+  String get helpAyahTitle => 'Verse actions';
+
+  @override
+  String get helpAyahStep1 =>
+      'Press and hold a verse to select it. A menu of actions opens.';
+
+  @override
+  String get helpAyahStep2 =>
+      'Tilawa plays the verse. Tafsir explains it. Tarjuma shows its meaning in your chosen translation.';
+
+  @override
+  String get helpAyahStep3 =>
+      'Subac AI and Macalin AI help you memorise, starting from this verse.';
+
+  @override
+  String get helpAyahStep4 =>
+      'Share and Copy send the verse\'s text. Tag adds it to a group of verses. Note writes a note on the word you held.';
+
+  @override
+  String get helpAudioTitle => 'Listening to recitation';
+
+  @override
+  String get helpAudioStep1 =>
+      'Tap the play button at the bottom of the page to hear the recitation from the page you are on.';
+
+  @override
+  String get helpAudioStep2 =>
+      'Use the player bar to pause or resume. Tap the reciter in the player bar to choose a different one.';
+
+  @override
+  String get helpAudioStep3 =>
+      'The page follows the recitation and highlights the verse being read.';
+
+  @override
+  String get helpAudioStep4 =>
+      'To listen without internet, download a reciter in Settings → Audio Manager.';
+
+  @override
+  String get helpAutoScrollTitle => 'Auto-scroll';
+
+  @override
+  String get helpAutoScrollStep1 =>
+      'Tap the auto-scroll button at the bottom to let the page move by itself.';
+
+  @override
+  String get helpAutoScrollStep2 =>
+      'Use the speed button next to it to read faster or slower.';
+
+  @override
+  String get helpAutoScrollStep3 => 'Tap the auto-scroll button again to stop.';
+
+  @override
+  String get helpAutoScrollStep4 =>
+      'It stops at the end of your daily Wird. Tap the Next button to carry on.';
+
+  @override
+  String get helpWirdTitle => 'Daily Wird and reminder';
+
+  @override
+  String get helpWirdStep1 =>
+      'Open Settings and tap Khatma (Scrolling) to choose your Wird: Thuluth, Jalad, Sedex Juz, Laba Juz, Juz\' or Xisbi.';
+
+  @override
+  String get helpWirdStep2 =>
+      'Reading stops at the last page of your Wird. Tap the Next button to start the next one.';
+
+  @override
+  String get helpWirdStep3 =>
+      'Notify is on by default. If you haven\'t read yet today, a reminder comes before 6:00 PM — earlier for a longer Wird (5:30 PM for one Juz\', 4:00 PM for a Jalad). For Thuluth it comes at 6:00 AM.';
+
+  @override
+  String get helpWirdStep4 =>
+      'Turn Notify off in Settings if you don\'t want reminders.';
+
+  @override
+  String get helpSubacTitle => 'Subac AI — memorise by turns';
+
+  @override
+  String get helpSubacStep1 =>
+      'Press and hold the verse to start from, then tap Subac AI.';
+
+  @override
+  String get helpSubacStep2 =>
+      'The reciter reads one verse. The next verse is hidden: recite it aloud from memory. Each word appears, in green, as you say it right.';
+
+  @override
+  String get helpSubacStep3 =>
+      'When you finish, stop for a moment or tap ✓. If words are missing, say it again; after that you get a hint. At the end you see how many verses you got right.';
+
+  @override
+  String get helpSubacStep4 =>
+      'Use the pause and ✕ buttons in the small floating pill. Drag the pill if it covers the page.';
+
+  @override
+  String get helpSubacStep5 =>
+      'Choose the range, where to start and who reads first in Settings → Subac AI Options.';
+
+  @override
+  String get helpMacalinTitle => 'Macalin AI — recite to a teacher';
+
+  @override
+  String get helpMacalinStep1 => 'Press and hold a verse, then tap Macalin AI.';
+
+  @override
+  String get helpMacalinStep2 => 'Listen to the teacher recite the verse.';
+
+  @override
+  String get helpMacalinStep3 =>
+      'When it says Your turn, recite the verse aloud, then tap Done.';
+
+  @override
+  String get helpMacalinStep4 =>
+      'Your words are coloured on the page: green is right, yellow is almost, red needs practice.';
+
+  @override
+  String get helpMacalinStep5 =>
+      'The first time, the app asks for the microphone and downloads what it needs to hear you.';
+
+  @override
+  String get helpTranslationTitle => 'Translation';
+
+  @override
+  String get helpTranslationStep1 =>
+      'Press and hold a verse, then tap Tarjuma.';
+
+  @override
+  String get helpTranslationStep2 =>
+      'Choose a language or translator from the list. Downloaded translations also work offline.';
+
+  @override
+  String get helpTranslationStep3 =>
+      'Read the verse with its meaning under it, and scroll on to the verses that follow.';
+
+  @override
+  String get helpSessionsTitle => 'Sessions';
+
+  @override
+  String get helpSessionsStep1 =>
+      'Tap Sessions in the bottom bar to see your saved reading places.';
+
+  @override
+  String get helpSessionsStep2 =>
+      'Tap + to start a new session, for example one for your daily Juz\'.';
+
+  @override
+  String get helpSessionsStep3 =>
+      'Tap a session to go back to where it stopped. Your place is saved as you read.';
+
+  @override
+  String get helpSessionsStep4 =>
+      'Swipe a session, or press and hold it, to delete it.';
+
+  @override
+  String get helpHadithTitle => 'Hadith';
+
+  @override
+  String get helpHadithStep1 =>
+      'Tap Hadith in the bottom bar and choose one of the Nine Books.';
+
+  @override
+  String get helpHadithStep2 =>
+      'Use Books to browse the chapters, and Search to find a hadith by its words, its number, a narrator or a chapter.';
+
+  @override
+  String get helpHadithStep3 =>
+      'Under a hadith you can listen to it, hear its meaning, translate it, add a note or tag it.';
+
+  @override
+  String get helpHadithStep4 =>
+      'Save hadiths into folders, and find them again in My files.';
+
+  @override
+  String get helpFiqhTitle => 'Fiqh al-Shafi\'i';
+
+  @override
+  String get helpFiqhStep1 => 'Tap Fiqh in the bottom bar.';
+
+  @override
+  String get helpFiqhStep2 =>
+      'Choose a level, from beginners to the most advanced, then open a book.';
+
+  @override
+  String get helpFiqhStep3 =>
+      'Some books are still being added and will come soon.';
+
+  @override
+  String get helpLibraryTitle => 'Library';
+
+  @override
+  String get helpLibraryStep1 => 'Tap Library in the bottom bar.';
+
+  @override
+  String get helpLibraryStep2 =>
+      'Today\'s Reminder shows a short reminder for the day.';
+
+  @override
+  String get helpLibraryStep3 =>
+      'Lessons and Lectures are coming soon. Tap Tools for Tasbih, Adkar, the Hijri calendar and the Qibla.';
+
+  @override
+  String get helpToolsTitle => 'Tools';
+
+  @override
+  String get helpToolsStep1 =>
+      'Tasbih: tap the circle to count, hold it to undo. Choose a dhikr, set a target, and turn sound or vibration on or off.';
+
+  @override
+  String get helpToolsStep2 =>
+      'Adkar: open a category and tap each dhikr to count it. Tap the star to keep a dua in Favorites.';
+
+  @override
+  String get helpToolsStep3 =>
+      'Hijri calendar: see the Islamic months and coming events. Tap a day to see it and add a note.';
+
+  @override
+  String get helpToolsStep4 =>
+      'Qibla: allow location, then turn your phone until it says you\'re facing the Qibla.';
+
+  @override
+  String get helpSettingsTitle => 'Settings';
+
+  @override
+  String get helpSettingsStep1 => 'Open Settings from ⋮ at the top right.';
+
+  @override
+  String get helpSettingsStep2 =>
+      'Language and Dark Mode change how the app looks. Choosing either one takes you straight back to your page.';
+
+  @override
+  String get helpSettingsStep3 =>
+      'Streaming, Download amount and Audio Manager control how recitations are played and downloaded.';
+
+  @override
+  String get helpSettingsStep4 =>
+      'Khatma (Scrolling) and Notify set your daily Wird and its reminder.';
+
+  @override
+  String get helpSettingsStep5 =>
+      'Show page info, Display marker popups, Highlight bookmarks and Volume key navigation change how pages look and turn.';
+
+  @override
+  String get helpSettingsStep6 =>
+      'Subac AI Options set the range, the start and who reads first in Subac AI.';
+
+  @override
+  String get helpWhatItIs => 'What it is';
+
+  @override
+  String get helpHowToUse => 'How to use it';
+
+  @override
+  String get helpGroupReading => 'Reading the Quran';
+
+  @override
+  String get helpGroupListening => 'Listening and memorising';
+
+  @override
+  String get helpGroupKeepingUp => 'Keeping up your reading';
+
+  @override
+  String get helpGroupMore => 'More in the app';
+
+  @override
+  String get helpSearchHint => 'Search help';
+
+  @override
+  String helpNoMatch(String query) {
+    return 'Nothing in help matches “$query”';
+  }
+
+  @override
+  String get helpNoMatchHint => 'Try a shorter or different word.';
+
+  @override
+  String get helpReadingAbout =>
+      'The Mushaf is the main screen of the app: the Quran shown page by page, just like a printed copy, right to left.';
+
+  @override
+  String get helpFindAbout =>
+      'Ways to reach any part of the Quran quickly — by Surah, by Juz\' or Hizb, by page number, or by searching for words.';
+
+  @override
+  String get helpBookmarksAbout =>
+      'A bookmark saves a page so you can come back to it later with one tap.';
+
+  @override
+  String get helpAyahAbout =>
+      'Every verse has its own menu: listen to it, read its explanation or meaning, memorise it, share it, or keep notes on it.';
+
+  @override
+  String get helpAudioAbout =>
+      'Hear the Quran recited by a reciter you choose, while the page follows along with the verse being read.';
+
+  @override
+  String get helpAutoScrollAbout =>
+      'Auto-scroll moves the Mushaf slowly up the screen by itself, so you can read without touching the phone.';
+
+  @override
+  String get helpWirdAbout =>
+      'Your Wird is the part of the Quran you read each day, such as one Juz\'. The app stops you at the end of it and reminds you if you haven\'t read yet.';
+
+  @override
+  String get helpSubacAbout =>
+      'Subac AI helps you memorise by taking turns with a reciter: the reciter reads one verse, then you recite the next one from memory while the phone listens.';
+
+  @override
+  String get helpMacalinAbout =>
+      'Macalin AI is like reciting to a teacher: you hear a verse, say it back, and the app listens and shows which words you got right.';
+
+  @override
+  String get helpTranslationAbout =>
+      'Read the meaning of a verse in your own language, from translations made by trusted translators.';
+
+  @override
+  String get helpSessionsAbout =>
+      'A session is a saved place in your reading. Keep a separate one for each goal — a daily Juz\', a Khatma, or memorising.';
+
+  @override
+  String get helpHadithAbout =>
+      'The Nine Books of Hadith, with their chapters, search, and tools to listen to, translate and save hadiths.';
+
+  @override
+  String get helpFiqhAbout =>
+      'A study path through Shafi\'i fiqh, arranged in levels from beginners to scholars, each with its own books.';
+
+  @override
+  String get helpLibraryAbout =>
+      'The Library gathers lessons, lectures, everyday tools and a reminder for the day in one place.';
+
+  @override
+  String get helpToolsAbout =>
+      'Everyday tools for worship: a dhikr counter, the Adkar, the Islamic calendar and the direction of the Qibla.';
+
+  @override
+  String get helpSettingsAbout =>
+      'Settings let you change the language, the look of the app, audio, your daily Wird and how pages behave.';
+
+  @override
+  String get subacSayAgain => 'Say it again';
+
+  @override
+  String subacStatsSummary(int good, int fixed, int hinted) {
+    return '$good right, $fixed fixed on a second try, $hinted needed a hint';
+  }
+
+  @override
+  String get tasmeeName => 'Memorization';
+
+  @override
+  String get ayahActionTasmeeTooltip =>
+      'Recite this ayah from memory and get checked';
+
+  @override
+  String get tasmeeStart => 'Start reciting';
+
+  @override
+  String tasmeeReciteFromMemory(int ayah) {
+    return 'Recite ayah $ayah from memory';
+  }
+
+  @override
+  String get tasmeeFixedResult => 'Right on another try';
+
+  @override
+  String get tasmeeHintedResult => 'Needed a hint — repeat it to make it firm';
+
+  @override
+  String get tasmeeRepeatAyah => 'Repeat';
+
+  @override
+  String get tasmeeFinish => 'Finish';
+
+  @override
+  String tasmeeProgress(int current, int total) {
+    return 'Ayah $current of $total';
+  }
 }

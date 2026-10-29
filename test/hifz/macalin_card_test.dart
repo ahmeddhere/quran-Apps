@@ -23,6 +23,10 @@ void main() {
     teacher = FakeTeacher();
     ear = FakeEar(fallback: Try.silent);
     hifz = HifzController(teacher: teacher, ear: ear, source: FakeSource());
+    // A reader who taps the mic as soon as it is their turn.
+    hifz.addListener(() {
+      if (hifz.phase == HifzPhase.yourTurn) hifz.startTurn();
+    });
     addTearDown(hifz.dispose);
     await tester.pumpWidget(
       MediaQuery(
@@ -154,6 +158,10 @@ void main() {
     teacher = FakeTeacher();
     ear = FakeEar();
     hifz = HifzController(teacher: teacher, ear: ear, source: FakeSource());
+    // A reader who taps the mic as soon as it is their turn.
+    hifz.addListener(() {
+      if (hifz.phase == HifzPhase.yourTurn) hifz.startTurn();
+    });
     addTearDown(hifz.dispose);
     await tester.pumpWidget(
       MaterialApp(

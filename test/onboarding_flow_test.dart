@@ -2,7 +2,6 @@
 // notification permission -> the reader. Each step is decided from what is
 // already saved, so a finished one never returns.
 
-import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -14,6 +13,7 @@ import 'package:quran_app/features/hijri_calendar/data/calendar_note_repository_
 import 'package:quran_app/features/onboarding/data/notification_permission.dart';
 import 'package:quran_app/features/onboarding/presentation/language_step_screen.dart';
 import 'package:quran_app/features/onboarding/presentation/permissions_step_screen.dart';
+import 'package:quran_app/features/quran/data/mushaf_download_controller.dart';
 import 'package:quran_app/features/quran/data/mushaf_page_store.dart';
 import 'package:quran_app/features/quran/data/quran_database_data_source.dart';
 import 'package:quran_app/features/quran/data/quran_metadata_repository_impl.dart';
@@ -55,25 +55,6 @@ class _FakePermission implements NotificationPermission {
   }
 }
 
-class _GatePagesStore extends MushafPageStore {
-  _GatePagesStore() : super.unavailable();
-
-  final Completer<void> gate = Completer<void>();
-  final Set<int> onDisk = <int>{};
-
-  @override
-  bool get isConfigured => true;
-
-  @override
-  bool isPageCached(int pageNumber) => onDisk.contains(pageNumber);
-
-  @override
-  Future<void> prefetchToDisk(int pageNumber) async {
-    await gate.future;
-    onDisk.add(pageNumber);
-  }
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -98,7 +79,7 @@ void main() {
   Future<void> pumpApp(
     WidgetTester tester, {
     Map<String, Object> preferences = const {},
-    MushafPageStore? pages,
+    MushafDownloadController? download,
     required NotificationPermission permission,
   }) async {
     tester.view.physicalSize = const Size(600, 800);
@@ -112,7 +93,8 @@ void main() {
     final dependencies = await AppDependencies.resolve(
       prefs: prefs,
       quranMetadata: metadata,
-      pages: pages ?? MushafPageStore.unavailable(),
+      pages: MushafPageStore.unavailable(),
+      mushafDownload: download,
       bookmarks: FakeBookmarkRepository(),
       tags: FakeTagRepository(),
       wordNotes: FakeWordNoteRepository(),
@@ -138,13 +120,19 @@ void main() {
   testWidgets('download -> language -> permissions -> reader, saving each', (
     tester,
   ) async {
-    final store = _GatePagesStore();
+    // The Mushaf is still downloading: the app is nothing but that screen.
+    final download = MushafDownloadController.preview(
+      status: MushafDownloadStatus.downloading,
+      downloaded: 100,
+    );
     final permission = _FakePermission();
-    await pumpApp(tester, pages: store, permission: permission);
+    await pumpApp(tester, download: download, permission: permission);
 
     expect(find.byType(MushafDownloadScreen), findsOneWidget);
 
-    store.gate.complete();
+    // It finishes (a controller with nothing behind its store completes when
+    // run), and the first-launch steps follow.
+    await download.start();
     await tester.pumpAndSettle();
     expect(find.byType(LanguageStepScreen), findsOneWidget);
     expect(find.byType(PermissionsStepScreen), findsNothing);

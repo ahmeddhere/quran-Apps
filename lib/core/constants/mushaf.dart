@@ -19,11 +19,11 @@ class Mushaf {
   /// Width ÷ height of every Mushaf page — `1 / phi`, the golden ratio the
   /// Mushaf's own proportions are cut to.
   ///
-  /// The `quran-image` server renders every page as this same rectangle
+  /// Every published set of pages is this same rectangle, at every width
   /// (`height == (width * phi).floor()`, Surah headers included), so it is
   /// effectively constant. The reader still reads it back per page from the
-  /// fetched `PageLayout` so a page image and the box drawn over it always
-  /// agree; this is the value used before a page's layout has arrived.
+  /// page's `PageLayout` so a page image and the box drawn over it always
+  /// agree; this is the value used before a page has been read.
   static const double naturalPageAspectRatio = 1 / 1.6180339887498949;
 
   /// Lines per page in the standard Madani Mushaf. Used to state the gap

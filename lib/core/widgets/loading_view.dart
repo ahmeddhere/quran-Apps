@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_tokens.dart';
+import 'progress_gauge.dart';
 
-/// The app's one "still loading" body: a spinner centred in the space it is
-/// given, with an optional line beneath it.
+/// The app's one "still loading" body: the [ProgressGauge] ring turning,
+/// centred in the space it is given, with an optional line beneath it.
 ///
 /// Fades in after a short beat rather than appearing at once, so a load that
 /// finishes quickly (most of them — the data is on the device) never flashes
@@ -32,7 +33,12 @@ class LoadingView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const CircularProgressIndicator(),
+            ProgressGauge(
+              value: null,
+              size: 40,
+              strokeWidth: 4,
+              color: theme.colorScheme.primary,
+            ),
             if (message != null) ...[
               const SizedBox(height: AppSpacing.lg),
               Text(
@@ -62,10 +68,12 @@ class InlineSpinner extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox.square(
       dimension: AppSizes.inlineSpinner,
-      child: CircularProgressIndicator(
+      child: ProgressGauge(
         value: value,
-        color: color,
+        size: AppSizes.inlineSpinner,
+        color: color ?? Theme.of(context).colorScheme.primary,
         strokeWidth: AppSizes.inlineSpinnerStroke,
+        showValue: false,
       ),
     );
   }

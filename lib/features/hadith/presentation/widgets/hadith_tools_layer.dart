@@ -5,6 +5,7 @@ import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/progress_gauge.dart';
 import '../../domain/hadith.dart';
 import '../../domain/hadith_scholarly.dart';
 import '../hadith_provider.dart';
@@ -646,7 +647,10 @@ class _TakhrijBodyState extends State<_TakhrijBody> {
                           vertical: AppSpacing.xxxl,
                         ),
                         child: Center(
-                          child: CircularProgressIndicator(
+                          child: ProgressGauge(
+                            value: null,
+                            size: 40,
+                            strokeWidth: 4,
                             color: colors.accent,
                           ),
                         ),

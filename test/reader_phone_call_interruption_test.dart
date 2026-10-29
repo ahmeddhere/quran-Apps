@@ -11,6 +11,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:quran_app/core/constants/mushaf.dart';
@@ -259,6 +260,21 @@ void main() {
     WidgetTester tester,
     SubacRangeBounds bounds,
   ) async {
+    // Subac listens on the reader's turns. `flutter test` has no microphone
+    // plugin, so stand one in that answers "no permission": the session
+    // then runs on timed turns, which is what these cases are about.
+    const recorder = MethodChannel('com.llfbandit.record/messages');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      recorder,
+      (call) async => call.method == 'hasPermission' ? false : null,
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        recorder,
+        null,
+      ),
+    );
+
     for (final pos in expandRange(bounds.start, bounds.end)) {
       File(
         '${audioDirectory.path}/'
@@ -273,7 +289,6 @@ void main() {
         start: bounds.start,
         end: bounds.end,
         reciterStarts: true,
-        reviewMode: SubacReviewMode.skip,
       ),
     );
     await tester.runAsync(() async {

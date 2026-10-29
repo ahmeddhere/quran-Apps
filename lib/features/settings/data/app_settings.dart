@@ -54,6 +54,14 @@ class AppSettings {
   Future<void> setLastReciterKey(String reciterKey) =>
       _prefs.setString(PreferenceKeys.lastReciterKey, reciterKey);
 
+  /// The tafsir Sheikh last chosen in the picker — kept until another is
+  /// chosen — or null on a device that has never chosen one (Sheekh Ali).
+  int? getLastTafsirReciterId() =>
+      _prefs.getInt(PreferenceKeys.lastTafsirReciterId);
+
+  Future<void> setLastTafsirReciterId(int reciterId) =>
+      _prefs.setInt(PreferenceKeys.lastTafsirReciterId, reciterId);
+
   // ---- Subac (alternating recitation) defaults ------------------------
   //
   // The range and first-reader choice are managed from the Settings screen
@@ -93,37 +101,6 @@ class AppSettings {
 
   Future<void> setSubacReciterStarts({required bool value}) =>
       _prefs.setBool(PreferenceKeys.subacReciterStarts, value);
-
-  /// What happens after each of the user's turns. Defaults to
-  /// [SubacReviewMode.skip] — continue at once, for a faster session; the
-  /// reader can opt into the five-second check from Settings.
-  SubacReviewMode getSubacReviewMode() {
-    final stored = _prefs.getString(PreferenceKeys.subacReviewMode);
-    return SubacReviewMode.values.firstWhere(
-      (mode) => mode.name == stored,
-      orElse: () => SubacReviewMode.skip,
-    );
-  }
-
-  Future<void> setSubacReviewMode(SubacReviewMode mode) =>
-      _prefs.setString(PreferenceKeys.subacReviewMode, mode.name);
-
-  /// Whether Subac listens on the reader's turns and shows each word they
-  /// say right. Defaults to true; a session falls back to timed turns when
-  /// the mic or the speech model cannot be had.
-  bool getSubacAiListening() =>
-      _prefs.getBool(PreferenceKeys.subacAiListening) ?? true;
-
-  Future<void> setSubacAiListening({required bool value}) =>
-      _prefs.setBool(PreferenceKeys.subacAiListening, value);
-
-  /// Whether the reader has been shown how Subac AI works (it opens by itself
-  /// the first time a listened session starts).
-  bool getSubacRulesSeen() =>
-      _prefs.getBool(PreferenceKeys.subacRulesSeen) ?? false;
-
-  Future<void> setSubacRulesSeen() =>
-      _prefs.setBool(PreferenceKeys.subacRulesSeen, true);
 
   /// Whether the first-launch permission step is finished. Defaults to false.
   bool getPermissionsOnboarded() =>

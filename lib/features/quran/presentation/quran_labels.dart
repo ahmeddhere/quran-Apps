@@ -14,4 +14,10 @@ extension SurahText on Surah {
   /// name itself is data and stays as stored.
   String displayTitle(AppLocalizations l10n) =>
       l10n.commonSurahTitle(transliteration);
+
+  /// The bare name in the interface language — the Arabic name (الفاتحة)
+  /// for an Arabic interface, the transliteration ("Al-Faatiha") otherwise,
+  /// since Somali and English both read the Latin-script name.
+  String localizedName(AppLocalizations l10n) =>
+      l10n.localeName == 'ar' ? arabicName : transliteration;
 }

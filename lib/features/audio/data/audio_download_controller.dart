@@ -77,8 +77,15 @@ class AudioDownloadController extends ChangeNotifier {
   /// [AudioDownloadFailedException], so a caller can tell the reader chose
   /// to stop apart from a genuine failure and skip showing an error for it.
   /// A no-op when nothing is downloading.
+  ///
+  /// A downloader that can ([AbortableAudioDownloader]) also drops the file
+  /// already in flight, instead of letting it finish first — a gapless
+  /// reciter's surah file can be over 100 MB.
   void cancelDownload() {
-    if (_busy) _cancelRequested = true;
+    if (!_busy) return;
+    _cancelRequested = true;
+    final downloader = this.downloader;
+    if (downloader is AbortableAudioDownloader) downloader.abortInFlight();
   }
 
   /// What the reader bar's single play/pause button calls: pauses at once
@@ -125,6 +132,37 @@ class AudioDownloadController extends ChangeNotifier {
     await togglePlayPause();
   }
 
+  /// Bumped by [switchReciter], so a play still downloading for the reciter
+  /// left behind neither stops the session nor starts once it unwinds.
+  int _playRun = 0;
+
+  /// Switches reciter through [select] without closing the player: a session
+  /// playing, paused or downloading carries on at the ayah it was on, in the
+  /// new reciter's voice — his audio downloaded there first, to the Download
+  /// amount, as for any Play. With nothing live, it only switches.
+  ///
+  /// [select] must switch with `keepSessionOpen: true` (see
+  /// `ReciterSelectionController.selectReciter`), or the session stops.
+  Future<void> switchReciter(Future<void> Function() select) async {
+    final surah = playback.currentSurah;
+    final ayah = playback.currentAyah;
+    if (playback.state == PlaybackState.stopped ||
+        surah == null ||
+        ayah == null) {
+      return select();
+    }
+    _playRun++;
+    // The old reciter's files are no use now; wait for that run to let go.
+    cancelDownload();
+    while (_busy) {
+      await _runFinished?.future;
+    }
+    await select();
+    // Stop was pressed meanwhile.
+    if (playback.state != PlaybackState.preparing) return;
+    await playAyah(surah, ayah);
+  }
+
   /// What the ayah action toolbar's Play button calls: downloads [surah]/
   /// [ayah]'s own [DownloadAmount] range — the same amount [togglePlayPause]
   /// respects — then jumps straight to it.
@@ -168,14 +206,20 @@ class AudioDownloadController extends ChangeNotifier {
     // A run is already fetching for an earlier tap: that tap is headed for
     // the same playback, so this one must not restart or stop it.
     if (_busy) return false;
+    final run = _playRun;
     playback.beginPreparing(surah: surah, ayah: ayah);
     try {
       await _ensureDownloaded(surah, ayah);
     } catch (_) {
-      if (playback.state == PlaybackState.preparing) await playback.stop();
+      // A reciter switched since (see [switchReciter]) owns the session now.
+      if (run == _playRun && playback.state == PlaybackState.preparing) {
+        await playback.stop();
+      }
       rethrow;
     }
-    if (playback.state != PlaybackState.preparing) return false;
+    if (run != _playRun || playback.state != PlaybackState.preparing) {
+      return false;
+    }
     // `play()` ignores preparing; hand it a stopped session to start from.
     await playback.stop();
     return true;
@@ -264,6 +308,8 @@ class AudioDownloadController extends ChangeNotifier {
         destinationDirectory: directory,
         downloader: downloader,
         quranMetadata: quranMetadata,
+        // What a gapless reciter's ayahs are cut out of their surah files by.
+        timings: playback.queue.timings,
         storageChecker: StorageChecker(
           freeSpaceProvider: freeSpaceProvider,
           path: directory.path,

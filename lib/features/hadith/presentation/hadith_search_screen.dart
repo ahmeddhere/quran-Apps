@@ -8,13 +8,14 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/loading_view.dart';
+import '../../../core/widgets/pill_tab_bar.dart';
 import '../../../core/widgets/sheet_body.dart';
 import '../../../l10n/l10n.dart';
 import '../../quran/presentation/widgets/reader_bottom_nav.dart';
 import '../domain/hadith.dart';
 import '../domain/hadith_baab.dart';
 import '../domain/hadith_book.dart';
-import 'hadith_list_screen.dart';
+import 'hadith_baab_list_screen.dart';
 import 'hadith_page.dart';
 import 'hadith_provider.dart';
 import 'hadith_reader_colors.dart';
@@ -193,7 +194,7 @@ class _HadithSearchScreenState extends State<HadithSearchScreen>
   void _openBaab(HadithBaabMatch match) {
     final book = _book(match.chapter.bookId);
     if (book == null) return;
-    HadithListScreen.show(
+    HadithBaabListScreen.openSection(
       context,
       book: book,
       chapter: match.chapter,
@@ -204,7 +205,6 @@ class _HadithSearchScreenState extends State<HadithSearchScreen>
 
   @override
   Widget build(BuildContext context) {
-    final appColors = AppColors.of(context);
     return Directionality(
       // Right-to-left in every language, as every Hadith screen is: the
       // tabs read الحديث first from the right, over Arabic results.
@@ -217,17 +217,12 @@ class _HadithSearchScreenState extends State<HadithSearchScreen>
         appBar: AppBar(
           title: Text(context.l10n.hadithSearchTitle),
           // Tabs set in the navy frame, as on the Adkar screen.
-          bottom: TabBar(
+          bottom: PillTabBar(
             controller: _tabs,
-            labelColor: appColors.onFrame,
-            unselectedLabelColor: appColors.onFrameMuted,
-            indicatorColor: appColors.onFrame,
-            indicatorSize: TabBarIndicatorSize.label,
-            dividerColor: Colors.transparent,
-            tabs: [
-              Tab(text: context.l10n.hadithSearchTabHadith),
-              Tab(text: context.l10n.hadithSearchTabNarrators),
-              Tab(text: context.l10n.hadithSearchTabBaabs),
+            labels: [
+              context.l10n.hadithSearchTabHadith,
+              context.l10n.hadithSearchTabNarrators,
+              context.l10n.hadithSearchTabBaabs,
             ],
           ),
         ),

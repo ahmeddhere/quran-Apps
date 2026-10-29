@@ -12,6 +12,7 @@ import 'package:quran_app/core/theme/app_transitions.dart';
 import 'package:quran_app/core/widgets/empty_state.dart';
 import 'package:quran_app/core/widgets/error_view.dart';
 import 'package:quran_app/core/widgets/loading_view.dart';
+import 'package:quran_app/core/widgets/progress_gauge.dart';
 import 'package:quran_app/core/widgets/section_header.dart';
 import 'package:quran_app/core/widgets/sheet_body.dart';
 import 'package:quran_app/core/widgets/status_pill.dart';
@@ -299,7 +300,7 @@ void main() {
         // Sentence case — never an all-caps tracked eyebrow.
         expect(find.text('Downloaded'), findsOneWidget);
         expect(find.text('Active'), findsOneWidget);
-        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        expect(find.byType(ProgressGauge), findsOneWidget);
 
         final errorIcon = tester.widget<Icon>(
           find

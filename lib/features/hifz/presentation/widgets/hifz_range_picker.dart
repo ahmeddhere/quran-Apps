@@ -34,7 +34,6 @@ Future<void> openHifzRangePicker(
     eachRepeat: current?.eachRepeat ?? 1,
     speed: repo.value.speed,
     applyLabel: l10n.hifzStartLesson,
-    footnote: l10n.hifzAttribution,
   );
   if (choice == null) return;
   unawaited(repo.setSpeed(choice.speed));

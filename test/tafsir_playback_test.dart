@@ -18,8 +18,10 @@ import 'package:quran_app/features/audio/data/tafsir_timing_table.dart';
 import 'package:quran_app/features/audio/domain/ayah_position.dart';
 import 'package:quran_app/features/audio/domain/playback_state.dart';
 import 'package:quran_app/features/audio/domain/reciter.dart';
+import 'package:quran_app/features/audio/domain/tafsir_reciter.dart';
 import 'package:quran_app/features/quran/domain/surah.dart';
 import 'package:quran_app/features/settings/data/app_settings.dart';
+import 'package:quran_app/features/settings/domain/download_amount.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -1165,6 +1167,218 @@ void main() {
         media.AudioProcessingState.idle,
       );
       await handler.close();
+    });
+  });
+
+  group('a per-ayah sheikh', () {
+    const dirir = TafsirReciter(id: 201, name: 'Sheekh Mohamed Dirir');
+    late TafsirPlaybackController perAyah;
+
+    setUp(() async {
+      perAyah = TafsirPlaybackController(
+        playback: playback,
+        timings: timings,
+        store: store,
+        perAyahReciters: {
+          dirir: TafsirAudioStore(
+            directory: Directory('${tempDir.path}/dirir'),
+            client: downloader,
+            config: TafsirAudioConfig(
+              baseUrl: Uri.parse(
+                'https://example.test/Tafsiir/sheikh_mohamed_dirir',
+              ),
+            ),
+            maxAttempts: 1,
+            retryBackoff: Duration.zero,
+          ),
+        },
+      );
+      await perAyah.selectReciter(dirir);
+    });
+
+    tearDown(() => perAyah.stop());
+
+    test('a chosen Sheikh is reported, so it can be remembered', () async {
+      final chosen = <int>[];
+      final remembering = TafsirPlaybackController(
+        playback: playback,
+        timings: timings,
+        store: store,
+        perAyahReciters: {dirir: store},
+        onReciterChosen: (reciter) => chosen.add(reciter.id),
+      );
+
+      await remembering.selectReciter(dirir);
+      await remembering.selectReciter(dirir);
+
+      expect(chosen, [201]);
+    });
+
+    test('is offered after the timed sheikhs', () async {
+      expect(await perAyah.reciters(), [
+        const TafsirReciter(
+          id: TafsirReciterTable.aliMohamedSalahId,
+          name: TafsirReciterTable.aliMohamedSalahName,
+        ),
+        dirir,
+      ]);
+    });
+
+    test('plays the ayah\'s own file, start to end', () async {
+      await perAyah.playAyah(2, 3);
+
+      expect(
+        downloader.requested.last.toString(),
+        'https://example.test/Tafsiir/sheikh_mohamed_dirir/002003.mp3',
+      );
+      expect(engine.clipCalls.last, (Duration.zero, null));
+      expect(playback.state, PlaybackState.playing);
+      expect(perAyah.currentTiming!.fileName, '002003.mp3');
+    });
+
+    test('an ayah past the end of its surah is not available', () async {
+      await expectLater(
+        perAyah.playAyah(1, 8),
+        throwsA(isA<TafsirUnavailableException>()),
+      );
+      expect(downloader.requested, isEmpty);
+    });
+
+    test('continues into the next surah when one ends', () async {
+      await perAyah.playAyah(1, 7);
+      engine.fireCompleted();
+      await settle();
+
+      expect(downloader.requested.last.pathSegments.last, '002001.mp3');
+      expect(perAyah.currentTiming!.surahNumber, 2);
+    });
+
+    test('Previous steps back across a surah boundary', () async {
+      await perAyah.playAyah(2, 1);
+      await perAyah.previous();
+
+      expect(downloader.requested.last.pathSegments.last, '001007.mp3');
+    });
+
+    test('stops after the last ayah of the Qur\'an', () async {
+      await perAyah.playAyah(114, 6);
+      engine.fireCompleted();
+      await settle();
+
+      expect(perAyah.isActive, isFalse);
+      expect(playback.state, PlaybackState.stopped);
+    });
+
+    test('Sheekh Ali still plays his timed span', () async {
+      await perAyah.selectReciter(
+        const TafsirReciter(
+          id: TafsirReciterTable.aliMohamedSalahId,
+          name: TafsirReciterTable.aliMohamedSalahName,
+        ),
+      );
+      await perAyah.playAyah(1, 2);
+
+      expect(downloader.requested.last.pathSegments.last, 'hizb one.mp3');
+      expect(engine.clipCalls.last, (
+        const Duration(milliseconds: 76500),
+        const Duration(milliseconds: 94300),
+      ));
+    });
+  });
+  group('a per-ayah sheikh and the download amount', () {
+    const dirir = TafsirReciter(id: 201, name: 'Sheekh Mohamed Dirir');
+    late TafsirPlaybackController perAyah;
+
+    setUp(() async {
+      perAyah = TafsirPlaybackController(
+        playback: playback,
+        timings: timings,
+        store: store,
+        downloadAmount: () => DownloadAmount.surahs,
+        perAyahReciters: {
+          dirir: TafsirAudioStore(
+            directory: Directory('${tempDir.path}/dirir'),
+            client: downloader,
+            config: TafsirAudioConfig(
+              baseUrl: Uri.parse(
+                'https://example.test/Tafsiir/sheikh_mohamed_dirir',
+              ),
+            ),
+            maxAttempts: 1,
+            retryBackoff: Duration.zero,
+          ),
+        },
+      );
+      await perAyah.selectReciter(dirir);
+    });
+
+    tearDown(() => perAyah.stop());
+
+    List<String> fetched() => [
+      for (final url in downloader.requested) url.pathSegments.last,
+    ];
+
+    test(
+      'plays the chosen ayah first, then fetches the rest of its range',
+      () async {
+        await perAyah.playAyah(1, 3);
+        expect(fetched(), ['001003.mp3']);
+        expect(playback.state, PlaybackState.playing);
+
+        await settle();
+        // The ayahs after it first, the way playback will reach them.
+        expect(fetched(), [
+          '001003.mp3',
+          '001004.mp3',
+          '001005.mp3',
+          '001006.mp3',
+          '001007.mp3',
+          '001001.mp3',
+          '001002.mp3',
+        ]);
+      },
+    );
+
+    test('moving past the range fetches the next one', () async {
+      await perAyah.playAyah(1, 7);
+      await settle();
+      downloader.requested.clear();
+
+      engine.fireCompleted();
+      await settle();
+
+      expect(fetched(), [
+        '002001.mp3',
+        '002002.mp3',
+        '002003.mp3',
+        '002004.mp3',
+        '002005.mp3',
+      ]);
+    });
+
+    test('stopping ends the background downloads', () async {
+      await perAyah.playAyah(1, 3);
+      final gate = downloader.gate = Completer<void>();
+      await pump();
+      await perAyah.stop();
+      gate.complete();
+      await settle();
+
+      // At most the one already on the wire when Stop landed.
+      expect(fetched().length, lessThanOrEqualTo(2));
+    });
+
+    test('Sheekh Ali downloads only the file holding the ayah', () async {
+      await perAyah.selectReciter(
+        const TafsirReciter(
+          id: TafsirReciterTable.aliMohamedSalahId,
+          name: TafsirReciterTable.aliMohamedSalahName,
+        ),
+      );
+      await perAyah.playAyah(1, 1);
+      await settle();
+
+      expect(fetched(), ['hizb one.mp3']);
     });
   });
 }

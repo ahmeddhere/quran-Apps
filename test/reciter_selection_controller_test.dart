@@ -9,6 +9,7 @@ import 'package:quran_app/features/audio/data/audio_playback_service.dart';
 import 'package:quran_app/features/audio/data/audio_queue.dart';
 import 'package:quran_app/features/audio/data/reciter_selection_controller.dart';
 import 'package:quran_app/features/audio/domain/ayah_position.dart';
+import 'package:quran_app/features/audio/domain/playback_state.dart';
 import 'package:quran_app/features/audio/domain/reciter.dart';
 import 'package:quran_app/features/quran/domain/surah.dart';
 import 'package:quran_app/features/settings/data/app_settings.dart';
@@ -167,4 +168,33 @@ void main() {
       expect(engine.stopCalls, 1);
     },
   );
+
+  group('keepSessionOpen', () {
+    test(
+      'a live session goes to preparing at its ayah, never through stopped',
+      () async {
+        final controller = await buildController();
+        final playback = controller.playback;
+        playback.beginPreparing(surah: 2, ayah: 3);
+        final states = <PlaybackState>[];
+        playback.addListener(() => states.add(playback.state));
+
+        await controller.selectReciter(_reciterB, keepSessionOpen: true);
+
+        expect(controller.activeReciter, _reciterB);
+        expect(playback.state, PlaybackState.preparing);
+        expect(states, isNot(contains(PlaybackState.stopped)));
+        expect((playback.currentSurah, playback.currentAyah), (2, 3));
+      },
+    );
+
+    test('with nothing live, it only switches', () async {
+      final controller = await buildController();
+
+      await controller.selectReciter(_reciterB, keepSessionOpen: true);
+
+      expect(controller.activeReciter, _reciterB);
+      expect(controller.playback.state, PlaybackState.stopped);
+    });
+  });
 }

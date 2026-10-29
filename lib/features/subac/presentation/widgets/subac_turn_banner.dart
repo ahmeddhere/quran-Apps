@@ -130,7 +130,6 @@ class _SubacFloatingBannerState extends State<SubacFloatingBanner> {
 ///  * your turn, listened → the red mic light, its halo following your
 ///    voice, and ✓ to say you are done;
 ///  * a try with words to fix → ↻ (say it again);
-///  * the review moment → an eye;
 ///  * the end → a check, or with listening "7/10" and ↻ for the weak ayahs.
 ///
 /// Pause/Resume and ✕ (Stop) sit at its end. The words live in the screen
@@ -301,6 +300,26 @@ class _SubacTurnBannerState extends State<SubacTurnBanner> {
       );
     }
 
+    // Your turn, listened to, before you start: the mic, to tap when ready.
+    if (phase == SubacPhase.userReading &&
+        subac.aiActive &&
+        subac.awaitingTap) {
+      return _Shell(
+        label: l10n.subacYourTurn,
+        children: [
+          MacalinRoundButton(
+            icon: FlutterRemix.mic_line,
+            tooltip: l10n.subacYourTurn,
+            onPressed: () => unawaited(subac.startListening()),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          position,
+          pauseButton,
+          stop,
+        ],
+      );
+    }
+
     // Your turn, listened to: the mic light and ✓.
     if (phase == SubacPhase.userReading && subac.aiActive) {
       final Widget state;
@@ -359,12 +378,6 @@ class _SubacTurnBannerState extends State<SubacTurnBanner> {
       SubacPhase.userReading => (
         FlutterRemix.mic_line,
         l10n.subacYourTurn,
-        scheme.tertiaryContainer,
-        scheme.onTertiaryContainer,
-      ),
-      SubacPhase.userReview => (
-        FlutterRemix.eye_line,
-        l10n.subacCheck,
         scheme.tertiaryContainer,
         scheme.onTertiaryContainer,
       ),

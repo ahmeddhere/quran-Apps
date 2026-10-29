@@ -11,10 +11,10 @@ import '../../../audio/domain/playback_state.dart';
 import '../../../audio/presentation/widgets/play_pause_button.dart';
 import 'ayah_highlight_layer.dart' show SelectedAyah;
 
-/// Opens the touch-and-hold action sheet for [ayah] — three balanced rows of
-/// three tiles each (Tilawa, Tafsir, Tarjuma; Subac, Hifz, Share; Copy, Tag,
-/// Note) rising from the bottom of the screen, replacing the small floating pill
-/// that used to hover over the selected verse.
+/// Opens the touch-and-hold action sheet for [ayah] — three rows of tiles
+/// (Tilawa, Tafsir, Tarjuma; the three memorisation tiles — Tasmee', Subac,
+/// Hifz; Share, Tag, Note) rising from the bottom of the screen, replacing
+/// the small floating pill that used to hover over the selected verse.
 ///
 /// A bottom sheet keeps every long-press action reachable with the thumb
 /// regardless of where on the page the verse sits — the old pill could land
@@ -39,10 +39,10 @@ Future<void> showAyahActionSheet(
   required VoidCallback onPlayTap,
   required VoidCallback onTafsirTap,
   required VoidCallback onTranslateTap,
+  required VoidCallback onTasmeeTap,
   required VoidCallback onSubacTap,
   required VoidCallback onHifzTap,
   required VoidCallback onShareTap,
-  required VoidCallback onCopyTap,
   required VoidCallback onTagTap,
   required VoidCallback? onNoteTap,
 }) {
@@ -53,10 +53,10 @@ Future<void> showAyahActionSheet(
       onPlayTap: onPlayTap,
       onTafsirTap: onTafsirTap,
       onTranslateTap: onTranslateTap,
+      onTasmeeTap: onTasmeeTap,
       onSubacTap: onSubacTap,
       onHifzTap: onHifzTap,
       onShareTap: onShareTap,
-      onCopyTap: onCopyTap,
       onTagTap: onTagTap,
       onNoteTap: onNoteTap,
     ),
@@ -74,10 +74,10 @@ class _AyahActionSheet extends StatelessWidget {
   final VoidCallback onPlayTap;
   final VoidCallback onTafsirTap;
   final VoidCallback onTranslateTap;
+  final VoidCallback onTasmeeTap;
   final VoidCallback onSubacTap;
   final VoidCallback onHifzTap;
   final VoidCallback onShareTap;
-  final VoidCallback onCopyTap;
   final VoidCallback onTagTap;
   final VoidCallback? onNoteTap;
 
@@ -86,10 +86,10 @@ class _AyahActionSheet extends StatelessWidget {
     required this.onPlayTap,
     required this.onTafsirTap,
     required this.onTranslateTap,
+    required this.onTasmeeTap,
     required this.onSubacTap,
     required this.onHifzTap,
     required this.onShareTap,
-    required this.onCopyTap,
     required this.onTagTap,
     required this.onNoteTap,
   });
@@ -172,7 +172,7 @@ class _AyahActionSheet extends StatelessWidget {
                   _ActionTile(
                     label: context.l10n.ayahActionTarjuma,
                     button: _IconTileButton(
-                      icon: FlutterRemix.translate,
+                      icon: FlutterRemix.global_line,
                       tooltip: context.l10n.commonTranslation,
                       onTap: () => _selectAndClose(context, onTranslateTap),
                     ),
@@ -182,6 +182,14 @@ class _AyahActionSheet extends StatelessWidget {
               const SizedBox(height: AppSpacing.lg),
               _ActionRow(
                 tiles: [
+                  _ActionTile(
+                    label: context.l10n.tasmeeName,
+                    button: _IconTileButton(
+                      icon: FlutterRemix.user_voice_line,
+                      tooltip: context.l10n.ayahActionTasmeeTooltip,
+                      onTap: () => _selectAndClose(context, onTasmeeTap),
+                    ),
+                  ),
                   _ActionTile(
                     label: context.l10n.subacName,
                     button: _IconTileButton(
@@ -198,25 +206,17 @@ class _AyahActionSheet extends StatelessWidget {
                       onTap: () => _selectAndClose(context, onHifzTap),
                     ),
                   ),
-                  _ActionTile(
-                    label: context.l10n.commonShare,
-                    button: _IconTileButton(
-                      icon: FlutterRemix.share_line,
-                      tooltip: context.l10n.ayahActionShareTooltip,
-                      onTap: () => _selectAndClose(context, onShareTap),
-                    ),
-                  ),
                 ],
               ),
               const SizedBox(height: AppSpacing.lg),
               _ActionRow(
                 tiles: [
                   _ActionTile(
-                    label: context.l10n.commonCopy,
+                    label: context.l10n.commonShare,
                     button: _IconTileButton(
-                      icon: FlutterRemix.file_copy_line,
-                      tooltip: context.l10n.ayahActionCopyTooltip,
-                      onTap: () => _selectAndClose(context, onCopyTap),
+                      icon: FlutterRemix.share_line,
+                      tooltip: context.l10n.ayahActionShareTooltip,
+                      onTap: () => _selectAndClose(context, onShareTap),
                     ),
                   ),
                   _ActionTile(
@@ -310,7 +310,7 @@ class _ActionTile extends StatelessWidget {
 }
 
 /// A plain icon button filling an [_ActionTile] square — Tafsir, Tarjuma,
-/// Subac, Share, Copy, Tag and Note all look like this; only their icon,
+/// Tasmee', Subac, Share, Copy, Tag and Note all look like this; only their icon,
 /// tooltip and tap differ. Disabled (and dimmed) when [onTap] is null, which
 /// only happens for Note in the theoretical case of a selection without a
 /// resolved word.

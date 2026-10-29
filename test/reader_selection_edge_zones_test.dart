@@ -231,10 +231,10 @@ void main() {
     expect(find.bySemanticsLabel('Previous page'), findsOneWidget);
     expect(find.bySemanticsLabel('Next page'), findsOneWidget);
 
-    // ...and it turns the page again.
+    // A touch on the edge still turns no page: only a swipe does.
     await tester.tapAt(const Offset(20, 400));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(currentPage(), 9);
+    expect(currentPage(), 10);
   });
 }

@@ -57,7 +57,11 @@ class AudioManagerController {
 
   /// The [SurahDownloadStatus] of every Surah, for [reciter].
   Map<int, SurahDownloadStatus> surahStatuses(Reciter reciter) =>
-      computeSurahStatuses(directoryFor(reciter), quranMetadata.getSurahs());
+      computeSurahStatuses(
+        directoryFor(reciter),
+        quranMetadata.getSurahs(),
+        gapless: reciter.isGapless,
+      );
 
   /// How many of [reciter]'s Surahs are fully downloaded — what the reciter
   /// list's subtitle counts.

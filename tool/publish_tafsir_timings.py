@@ -32,6 +32,17 @@ Usage:
 The JSON is the same list of records the seed generator reads:
     [{"file_name": ..., "surah_number": .., "ayah_number": ..,
       "start_ms": .., "end_ms": ..}, ...]
+
+Gapless recitation timings (the app's GaplessReciters) go through the same
+service and keys, under /v1/recitation-timings:
+
+    python tool/publish_tafsir_timings.py build path/to/timings.json
+        --kind recitation --reciter-id 101 [--upload]
+
+Records need no file_name there: every ayah is in its surah's own file
+(001.mp3 ...), and start_ms/end_ms count from the start of that file. All of
+one reciter's ayahs are sealed as a single set, so a phone fetches it in one
+request. Reciter ids are fixed by the app — see RECITATION_RECITERS.
 """
 
 import argparse
@@ -66,6 +77,17 @@ TAG_LEN = 32
 FIELDS = ('file_name', 'surah_number', 'ayah_number', 'start_ms', 'end_ms')
 DEFAULT_RECITER_ID = 1  # TafsirReciterTable.aliMohamedSalahId
 DEFAULT_RECITER_NAME = 'Sheekh Ali Mohamed Salah'
+
+# The app's GaplessReciters: id -> name. The id is what the app looks the
+# timings up by, so it must match lib/features/audio/data/gapless_reciters.dart.
+RECITATION_RECITERS = {
+    101: 'Abdullah Awad Al-Juhany',
+    102: 'Abdulaziz Az-Zahrani',
+    103: 'Abdur-Rashid Sufi',
+}
+# The one file name every recitation reciter's timings are published under —
+# RecitationTimingDatabaseDataSource.fileName in the app.
+RECITATION_FILE = 'ayah_timings'
 
 # Where each reciter's timing files sit under SERVER_DIR (and OUT_DIR) —
 # the same folder names as his audio under Apache's /Tafsiir/.
@@ -172,11 +194,11 @@ def audio_files(folder):
     return {unquote(m) for m in re.findall(r'href="([^"/?]+\.mp3)"', html, re.I)}
 
 
-def removed_ayahs(rows):
+def removed_ayahs(rows, published=PUBLISHED_ROWS):
     """[(file, ["s:a", ...])] that the last published timings had and [rows]
     lacks."""
     try:
-        with open(PUBLISHED_ROWS, encoding='utf-8') as f:
+        with open(published, encoding='utf-8') as f:
             before = json.load(f)
     except (OSError, ValueError):
         return []
@@ -188,8 +210,8 @@ def removed_ayahs(rows):
     return sorted(lost.items())
 
 
-def save_published(rows):
-    with open(PUBLISHED_ROWS, 'w', encoding='utf-8', newline='\n') as f:
+def save_published(rows, published=PUBLISHED_ROWS):
+    with open(published, 'w', encoding='utf-8', newline='\n') as f:
         json.dump(rows, f, ensure_ascii=False, separators=(',', ':'))
 
 
@@ -272,10 +294,29 @@ def cmd_server_setup(_args):
 
 def cmd_build(args):
     master = read_key(MASTER_KEY)
-    folder = RECITER_FOLDERS.get(args.reciter_id)
-    if folder is None:
-        sys.exit(f'no folder for reciter {args.reciter_id}: add one to RECITER_FOLDERS')
+    recitation = args.kind == 'recitation'
+    if recitation:
+        name = RECITATION_RECITERS.get(args.reciter_id)
+        if name is None:
+            sys.exit(f"reciter {args.reciter_id} is not one of the app's gapless "
+                     f'reciters: {sorted(RECITATION_RECITERS)}')
+        args.reciter_name = name
+        # The audio is on other hosts, so there is no listing to check against.
+        args.skip_audio_check = True
+        # Named like the tafsir folders (Tafsiir/Sh_Ali_Mohamed_Salah), not numbered.
+        folder = 'Recitation/' + name.replace(' ', '_')
+        manifest_name = 'recitation_manifest.json'
+        published = os.path.join(OUT_DIR, f'published_recitation_{args.reciter_id}.json')
+    else:
+        folder = RECITER_FOLDERS.get(args.reciter_id)
+        if folder is None:
+            sys.exit(f'no folder for reciter {args.reciter_id}: add one to RECITER_FOLDERS')
+        manifest_name = 'manifest.json'
+        published = PUBLISHED_ROWS
     records = load_records(args.json)
+    if recitation:
+        # One set per reciter: every record lands in the same file.
+        records = [(where, {**r, 'file_name': RECITATION_FILE}) for where, r in records]
 
     errors, rows, seen = [], [], set()
     for where, r in records:
@@ -338,7 +379,7 @@ def cmd_build(args):
     # What phones would lose: ayahs the last published timings had that these
     # do not. Usually a mistake (a wrong surah number, a file cut short), so it
     # stops unless asked for.
-    lost = removed_ayahs(rows)
+    lost = removed_ayahs(rows, published)
     if lost:
         print('\nThese ayahs are in the timings phones have now but not in this one:')
         for name, ayahs in lost:
@@ -354,13 +395,13 @@ def cmd_build(args):
     for name, surah, ayah, start, end in rows:
         by_file.setdefault(name, []).append([surah, ayah, start, end])
 
-    manifest_path = os.path.join(OUT_DIR, 'manifest.json')
+    manifest_path = os.path.join(OUT_DIR, manifest_name)
     old_files = {}
     legacy = []
     if os.path.exists(manifest_path):
         with open(manifest_path, encoding='utf-8') as f:
             manifest = json.load(f)
-        if manifest.get('format') != 3:
+        if manifest.get('format') != 3 and not recitation:
             # the one-file-per-reciter layout before this: its files go
             legacy = [r['file'] for r in manifest.get('reciters', []) if 'file' in r]
             manifest = {'format': 3, 'reciters': []}
@@ -440,6 +481,11 @@ def cmd_build(args):
     print(f'reciter {args.reciter_id}: {len(rows)} timings in {len(files)} files '
           f'({SERVER_DIR}/{folder}/); {len(changed)} changed, '
           f'{len(removed_names)} removed')
+    if recitation and len(rows) < sum(AYAH_COUNTS):
+        # Not an error — an ayah without a timing just will not play — but
+        # worth seeing before it ships.
+        print(f'note: {sum(AYAH_COUNTS) - len(rows)} of {sum(AYAH_COUNTS)} '
+              'ayahs have no timing and will not play for this reciter')
     for blob in changed:
         print(f'  changed  {blob.rsplit("/", 1)[1]}')
     for name in removed_names:
@@ -450,7 +496,7 @@ def cmd_build(args):
     # into place — so a phone never sees one naming a missing or half-written
     # file — and only then do old files go.
     finish = (f'chmod -R u=rwX,go= {SERVER_DIR} && '
-              f'mv {SERVER_DIR}/manifest.json.new {SERVER_DIR}/manifest.json')
+              f'mv {SERVER_DIR}/{manifest_name}.new {SERVER_DIR}/{manifest_name}')
     if obsolete:
         finish += ' && rm -f ' + ' '.join(f'{SERVER_DIR}/{b}' for b in obsolete)
 
@@ -478,7 +524,7 @@ def cmd_build(args):
                     tar.addfile(info, f)
             for blob in changed:
                 add(os.path.join(OUT_DIR, *blob.split('/')), blob)
-            add(manifest_path, 'manifest.json.new')
+            add(manifest_path, f'{manifest_name}.new')
     except OSError:
         pass  # ssh quit early (wrong password, no connection): reported below
     finally:
@@ -491,7 +537,7 @@ def cmd_build(args):
         sys.exit('\nSTOPPED: the upload did not finish. The phones still get the '
                  'previous timings. Fix the problem and run this again.')
     drop_obsolete()
-    save_published(rows)
+    save_published(rows, published)
     print('\nDone. Check with:  python tool/check_tafsir_timing_server.py')
 
 
@@ -507,6 +553,9 @@ def main():
                        help='publish even if ayahs phones have now would go')
     build.add_argument('--skip-audio-check', action='store_true',
                        help='do not check file names against the server\'s audio')
+    build.add_argument('--kind', choices=('tafsir', 'recitation'), default='tafsir',
+                       help="tafsir timings (default), or a gapless reciter's "
+                       'ayah timings inside its surah files')
     build.add_argument('--reciter-id', type=int, default=DEFAULT_RECITER_ID)
     build.add_argument('--reciter-name', default=DEFAULT_RECITER_NAME)
     build.add_argument('--upload', action='store_true',

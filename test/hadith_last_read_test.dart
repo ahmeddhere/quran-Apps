@@ -17,7 +17,7 @@ import 'package:quran_app/features/hadith/domain/hadith.dart';
 import 'package:quran_app/features/hadith/domain/hadith_book.dart';
 import 'package:quran_app/features/hadith/domain/hadith_chapter.dart';
 import 'package:quran_app/features/hadith/domain/hadith_reading_position.dart';
-import 'package:quran_app/features/hadith/presentation/hadith_list_screen.dart';
+import 'package:quran_app/features/hadith/presentation/hadith_baab_list_screen.dart';
 import 'package:quran_app/features/hadith/presentation/hadith_page.dart';
 import 'package:quran_app/features/hadith/presentation/hadith_provider.dart';
 import 'package:quran_app/features/hadith/presentation/hadith_screen.dart';
@@ -216,17 +216,15 @@ void main() {
       expect(find.text(hadith1.arabicText), findsNothing);
     });
 
-    testWidgets('with nothing read before, a chapter opens its list', (
-      tester,
-    ) async {
+    testWidgets('with nothing read before, a chapter opens the reader at its '
+        'first hadith', (tester) async {
       await tester.pumpWidget(buildApp());
       await tester.pumpAndSettle();
       await openChapter(tester, 'بدء الوحى');
 
-      // The list, not the reader: the hadith's own list row is what shows,
-      // and the reader's full translation is not on screen.
-      expect(find.text('حديث رقم ${hadith1.hadithNumber}'), findsOneWidget);
-      expect(find.text(hadith1.translationText!), findsNothing);
+      // No hadith list in between: straight into the reader.
+      expect(find.byType(HadithPage), findsOneWidget);
+      expect(find.text(hadith1.arabicText), findsOneWidget);
     });
 
     testWidgets('reading a hadith stores where the reader got to', (
@@ -235,61 +233,29 @@ void main() {
       await tester.pumpWidget(buildApp());
       await tester.pumpAndSettle();
       await openChapter(tester, 'بدء الوحى');
-      await tester.tap(find.text('حديث رقم ${hadith2.hadithNumber}'));
-      await tester.pumpAndSettle();
 
       // Past the provider's write debounce.
       await tester.pump(const Duration(seconds: 1));
 
       expect(
         await progress.getLastPosition(),
-        const HadithReadingPosition(bookId: 1, chapterId: 10, hadithId: 101),
+        HadithReadingPosition(bookId: 1, chapterId: 10, hadithId: hadith1.id),
       );
     });
 
-    testWidgets('reopening that chapter shows its list again, not the reader', (
-      tester,
-    ) async {
+    testWidgets('closing the reader goes back to the Fahras', (tester) async {
       await tester.pumpWidget(buildApp());
       await tester.pumpAndSettle();
       await openChapter(tester, 'بدء الوحى');
-      await tester.tap(find.text('حديث رقم ${hadith2.hadithNumber}'));
-      await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 1));
 
-      // Out of the reader and out of the list, back to the chapter index.
-      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
-      navigator.pop();
-      await tester.pumpAndSettle();
-      navigator.pop();
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.textContaining('بدء الوحى').last);
-      await tester.pumpAndSettle();
-
-      // The chapter's list, every hadith to choose from — not the reader.
-      expect(find.text('حديث رقم ${hadith1.hadithNumber}'), findsOneWidget);
-      expect(find.text('حديث رقم ${hadith2.hadithNumber}'), findsOneWidget);
-      expect(find.byType(HadithPage), findsNothing);
-    });
-
-    testWidgets('closing the reader still leaves its list standing', (
-      tester,
-    ) async {
-      await tester.pumpWidget(buildApp());
-      await tester.pumpAndSettle();
-      await openChapter(tester, 'بدء الوحى');
-      await tester.tap(find.text('حديث رقم ${hadith2.hadithNumber}'));
-      await tester.pumpAndSettle();
-      await tester.pump(const Duration(seconds: 1));
-
-      // One back gesture out of the reader: the list it was opened from,
+      // One back gesture out of the reader: the Fahras it was opened from,
       // rather than the restore firing again and bouncing straight back in.
       tester.state<NavigatorState>(find.byType(Navigator)).pop();
       await tester.pumpAndSettle();
 
-      expect(find.text('حديث رقم ${hadith2.hadithNumber}'), findsOneWidget);
-      expect(find.text(hadith2.translationText!), findsNothing);
+      expect(find.text(english.hadithTableOfContents), findsOneWidget);
+      expect(find.byType(HadithPage), findsNothing);
     });
 
     testWidgets('tapping the book again after reading a hadith opens the '
@@ -297,14 +263,10 @@ void main() {
       await tester.pumpWidget(buildApp());
       await tester.pumpAndSettle();
       await openChapter(tester, 'بدء الوحى');
-      await tester.tap(find.text('حديث رقم ${hadith2.hadithNumber}'));
-      await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 1)); // flush the debounce
 
-      // All the way back out to the Nine Books: reader → list → Fahras.
+      // All the way back out to the Nine Books: reader → Fahras.
       final navigator = tester.state<NavigatorState>(find.byType(Navigator));
-      navigator.pop();
-      await tester.pumpAndSettle();
       navigator.pop();
       await tester.pumpAndSettle();
       navigator.pop();
@@ -382,9 +344,8 @@ void main() {
       },
     );
 
-    testWidgets('a different chapter opens its list, not the saved hadith', (
-      tester,
-    ) async {
+    testWidgets('a different chapter opens at its own first hadith, not the '
+        'saved one', (tester) async {
       // Reached through the Fahras directly, as from the reader's own
       // "Books" nav button.
       await tester.pumpWidget(
@@ -407,7 +368,7 @@ void main() {
           context,
           book: bukhari,
           onSwitchDestination: (_) {},
-          onSelected: (chapter) => HadithListScreen.show(
+          onSelected: (chapter) => HadithBaabListScreen.openChapter(
             context,
             book: bukhari,
             chapter: chapter,
@@ -419,10 +380,10 @@ void main() {
       await tester.tap(find.textContaining('الإيمان').last);
       await tester.pumpAndSettle();
 
-      // Chapter 2's list — the saved position belongs to chapter 1 and is
-      // none of this chapter's business.
-      expect(find.text('حديث رقم ${hadith3.hadithNumber}'), findsOneWidget);
-      expect(find.text(hadith3.translationText!), findsNothing);
+      // Chapter 2's first hadith — the saved position belongs to chapter 1
+      // and is none of this chapter's business.
+      expect(find.text(hadith3.arabicText), findsOneWidget);
+      expect(find.text(hadith2.arabicText), findsNothing);
     });
   });
 }

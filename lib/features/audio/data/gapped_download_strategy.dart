@@ -1,5 +1,6 @@
 import 'dart:io';
-import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
 
 import 'package:path/path.dart' as p;
 
@@ -12,9 +13,21 @@ import '../domain/download_strategy.dart';
 import '../domain/local_audio_files.dart';
 import '../domain/reciter.dart';
 import '../domain/storage_checker.dart';
+import 'mp3_layout.dart';
+import 'recitation_timings.dart';
 
 /// Downloads one EveryAyah/data file per ayah in `[startSurah:startAyah,
-/// endSurah:endAyah]`, inclusive, for [reciter] — never a whole-surah file.
+/// endSurah:endAyah]`, inclusive, for [reciter].
+///
+/// An [Reciter.isGapless] reciter only has whole-surah files (`SSS.mp3`, up
+/// to ~124 MB). A surah the range covers whole is fetched as that file; one
+/// it covers only part of — a page or a juz inside Al-Baqarah — is fetched
+/// an ayah at a time, each ayah cut out of the surah file by HTTP range at
+/// its [timings] span and saved as its own `SSSAAA.mp3`, so the Download
+/// amount setting means the same for these reciters as for any other. That
+/// needs [timings], a [downloader] that is an [AudioRangeDownloader], and a
+/// constant-bitrate file (see [Mp3Layout]); short of any of them, the whole
+/// surah file is fetched instead.
 ///
 /// [quranMetadata] supplies each surah's ayah count, which is what lets the
 /// range span more than one surah: it is the same source of truth the reader
@@ -53,6 +66,10 @@ class GappedDownloadStrategy implements DownloadStrategy {
   final QuranMetadataRepository quranMetadata;
   final String extension;
 
+  /// The gapless reciters' ayah spans — what an ayah is cut out of its surah
+  /// file by. Null leaves a gapless reciter fetching whole surah files.
+  final RecitationTimings? timings;
+
   /// Checked once, right before the first byte is fetched, if provided.
   /// Left null (the default) to skip the check entirely.
   final StorageChecker? storageChecker;
@@ -86,6 +103,7 @@ class GappedDownloadStrategy implements DownloadStrategy {
     this.downloadRegistry,
     this.onProgress,
     this.isCancelled,
+    this.timings,
     this.extension = 'mp3',
   }) : assert(allowedExtensions.contains(extension));
 
@@ -93,6 +111,19 @@ class GappedDownloadStrategy implements DownloadStrategy {
   /// of pairs so the shared Bismillah entry naturally collapses to one
   /// download no matter how many surahs in the range ask for it.
   late final Map<String, Uri> _requiredFiles = _buildRequiredFiles();
+
+  /// How many ayahs each required file holds — 1 for a per-ayah file, the
+  /// surah's ayah count for a whole-surah one — so [estimatedBytesRequired]
+  /// weighs a surah file like the ayah files it stands in for.
+  final Map<String, int> _ayahsPerFile = {};
+
+  /// The required files that are one ayah cut out of a gapless surah file:
+  /// that file's name, and the span of it to take.
+  final Map<String, ({String surahFile, int startMs, int endMs})> _slices = {};
+
+  /// Each surah file's layout, read once per run from its first bytes; null
+  /// for one that cannot be cut by time.
+  final Map<Uri, Future<Mp3Layout?>> _layouts = {};
 
   @override
   int fileCount() => _requiredFiles.length;
@@ -105,7 +136,7 @@ class GappedDownloadStrategy implements DownloadStrategy {
   int estimatedBytesRequired() =>
       _requiredFiles.keys
           .where((name) => !audioFileExists(destinationDirectory, name))
-          .length *
+          .fold(0, (sum, name) => sum + (_ayahsPerFile[name] ?? 1)) *
       estimatedBytesPerAyahFile;
 
   @override
@@ -134,16 +165,42 @@ class GappedDownloadStrategy implements DownloadStrategy {
 
     for (final entry in _requiredFiles.entries) {
       if (isCancelled?.call() ?? false) return false;
-      if (!audioFileExists(destinationDirectory, entry.key)) {
+      final slice = _slices[entry.key];
+      final present =
+          audioFileExists(destinationDirectory, entry.key) ||
+          (slice != null &&
+              audioFileExists(destinationDirectory, slice.surahFile));
+      if (!present) {
+        var target = p.join(destinationDirectory.path, entry.key);
         final Uint8List bytes;
         try {
-          bytes = await downloader.download(entry.value);
-        } catch (_) {
+          final layout = slice == null ? null : await _layoutOf(entry.value);
+          if (slice == null) {
+            bytes = await downloader.download(entry.value);
+          } else if (layout == null) {
+            // Not cuttable by time: the whole surah file, which then serves
+            // every other ayah of it in this run too.
+            bytes = await downloader.download(entry.value);
+            target = p.join(destinationDirectory.path, slice.surahFile);
+          } else {
+            final (start, end) = layout.byteRange(slice.startMs, slice.endMs);
+            bytes = await (downloader as AudioRangeDownloader).downloadRange(
+              entry.value,
+              start,
+              end,
+            );
+          }
+        } catch (error) {
+          // Logged: a run that ends here otherwise leaves no trace of why the
+          // reciter's audio never arrived.
+          debugPrint('GappedDownloadStrategy: ${entry.key} failed ($error)');
           return false;
         }
-        await File(
-          p.join(destinationDirectory.path, entry.key),
-        ).writeAsBytes(bytes);
+        // Written beside the real name and renamed into place, so a run
+        // killed mid-write (a whole surah can be over 100 MB) never leaves a
+        // truncated file that [audioFileExists] would take as downloaded.
+        final partial = await File('$target.part').writeAsBytes(bytes);
+        await partial.rename(target);
       }
       // Logged every time this run confirms the file is there — freshly
       // written above, or already on disk from an earlier run — not only
@@ -161,8 +218,53 @@ class GappedDownloadStrategy implements DownloadStrategy {
     return true;
   }
 
+  /// [url]'s layout, fetched once per run; null when it cannot be read or
+  /// is not constant-bitrate.
+  Future<Mp3Layout?> _layoutOf(Uri url) => _layouts[url] ??= () async {
+    try {
+      final head = await (downloader as AudioRangeDownloader).downloadRange(
+        url,
+        0,
+        Mp3Layout.headBytes - 1,
+      );
+      return Mp3Layout.parse(head);
+    } catch (error) {
+      debugPrint('GappedDownloadStrategy: no layout for $url ($error)');
+      return null;
+    }
+  }();
+
   Map<String, Uri> _buildRequiredFiles() {
     final files = <String, Uri>{};
+    if (reciter.isGapless) {
+      // The surah file opens with its own Bismillah, so there is no shared
+      // clip to fetch either.
+      final bySurah = <int, List<int>>{};
+      for (final (surah, ayah) in _ayahsInRange()) {
+        (bySurah[surah] ??= []).add(ayah);
+      }
+      for (final MapEntry(key: surah, value: ayahs) in bySurah.entries) {
+        final surahFile = AudioFileNaming.surahFileNameFor(surah, extension);
+        final ayahCount = quranMetadata
+            .getSurahs()
+            .firstWhere((s) => s.number == surah)
+            .ayahCount;
+        final slices = ayahs.length < ayahCount
+            ? _slicesOf(surah, ayahs, surahFile)
+            : null;
+        if (slices == null) {
+          files[surahFile] = _urlFor(surahFile);
+          _ayahsPerFile[surahFile] = ayahCount;
+          continue;
+        }
+        for (final MapEntry(key: name, value: slice) in slices.entries) {
+          files[name] = _urlFor(surahFile);
+          _slices[name] = slice;
+        }
+      }
+      return files;
+    }
+
     var needsBismillah = false;
 
     for (final (surah, ayah) in _ayahsInRange()) {
@@ -185,6 +287,31 @@ class GappedDownloadStrategy implements DownloadStrategy {
   }
 
   Uri _urlFor(String fileName) => Uri.parse('${reciter.baseUrl}$fileName');
+
+  /// [ayahs] of [surah] as slices of [surahFile], keyed by each ayah's own
+  /// file name — or null when they cannot be cut: no range downloader, or no
+  /// timing for one of them.
+  Map<String, ({String surahFile, int startMs, int endMs})>? _slicesOf(
+    int surah,
+    List<int> ayahs,
+    String surahFile,
+  ) {
+    final timings = this.timings;
+    if (timings == null || downloader is! AudioRangeDownloader) return null;
+    final slices = <String, ({String surahFile, int startMs, int endMs})>{};
+    for (final ayah in ayahs) {
+      final span = timings.spanOf(reciter.id, surah, ayah);
+      if (span == null) return null;
+      slices[AudioFileNaming.fileNameFor(surah, ayah, extension)] = (
+        surahFile: surahFile,
+        // Ayah 1 keeps what the recording opens with (the Isti'adha and the
+        // Basmala), as playing the surah file from its start does.
+        startMs: ayah == 1 ? 0 : span.start.inMilliseconds,
+        endMs: span.end.inMilliseconds,
+      );
+    }
+    return slices;
+  }
 
   /// Every `(surah, ayah)` from `startSurah:startAyah` to `endSurah:endAyah`,
   /// inclusive, in Mushaf order.

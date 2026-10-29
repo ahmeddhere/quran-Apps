@@ -1,15 +1,12 @@
-import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show HttpDate, gzip;
-import 'dart:math';
-import 'dart:typed_data';
+import 'dart:io' show gzip;
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../quran/data/quran_image_config.dart';
 import '../domain/tafsir_timing.dart';
+import 'signed_timing_client.dart';
 import 'tafsir_timing_cipher.dart';
 import 'tafsir_timing_database_data_source.dart';
 
@@ -19,10 +16,9 @@ import 'tafsir_timing_database_data_source.dart';
 ///
 /// The server is the quran-image service (HTTPS), whose
 /// `quran_image/tafsir_timings.py` keeps the sets sealed under a master key the
-/// app never sees. It answers only signed requests: each carries this
-/// install's device id, the time, a fresh nonce and an HMAC over them (see
-/// [TafsirTimingCipher.sign]), and anything else gets a plain 404. A set comes
-/// back re-sealed for the nonce of the request that asked for it.
+/// app never sees. It answers only signed requests (see [SignedTimingClient]),
+/// and a set comes back re-sealed for the nonce of the request that asked for
+/// it.
 ///
 /// Timings are published per audio file. The manifest lists each file's
 /// version — a hash of its timings, see
@@ -34,25 +30,8 @@ import 'tafsir_timing_database_data_source.dart';
 /// body — each leaves the timings exactly as they were (the bundled seed, or
 /// the last good sync).
 class TafsirTimingSync {
-  static const Duration _timeout = Duration(seconds: 30);
-
-  /// Past this the server rejects the request's time, so the device clock is
-  /// corrected from the response's `Date` header and the request retried.
-  static const Duration _maxSkew = Duration(minutes: 4);
-
-  static const String _deviceKey = 'tafsir_timing_device_id';
-
-  final Uri _baseUrl;
-  final http.Client _client;
-  final TafsirTimingCipher _cipher;
+  final SignedTimingClient _server;
   final TafsirTimingDatabaseDataSource _timings;
-  final SharedPreferences _prefs;
-  final DateTime Function() _now;
-  final String Function()? _nonce;
-  final Random _random = Random.secure();
-
-  /// Server time minus device time, learned from a rejected request.
-  Duration _clockOffset = Duration.zero;
 
   TafsirTimingSync({
     required TafsirTimingCipher cipher,
@@ -62,19 +41,24 @@ class TafsirTimingSync {
     http.Client? client,
     DateTime Function()? now,
     @visibleForTesting String Function()? nonce,
-  }) : _cipher = cipher,
-       _timings = timings,
-       _prefs = prefs,
-       _baseUrl = baseUrl ?? QuranImageConfig.dev.baseUrl,
-       _client = client ?? http.Client(),
-       _now = now ?? DateTime.now,
-       _nonce = nonce;
+  }) : _timings = timings,
+       _server = SignedTimingClient(
+         namespace: 'tafsir-timings',
+         cipher: cipher,
+         prefs: prefs,
+         baseUrl: baseUrl,
+         client: client,
+         now: now,
+         nonce: nonce,
+       );
 
   /// Checks the server once and applies every changed timing set. Returns the
   /// ids of the reciters whose timings were replaced; throws on any failure,
   /// having applied whatever reciters came before it.
   Future<List<int>> sync() async {
-    final manifest = jsonDecode(utf8.decode((await _get('manifest')).body));
+    final manifest = jsonDecode(
+      utf8.decode((await _server.get('manifest')).body),
+    );
     if (manifest is! Map || manifest['format'] != 3) {
       throw const FormatException('unsupported timing manifest');
     }
@@ -122,12 +106,12 @@ class TafsirTimingSync {
     String fileName,
     String version,
   ) async {
-    final response = await _get('reciters/$reciterId/files/$version');
+    final response = await _server.get('reciters/$reciterId/files/$version');
     final payload =
         jsonDecode(
               utf8.decode(
                 gzip.decode(
-                  _cipher.openResponse(response.body, response.nonce),
+                  _server.cipher.openResponse(response.body, response.nonce),
                 ),
               ),
             )
@@ -152,79 +136,5 @@ class TafsirTimingSync {
       throw FormatException('timing file $fileName is not version $version');
     }
     return timings;
-  }
-
-  /// A random id for this install, made once — what the server counts this
-  /// device's daily requests against. It identifies nothing about the user.
-  String get _deviceId {
-    final stored = _prefs.getString(_deviceKey);
-    if (stored != null) return stored;
-    final id = _hex(16);
-    unawaited(_prefs.setString(_deviceKey, id));
-    return id;
-  }
-
-  String _hex(int bytes) => [
-    for (var i = 0; i < bytes; i++)
-      _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
-  ].join();
-
-  Future<({Uint8List body, String nonce})> _get(
-    String endpoint, {
-    bool retried = false,
-  }) async {
-    final device = _deviceId;
-    final nonce = _nonce?.call() ?? _hex(16);
-    final time = '${_now().add(_clockOffset).millisecondsSinceEpoch ~/ 1000}';
-    final url = _baseUrl.replace(
-      pathSegments: [
-        ..._baseUrl.pathSegments.where((s) => s.isNotEmpty),
-        'v1',
-        'tafsir-timings',
-        ...endpoint.split('/'),
-      ],
-    );
-    final response = await _client
-        .get(
-          url,
-          headers: {
-            'X-TT-Device': device,
-            'X-TT-Time': time,
-            'X-TT-Nonce': nonce,
-            'X-TT-Sig': _cipher.sign(
-              endpoint: endpoint,
-              device: device,
-              time: time,
-              nonce: nonce,
-            ),
-          },
-        )
-        .timeout(_timeout);
-
-    if (response.statusCode == 404 && !retried && _correctClock(response)) {
-      return _get(endpoint, retried: true);
-    }
-    if (response.statusCode != 200) {
-      throw http.ClientException('status ${response.statusCode}', url);
-    }
-    return (body: response.bodyBytes, nonce: nonce);
-  }
-
-  /// Whether [response]'s `Date` shows this device's clock is far enough off
-  /// that the server would have rejected the request's time — and if so,
-  /// remembers the difference for the retry.
-  bool _correctClock(http.Response response) {
-    final date = response.headers['date'];
-    if (date == null) return false;
-    final DateTime server;
-    try {
-      server = HttpDate.parse(date);
-    } on FormatException {
-      return false;
-    }
-    final offset = server.difference(_now());
-    if (offset.abs() < _maxSkew) return false;
-    _clockOffset = offset;
-    return true;
   }
 }

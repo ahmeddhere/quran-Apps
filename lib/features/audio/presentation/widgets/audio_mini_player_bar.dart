@@ -14,6 +14,7 @@ import '../../../quran/domain/surah.dart';
 import '../../data/audio_download_controller.dart';
 import '../../data/playback_state_repository.dart';
 import '../../data/tafsir_playback_controller.dart';
+import '../../domain/audio_download_cancelled_exception.dart';
 import '../../domain/audio_download_progress.dart';
 import '../../domain/ayah_position.dart';
 import '../../domain/playback_speed.dart';
@@ -102,6 +103,9 @@ class AudioMiniPlayerBar extends StatelessWidget {
     if (tafsir != null) {
       await tafsir.stop();
     } else {
+      // A download Play started is part of what Stop stops: otherwise it runs
+      // on to the end, and starts the audio after the bar has closed.
+      context.read<AudioDownloadController?>()?.cancelDownload();
       await context.read<PlaybackStateRepository>().stop();
     }
     if (!context.mounted) return;
@@ -162,6 +166,8 @@ class AudioMiniPlayerBar extends StatelessWidget {
           first.ayah,
         );
       }
+    } on AudioDownloadCancelledException {
+      // Stop was pressed while it downloaded: nothing went wrong to report.
     } on TafsirUnavailableException catch (error) {
       messenger.showSnackBar(
         SnackBar(
@@ -199,6 +205,8 @@ class AudioMiniPlayerBar extends StatelessWidget {
     }
     try {
       await context.read<AudioDownloadController>().playCurrentPage(pageNumber);
+    } on AudioDownloadCancelledException {
+      // Stopped mid-download, on purpose.
     } catch (error) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -208,7 +216,7 @@ class AudioMiniPlayerBar extends StatelessWidget {
   }
 
   /// Steps to the next entry in `supportedPlaybackSpeeds`, wrapping back to
-  /// the first past the last — what a tap on [_SpeedButton] does, in place
+  /// the first past the last — what a tap on [MiniPlayerSpeedButton] does, in place
   /// of dragging a slider to one of the same stops.
   void _cycleSpeed(BuildContext context, double current) {
     final index = supportedPlaybackSpeeds.indexOf(current);
@@ -291,22 +299,172 @@ class AudioMiniPlayerBar extends StatelessWidget {
     int? ayahNumber,
     String? tafsirReciterName,
   ) {
-    // Rounded on all four corners and lifted off the page on every edge — the
-    // player now floats a clear gap above the bottom nav (see the reader
-    // screen's Positioned stack) rather than sitting flush on it, so it has
-    // to read as its own card on all sides rather than a panel with one
-    // squared edge merging into the nav below it.
-    final radius = BorderRadius.circular(AppRadius.lg);
+    return MiniPlayerCard(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // The reciter selector: a compact element pinned to the
+          // bar's leading edge rather than stretched across it. No
+          // arrow or other affordance marking it tappable — the
+          // reader learns this the same way as every other chrome
+          // control here, by tapping it — and it opens the same
+          // [ReciterPickerSheet] on tap, never on its own.
+          InkWell(
+            borderRadius: AppRadius.small,
+            onTap: () => _openReciterPicker(context),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    // Tafsir first: while one is playing it is the
+                    // voice being heard, and the chosen recitation
+                    // reciter is not sounding at all.
+                    tafsirReciterName ??
+                        (hasReciter
+                            ? status.reciter!.name
+                            : context.l10n.appTitle),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: onBar,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  if (hasReciter && surah != null)
+                    Text(
+                      // The ayah being heard, for recitation and
+                      // tafsir alike — it follows the queue as the
+                      // player moves on.
+                      ayahNumber == null
+                          ? surah.transliteration
+                          : '${surah.transliteration} · '
+                                '${context.l10n.commonAyahNumber(ayahNumber)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: onBar.withValues(alpha: 0.6),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              MiniPlayerTransportButton(
+                icon: FlutterRemix.stop_fill,
+                color: scheme.error,
+                size: AppIconSize.player,
+                tooltip: context.l10n.commonStop,
+                onTap: hasReciter ? () => _stop(context) : null,
+              ),
+              MiniPlayerTransportButton(
+                icon: FlutterRemix.skip_back_fill,
+                color: onBar,
+                size: AppIconSize.player,
+                tooltip: context.l10n.audioPreviousAyah,
+                onTap: hasReciter
+                    ? () =>
+                          _activeTafsir(context)?.previous() ??
+                          context.read<PlaybackStateRepository>().previous()
+                    : null,
+              ),
+              PlayPauseButton(
+                isPlaying: isPlaying,
+                progress: progress,
+                size: AppIconSize.playerPrimary,
+                iconSize: AppIconSize.small,
+                iconColor: AppColors.of(context).onActionFill,
+                fillColor: AppColors.of(context).actionFill,
+                ringColor: AppColors.of(context).actionFill,
+                tooltip: isPlaying
+                    ? context.l10n.commonPause
+                    : context.l10n.commonPlay,
+                onTap: hasReciter
+                    ? () => _togglePlayPause(context)
+                    : () => _openReciterPicker(context),
+              ),
+              MiniPlayerTransportButton(
+                icon: FlutterRemix.skip_forward_fill,
+                color: onBar,
+                size: AppIconSize.player,
+                tooltip: context.l10n.audioNextAyah,
+                onTap: hasReciter
+                    ? () =>
+                          _activeTafsir(context)?.next() ??
+                          context.read<PlaybackStateRepository>().next()
+                    : null,
+              ),
+              MiniPlayerRepeatButton(
+                count: status.ayahRepeatCount,
+                color: onBar,
+                badgeColor: AppColors.of(context).accent,
+                onBadge: AppColors.of(context).onAccent,
+                onTap: hasReciter
+                    ? (count) => _selectRepeatCount(context, count)
+                    : null,
+              ),
+              MiniPlayerTransportButton(
+                icon: FlutterRemix.arrow_left_right_line,
+                color: onBar,
+                size: AppIconSize.player,
+                tooltip: context.l10n.audioAyahRange,
+                onTap: hasReciter ? () => _openRangePicker(context) : null,
+              ),
+              MiniPlayerSpeedButton(
+                speed: status.speed,
+                color: onBar,
+                onSurface: scheme.onSurface,
+                onTap: hasReciter
+                    ? () => _cycleSpeed(context, status.speed)
+                    : null,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
-    // The same three layers `ReaderGlassCapsule` builds the bars from —
-    // shadow outside the clip (a shadow drawn inside its own clip is never
-    // seen), a blur reading whatever the Mushaf put on screen, and the
-    // translucent chrome surface over that — just at a card's radius
-    // instead of a pill's, and sized to this bar's own two-row content
-    // rather than forced to a fixed height. A fuller drop shadow than the
-    // one-edge "lift" this replaced (blur 16, offset (0, 4), 12% black), so
-    // the card reads as floating above the page and the nav both, not
-    // merely lifted off the leaf behind it.
+  static Surah? _surahByNumber(QuranMetadataRepository metadata, int number) {
+    for (final surah in metadata.getSurahs()) {
+      if (surah.number == number) return surah;
+    }
+    return null;
+  }
+}
+
+/// The mini player's frosted card, shared by every player drawn in its image
+/// — this bar and the Hadith reader's — so the two stay one surface.
+///
+/// Rounded on all four corners and lifted off the page on every edge — the
+/// player floats a clear gap above the bottom nav (see the reader screen's
+/// Positioned stack) rather than sitting flush on it, so it has to read as
+/// its own card on all sides rather than a panel with one squared edge
+/// merging into the nav below it.
+///
+/// The same three layers `ReaderGlassCapsule` builds the bars from — shadow
+/// outside the clip (a shadow drawn inside its own clip is never seen), a
+/// blur reading whatever the page put on screen, and the translucent chrome
+/// surface over that — just at a card's radius instead of a pill's, and
+/// sized to its own content rather than forced to a fixed height. A fuller
+/// drop shadow than a one-edge "lift" (blur 16, offset (0, 4), 12% black),
+/// so the card reads as floating above the page and the nav both.
+class MiniPlayerCard extends StatelessWidget {
+  const MiniPlayerCard({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final chrome = ReaderChromeColors.of(context);
+    final radius = BorderRadius.circular(AppRadius.lg);
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
@@ -342,156 +500,12 @@ class AudioMiniPlayerBar extends StatelessWidget {
                 horizontal: AppSpacing.md,
                 vertical: AppSpacing.xs,
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // The reciter selector: a compact element pinned to the
-                  // bar's leading edge rather than stretched across it. No
-                  // arrow or other affordance marking it tappable — the
-                  // reader learns this the same way as every other chrome
-                  // control here, by tapping it — and it opens the same
-                  // [ReciterPickerSheet] on tap, never on its own.
-                  InkWell(
-                    borderRadius: AppRadius.small,
-                    onTap: () => _openReciterPicker(context),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 2,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            // Tafsir first: while one is playing it is the
-                            // voice being heard, and the chosen recitation
-                            // reciter is not sounding at all.
-                            tafsirReciterName ??
-                                (hasReciter
-                                    ? status.reciter!.name
-                                    : context.l10n.appTitle),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(
-                                  color: onBar,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                          ),
-                          if (hasReciter && surah != null)
-                            Text(
-                              // The ayah being heard, for recitation and
-                              // tafsir alike — it follows the queue as the
-                              // player moves on.
-                              ayahNumber == null
-                                  ? surah.transliteration
-                                  : '${surah.transliteration} · '
-                                        '${context.l10n.commonAyahNumber(ayahNumber)}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(
-                                    color: onBar.withValues(alpha: 0.6),
-                                  ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      _TransportButton(
-                        icon: FlutterRemix.stop_fill,
-                        color: scheme.error,
-                        size: AppIconSize.player,
-                        tooltip: context.l10n.commonStop,
-                        onTap: hasReciter ? () => _stop(context) : null,
-                      ),
-                      _TransportButton(
-                        icon: FlutterRemix.skip_back_fill,
-                        color: onBar,
-                        size: AppIconSize.player,
-                        tooltip: context.l10n.audioPreviousAyah,
-                        onTap: hasReciter
-                            ? () =>
-                                  _activeTafsir(context)?.previous() ??
-                                  context
-                                      .read<PlaybackStateRepository>()
-                                      .previous()
-                            : null,
-                      ),
-                      PlayPauseButton(
-                        isPlaying: isPlaying,
-                        progress: progress,
-                        size: AppIconSize.playerPrimary,
-                        iconSize: AppIconSize.small,
-                        iconColor: AppColors.of(context).onActionFill,
-                        fillColor: AppColors.of(context).actionFill,
-                        ringColor: AppColors.of(context).actionFill,
-                        tooltip: isPlaying
-                            ? context.l10n.commonPause
-                            : context.l10n.commonPlay,
-                        onTap: hasReciter
-                            ? () => _togglePlayPause(context)
-                            : () => _openReciterPicker(context),
-                      ),
-                      _TransportButton(
-                        icon: FlutterRemix.skip_forward_fill,
-                        color: onBar,
-                        size: AppIconSize.player,
-                        tooltip: context.l10n.audioNextAyah,
-                        onTap: hasReciter
-                            ? () =>
-                                  _activeTafsir(context)?.next() ??
-                                  context.read<PlaybackStateRepository>().next()
-                            : null,
-                      ),
-                      _RepeatButton(
-                        count: status.ayahRepeatCount,
-                        color: onBar,
-                        badgeColor: AppColors.of(context).accent,
-                        onBadge: AppColors.of(context).onAccent,
-                        onTap: hasReciter
-                            ? (count) => _selectRepeatCount(context, count)
-                            : null,
-                      ),
-                      _TransportButton(
-                        icon: FlutterRemix.arrow_left_right_line,
-                        color: onBar,
-                        size: AppIconSize.player,
-                        tooltip: context.l10n.audioAyahRange,
-                        onTap: hasReciter
-                            ? () => _openRangePicker(context)
-                            : null,
-                      ),
-                      _SpeedButton(
-                        speed: status.speed,
-                        color: onBar,
-                        onSurface: scheme.onSurface,
-                        onTap: hasReciter
-                            ? () => _cycleSpeed(context, status.speed)
-                            : null,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+              child: child,
             ),
           ),
         ),
       ),
     );
-  }
-
-  static Surah? _surahByNumber(QuranMetadataRepository metadata, int number) {
-    for (final surah in metadata.getSurahs()) {
-      if (surah.number == number) return surah;
-    }
-    return null;
   }
 }
 
@@ -499,8 +513,9 @@ class AudioMiniPlayerBar extends StatelessWidget {
 /// target Material still gives it underneath) — the mini player runs
 /// noticeably smaller than a Material default 24 so the whole bar can sit
 /// shorter.
-class _TransportButton extends StatelessWidget {
-  const _TransportButton({
+class MiniPlayerTransportButton extends StatelessWidget {
+  const MiniPlayerTransportButton({
+    super.key,
     required this.icon,
     required this.color,
     required this.tooltip,
@@ -534,8 +549,9 @@ class _TransportButton extends StatelessWidget {
 /// player's row has no room to spare for a slider's own track, and stepping
 /// through a handful of stops one tap at a time needs no dragging to begin
 /// with.
-class _SpeedButton extends StatelessWidget {
-  const _SpeedButton({
+class MiniPlayerSpeedButton extends StatelessWidget {
+  const MiniPlayerSpeedButton({
+    super.key,
     required this.speed,
     required this.color,
     required this.onSurface,
@@ -591,14 +607,21 @@ class _SpeedButton extends StatelessWidget {
 /// thing by "repeat" wherever a reader meets one. The current count shows as
 /// a small badge in the icon's corner, hidden at the default of 1 — nothing
 /// to call out about "don't repeat".
-class _RepeatButton extends StatelessWidget {
-  const _RepeatButton({
+class MiniPlayerRepeatButton extends StatelessWidget {
+  const MiniPlayerRepeatButton({
+    super.key,
     required this.count,
     required this.color,
     required this.badgeColor,
     required this.onBadge,
     required this.onTap,
+    this.tooltipFor,
   });
+
+  /// The tooltip for [count] (with the count a tap moves to, as "3×" or
+  /// "∞"), in place of the ayah wording — the Hadith player's "Repeat
+  /// hadith".
+  final String Function(int count, String next)? tooltipFor;
 
   final int count;
   final Color color;
@@ -626,7 +649,13 @@ class _RepeatButton extends StatelessWidget {
     final isInfinite = count == PlaybackStateRepository.infiniteAyahRepeat;
     final badgeText = isInfinite ? '∞' : (count > 1 ? '$count' : null);
     final l10n = context.l10n;
-    final tooltip = isInfinite
+    final nextCount = _next(count);
+    final nextLabel = nextCount == PlaybackStateRepository.infiniteAyahRepeat
+        ? '∞'
+        : '$nextCount×';
+    final tooltip = tooltipFor != null
+        ? tooltipFor!(count, nextLabel)
+        : isInfinite
         ? l10n.audioRepeatInfinite
         : count > 1
         ? l10n.audioRepeatCount(

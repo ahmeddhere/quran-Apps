@@ -5,19 +5,18 @@ import 'package:flutter/foundation.dart';
 /// pencil between the lines of their books.
 ///
 /// Anchored to a word rather than an ayah: [wordIndex] is the
-/// `WordBbox.wordPosition` the reader's touch-and-hold resolved to, so the
-/// note renders in the gap directly above that one word. [pageNumber] is
+/// `WordBbox.wordPosition` the reader's touch-and-hold resolved to, so only
+/// that one word is marked on the page and its popup opens above it. [pageNumber] is
 /// denormalised at save time — the same way [AyahTag] carries its page — so
 /// the reader's overlay renders straight from these rows with no page lookup
 /// to drift out of step.
 ///
-/// [text] is capped hard at [maxLength] characters at the input; the tight
-/// limit is what keeps a note visually compatible with sitting between two
-/// lines of Quran script.
+/// [text] is capped hard at [maxLength] characters at the input, keeping a
+/// note a short reminder that fits its small popup.
 @immutable
 class WordNote {
-  /// The character ceiling enforced on [text] — short enough to sit in an
-  /// interlinear gap, long enough for a reminder like "mercy, not anger".
+  /// The character ceiling enforced on [text] — short enough for a glance,
+  /// long enough for a reminder like "mercy, not anger".
   static const int maxLength = 20;
 
   /// Row id, assigned by the database. Null before the note is stored.

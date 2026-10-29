@@ -125,6 +125,11 @@ class PlaybackStateRepository extends ValueNotifier<PlaybackStatus> {
   /// stay exactly as it was.
   Future<void> pause() => _service.pause();
 
+  /// Carries a paused session on from the exact position it paused at — what
+  /// the app-wide now-playing bar's Play calls. Unlike [togglePlayPause],
+  /// which restarts the paused ayah from its beginning. A no-op unless paused.
+  Future<void> resume() => _service.resume();
+
   /// Stops playback outright — what the mini player's Stop button calls.
   /// Unlike [pause], the session cannot be resumed in place afterward; the
   /// next play starts the current position over from the top.

@@ -1,25 +1,38 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
+import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/mushaf_colors.dart';
+import '../../../../l10n/l10n.dart';
 import '../../../quran/domain/page_layout.dart';
 import '../../../quran/presentation/page_fit.dart';
 import '../../domain/word_note.dart';
 
-/// Paints a reader's interlinear word notes over a Mushaf page — the digital
-/// version of a pencilled reminder between two lines of script.
+/// Marks the words a reader has pinned a note to on a Mushaf page, and shows a
+/// note in a small popup above its word when that word is tapped.
 ///
 /// Sits inside `AyahHighlightLayer`'s [Stack], in the very same pixel space
-/// its highlight washes and action toolbar are placed in: coordinates come
-/// from the page's own layout ([PageLayout.wordBboxes]) scaled to the size the
-/// page is currently rendered at, so a note tracks a pinch or a drag for free
-/// and — crucially — nothing here ever changes where a glyph of the Quran
-/// sits. A page with no notes is not touched at all.
+/// its highlight washes are placed in: coordinates come from the page's own
+/// layout ([PageLayout.wordBboxes]) scaled to the size the page is currently
+/// rendered at. Nothing here ever changes where a glyph of the Quran sits, and
+/// a note's text is never drawn on the page itself — only a soft wash over the
+/// one word it belongs to. The text lives in an [Overlay] popup, so it can
+/// neither push the script about nor be clipped by the page.
 ///
-/// Each note renders as a single short line in the gap *above* the line its
-/// word is on, centred over that word — no pointer or connector beneath it.
-class WordNotesLayer extends StatelessWidget {
+/// The popup goes away on its own after [autoDismissAfter], or at once when
+/// the reader touches anywhere outside it. Dismissing it leaves the note and
+/// its wash alone; tapping the word again brings it back. Tapping the popup
+/// hands the word to [onEditNote].
+class WordNotesLayer extends StatefulWidget {
+  /// How long a note's popup stays up when left alone.
+  static const autoDismissAfter = Duration(seconds: 10);
+
+  /// Exposed so widget tests can find the popup without depending on its text.
+  static const popupKey = Key('word-note-popup');
+
   final List<WordNote> notes;
 
   /// The page's own layout — where every word's pixel box comes from.
@@ -28,137 +41,119 @@ class WordNotesLayer extends StatelessWidget {
   /// The size the page (and this overlay) is currently laid out at.
   final Size renderedSize;
 
+  /// Called with a noted word when the reader taps its popup, to edit or
+  /// delete the note.
+  final ValueChanged<WordBbox>? onEditNote;
+
   const WordNotesLayer({
     super.key,
     required this.notes,
     required this.layout,
     required this.renderedSize,
+    this.onEditNote,
   });
 
   @override
-  Widget build(BuildContext context) {
-    if (notes.isEmpty ||
-        layout.width <= 0 ||
-        layout.height <= 0 ||
-        !renderedSize.isFinite ||
-        renderedSize.shortestSide <= 0) {
-      return const SizedBox.shrink();
+  State<WordNotesLayer> createState() => _WordNotesLayerState();
+}
+
+class _WordNotesLayerState extends State<WordNotesLayer> {
+  /// Extra room round a noted word's tap target, beyond its wash — a
+  /// fingertip is wider than a short word.
+  static const double _hitPadding = 4;
+
+  /// Space between the popup and the word it belongs to.
+  static const double _popupGap = 6;
+
+  final _portal = OverlayPortalController();
+  final _link = LayerLink();
+
+  /// Shared by the popup and every noted word, so a touch on either does not
+  /// count as touching "outside" — tapping a word while another's popup is
+  /// up moves the popup instead of closing it.
+  final _tapGroup = Object();
+
+  Timer? _dismissTimer;
+
+  /// The note whose popup is up, and its word's box on this page.
+  ({WordNote note, WordBbox box})? _open;
+
+  /// Where the screen sat relative to this layer when the popup opened, in
+  /// this layer's own coordinates — what keeps the popup on screen near an
+  /// edge. See [_PopupLayout].
+  Rect _screen = Rect.zero;
+  EdgeInsets _safeArea = EdgeInsets.zero;
+
+  @override
+  void didUpdateWidget(WordNotesLayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The open note was edited or deleted: follow the edit, or close with it.
+    final open = _open;
+    if (open == null) return;
+    final current = _noteFor(open.box);
+    if (current == null) {
+      _dismissTimer?.cancel();
+      _dismissTimer = null;
+      _open = null;
+      // An overlay cannot be hidden mid-build; this frame already draws the
+      // popup empty, so the portal is put away straight after it.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_open == null && _portal.isShowing) _portal.hide();
+      });
+    } else if (current.text != open.note.text) {
+      _open = (note: current, box: open.box);
     }
-
-    // The same rect the page image is drawn into (see [fitPageRect]): one
-    // uniform scale, never stretched, so a note sits over its word and its
-    // text has the same weight on every device and page.
-    final page = fitPageRect(renderedSize, layout.width, layout.height);
-    final scale = page.width / layout.width;
-    final textScale = scale;
-    final noteInk = MushafColors.of(context).noteInk;
-
-    // Every line that carries text, as a sorted list of line numbers, plus the
-    // vertical band each one spans — so a note can find the gap between its
-    // own line and the one above it.
-    final lineBounds = _lineBounds();
-    final lineNumbers = lineBounds.keys.toList()..sort();
-
-    final placed = <_PlacedNote>[];
-    for (final note in notes) {
-      final box = _boxFor(note);
-      if (box == null) continue;
-      final anchorLine = box.lineNumber;
-      final band = lineBounds[anchorLine];
-      if (band == null) continue;
-
-      // The line directly above this one on the page, if any.
-      double gapTopPx = 0;
-      for (final ln in lineNumbers) {
-        if (ln >= anchorLine) break;
-        gapTopPx = lineBounds[ln]!.$2 * scale;
-      }
-      gapTopPx += page.top;
-      final wordTopPx = page.top + band.$1 * scale;
-      // Uniform-scaled line height — drives the note's text size only, so it
-      // stays even across pages and devices (see [textScale]).
-      final lineExtentPx = (band.$2 - band.$1) * textScale;
-      final centerXPx = page.left + ((box.minX + box.maxX) / 2) * scale;
-
-      placed.add(
-        _PlacedNote(
-          text: note.text,
-          anchorLine: anchorLine,
-          centerXPx: centerXPx,
-          gapTopPx: gapTopPx,
-          wordTopPx: wordTopPx,
-          fontSize: (lineExtentPx * 0.6).clamp(8.0, 15.0),
-        ),
-      );
-    }
-
-    if (placed.isEmpty) return const SizedBox.shrink();
-
-    // Keep notes on the same line from sitting on top of one another (Step 5):
-    // cap each note's width at the distance to its nearer neighbour's word.
-    _spreadNeighbours(placed);
-
-    return IgnorePointer(
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [for (final p in placed) _noteWidget(p, noteInk)],
-      ),
-    );
   }
 
-  /// One note's text, positioned in the gap just above its word.
-  Widget _noteWidget(_PlacedNote p, Color ink) {
-    final textHeight = p.fontSize * 1.3;
-
-    // The text sits just above the word, and is not allowed to climb into the
-    // line above.
-    var textTop = p.wordTopPx - 2 - textHeight;
-    if (textTop < p.gapTopPx) textTop = p.gapTopPx;
-
-    final maxWidth = p.maxWidthPx ?? (renderedSize.width * 0.6);
-    final left = (p.centerXPx - maxWidth / 2)
-        .clamp(0.0, math.max(0.0, renderedSize.width - maxWidth))
-        .toDouble();
-
-    return Positioned(
-      left: left,
-      top: textTop,
-      width: maxWidth,
-      child: Text(
-        p.text,
-        maxLines: 1,
-        softWrap: false,
-        overflow: TextOverflow.ellipsis,
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: p.fontSize,
-          height: 1.1,
-          color: ink,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-    );
+  @override
+  void dispose() {
+    _dismissTimer?.cancel();
+    super.dispose();
   }
 
-  /// One entry per line that carries text: its (minY, maxY) in layout pixels.
-  Map<int, (double, double)> _lineBounds() {
-    final bounds = <int, (double, double)>{};
-    for (final box in layout.wordBboxes) {
-      final existing = bounds[box.lineNumber];
-      if (existing == null) {
-        bounds[box.lineNumber] = (box.minY.toDouble(), box.maxY.toDouble());
-      } else {
-        bounds[box.lineNumber] = (
-          math.min(existing.$1, box.minY.toDouble()),
-          math.max(existing.$2, box.maxY.toDouble()),
-        );
+  void _show(WordNote note, WordBbox box) {
+    final self = context.findRenderObject() as RenderBox?;
+    final overlay =
+        Overlay.maybeOf(context)?.context.findRenderObject() as RenderBox?;
+    if (self == null || overlay == null || !self.hasSize) return;
+
+    final origin = overlay.globalToLocal(self.localToGlobal(Offset.zero));
+    _screen = (-origin) & overlay.size;
+    _safeArea = MediaQuery.paddingOf(context);
+
+    _dismissTimer?.cancel();
+    _dismissTimer = Timer(WordNotesLayer.autoDismissAfter, _dismiss);
+    setState(() => _open = (note: note, box: box));
+    _portal.show();
+  }
+
+  void _dismiss() {
+    _dismissTimer?.cancel();
+    _dismissTimer = null;
+    if (!mounted || _open == null) return;
+    _portal.hide();
+    setState(() => _open = null);
+  }
+
+  void _edit() {
+    final open = _open;
+    _dismiss();
+    if (open != null) widget.onEditNote?.call(open.box);
+  }
+
+  WordNote? _noteFor(WordBbox box) {
+    for (final note in widget.notes) {
+      if (note.surahNumber == box.suraNumber &&
+          note.ayahNumber == box.ayahNumber &&
+          note.wordIndex == box.wordPosition) {
+        return note;
       }
     }
-    return bounds;
+    return null;
   }
 
   WordBbox? _boxFor(WordNote note) {
-    for (final box in layout.wordBboxes) {
+    for (final box in widget.layout.wordBboxes) {
       if (box.suraNumber == note.surahNumber &&
           box.ayahNumber == note.ayahNumber &&
           box.wordPosition == note.wordIndex) {
@@ -168,51 +163,292 @@ class WordNotesLayer extends StatelessWidget {
     return null;
   }
 
-  /// Caps the width of notes that share a line so two adjacent ones ellipsize
-  /// rather than overlap. Secondary polish — the common case is one note in a
-  /// gap, which this leaves alone.
-  void _spreadNeighbours(List<_PlacedNote> placed) {
-    final byLine = <int, List<_PlacedNote>>{};
-    for (final p in placed) {
-      (byLine[p.anchorLine] ??= []).add(p);
+  @override
+  Widget build(BuildContext context) {
+    final layout = widget.layout;
+    final renderedSize = widget.renderedSize;
+    if (widget.notes.isEmpty ||
+        layout.width <= 0 ||
+        layout.height <= 0 ||
+        !renderedSize.isFinite ||
+        renderedSize.shortestSide <= 0) {
+      return const SizedBox.shrink();
     }
-    for (final line in byLine.values) {
-      if (line.length < 2) continue;
-      line.sort((a, b) => a.centerXPx.compareTo(b.centerXPx));
-      for (var i = 0; i < line.length; i++) {
-        double? gapToNeighbour;
-        if (i > 0) {
-          gapToNeighbour = (line[i].centerXPx - line[i - 1].centerXPx).abs();
-        }
-        if (i < line.length - 1) {
-          final right = (line[i + 1].centerXPx - line[i].centerXPx).abs();
-          gapToNeighbour = gapToNeighbour == null
-              ? right
-              : math.min(gapToNeighbour, right);
-        }
-        if (gapToNeighbour != null) {
-          line[i].maxWidthPx = math.max(24.0, gapToNeighbour - 6);
-        }
-      }
+
+    // The same rect the page image is drawn into (see [fitPageRect]): one
+    // uniform scale, never stretched, so a wash sits exactly over its word.
+    final page = fitPageRect(renderedSize, layout.width, layout.height);
+    final scale = page.width / layout.width;
+    Rect rectOf(WordBbox box) => Rect.fromLTRB(
+      page.left + box.minX * scale,
+      page.top + box.minY * scale,
+      page.left + box.maxX * scale,
+      page.top + box.maxY * scale,
+    );
+
+    final wash = MushafColors.of(context).noteHighlight;
+    final l10n = context.l10n;
+
+    final words = <Widget>[];
+    for (final note in widget.notes) {
+      final box = _boxFor(note);
+      if (box == null) continue;
+      final word = rectOf(box);
+      // A little bleed round the tight glyph box, so the wash also takes in
+      // the word's marks without reaching its neighbours.
+      final bleed = word.height * 0.08;
+      words.add(
+        Positioned.fromRect(
+          rect: word.inflate(bleed + _hitPadding),
+          child: _NotedWordTarget(
+            child: TapRegion(
+              groupId: _tapGroup,
+              child: Semantics(
+                button: true,
+                label: '${l10n.commonNote}: ${note.text}',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _show(note, box),
+                  // A swipe begun on a noted word is held here rather than
+                  // turning the page under a reader reaching for the note.
+                  onHorizontalDragStart: (_) {},
+                  child: Padding(
+                    padding: const EdgeInsets.all(_hitPadding),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: wash,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
     }
+
+    if (words.isEmpty) return const SizedBox.shrink();
+
+    final open = _open;
+    return CompositedTransformTarget(
+      link: _link,
+      child: OverlayPortal(
+        controller: _portal,
+        overlayChildBuilder: (context) => open == null
+            ? const SizedBox.shrink()
+            : _popup(context, open.note, rectOf(open.box)),
+        child: Stack(clipBehavior: Clip.none, children: words),
+      ),
+    );
+  }
+
+  /// The open note, laid out above [word] (in this layer's coordinates) and
+  /// carried along with the page by a [CompositedTransformFollower] should
+  /// the page move while it is up.
+  Widget _popup(BuildContext context, WordNote note, Rect word) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return CompositedTransformFollower(
+      link: _link,
+      showWhenUnlinked: false,
+      child: CustomSingleChildLayout(
+        delegate: _PopupLayout(
+          word: word,
+          screen: _screen,
+          safeArea: _safeArea,
+          gap: _popupGap,
+        ),
+        child: TapRegion(
+          groupId: _tapGroup,
+          onTapOutside: (_) => _dismiss(),
+          child: TweenAnimationBuilder<double>(
+            key: ValueKey(note),
+            tween: Tween(begin: 0, end: 1),
+            duration: AppMotion.duration(context, AppMotion.fast),
+            curve: AppMotion.enter,
+            builder: (context, t, child) => Opacity(
+              opacity: t,
+              child: Transform.scale(scale: 0.95 + 0.05 * t, child: child),
+            ),
+            child: Material(
+              key: WordNotesLayer.popupKey,
+              color: theme.dialogTheme.backgroundColor ?? scheme.surface,
+              elevation: 4,
+              shadowColor: Colors.black38,
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              child: InkWell(
+                onTap: widget.onEditNote == null ? null : _edit,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.sm,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          note.text,
+                          maxLines: 4,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                      ),
+                      if (widget.onEditNote != null) ...[
+                        const SizedBox(width: AppSpacing.sm),
+                        Icon(
+                          Icons.edit_outlined,
+                          size: 16,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
-class _PlacedNote {
-  final String text;
-  final int anchorLine;
-  final double centerXPx;
-  final double gapTopPx;
-  final double wordTopPx;
-  final double fontSize;
-  double? maxWidthPx;
+/// Where the noted words are on screen right now. The reader's edge page-turn
+/// strips lie over the page and would otherwise take a tap meant for a noted
+/// word near the edge; they ask [contains] and let such a touch through, so
+/// the word's note opens instead of the page turning.
+abstract final class NotedWordTargets {
+  static final Set<RenderBox> _boxes = {};
 
-  _PlacedNote({
-    required this.text,
-    required this.anchorLine,
-    required this.centerXPx,
-    required this.gapTopPx,
-    required this.wordTopPx,
-    required this.fontSize,
+  /// Whether [globalPosition] falls on a noted word's tap target.
+  static bool contains(Offset globalPosition) {
+    for (final box in _boxes) {
+      if (!box.attached || !box.hasSize) continue;
+      if ((Offset.zero & box.size).contains(
+        box.globalToLocal(globalPosition),
+      )) {
+        return true;
+      }
+    }
+    return false;
+  }
+}
+
+/// Lets a touch on a noted word (see [NotedWordTargets]) pass through
+/// [child] — a page-turn strip lying over the page — to the word beneath, so
+/// its note opens instead of the page turning. Every other touch [child] takes
+/// as before.
+class YieldToNotedWords extends SingleChildRenderObjectWidget {
+  const YieldToNotedWords({super.key, required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderYieldToNotedWords();
+}
+
+class _RenderYieldToNotedWords extends RenderProxyBox {
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (NotedWordTargets.contains(localToGlobal(position))) return false;
+    return super.hitTest(result, position: position);
+  }
+}
+
+/// Registers its noted word's tap target with [NotedWordTargets] for as long
+/// as it is on screen.
+class _NotedWordTarget extends SingleChildRenderObjectWidget {
+  const _NotedWordTarget({required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderNotedWordTarget();
+}
+
+class _RenderNotedWordTarget extends RenderProxyBox {
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    NotedWordTargets._boxes.add(this);
+  }
+
+  @override
+  void detach() {
+    NotedWordTargets._boxes.remove(this);
+    super.detach();
+  }
+}
+
+/// Places a note's popup centred directly above its word, or below it when
+/// there is no room above, and slides it sideways to stay clear of the
+/// screen's edges.
+///
+/// Laid out in the noted page's own coordinates (the follower's origin is the
+/// page layer's top-left), with [screen] — the visible screen in those same
+/// coordinates, captured when the popup opened — as the bounds to stay within.
+class _PopupLayout extends SingleChildLayoutDelegate {
+  /// Keeps the popup this far from any screen edge.
+  static const double _margin = AppSpacing.sm;
+
+  /// The widest a popup gets, however long its note.
+  static const double _maxWidth = 260;
+
+  final Rect word;
+  final Rect screen;
+  final EdgeInsets safeArea;
+  final double gap;
+
+  const _PopupLayout({
+    required this.word,
+    required this.screen,
+    required this.safeArea,
+    required this.gap,
   });
+
+  Rect get _bounds => Rect.fromLTRB(
+    screen.left + safeArea.left + _margin,
+    screen.top + safeArea.top + _margin,
+    screen.right - safeArea.right - _margin,
+    screen.bottom - safeArea.bottom - _margin,
+  );
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      BoxConstraints(
+        maxWidth: math.max(0.0, math.min(_maxWidth, _bounds.width)),
+      );
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final bounds = _bounds;
+    final x = (word.center.dx - childSize.width / 2)
+        .clamp(
+          bounds.left,
+          math.max(bounds.left, bounds.right - childSize.width),
+        )
+        .toDouble();
+
+    final above = word.top - gap - childSize.height;
+    final below = word.bottom + gap;
+    final double y;
+    if (above >= bounds.top) {
+      y = above;
+    } else if (below + childSize.height <= bounds.bottom) {
+      y = below;
+    } else {
+      y = bounds.top;
+    }
+    return Offset(x, y);
+  }
+
+  @override
+  bool shouldRelayout(_PopupLayout old) =>
+      old.word != word ||
+      old.screen != screen ||
+      old.safeArea != safeArea ||
+      old.gap != gap;
 }

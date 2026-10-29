@@ -670,18 +670,6 @@ abstract class AppLocalizations {
   /// **'Remind me if I haven\'t read my Khatma'**
   String get settingsNotifySubtitle;
 
-  /// No description provided for @settingsReminderTime.
-  ///
-  /// In en, this message translates to:
-  /// **'Reminder time'**
-  String get settingsReminderTime;
-
-  /// No description provided for @settingsReminderTimeSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'When to remind you, if you haven\'t read'**
-  String get settingsReminderTimeSubtitle;
-
   /// No description provided for @settingsShowPageInfo.
   ///
   /// In en, this message translates to:
@@ -778,102 +766,6 @@ abstract class AppLocalizations {
   /// **'Subac AI first reciter'**
   String get settingsSubacFirstReciterDialog;
 
-  /// No description provided for @settingsSubacReview.
-  ///
-  /// In en, this message translates to:
-  /// **'Review after your turn'**
-  String get settingsSubacReview;
-
-  /// No description provided for @settingsSubacReviewSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Reveal the verse you read for 5s'**
-  String get settingsSubacReviewSubtitle;
-
-  /// No description provided for @settingsSubacAi.
-  ///
-  /// In en, this message translates to:
-  /// **'AI listening'**
-  String get settingsSubacAi;
-
-  /// No description provided for @settingsSubacAiSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Hears your turn and shows each word you say right'**
-  String get settingsSubacAiSubtitle;
-
-  /// No description provided for @settingsSubacRules.
-  ///
-  /// In en, this message translates to:
-  /// **'How Subac AI works'**
-  String get settingsSubacRules;
-
-  /// No description provided for @settingsSubacRulesSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'The rules, in a few lines'**
-  String get settingsSubacRulesSubtitle;
-
-  /// No description provided for @subacRulesTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'How Subac AI works'**
-  String get subacRulesTitle;
-
-  /// No description provided for @subacRulesGotIt.
-  ///
-  /// In en, this message translates to:
-  /// **'Got it'**
-  String get subacRulesGotIt;
-
-  /// No description provided for @subacRuleListen.
-  ///
-  /// In en, this message translates to:
-  /// **'Listen to the reciter say one ayah.'**
-  String get subacRuleListen;
-
-  /// No description provided for @subacRuleRecite.
-  ///
-  /// In en, this message translates to:
-  /// **'Then say the next ayah from memory. The phone listens.'**
-  String get subacRuleRecite;
-
-  /// No description provided for @subacRuleRight.
-  ///
-  /// In en, this message translates to:
-  /// **'Each word you say right appears in green.'**
-  String get subacRuleRight;
-
-  /// No description provided for @subacRuleWrong.
-  ///
-  /// In en, this message translates to:
-  /// **'A wrong, missed or close word stays hidden, with a red or yellow cover.'**
-  String get subacRuleWrong;
-
-  /// No description provided for @subacRuleAgain.
-  ///
-  /// In en, this message translates to:
-  /// **'Then say the ayah again to fix the covered words.'**
-  String get subacRuleAgain;
-
-  /// No description provided for @subacRuleHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Still wrong after two tries? The word is shown as a hint, and you try once more.'**
-  String get subacRuleHint;
-
-  /// No description provided for @subacSayAgain.
-  ///
-  /// In en, this message translates to:
-  /// **'Say it again'**
-  String get subacSayAgain;
-
-  /// No description provided for @subacStatsSummary.
-  ///
-  /// In en, this message translates to:
-  /// **'{good} right, {fixed} fixed on a second try, {hinted} needed a hint'**
-  String subacStatsSummary(int good, int fixed, int hinted);
-
   /// No description provided for @subacGettingReady.
   ///
   /// In en, this message translates to:
@@ -891,6 +783,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You'**
   String get subacWhoYou;
+
+  /// No description provided for @scrollingModeContinuous.
+  ///
+  /// In en, this message translates to:
+  /// **'Non-stop'**
+  String get scrollingModeContinuous;
 
   /// No description provided for @scrollingModeThuluth.
   ///
@@ -927,6 +825,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Xisbi'**
   String get scrollingModeXisbi;
+
+  /// No description provided for @scrollingModeContinuousDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Read straight through, from one Juz\' or Hizb into the next'**
+  String get scrollingModeContinuousDescription;
 
   /// No description provided for @scrollingModeThuluthDescription.
   ///
@@ -1023,30 +927,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Selected range'**
   String get subacStartSelectedRange;
-
-  /// No description provided for @subacReviewFiveSeconds.
-  ///
-  /// In en, this message translates to:
-  /// **'Review for 5 seconds'**
-  String get subacReviewFiveSeconds;
-
-  /// No description provided for @subacReviewSkip.
-  ///
-  /// In en, this message translates to:
-  /// **'Skip review'**
-  String get subacReviewSkip;
-
-  /// No description provided for @subacReviewFiveSecondsShort.
-  ///
-  /// In en, this message translates to:
-  /// **'Review 5s'**
-  String get subacReviewFiveSecondsShort;
-
-  /// No description provided for @subacReviewSkipShort.
-  ///
-  /// In en, this message translates to:
-  /// **'Skip'**
-  String get subacReviewSkipShort;
 
   /// Surah row in the index: ayah count and Makki/Madani.
   ///
@@ -1173,6 +1053,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reset this dhikr'**
   String get adkarResetDhikr;
+
+  /// No description provided for @adkarRepeatTimes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Once} =2{Twice} other{{count} times}}'**
+  String adkarRepeatTimes(int count);
+
+  /// No description provided for @adhkarMorning.
+  ///
+  /// In en, this message translates to:
+  /// **'Morning'**
+  String get adhkarMorning;
+
+  /// No description provided for @adhkarEvening.
+  ///
+  /// In en, this message translates to:
+  /// **'Evening'**
+  String get adhkarEvening;
+
+  /// No description provided for @adhkarSource.
+  ///
+  /// In en, this message translates to:
+  /// **'From Ḥiṣn al-Muslim'**
+  String get adhkarSource;
 
   /// No description provided for @audioSurahsDownloaded.
   ///
@@ -1321,7 +1225,7 @@ abstract class AppLocalizations {
   /// No description provided for @audioSelectReciterTitle.
   ///
   /// In en, this message translates to:
-  /// **'Select a Reciter'**
+  /// **'Select a reciter'**
   String get audioSelectReciterTitle;
 
   /// No description provided for @audioDownloadingProgress.
@@ -1372,12 +1276,6 @@ abstract class AppLocalizations {
   /// **'Subac AI — your turn'**
   String get subacStatusYourTurn;
 
-  /// No description provided for @subacStatusReview.
-  ///
-  /// In en, this message translates to:
-  /// **'Subac AI — review'**
-  String get subacStatusReview;
-
   /// No description provided for @subacStatusComplete.
   ///
   /// In en, this message translates to:
@@ -1401,6 +1299,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not downloaded'**
   String get audioNotDownloaded;
+
+  /// No description provided for @audioSearchReciters.
+  ///
+  /// In en, this message translates to:
+  /// **'Search reciters'**
+  String get audioSearchReciters;
+
+  /// No description provided for @audioCurrentReciter.
+  ///
+  /// In en, this message translates to:
+  /// **'Current reciter'**
+  String get audioCurrentReciter;
+
+  /// No description provided for @audioOnThisPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'On this phone'**
+  String get audioOnThisPhone;
+
+  /// No description provided for @audioSavedTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get audioSavedTag;
 
   /// No description provided for @tafsirNotAvailableYet.
   ///
@@ -2043,6 +1965,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hadith number ({range})'**
   String hadithNumberRangeHint(String range);
+
+  /// No description provided for @hadithAudioListen.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen to this hadith'**
+  String get hadithAudioListen;
+
+  /// No description provided for @hadithAudioTrackTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{book}, hadith {number}'**
+  String hadithAudioTrackTitle(String book, int number);
+
+  /// No description provided for @hadithAudioPlayThis.
+  ///
+  /// In en, this message translates to:
+  /// **'Play the hadith on screen'**
+  String get hadithAudioPlayThis;
+
+  /// No description provided for @hadithAudioLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading audio…'**
+  String get hadithAudioLoading;
+
+  /// No description provided for @hadithAudioNotRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'This hadith hasn\'t been recorded yet.'**
+  String get hadithAudioNotRecorded;
+
+  /// No description provided for @hadithAudioNoInternet.
+  ///
+  /// In en, this message translates to:
+  /// **'No internet connection. Connect and try again.'**
+  String get hadithAudioNoInternet;
+
+  /// No description provided for @hadithAudioServerUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The audio server is not responding. Try again later.'**
+  String get hadithAudioServerUnavailable;
+
+  /// No description provided for @hadithAudioNoSpace.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough storage on your phone to load this audio.'**
+  String get hadithAudioNoSpace;
+
+  /// No description provided for @hadithAudioBackSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Back {seconds} seconds'**
+  String hadithAudioBackSeconds(int seconds);
+
+  /// No description provided for @hadithAudioForwardSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward {seconds} seconds'**
+  String hadithAudioForwardSeconds(int seconds);
+
+  /// No description provided for @hadithAudioNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Hadith {number}'**
+  String hadithAudioNumber(int number);
+
+  /// No description provided for @hadithAudioPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous hadith'**
+  String get hadithAudioPrevious;
+
+  /// No description provided for @hadithAudioNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next hadith'**
+  String get hadithAudioNext;
+
+  /// No description provided for @hadithAudioRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Hadith range'**
+  String get hadithAudioRange;
+
+  /// No description provided for @hadithAudioRangeEachRepeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat hadith'**
+  String get hadithAudioRangeEachRepeat;
+
+  /// No description provided for @hadithAudioRangeOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only play the above hadiths'**
+  String get hadithAudioRangeOnly;
+
+  /// No description provided for @hadithAudioRepeatInfinite.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat hadith (∞) — tap for 1×'**
+  String get hadithAudioRepeatInfinite;
+
+  /// No description provided for @hadithAudioRepeatCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat hadith ({count}×) — tap for {nextCount}'**
+  String hadithAudioRepeatCount(int count, String nextCount);
+
+  /// No description provided for @hadithAudioRepeatOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat hadith — tap for 2×'**
+  String get hadithAudioRepeatOff;
 
   /// No description provided for @hijriMonth1.
   ///
@@ -2979,12 +3015,6 @@ abstract class AppLocalizations {
   /// **'Subac AI is unavailable on this page'**
   String get readerSubacUnavailable;
 
-  /// No description provided for @readerAiSearchComingSoon.
-  ///
-  /// In en, this message translates to:
-  /// **'AI Search is coming soon'**
-  String get readerAiSearchComingSoon;
-
   /// No description provided for @readerToggleBars.
   ///
   /// In en, this message translates to:
@@ -3206,12 +3236,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'More options'**
   String get topBarMoreOptions;
-
-  /// No description provided for @topBarAiSearch.
-  ///
-  /// In en, this message translates to:
-  /// **'AI Search'**
-  String get topBarAiSearch;
 
   /// No description provided for @ayahActionTilawa.
   ///
@@ -3465,12 +3489,6 @@ abstract class AppLocalizations {
   /// **'Who starts'**
   String get subacStepWhoStarts;
 
-  /// No description provided for @subacStepReview.
-  ///
-  /// In en, this message translates to:
-  /// **'Review'**
-  String get subacStepReview;
-
   /// No description provided for @subacSetupTitle.
   ///
   /// In en, this message translates to:
@@ -3537,12 +3555,6 @@ abstract class AppLocalizations {
   /// **'Your turn comes first, from memory'**
   String get subacYouFirstSubtitle;
 
-  /// No description provided for @subacAfterYourTurn.
-  ///
-  /// In en, this message translates to:
-  /// **'After your turn'**
-  String get subacAfterYourTurn;
-
   /// No description provided for @subacListen.
   ///
   /// In en, this message translates to:
@@ -3554,12 +3566,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your turn'**
   String get subacYourTurn;
-
-  /// No description provided for @subacCheck.
-  ///
-  /// In en, this message translates to:
-  /// **'Check'**
-  String get subacCheck;
 
   /// No description provided for @subacDone.
   ///
@@ -3722,6 +3728,714 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The phone is listening'**
   String get macalinListening;
+
+  /// No description provided for @commonHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Help'**
+  String get commonHelp;
+
+  /// No description provided for @helpIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a topic to see how it works, step by step.'**
+  String get helpIntro;
+
+  /// Screen-reader label for a numbered step in the Help guide.
+  ///
+  /// In en, this message translates to:
+  /// **'Step {number}'**
+  String helpStepNumber(int number);
+
+  /// No description provided for @helpReadingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading the Mushaf'**
+  String get helpReadingTitle;
+
+  /// No description provided for @helpReadingStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe the page, or tap its left or right edge, to turn pages.'**
+  String get helpReadingStep1;
+
+  /// No description provided for @helpReadingStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the middle of the page to show or hide the top and bottom bars.'**
+  String get helpReadingStep2;
+
+  /// No description provided for @helpReadingStep3.
+  ///
+  /// In en, this message translates to:
+  /// **'The app opens where you stopped last time, so you can carry on reading.'**
+  String get helpReadingStep3;
+
+  /// No description provided for @helpReadingStep4.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the sun or moon button at the top to switch between light and dark.'**
+  String get helpReadingStep4;
+
+  /// No description provided for @helpFindTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Finding a Surah or page'**
+  String get helpFindTitle;
+
+  /// No description provided for @helpFindStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap ☰ at the top to open the Index. Choose a Surah under Index, a Juz\' or Hizb under Parts, or a saved page under Bookmarks.'**
+  String get helpFindStep1;
+
+  /// No description provided for @helpFindStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the search bar at the top and type a word to search the Mushaf. Tap a result to go to its page.'**
+  String get helpFindStep2;
+
+  /// No description provided for @helpFindStep3.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap ⋮, then Go To Page. Type a page number, or choose a Surah and verse, then tap Go.'**
+  String get helpFindStep3;
+
+  /// No description provided for @helpBookmarksTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookmarks'**
+  String get helpBookmarksTitle;
+
+  /// No description provided for @helpBookmarksStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the bookmark button at the top to save the page you are on.'**
+  String get helpBookmarksStep1;
+
+  /// No description provided for @helpBookmarksStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap it again to remove the bookmark.'**
+  String get helpBookmarksStep2;
+
+  /// No description provided for @helpBookmarksStep3.
+  ///
+  /// In en, this message translates to:
+  /// **'Find all your bookmarks in the Index, under Bookmarks.'**
+  String get helpBookmarksStep3;
+
+  /// No description provided for @helpAyahTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Verse actions'**
+  String get helpAyahTitle;
+
+  /// No description provided for @helpAyahStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'Press and hold a verse to select it. A menu of actions opens.'**
+  String get helpAyahStep1;
+
+  /// No description provided for @helpAyahStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'Tilawa plays the verse. Tafsir explains it. Tarjuma shows its meaning in your chosen translation.'**
+  String get helpAyahStep2;
+
+  /// No description provided for @helpAyahStep3.
+  ///
+  /// In en, this message translates to:
+  /// **'Subac AI and Macalin AI help you memorise, starting from this verse.'**
+  String get helpAyahStep3;
+
+  /// No description provided for @helpAyahStep4.
+  ///
+  /// In en, this message translates to:
+  /// **'Share and Copy send the verse\'s text. Tag adds it to a group of verses. Note writes a note on the word you held.'**
+  String get helpAyahStep4;
+
+  /// No description provided for @helpAudioTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening to recitation'**
+  String get helpAudioTitle;
+
+  /// No description provided for @helpAudioStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the play button at the bottom of the page to hear the recitation from the page you are on.'**
+  String get helpAudioStep1;
+
+  /// No description provided for @helpAudioStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the player bar to pause or resume. Tap the reciter in the player bar to choose a different one.'**
+  String get helpAudioStep2;
+
+  /// No description provided for @helpAudioStep3.
+  ///
+  /// In en, this message translates to:
+  /// **'The page follows the recitation and highlights the verse being read.'**
+  String get helpAudioStep3;
+
+  /// No description provided for @helpAudioStep4.
+  ///
+  /// In en, this message translates to:
+  /// **'To listen without internet, download a reciter in Settings → Audio Manager.'**
+  String get helpAudioStep4;
+
+  /// No description provided for @helpAutoScrollTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-scroll'**
+  String get helpAutoScrollTitle;
+
+  /// No description provided for @helpAutoScrollStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the auto-scroll button at the bottom to let the page move by itself.'**
+  String get helpAutoScrollStep1;
+
+  /// No description provided for @helpAutoScrollStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the speed button next to it to read faster or slower.'**
+  String get helpAutoScrollStep2;
+
+  /// No description provided for @helpAutoScrollStep3.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the auto-scroll button again to stop.'**
+  String get helpAutoScrollStep3;
+
+  /// No description provided for @helpAutoScrollStep4.
+  ///
+  /// In en, this message translates to:
+  /// **'It stops at the end of your daily Wird. Tap the Next button to carry on.'**
+  String get helpAutoScrollStep4;
+
+  /// No description provided for @helpWirdTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Wird and reminder'**
+  String get helpWirdTitle;
+
+  /// No description provided for @helpWirdStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Settings and tap Khatma (Scrolling) to choose your Wird: Thuluth, Jalad, Sedex Juz, Laba Juz, Juz\' or Xisbi.'**
+  String get helpWirdStep1;
+
+  /// No description provided for @helpWirdStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading stops at the last page of your Wird. Tap the Next button to start the next one.'**
+  String get helpWirdStep2;
+
+  /// No description provided for @helpWirdStep3.
+  ///
+  /// In en, this message translates to:
+  /// **'Notify is on by default. If you haven\'t read yet today, a reminder comes before 6:00 PM — earlier for a longer Wird (5:30 PM for one Juz\', 4:00 PM for a Jalad). For Thuluth it comes at 6:00 AM.'**
+  String get helpWirdStep3;
+
+  /// No description provided for @helpWirdStep4.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn Notify off in Settings if you don\'t want reminders.'**
+  String get helpWirdStep4;
+
+  /// No description provided for @helpSubacTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Subac AI — memorise by turns'**
+  String get helpSubacTitle;
+
+  /// No description provided for @helpSubacStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'Press and hold the verse to start from, then tap Subac AI.'**
+  String get helpSubacStep1;
+
+  /// No description provided for @helpSubacStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'The reciter reads one verse. The next verse is hidden: recite it aloud from memory. Each word appears, in green, as you say it right.'**
+  String get helpSubacStep2;
+
+  /// No description provided for @helpSubacStep3.
+  ///
+  /// In en, this message translates to:
+  /// **'When you finish, stop for a moment or tap ✓. If words are missing, say it again; after that you get a hint. At the end you see how many verses you got right.'**
+  String get helpSubacStep3;
+
+  /// No description provided for @helpSubacStep4.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the pause and ✕ buttons in the small floating pill. Drag the pill if it covers the page.'**
+  String get helpSubacStep4;
+
+  /// No description provided for @helpSubacStep5.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the range, where to start and who reads first in Settings → Subac AI Options.'**
+  String get helpSubacStep5;
+
+  /// No description provided for @helpMacalinTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Macalin AI — recite to a teacher'**
+  String get helpMacalinTitle;
+
+  /// No description provided for @helpMacalinStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'Press and hold a verse, then tap Macalin AI.'**
+  String get helpMacalinStep1;
+
+  /// No description provided for @helpMacalinStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen to the teacher recite the verse.'**
+  String get helpMacalinStep2;
+
+  /// No description provided for @helpMacalinStep3.
+  ///
+  /// In en, this message translates to:
+  /// **'When it says Your turn, recite the verse aloud, then tap Done.'**
+  String get helpMacalinStep3;
+
+  /// No description provided for @helpMacalinStep4.
+  ///
+  /// In en, this message translates to:
+  /// **'Your words are coloured on the page: green is right, yellow is almost, red needs practice.'**
+  String get helpMacalinStep4;
+
+  /// No description provided for @helpMacalinStep5.
+  ///
+  /// In en, this message translates to:
+  /// **'The first time, the app asks for the microphone and downloads what it needs to hear you.'**
+  String get helpMacalinStep5;
+
+  /// No description provided for @helpTranslationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation'**
+  String get helpTranslationTitle;
+
+  /// No description provided for @helpTranslationStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'Press and hold a verse, then tap Tarjuma.'**
+  String get helpTranslationStep1;
+
+  /// No description provided for @helpTranslationStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a language or translator from the list. Downloaded translations also work offline.'**
+  String get helpTranslationStep2;
+
+  /// No description provided for @helpTranslationStep3.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the verse with its meaning under it, and scroll on to the verses that follow.'**
+  String get helpTranslationStep3;
+
+  /// No description provided for @helpSessionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sessions'**
+  String get helpSessionsTitle;
+
+  /// No description provided for @helpSessionsStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap Sessions in the bottom bar to see your saved reading places.'**
+  String get helpSessionsStep1;
+
+  /// No description provided for @helpSessionsStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap + to start a new session, for example one for your daily Juz\'.'**
+  String get helpSessionsStep2;
+
+  /// No description provided for @helpSessionsStep3.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a session to go back to where it stopped. Your place is saved as you read.'**
+  String get helpSessionsStep3;
+
+  /// No description provided for @helpSessionsStep4.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe a session, or press and hold it, to delete it.'**
+  String get helpSessionsStep4;
+
+  /// No description provided for @helpHadithTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hadith'**
+  String get helpHadithTitle;
+
+  /// No description provided for @helpHadithStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap Hadith in the bottom bar and choose one of the Nine Books.'**
+  String get helpHadithStep1;
+
+  /// No description provided for @helpHadithStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Books to browse the chapters, and Search to find a hadith by its words, its number, a narrator or a chapter.'**
+  String get helpHadithStep2;
+
+  /// No description provided for @helpHadithStep3.
+  ///
+  /// In en, this message translates to:
+  /// **'Under a hadith you can listen to it, hear its meaning, translate it, add a note or tag it.'**
+  String get helpHadithStep3;
+
+  /// No description provided for @helpHadithStep4.
+  ///
+  /// In en, this message translates to:
+  /// **'Save hadiths into folders, and find them again in My files.'**
+  String get helpHadithStep4;
+
+  /// No description provided for @helpFiqhTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fiqh al-Shafi\'i'**
+  String get helpFiqhTitle;
+
+  /// No description provided for @helpFiqhStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap Fiqh in the bottom bar.'**
+  String get helpFiqhStep1;
+
+  /// No description provided for @helpFiqhStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a level, from beginners to the most advanced, then open a book.'**
+  String get helpFiqhStep2;
+
+  /// No description provided for @helpFiqhStep3.
+  ///
+  /// In en, this message translates to:
+  /// **'Some books are still being added and will come soon.'**
+  String get helpFiqhStep3;
+
+  /// No description provided for @helpLibraryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Library'**
+  String get helpLibraryTitle;
+
+  /// No description provided for @helpLibraryStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap Library in the bottom bar.'**
+  String get helpLibraryStep1;
+
+  /// No description provided for @helpLibraryStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s Reminder shows a short reminder for the day.'**
+  String get helpLibraryStep2;
+
+  /// No description provided for @helpLibraryStep3.
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons and Lectures are coming soon. Tap Tools for Tasbih, Adkar, the Hijri calendar and the Qibla.'**
+  String get helpLibraryStep3;
+
+  /// No description provided for @helpToolsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get helpToolsTitle;
+
+  /// No description provided for @helpToolsStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasbih: tap the circle to count, hold it to undo. Choose a dhikr, set a target, and turn sound or vibration on or off.'**
+  String get helpToolsStep1;
+
+  /// No description provided for @helpToolsStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'Adkar: open a category and tap each dhikr to count it. Tap the star to keep a dua in Favorites.'**
+  String get helpToolsStep2;
+
+  /// No description provided for @helpToolsStep3.
+  ///
+  /// In en, this message translates to:
+  /// **'Hijri calendar: see the Islamic months and coming events. Tap a day to see it and add a note.'**
+  String get helpToolsStep3;
+
+  /// No description provided for @helpToolsStep4.
+  ///
+  /// In en, this message translates to:
+  /// **'Qibla: allow location, then turn your phone until it says you\'re facing the Qibla.'**
+  String get helpToolsStep4;
+
+  /// No description provided for @helpSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get helpSettingsTitle;
+
+  /// No description provided for @helpSettingsStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Settings from ⋮ at the top right.'**
+  String get helpSettingsStep1;
+
+  /// No description provided for @helpSettingsStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'Language and Dark Mode change how the app looks. Choosing either one takes you straight back to your page.'**
+  String get helpSettingsStep2;
+
+  /// No description provided for @helpSettingsStep3.
+  ///
+  /// In en, this message translates to:
+  /// **'Streaming, Download amount and Audio Manager control how recitations are played and downloaded.'**
+  String get helpSettingsStep3;
+
+  /// No description provided for @helpSettingsStep4.
+  ///
+  /// In en, this message translates to:
+  /// **'Khatma (Scrolling) and Notify set your daily Wird and its reminder.'**
+  String get helpSettingsStep4;
+
+  /// No description provided for @helpSettingsStep5.
+  ///
+  /// In en, this message translates to:
+  /// **'Show page info, Display marker popups, Highlight bookmarks and Volume key navigation change how pages look and turn.'**
+  String get helpSettingsStep5;
+
+  /// No description provided for @helpSettingsStep6.
+  ///
+  /// In en, this message translates to:
+  /// **'Subac AI Options set the range, the start and who reads first in Subac AI.'**
+  String get helpSettingsStep6;
+
+  /// No description provided for @helpWhatItIs.
+  ///
+  /// In en, this message translates to:
+  /// **'What it is'**
+  String get helpWhatItIs;
+
+  /// No description provided for @helpHowToUse.
+  ///
+  /// In en, this message translates to:
+  /// **'How to use it'**
+  String get helpHowToUse;
+
+  /// No description provided for @helpGroupReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading the Quran'**
+  String get helpGroupReading;
+
+  /// No description provided for @helpGroupListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening and memorising'**
+  String get helpGroupListening;
+
+  /// No description provided for @helpGroupKeepingUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeping up your reading'**
+  String get helpGroupKeepingUp;
+
+  /// No description provided for @helpGroupMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More in the app'**
+  String get helpGroupMore;
+
+  /// No description provided for @helpSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search help'**
+  String get helpSearchHint;
+
+  /// No description provided for @helpNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in help matches “{query}”'**
+  String helpNoMatch(String query);
+
+  /// No description provided for @helpNoMatchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Try a shorter or different word.'**
+  String get helpNoMatchHint;
+
+  /// No description provided for @helpReadingAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'The Mushaf is the main screen of the app: the Quran shown page by page, just like a printed copy, right to left.'**
+  String get helpReadingAbout;
+
+  /// No description provided for @helpFindAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Ways to reach any part of the Quran quickly — by Surah, by Juz\' or Hizb, by page number, or by searching for words.'**
+  String get helpFindAbout;
+
+  /// No description provided for @helpBookmarksAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'A bookmark saves a page so you can come back to it later with one tap.'**
+  String get helpBookmarksAbout;
+
+  /// No description provided for @helpAyahAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Every verse has its own menu: listen to it, read its explanation or meaning, memorise it, share it, or keep notes on it.'**
+  String get helpAyahAbout;
+
+  /// No description provided for @helpAudioAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Hear the Quran recited by a reciter you choose, while the page follows along with the verse being read.'**
+  String get helpAudioAbout;
+
+  /// No description provided for @helpAutoScrollAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-scroll moves the Mushaf slowly up the screen by itself, so you can read without touching the phone.'**
+  String get helpAutoScrollAbout;
+
+  /// No description provided for @helpWirdAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Wird is the part of the Quran you read each day, such as one Juz\'. The app stops you at the end of it and reminds you if you haven\'t read yet.'**
+  String get helpWirdAbout;
+
+  /// No description provided for @helpSubacAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Subac AI helps you memorise by taking turns with a reciter: the reciter reads one verse, then you recite the next one from memory while the phone listens.'**
+  String get helpSubacAbout;
+
+  /// No description provided for @helpMacalinAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Macalin AI is like reciting to a teacher: you hear a verse, say it back, and the app listens and shows which words you got right.'**
+  String get helpMacalinAbout;
+
+  /// No description provided for @helpTranslationAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the meaning of a verse in your own language, from translations made by trusted translators.'**
+  String get helpTranslationAbout;
+
+  /// No description provided for @helpSessionsAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'A session is a saved place in your reading. Keep a separate one for each goal — a daily Juz\', a Khatma, or memorising.'**
+  String get helpSessionsAbout;
+
+  /// No description provided for @helpHadithAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'The Nine Books of Hadith, with their chapters, search, and tools to listen to, translate and save hadiths.'**
+  String get helpHadithAbout;
+
+  /// No description provided for @helpFiqhAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'A study path through Shafi\'i fiqh, arranged in levels from beginners to scholars, each with its own books.'**
+  String get helpFiqhAbout;
+
+  /// No description provided for @helpLibraryAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'The Library gathers lessons, lectures, everyday tools and a reminder for the day in one place.'**
+  String get helpLibraryAbout;
+
+  /// No description provided for @helpToolsAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyday tools for worship: a dhikr counter, the Adkar, the Islamic calendar and the direction of the Qibla.'**
+  String get helpToolsAbout;
+
+  /// No description provided for @helpSettingsAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings let you change the language, the look of the app, audio, your daily Wird and how pages behave.'**
+  String get helpSettingsAbout;
+
+  /// No description provided for @subacSayAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Say it again'**
+  String get subacSayAgain;
+
+  /// No description provided for @subacStatsSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{good} right, {fixed} fixed on a second try, {hinted} needed a hint'**
+  String subacStatsSummary(int good, int fixed, int hinted);
+
+  /// No description provided for @tasmeeName.
+  ///
+  /// In en, this message translates to:
+  /// **'Memorization'**
+  String get tasmeeName;
+
+  /// No description provided for @ayahActionTasmeeTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Recite this ayah from memory and get checked'**
+  String get ayahActionTasmeeTooltip;
+
+  /// No description provided for @tasmeeStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start reciting'**
+  String get tasmeeStart;
+
+  /// No description provided for @tasmeeReciteFromMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Recite ayah {ayah} from memory'**
+  String tasmeeReciteFromMemory(int ayah);
+
+  /// No description provided for @tasmeeFixedResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Right on another try'**
+  String get tasmeeFixedResult;
+
+  /// No description provided for @tasmeeHintedResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Needed a hint — repeat it to make it firm'**
+  String get tasmeeHintedResult;
+
+  /// No description provided for @tasmeeRepeatAyah.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat'**
+  String get tasmeeRepeatAyah;
+
+  /// No description provided for @tasmeeFinish.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish'**
+  String get tasmeeFinish;
+
+  /// No description provided for @tasmeeProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Ayah {current} of {total}'**
+  String tasmeeProgress(int current, int total);
 }
 
 class _AppLocalizationsDelegate

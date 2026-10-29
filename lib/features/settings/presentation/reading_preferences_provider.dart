@@ -22,8 +22,7 @@ class ReadingPreferencesProvider extends ChangeNotifier {
     required bool initialVolumeKeyNavigation,
     required ScrollingMode initialScrollingMode,
     required double initialAutoScrollSpeed,
-    bool initialKhatmaNotify = false,
-    int initialKhatmaNotifyMinutes = 20 * 60,
+    bool initialKhatmaNotify = true,
   }) : _pageType = initialPageType,
        _showPageInfo = initialShowPageInfo,
        _displayMarkerPopups = initialDisplayMarkerPopups,
@@ -31,8 +30,7 @@ class ReadingPreferencesProvider extends ChangeNotifier {
        _volumeKeyNavigation = initialVolumeKeyNavigation,
        _scrollingMode = initialScrollingMode,
        _autoScrollSpeed = initialAutoScrollSpeed,
-       _khatmaNotify = initialKhatmaNotify,
-       _khatmaNotifyMinutes = initialKhatmaNotifyMinutes;
+       _khatmaNotify = initialKhatmaNotify;
 
   MushafPageType _pageType;
   bool _showPageInfo;
@@ -42,7 +40,6 @@ class ReadingPreferencesProvider extends ChangeNotifier {
   ScrollingMode _scrollingMode;
   double _autoScrollSpeed;
   bool _khatmaNotify;
-  int _khatmaNotifyMinutes;
 
   MushafPageType get pageType => _pageType;
   bool get showPageInfo => _showPageInfo;
@@ -64,8 +61,10 @@ class ReadingPreferencesProvider extends ChangeNotifier {
   /// Khatma yet — independent of [scrollingMode] itself.
   bool get khatmaNotify => _khatmaNotify;
 
-  /// The reminder's time of day, as minutes since midnight (0..1439).
-  int get khatmaNotifyMinutes => _khatmaNotifyMinutes;
+  /// The reminder's time of day, as minutes since midnight (0..1439) — not
+  /// chosen by the reader but set by their Wird ([scrollingMode]); see
+  /// [ScrollingMode.reminderMinutes].
+  int get khatmaNotifyMinutes => _scrollingMode.reminderMinutes;
 
   Future<void> setPageType(MushafPageType type) async {
     if (type == _pageType) return;
@@ -121,12 +120,5 @@ class ReadingPreferencesProvider extends ChangeNotifier {
     _khatmaNotify = value;
     notifyListeners();
     await _repository.setKhatmaNotify(value: value);
-  }
-
-  Future<void> setKhatmaNotifyMinutes(int minutes) async {
-    if (minutes == _khatmaNotifyMinutes) return;
-    _khatmaNotifyMinutes = minutes;
-    notifyListeners();
-    await _repository.setKhatmaNotifyMinutes(minutes);
   }
 }

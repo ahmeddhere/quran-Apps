@@ -1,64 +1,71 @@
 import 'dart:async';
 
+import 'package:audio_session/audio_session.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
 
+import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/mushaf_colors.dart';
 import '../../../core/theme/reading_typography.dart';
 import '../../../core/utils/keep_screen_awake.dart';
-import '../../../core/widgets/app_menu_sheet.dart';
 import '../../../core/widgets/sheet_body.dart';
 import '../../../l10n/l10n.dart';
 import '../../hadith/presentation/hadith_reader_colors.dart';
+import '../../quran/presentation/widgets/immersive_quick_actions.dart';
 import '../data/adkar_audio_config.dart';
+import '../domain/adhkar_routine.dart';
 import '../domain/adkar.dart';
 import 'adkar_provider.dart';
 import 'widgets/adkar_audio_player_bar.dart';
-import 'widgets/adkar_counter_bar.dart';
 
-/// One Dua's dhikr, read, listened to, and counted one at a time — laid out
-/// the way `HadithPage` reads a hadith: a full-bleed paper page in
-/// [HadithReaderColors], right-to-left, swiped through with a [PageView]
-/// (the next dhikr comes in from the left, as the next hadith and the next
-/// Mushaf page do — a left-to-right swipe moves on), with
-/// the Dua's name and the dhikr's position heading each page and the text
-/// itself set large below it. No card around the text — the page *is* the
-/// card, exactly as in the Hadith reader.
+/// One Dua, read top to bottom on a single continuous page — laid out the
+/// way `HadithPage` reads a hadith: a full-bleed paper page in
+/// [HadithReaderColors], right-to-left, the Dua's name heading it and every
+/// dhikr below in order, each with its position (and how many times it is
+/// said) above the text itself set large. No card around the text — the
+/// page *is* the card, exactly as in the Hadith reader.
 ///
-/// What Hadith has no need for floats at the foot instead of its nav: the
-/// recitation transport (streamed from hisnmuslim.com — nothing plays
-/// offline) and [AdkarCounterBar], the one control a reader touches dozens
-/// of times per Dua. Tapping it counts; reaching a dhikr's target turns to
-/// the next page after a short beat, but a swipe always overrides that.
+/// Nothing on the page asks to be tapped: there is no counter and no
+/// tap-to-advance — the reader just scrolls. The one floating control is
+/// the round headphone button at the bottom-left, which opens
+/// [AdkarAudioPlayerBar] at the page's foot. Play recites the whole Dua from
+/// its first dhikr to its last (streamed from hisnmuslim.com — nothing plays
+/// offline), the page following along.
 ///
-/// Every opening is a fresh start: the Dua's first dhikr, every counter
-/// back at zero. [initialDhikrId], set when opened from Search, jumps
-/// straight to that dhikr instead (its counts are left as they are).
+/// [initialDhikrId], set when opened from Search, scrolls straight to that
+/// dhikr.
+///
+/// [dailyAdhkar] is the Morning/Evening Adhkar page (see `AdhkarRoutine`):
+/// the Arabic alone, one dhikr after another with only a line between them
+/// — no translation toggle and no recitation — and the book it comes from
+/// under the heading.
 class AdkarReaderScreen extends StatefulWidget {
   final AdkarCategory category;
   final int? initialDhikrId;
+  final bool dailyAdhkar;
 
   const AdkarReaderScreen({
     super.key,
     required this.category,
     this.initialDhikrId,
+    this.dailyAdhkar = false,
   });
 
   static Future<void> show(
     BuildContext context, {
     required AdkarCategory category,
     int? initialDhikrId,
+    bool dailyAdhkar = false,
   }) {
     return Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => AdkarReaderScreen(
           category: category,
           initialDhikrId: initialDhikrId,
+          dailyAdhkar: dailyAdhkar,
         ),
       ),
     );
@@ -73,194 +80,150 @@ class _AdkarReaderScreenState extends State<AdkarReaderScreen> {
   static const double _maxFontScale = 1.75;
   static const double _fontScaleStep = 0.15;
 
-  late int _index;
-  late final PageController _controller;
+  late final List<GlobalKey> _itemKeys;
   double _fontScale = 1;
 
-  final AudioPlayer _audioPlayer = AudioPlayer();
-  int? _loadedDhikrId;
+  // `handleInterruptions: false`: left on, just_audio pauses for a call and
+  // then resumes itself when it ends. A call pauses this recitation and it
+  // stays paused until the reader presses play — see [_listenForCalls].
+  final AudioPlayer _audioPlayer = AudioPlayer(handleInterruptions: false);
+  StreamSubscription<AudioInterruptionEvent>? _callSub;
+  StreamSubscription<int?>? _currentIndexSub;
+  StreamSubscription<PlayerState>? _playerStateSub;
+
+  /// Index into [_items] of each entry of the loaded playlist — which skips
+  /// any dhikr with no recorded audio.
+  List<int> _playlist = const [];
+  int? _playlistIndex;
+  bool _stopped = true;
+
+  /// Whether the player bar is open in place of the headphone button.
+  bool _barShown = false;
 
   List<AdkarDhikr> get _items => widget.category.items;
+
+  /// The dhikr being recited, if any — marked on the page.
+  int? get _playingIndex {
+    final index = _playlistIndex;
+    if (_stopped || index == null || index >= _playlist.length) return null;
+    return _playlist[index];
+  }
 
   @override
   void initState() {
     super.initState();
-    // A fresh start every time: the first dhikr, counters at zero — unless
-    // a specific dhikr was asked for.
+    _itemKeys = List.generate(_items.length, (_) => GlobalKey());
     final target = widget.initialDhikrId;
-    if (target == null) {
-      // After the first frame: the reset notifies the provider's
-      // listeners, which can't happen while this screen is still building.
-      final provider = context.read<AdkarProvider>();
+    final found = target == null
+        ? -1
+        : _items.indexWhere((d) => d.id == target);
+    if (found > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) provider.resetCategory(widget.category);
+        final itemContext = _itemKeys[found].currentContext;
+        if (mounted && itemContext != null) {
+          unawaited(Scrollable.ensureVisible(itemContext));
+        }
       });
     }
-    final found = target == null ? 0 : _items.indexWhere((d) => d.id == target);
-    _index = found.clamp(0, _items.length - 1);
-    _controller = PageController(initialPage: _index);
-    unawaited(_loadAudioForCurrentDhikr());
+    _currentIndexSub = _audioPlayer.currentIndexStream.listen((index) {
+      if (!mounted) return;
+      setState(() => _playlistIndex = index);
+      if (!_stopped) _followPlayback(index);
+    });
+    _playerStateSub = _audioPlayer.playerStateStream.listen((state) {
+      final stopped =
+          state.processingState == ProcessingState.idle ||
+          state.processingState == ProcessingState.completed;
+      if (mounted && stopped != _stopped) setState(() => _stopped = stopped);
+    });
+    unawaited(_listenForCalls());
+  }
+
+  /// An incoming or outgoing call (or any other app taking audio) pauses the
+  /// recitation at once, in the background too; nothing resumes it afterwards.
+  Future<void> _listenForCalls() async {
+    try {
+      final session = await AudioSession.instance;
+      if (!mounted) return;
+      _callSub = session.interruptionEventStream.listen((event) {
+        if (event.begin && event.type != AudioInterruptionType.duck) {
+          unawaited(_audioPlayer.pause());
+        }
+      });
+    } catch (_) {
+      // No audio session on this platform: nothing to interrupt.
+    }
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    unawaited(_callSub?.cancel());
+    unawaited(_currentIndexSub?.cancel());
+    unawaited(_playerStateSub?.cancel());
     unawaited(_audioPlayer.dispose());
     super.dispose();
   }
 
-  /// Loads the current dhikr's recitation into the shared player, if it
-  /// isn't there already — called on every page change rather than kept
-  /// per-dhikr, so swiping through a Dua doesn't leave several players
-  /// running behind it.
-  Future<void> _loadAudioForCurrentDhikr() async {
-    final dhikr = _items[_index];
-    if (_loadedDhikrId == dhikr.id) return;
-    _loadedDhikrId = dhikr.id;
-    await _audioPlayer.stop();
-    final filename = dhikr.audioFilename;
-    if (filename == null) return;
-    try {
-      await _audioPlayer.setUrl(
-        AdkarAudioConfig.dev.urlFor(filename).toString(),
-      );
-    } catch (_) {
-      // Left idle: the transport disables its own scrubber/play affordance
-      // once duration stays at zero, which is enough of a signal without a
-      // separate error state.
-    }
-  }
-
-  void _onPageChanged(int index) {
-    HapticFeedback.selectionClick();
-    setState(() => _index = index);
-    unawaited(_loadAudioForCurrentDhikr());
-  }
-
-  /// Only a neighbour is animated to — the same rule as `HadithPage._jumpTo`:
-  /// a restart from deep in a long Dua jumps rather than scrolling past
-  /// every dhikr on the way back.
-  void _goTo(int index) {
-    if (index < 0 || index >= _items.length || index == _index) return;
-    if ((index - _index).abs() > 1) {
-      _controller.jumpToPage(index);
-      return;
-    }
+  /// Brings the dhikr being recited into view, so the page follows the voice
+  /// down the Dua.
+  void _followPlayback(int? playlistIndex) {
+    if (playlistIndex == null || playlistIndex >= _playlist.length) return;
+    final itemContext = _itemKeys[_playlist[playlistIndex]].currentContext;
+    if (itemContext == null) return;
     unawaited(
-      _controller.animateToPage(
-        index,
+      Scrollable.ensureVisible(
+        itemContext,
+        alignment: 0.1,
         duration: AppMotion.duration(context, AppMotion.slow),
-        curve: AppMotion.enter,
+        curve: Curves.easeInOut,
       ),
     );
   }
 
-  /// Counts one repeat of the dhikr on screen. Once it reaches its target,
-  /// turns to the next dhikr after a short beat (so the completed count
-  /// registers before the page moves) — unless the reader has already
-  /// swiped elsewhere in that beat. On the Dua's last dhikr it stays put.
-  void _count(AdkarProvider provider) {
-    final dhikr = _items[_index];
-    final key = AdkarProvider.keyFor(widget.category.id, dhikr.id);
-    final target = dhikr.count;
-    if (target != null && provider.getCount(key) >= target) return;
-    final completed = provider.incrementDhikr(widget.category, dhikr);
-    HapticFeedback.selectionClick();
-    if (!completed) return;
-    HapticFeedback.mediumImpact();
-    final from = _index;
-    if (from >= _items.length - 1) return;
-    Future.delayed(const Duration(milliseconds: 380), () {
-      if (!mounted || _index != from) return;
-      _goTo(from + 1);
-    });
+  /// Play resumes a paused recitation; after a stop it loads the whole Dua
+  /// afresh and recites it from the first dhikr, at the top, through to the
+  /// last.
+  Future<void> _play() async {
+    if (!_stopped) {
+      await _audioPlayer.play();
+      return;
+    }
+    final playlist = [
+      for (var i = 0; i < _items.length; i++)
+        if (_items[i].audioFilename != null) i,
+    ];
+    if (playlist.isEmpty) return;
+    _playlist = playlist;
+    try {
+      await _audioPlayer.setAudioSources([
+        for (final i in playlist)
+          AudioSource.uri(
+            AdkarAudioConfig.dev.urlFor(_items[i].audioFilename!),
+          ),
+      ]);
+      await _audioPlayer.play();
+    } catch (_) {
+      // Left idle: the controller simply offers play again, which is enough
+      // of a signal without a separate error state.
+    }
   }
 
   void _setFontScale(double scale) =>
       setState(() => _fontScale = scale.clamp(_minFontScale, _maxFontScale));
 
-  Future<void> _confirmRestart(AdkarProvider provider) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.l10n.adkarRestartDuaQuestion),
-        content: Text(context.l10n.adkarRestartDuaBody(widget.category.name)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.l10n.commonCancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(context.l10n.commonRestart),
-          ),
-        ],
-      ),
-    );
-    if (!mounted || !(confirmed ?? false)) return;
-    provider.resetCategory(widget.category);
-    _goTo(0);
-  }
-
-  void _share(AdkarDhikr dhikr) {
-    unawaited(
-      SharePlus.instance.share(
-        ShareParams(text: '${dhikr.text}\n\n${widget.category.name}'),
-      ),
-    );
-  }
-
-  Future<void> _openMenu(AdkarProvider provider) {
-    final dhikr = _items[_index];
-    final favorited = provider.isFavoriteCategory(widget.category.id);
-    return showAppMenu(
-      context,
-      sectionsBuilder: (context) => [
-        AppMenuSection(
-          entries: [
-            AppMenuEntry(
-              // Favoriting is at the Dua (category) level throughout this
-              // feature — see AdkarProvider.isFavoriteCategory — so this
-              // favorites the whole Dua currently open, not just the dhikr
-              // on screen, matching the star on its row in "All Dhikr".
-              icon: favorited
-                  ? FlutterRemix.heart_3_fill
-                  : FlutterRemix.heart_3_line,
-              label: context.l10n.adkarFavoriteThisDua,
-              toggled: favorited,
-              onSelected: () =>
-                  provider.toggleCategoryFavorite(widget.category.id),
-            ),
-            AppMenuEntry(
-              icon: FlutterRemix.share_forward_line,
-              label: context.l10n.adkarShareThisDhikr,
-              onSelected: () => _share(dhikr),
-            ),
-            AppMenuEntry(
-              icon: FlutterRemix.refresh_line,
-              label: context.l10n.adkarRestartDua,
-              onSelected: () => unawaited(_confirmRestart(provider)),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AdkarProvider>();
+    final theme = Theme.of(context);
     final colors = HadithReaderColors.of(context);
-    final dhikr = _items[_index];
-    final count = provider.getCount(
-      AdkarProvider.keyFor(widget.category.id, dhikr.id),
-    );
-    final hasAudio = dhikr.audioFilename != null;
-    final footerHeight =
-        AdkarCounterBar.height +
-        (hasAudio ? AdkarAudioPlayerBar.height + AppSpacing.md : 0) +
+    // The Morning/Evening page is read, not recited: no headphone or player.
+    final hasAudio =
+        !widget.dailyAdhkar && _items.any((d) => d.audioFilename != null);
+    final bottomInset =
+        (hasAudio ? AdkarAudioPlayerBar.height + AppSpacing.xl : 0) +
         AppSpacing.xl * 2 +
         MediaQuery.paddingOf(context).bottom;
+    final playingIndex = _playingIndex;
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -282,76 +245,123 @@ class _AdkarReaderScreenState extends State<AdkarReaderScreen> {
                     ? () => _setFontScale(_fontScale - _fontScaleStep)
                     : null,
               ),
-              IconButton(
-                icon: Icon(
-                  provider.showTranslation
-                      ? FlutterRemix.global_fill
-                      : FlutterRemix.global_line,
+              if (!widget.dailyAdhkar)
+                IconButton(
+                  icon: Icon(
+                    provider.showTranslation
+                        ? FlutterRemix.global_fill
+                        : FlutterRemix.global_line,
+                  ),
+                  tooltip: provider.showTranslation
+                      ? context.l10n.commonHideTranslation
+                      : context.l10n.commonShowTranslation,
+                  onPressed: provider.toggleShowTranslation,
                 ),
-                tooltip: provider.showTranslation
-                    ? context.l10n.commonHideTranslation
-                    : context.l10n.commonShowTranslation,
-                onPressed: provider.toggleShowTranslation,
-              ),
-              IconButton(
-                icon: const Icon(FlutterRemix.more_2_line),
-                tooltip: context.l10n.commonMore,
-                onPressed: () => _openMenu(provider),
-              ),
             ],
           ),
           body: SheetBody(
             color: MushafColors.of(context).pageBackground,
             child: Stack(
+              // Fills the page: with the bar closed, a short Dua alone would
+              // shrink it and leave the navy frame showing below the paper.
+              fit: StackFit.expand,
               children: [
-                PageView.builder(
-                  key: const Key('adkar-reader-page-view'),
-                  controller: _controller,
-                  itemCount: _items.length,
-                  onPageChanged: _onPageChanged,
-                  itemBuilder: (context, index) => _DhikrPage(
-                    categoryName: widget.category.name,
-                    dhikr: _items[index],
-                    position: index + 1,
-                    total: _items.length,
-                    fontScale: _fontScale,
-                    showTranslation: provider.showTranslation,
-                    bottomInset: footerHeight,
+                SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpacing.xl,
+                    AppSpacing.md,
+                    AppSpacing.xl,
+                    bottomInset,
                   ),
-                ),
-                Align(
-                  alignment: Alignment.bottomCenter,
-                  child: _Footer(
-                    colors: colors,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (hasAudio) ...[
-                        // Media transport stays left-to-right even on this
-                        // right-to-left page — time runs left to right and
-                        // rewind points left in every player, Arabic ones
-                        // included.
-                        Directionality(
-                          textDirection: TextDirection.ltr,
-                          child: AdkarAudioPlayerBar(player: _audioPlayer),
+                      Text(
+                        widget.category.name,
+                        textDirection: TextDirection.rtl,
+                        textAlign: TextAlign.right,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: colors.onSurface,
+                          fontWeight: FontWeight.w700,
                         ),
-                        const SizedBox(height: AppSpacing.md),
-                      ],
-                      AdkarCounterBar(
-                        count: count,
-                        target: dhikr.count,
-                        onCount: () => _count(provider),
-                        onUndo: count > 0
-                            ? () => provider.decrementDhikr(
-                                widget.category,
-                                dhikr,
-                              )
-                            : null,
-                        onReset: count > 0
-                            ? () => provider.resetDhikr(widget.category, dhikr)
-                            : null,
                       ),
+                      if (widget.dailyAdhkar)
+                        Padding(
+                          padding: const EdgeInsets.only(top: AppSpacing.xs),
+                          child: Text(
+                            context.l10n.adhkarSource,
+                            textDirection: context.interfaceDirection,
+                            textAlign: TextAlign.right,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.onSurfaceMuted,
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: AppSpacing.lg),
+                      for (var i = 0; i < _items.length; i++) ...[
+                        if (i > 0)
+                          Divider(
+                            height: AppSpacing.xxl * 2,
+                            color: colors.onSurfaceMuted.withValues(alpha: 0.2),
+                          ),
+                        _DhikrSection(
+                          key: _itemKeys[i],
+                          dhikr: _items[i],
+                          position: i + 1,
+                          total: _items.length,
+                          fontScale: _fontScale,
+                          showTranslation:
+                              provider.showTranslation && !widget.dailyAdhkar,
+                          playing: playingIndex == i,
+                          dailyAdhkar: widget.dailyAdhkar,
+                        ),
+                      ],
                     ],
                   ),
                 ),
+                // Idle, the round headphone button the Mushaf and Hadith
+                // readers float at the bottom-left; a tap opens the player
+                // bar and starts the recitation, and the bar's close button
+                // stops it and puts the headphone back.
+                if (hasAudio && !_barShown)
+                  Positioned(
+                    left: AppSpacing.md,
+                    bottom:
+                        AppSpacing.md + MediaQuery.paddingOf(context).bottom,
+                    child: ImmersiveQuickActions(
+                      visible: true,
+                      audioButtonKey: const Key('adkar-audio-controller'),
+                      audioTooltip: context.l10n.commonPlay,
+                      onAudioTap: () {
+                        setState(() => _barShown = true);
+                        unawaited(_play());
+                      },
+                      onAutoScrollTap: null,
+                    ),
+                  )
+                else if (hasAudio)
+                  Align(
+                    alignment: Alignment.bottomCenter,
+                    child: SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpacing.md),
+                        // Media transport stays left-to-right even on this
+                        // right-to-left page, as in every player.
+                        child: Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: AdkarAudioPlayerBar(
+                            player: _audioPlayer,
+                            onPlay: () => unawaited(_play()),
+                            onClose: () {
+                              unawaited(_audioPlayer.stop());
+                              setState(() => _barShown = false);
+                            },
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -361,128 +371,128 @@ class _AdkarReaderScreenState extends State<AdkarReaderScreen> {
   }
 }
 
-/// The controls floating over the page's foot, on a short fade into the
-/// paper colour so text scrolling beneath them dissolves rather than
-/// colliding with the counter's edge.
-class _Footer extends StatelessWidget {
-  final HadithReaderColors colors;
-  final List<Widget> children;
-
-  const _Footer({required this.colors, required this.children});
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [colors.surface.withValues(alpha: 0), colors.surface],
-          stops: const [0, 0.28],
-        ),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.xl,
-            AppSpacing.xl,
-            AppSpacing.xl,
-            AppSpacing.xl,
-          ),
-          child: Column(mainAxisSize: MainAxisSize.min, children: children),
-        ),
-      ),
-    );
-  }
-}
-
-/// One dhikr's page — the Adkar twin of `HadithPage`'s `_HadithCard`: the
-/// Dua's name as the heading, its position beneath in the muted ink the
-/// hadith number line uses, then the text itself.
-class _DhikrPage extends StatelessWidget {
-  final String categoryName;
+/// One dhikr on the page — the Adkar twin of `HadithPage`'s `_HadithCard`,
+/// less the heading the whole page shares: its position (and repeat count)
+/// in the muted ink the hadith number line uses, then the text itself. A
+/// small headphone marks the dhikr being recited.
+class _DhikrSection extends StatelessWidget {
   final AdkarDhikr dhikr;
   final int position;
   final int total;
   final double fontScale;
   final bool showTranslation;
-  final double bottomInset;
+  final bool playing;
 
-  const _DhikrPage({
-    required this.categoryName,
+  const _DhikrSection({
+    super.key,
     required this.dhikr,
     required this.position,
     required this.total,
     required this.fontScale,
     required this.showTranslation,
-    required this.bottomInset,
+    required this.playing,
+    required this.dailyAdhkar,
   });
+
+  /// Whether this is the Morning/Evening Adhkar page, the only one with red.
+  final bool dailyAdhkar;
+
+  /// The dua's Arabic, with the parts the Morning/Evening page marks red (see
+  /// [AdhkarRoutine.redDuas]) in red — colour only, the style otherwise the
+  /// text's own. Nothing is red anywhere but that page.
+  InlineSpan _arabic(HadithReaderColors colors) {
+    final text = dhikr.text;
+    if (!dailyAdhkar) return TextSpan(text: text);
+    // The page's own red, readable on a dark page too.
+    final red =
+        ThemeData.estimateBrightnessForColor(colors.surface) == Brightness.dark
+        ? AppPalette.errorNight
+        : AppPalette.error;
+    if (AdhkarRoutine.redDuas.contains(dhikr.id)) {
+      return TextSpan(
+        text: text,
+        style: TextStyle(color: red),
+      );
+    }
+    final phrase = AdhkarRoutine.redPhrases[dhikr.id];
+    final at = phrase == null ? -1 : text.indexOf(phrase);
+    if (at < 0) return TextSpan(text: text);
+    return TextSpan(
+      children: [
+        TextSpan(text: text.substring(0, at)),
+        TextSpan(
+          text: phrase,
+          style: TextStyle(color: red),
+        ),
+        TextSpan(text: text.substring(at + phrase!.length)),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = HadithReaderColors.of(context);
     final translation = dhikr.translation;
+    final repeat = dhikr.count;
+    final label = context.l10n.adkarDhikrPosition(position, total);
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        AppSpacing.xl,
-        AppSpacing.md,
-        AppSpacing.xl,
-        bottomInset,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            categoryName,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                repeat == null || repeat < 2
+                    ? label
+                    : '$label · ${context.l10n.adkarRepeatTimes(repeat)}',
+                // A localized label on the right-to-left page: "Dhikr 1 of
+                // 33" still reads left-to-right in Somali and English.
+                textDirection: context.interfaceDirection,
+                textAlign: TextAlign.right,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceMuted,
+                ),
+              ),
+            ),
+            if (playing) ...[
+              const SizedBox(width: AppSpacing.sm),
+              Icon(
+                FlutterRemix.headphone_fill,
+                size: AppIconSize.small,
+                color: colors.buttonFill,
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        SelectionArea(
+          child: Text.rich(
+            _arabic(colors),
             textDirection: TextDirection.rtl,
             textAlign: TextAlign.right,
-            style: theme.textTheme.titleLarge?.copyWith(
+            style: ReadingType.arabicStrong.copyWith(
               color: colors.onSurface,
-              fontWeight: FontWeight.w700,
+              fontSize: ReadingType.arabicStrong.fontSize! * fontScale,
             ),
           ),
-          const SizedBox(height: AppSpacing.xs),
+        ),
+        if (showTranslation && translation != null) ...[
+          const SizedBox(height: AppSpacing.lg),
           Text(
-            context.l10n.adkarDhikrPosition(position, total),
-            // A localized label on the right-to-left page: "Dhikr 1 of 33"
-            // still reads left-to-right in Somali and English.
-            textDirection: context.interfaceDirection,
-            textAlign: TextAlign.right,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colors.onSurfaceMuted,
+            translation,
+            // Explicit: English with an embedded Arabic glyph (ﷺ) would
+            // otherwise be reordered around it by the page's RTL base.
+            textDirection: TextDirection.ltr,
+            textAlign: TextAlign.left,
+            style: theme.textTheme.bodyLarge?.copyWith(
+              color: colors.onSurface,
+              height: 1.6,
             ),
           ),
-          const SizedBox(height: AppSpacing.xl),
-          SelectionArea(
-            child: Text(
-              dhikr.text,
-              textDirection: TextDirection.rtl,
-              textAlign: TextAlign.right,
-              style: ReadingType.arabicStrong.copyWith(
-                color: colors.onSurface,
-                fontSize: ReadingType.arabicStrong.fontSize! * fontScale,
-              ),
-            ),
-          ),
-          if (showTranslation && translation != null) ...[
-            const SizedBox(height: AppSpacing.lg),
-            Text(
-              translation,
-              // Explicit: English with an embedded Arabic glyph (ﷺ) would
-              // otherwise be reordered around it by the page's RTL base.
-              textDirection: TextDirection.ltr,
-              textAlign: TextAlign.left,
-              style: theme.textTheme.bodyLarge?.copyWith(
-                color: colors.onSurface,
-                height: 1.6,
-              ),
-            ),
-          ],
         ],
-      ),
+      ],
     );
   }
 }

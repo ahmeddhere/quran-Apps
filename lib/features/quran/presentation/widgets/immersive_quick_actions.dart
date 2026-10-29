@@ -24,6 +24,8 @@ class ImmersiveQuickActions extends StatelessWidget {
     required this.onAutoScrollTap,
     this.autoScrollActive = false,
     this.showAudioButton = true,
+    this.audioTooltip,
+    this.audioButtonKey,
     this.trailing,
   });
 
@@ -31,7 +33,16 @@ class ImmersiveQuickActions extends StatelessWidget {
   final bool visible;
 
   final VoidCallback onAudioTap;
-  final VoidCallback onAutoScrollTap;
+
+  /// Null leaves the auto-scroll button out — the Hadith reader, which has
+  /// the headphone button alone.
+  final VoidCallback? onAutoScrollTap;
+
+  /// The headphone button's tooltip and label in place of "Play recitation"
+  /// — the Hadith reader's "Listen to this hadith".
+  final String? audioTooltip;
+
+  final Key? audioButtonKey;
 
   /// False leaves the headphone button out entirely, rather than merely
   /// disabling it — landscape's own reduced chrome (see `QuranReaderScreen`)
@@ -74,30 +85,33 @@ class ImmersiveQuickActions extends StatelessWidget {
             children: [
               if (showAudioButton) ...[
                 _QuickActionButton(
+                  key: audioButtonKey,
                   svgAsset: 'assets/icon/headphone-fill.svg',
-                  semanticLabel: context.l10n.readerToggleAudioPlayer,
-                  tooltip: context.l10n.readerPlayRecitation,
+                  semanticLabel:
+                      audioTooltip ?? context.l10n.readerToggleAudioPlayer,
+                  tooltip: audioTooltip ?? context.l10n.readerPlayRecitation,
                   background: primary,
                   diameter: _diameter,
                   onTap: onAudioTap,
                 ),
-                const SizedBox(width: _spacing),
+                if (onAutoScrollTap != null) const SizedBox(width: _spacing),
               ],
-              _QuickActionButton(
-                svgAsset: autoScrollActive
-                    ? null
-                    : 'assets/icon/arrow-down-double-fill.svg',
-                icon: autoScrollActive ? FlutterRemix.pause_fill : null,
-                semanticLabel: autoScrollActive
-                    ? context.l10n.readerStopAutoScroll
-                    : context.l10n.readerStartAutoScroll,
-                tooltip: autoScrollActive
-                    ? context.l10n.readerStopAutoScroll
-                    : context.l10n.readerAutoScroll,
-                background: primary,
-                diameter: _diameter,
-                onTap: onAutoScrollTap,
-              ),
+              if (onAutoScrollTap case final onAutoScrollTap?)
+                _QuickActionButton(
+                  svgAsset: autoScrollActive
+                      ? null
+                      : 'assets/icon/arrow-down-double-fill.svg',
+                  icon: autoScrollActive ? FlutterRemix.pause_fill : null,
+                  semanticLabel: autoScrollActive
+                      ? context.l10n.readerStopAutoScroll
+                      : context.l10n.readerStartAutoScroll,
+                  tooltip: autoScrollActive
+                      ? context.l10n.readerStopAutoScroll
+                      : context.l10n.readerAutoScroll,
+                  background: primary,
+                  diameter: _diameter,
+                  onTap: onAutoScrollTap,
+                ),
               if (trailing case final trailing?) ...[
                 const SizedBox(width: _spacing),
                 trailing,
@@ -112,6 +126,7 @@ class ImmersiveQuickActions extends StatelessWidget {
 
 class _QuickActionButton extends StatelessWidget {
   const _QuickActionButton({
+    super.key,
     this.svgAsset,
     this.icon,
     required this.semanticLabel,

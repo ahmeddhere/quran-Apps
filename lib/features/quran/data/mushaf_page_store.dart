@@ -3,360 +3,251 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../../core/constants/mushaf.dart';
 import '../domain/page_layout.dart';
+import 'line_info_database.dart';
+import 'mushaf_width.dart';
 import 'page_asset_cache.dart';
+import 'page_raster.dart';
 import 'quran_image_client.dart';
 
-/// One Mushaf page as the app draws it: the decoded page image, and the word
-/// geometry it was measured against.
+/// One Mushaf page as the app draws it: its decoded line images on their grid,
+/// and the word geometry measured against that same grid.
 ///
 /// The two always belong together. [layout]'s `wordBboxes` are pixel boxes
-/// *within this exact image*, at [layout] width — so a highlight drawn from one
-/// page's layout over another page's image, or over the same page at a
-/// different width, would sit in the wrong place. Keeping them in one value
-/// makes that impossible to get wrong.
+/// *within this exact page*, at [layout] width and height — so a highlight
+/// drawn from one page's layout over another page's lines, or over the same
+/// page on a different grid, would sit in the wrong place. Keeping them in one
+/// value makes that impossible to get wrong.
 @immutable
 class RenderedMushafPage {
-  final ui.Image image;
+  final LinePageRaster raster;
   final PageLayout layout;
 
-  const RenderedMushafPage({required this.image, required this.layout});
+  const RenderedMushafPage({required this.raster, required this.layout});
 
   int get pageNumber => layout.pageNumber;
 
-  /// Width ÷ height of this page. The `quran-image` server renders every page
-  /// as the same golden-ratio rectangle, so this is effectively constant — but
-  /// it is still read from the layout so the page image and the box drawn
-  /// around it always agree.
+  /// Width ÷ height of this page, read from the layout so the page and the box
+  /// drawn around it agree.
   double get aspectRatio => layout.width / layout.height;
 }
 
-/// Fetches Mushaf pages from the `quran-image` server and keeps what it fetches.
+/// The Mushaf pages of this device, decoded and ready to draw.
 ///
-/// Nothing about a page ships with the app: the server lays the glyphs out and
-/// rasterizes them at the width this device draws at, and returns the image
-/// plus a small JSON of per-word pixel boxes. Both are cached — in memory for
-/// the pages being read, and on disk (see [PageAssetCache]) so a page already
-/// seen loads with no network.
+/// Quran Android's model: the pages are files on disk (put there by
+/// `MushafDownloadController` from the zip for this device's width), and this
+/// reads them — a page's fifteen line images from `lines_<W>/<page>/<n>.png`,
+/// its word boxes from `lineinfo_<W>.db`. Nothing is rendered here and nothing
+/// is asked of a server to draw. A line that is somehow not on disk is fetched
+/// on its own from the host and written where the zip would have put it, so a
+/// damaged install repairs itself one line at a time.
+///
+/// The lines are stacked on a [LinePageGrid] whose shape the device chose from
+/// its window: the same files make a short page on a tablet and a tall one on a
+/// phone, with the script the same size on both.
 ///
 /// One instance per app, created by `AppDependencies.bootstrap`. It owns an
-/// HTTP client and a disk cache, so it is not something to build per screen.
-///
-/// A page is never revalidated one by one. The disk cache is keyed by render
-/// width, the fixed φ shape and the server's layout version (see
-/// [PageAssetCache]) — a page is fetched at most once per device for that
-/// identity. What changes a device's pages is the server's layout version:
-/// `MushafDownloadController` compares it ([fetchServerLayoutVersion]) with
-/// [layoutVersion] and, when they differ, downloads the new set into a
-/// separate store ([openStaging]) while this one keeps serving the complete
-/// old set. An `X-Fallback` response, or one rendered under a layout version
-/// other than this store's, is shown but never cached.
-///
-/// A [ChangeNotifier] only so it can be handed out through a
-/// `ChangeNotifierProvider` (which disposes it on teardown); it does not
-/// broadcast page loads. A widget that needs a page's geometry awaits
-/// [render] — the same coalesced fetch [renderedOrNull] short-circuits — and
-/// reads [RenderedMushafPage.layout] off the result.
+/// HTTP client, the on-disk set and a few decoded pages, so it is not something
+/// to build per screen.
 class MushafPageStore extends ChangeNotifier {
-  /// Rendered pages held in memory, least-recently-used first.
-  ///
-  /// Sized to hold the reader's own prefetch window — the current page plus
-  /// five either side, 11 in all (see `_prefetchAround` in
-  /// `QuranReaderScreen`) — with headroom for Auto Scroll's few extra mounted
-  /// leaves. At a tablet width a decoded page is several MB of RGBA; this cache
-  /// is a bound on peak memory, not a target. Evicted images are dropped rather
-  /// than disposed — a page can still be on screen when it falls out of this
-  /// map, and `dart:ui` frees the buffer once nothing references it.
+  /// Decoded pages held in memory, least-recently-used first. Sized to hold the
+  /// reader's own prefetch window — the current page plus five either side,
+  /// 11 in all — with headroom for Auto Scroll's few extra mounted leaves. A
+  /// decoded page is ~10 MB of RGBA at the widest set; this is a bound on peak
+  /// memory, not a target. Evicted images are dropped rather than disposed — a
+  /// page can still be on screen when it falls out of this map, and `dart:ui`
+  /// frees the buffer once nothing references it.
   static const int _memoryCacheSize = 16;
 
-  /// Bounds on the width a page is fetched at. The server clamps to its own
-  /// ladder too; these keep the request sane before it is even sent.
-  static const int minRenderWidth = 360;
-  static const int maxRenderWidth = 2048;
-
-  /// Sent as the server's `v` query parameter on every request. The app no
-  /// longer tracks a real `asset_version` — there is nothing to compare it
-  /// against — so this is a fixed placeholder rather than a value read from a
-  /// manifest. It is the same string the app has always sent when a manifest
-  /// could not be reached, so it is a value the server already handles.
-  static const String _requestVersion = 'unknown';
-
-  /// Assigned in the constructor body rather than as initializing formals: the
-  /// fields are private and the parameters share their names, which an
-  /// initializing formal cannot express (Dart has no private named parameters).
   late final QuranImageClient? _client;
   PageAssetCache? _cache;
 
-  /// Where [PageAssetCache] directories live; null for test/unavailable
-  /// stores, which then cannot [retarget] or [openStaging].
+  /// Where the on-disk set lives; null for test/unavailable stores.
   Directory? _supportDir;
 
-  /// False for a staging store from [openStaging]: it borrows this store's
-  /// client, which this store closes.
+  /// False for a store that borrows another's client.
   bool _ownsClient = true;
 
-  /// Physical pixel width every page is fetched at.
+  /// The width of the set this store reads — one of [MushafWidth.buckets].
   final int renderWidth;
 
-  /// Whether [pageNumber]'s cached image and layout are on disk **and
-  /// readable** — the check the first-run download runs over all 604 pages
-  /// before it declares the Mushaf ready. Falls back to [isPageCached] for an
-  /// unconfigured store (tests stand in there).
-  Future<bool> verifyPageReadable(int pageNumber) async {
-    final cache = _cache;
-    if (cache == null) return isPageCached(pageNumber);
-    return cache.isReadable(Mushaf.clampPage(pageNumber));
-  }
-
-  /// Drops [pageNumber]'s on-disk entry so the next [prefetchToDisk] fetches it
-  /// afresh — used by the first-run verification to replace a page that landed
-  /// truncated or corrupt. A no-op for an unconfigured store.
-  Future<void> evictPage(int pageNumber) async =>
-      _cache?.evict(Mushaf.clampPage(pageNumber));
-
-  /// Whether this store has a server behind it. False for
-  /// [MushafPageStore.unavailable] (tests) — the initial-download flow treats
-  /// that as "nothing to download".
-  bool get isConfigured => _client != null && _cache != null;
+  /// Where a page's fifteen lines go on this device.
+  final LinePageGrid grid;
 
   final Map<int, RenderedMushafPage> _memory = <int, RenderedMushafPage>{};
   final Map<int, Future<RenderedMushafPage>> _inFlight =
       <int, Future<RenderedMushafPage>>{};
 
+  Future<LineInfoDatabase?>? _lineInfo;
+
   MushafPageStore._({
     required QuranImageClient client,
     required PageAssetCache cache,
-    required this.renderWidth,
+    required double pageRatio,
     Directory? supportDir,
     bool ownsClient = true,
-  }) {
+  }) : renderWidth = cache.width,
+       grid = LinePageGrid(width: cache.width, ratio: pageRatio) {
     _client = client;
     _cache = cache;
     _supportDir = supportDir;
     _ownsClient = ownsClient;
   }
 
-  /// A store wired to an explicit client + cache, skipping the platform
-  /// support directory that [open] needs. For tests that exercise the real
-  /// fetch/cache paths.
+  /// A store wired to an explicit client + cache, skipping the platform support
+  /// directory that [open] needs. For tests that exercise the real read paths.
   @visibleForTesting
   factory MushafPageStore.test({
     required QuranImageClient client,
     required PageAssetCache cache,
-    int renderWidth = minRenderWidth,
+    double pageRatio = MushafWidth.maxPageRatio,
     Directory? supportDir,
   }) => MushafPageStore._(
     client: client,
     cache: cache,
-    renderWidth: renderWidth,
+    pageRatio: pageRatio,
     supportDir: supportDir,
   );
 
-  /// A store that fetches nothing.
+  /// A store that reads nothing.
   ///
   /// Every request for a page fails, which is what a page widget already
-  /// degrades to when a fetch fails for any other reason: the reader still
-  /// lays out and says the page is unavailable rather than taking the app
-  /// down. Generative rather than a factory so a test can `extends
-  /// MushafPageStore` on top of it and stand in for the server by overriding
-  /// [renderedOrNull] and [render].
+  /// degrades to when a read fails for any other reason: the reader still lays
+  /// out and says the page is unavailable rather than taking the app down.
+  /// Generative rather than a factory so a test can `extends MushafPageStore`
+  /// on top of it and stand in for the files by overriding [renderedOrNull] and
+  /// [render].
   MushafPageStore.unavailable()
     : _client = null,
       _cache = null,
-      renderWidth = minRenderWidth;
+      renderWidth = MushafWidth.buckets.first,
+      grid = LinePageGrid(
+        width: MushafWidth.buckets.first,
+        ratio: 1 / Mushaf.naturalPageAspectRatio,
+      );
 
-  /// Opens the on-disk cache for this device's render width — the complete
-  /// set it last finished, whatever layout version that is (see
-  /// [PageAssetCache.openActive]) — and returns a store ready to serve pages.
-  /// No network call is made here, so a device with a complete set opens
-  /// offline at once; whether the server has moved on is checked afterwards,
-  /// in the background, by `MushafDownloadController`.
+  /// Opens the set for this device's width under the app's support directory.
+  /// No network call is made, so a device that has its set opens offline at
+  /// once; whether the set is all there is `MushafDownloadController`'s
+  /// question, asked before the reader is let in.
   static Future<MushafPageStore> open({
     required QuranImageClient client,
+    required double pageRatio,
+    int? width,
   }) async {
-    final renderWidth = renderWidthForDisplay();
     final supportDir = await getApplicationSupportDirectory();
-    final cache = await PageAssetCache.openActive(
-      supportDir: supportDir,
-      renderWidth: renderWidth,
+    final root = Directory(p.join(supportDir.path, 'mushaf'));
+    final cache = PageAssetCache(
+      root: root,
+      width:
+          width ?? PageAssetCache.pinnedWidth(root) ?? await _measuredWidth(),
     );
-
+    debugPrint(
+      'MushafPageStore: set ${cache.width}, page ratio '
+      '${pageRatio.toStringAsFixed(3)}',
+    );
     return MushafPageStore._(
       client: client,
       cache: cache,
-      renderWidth: renderWidth,
+      pageRatio: pageRatio,
       supportDir: supportDir,
     );
   }
 
-  // ---- layout version ---------------------------------------------------- #
-
-  /// The server layout version this store's pages were rendered under; null
-  /// for an unconfigured store.
-  int? get layoutVersion => _cache?.layoutVersion;
-
-  /// The layout version the server renders pages under right now, or null
-  /// when it cannot be asked (offline, an older server, an unconfigured
-  /// store) — the caller then keeps the pages it has.
-  Future<int?> fetchServerLayoutVersion() async {
-    final client = _client;
-    if (client == null) return null;
-    try {
-      return await client.fetchLayoutVersion();
-    } on QuranImageException catch (error) {
-      debugPrint('MushafPageStore: layout version unavailable ($error)');
-      return null;
+  /// [MushafWidth.forDisplay], once the window has a size. This runs before
+  /// `runApp`, when Android may not have reported the window yet; measured
+  /// then, only `Display.size` is left, and on some phones that is in logical
+  /// pixels, so a 1080-wide screen would choose the 483 set.
+  static Future<int> _measuredWidth() async {
+    for (var i = 0; i < 20; i++) {
+      final view = ui.PlatformDispatcher.instance.implicitView;
+      if (view == null || !view.physicalSize.isEmpty) break;
+      await Future<void>.delayed(const Duration(milliseconds: 50));
     }
+    return MushafWidth.forDisplay();
   }
 
-  /// Points this store at [version]'s directory. Only for a first run that
-  /// has no complete set to show yet, so it fetches the version the server is
-  /// on rather than one that is already out of date.
-  Future<void> retarget(int version) async {
-    final supportDir = _supportDir;
-    if (supportDir == null || version == layoutVersion) return;
-    _cache = await PageAssetCache.open(
-      supportDir: supportDir,
-      renderWidth: renderWidth,
-      layoutVersion: version,
-    );
-    _memory.clear();
-    _setAspectRatio = null;
-  }
+  /// Whether this store has a host and a disk behind it. False for
+  /// [MushafPageStore.unavailable] (tests) — the first-run download treats that
+  /// as "nothing to download".
+  bool get isConfigured => _client != null && _cache != null;
 
-  /// A separate store over [version]'s directory, sharing this store's client
-  /// — what the background update downloads into while this store keeps
-  /// serving its complete set. Null for an unconfigured store.
-  Future<MushafPageStore?> openStaging(int version) async {
-    final client = _client;
-    final supportDir = _supportDir;
-    if (client == null || supportDir == null) return null;
-    return MushafPageStore._(
-      client: client,
-      cache: await PageAssetCache.open(
-        supportDir: supportDir,
-        renderWidth: renderWidth,
-        layoutVersion: version,
-      ),
-      renderWidth: renderWidth,
-      supportDir: supportDir,
-      ownsClient: false,
-    );
-  }
+  /// The on-disk set; null for an unconfigured store.
+  PageAssetCache? get cache => _cache;
 
-  /// Makes this store's set the one the next launch opens, and records it as
-  /// verified. Called once all 604 pages are downloaded and verified.
-  Future<void> markActive() async => _cache?.markActive();
-
-  /// Whether this store's set has passed full verification — false for a set
-  /// a build finished before verification was recorded, which
-  /// `MushafDownloadController` then verifies before trusting. True for an
-  /// unconfigured store, which has no set to verify.
-  bool get isSetVerified => _cache?.isVerified ?? true;
-
-  /// Deletes every cached set except this store's (and [alsoKeep]'s): the
-  /// version it superseded, partial downloads of a version the server has
-  /// left, anything an older build left behind.
-  Future<void> pruneOtherCaches({MushafPageStore? alsoKeep}) async {
-    final cache = _cache;
-    if (cache == null) return;
-    await PageAssetCache.pruneExcept([cache, ?alsoKeep?._cache]);
-  }
-
-  /// Why [image] and [layout] are not one page's pair, or null if they are:
-  /// both must carry `X-Layout-Version`, the *same* one, and the PNG must be
-  /// exactly the pixel size the layout is measured in (same render width).
-  /// A response that fails this is never shown, let alone kept.
-  static String? _pairProblem(
-    PageImageResponse image,
-    PageLayoutResponse layout,
-  ) {
-    final imageVersion = image.layoutVersion;
-    final layoutVersion = layout.layoutVersion;
-    if (imageVersion == null || layoutVersion == null) {
-      return 'the server did not say which layout version rendered the page';
-    }
-    if (imageVersion != layoutVersion) {
-      return 'image is layout v$imageVersion but its layout is v$layoutVersion';
-    }
-    return PageAssetCache.pairMismatch(image.bytes, layout.layout);
-  }
-
-  /// The width pages are fetched at on this device.
-  ///
-  /// Taken from the *display*, not the window, so it is one stable number for
-  /// the whole session that a rotation or a resized desktop window cannot
-  /// change.
-  ///
-  /// It is the display's **shorter** physical side times [_sharpness]: in
-  /// portrait the page fills exactly that width, and the extra 15 % lets the
-  /// GPU downsample (crisper edges) without the weight of the longest rung.
-  /// A landscape window draws the page wider than this, so it is a mild
-  /// upscale there - the deliberate trade for a ~260 KB page.
-  ///
-  /// `Display.size` is not reliably physical: on a 1080x2408 phone the old read
-  /// came back as 360 (logical), so every page was fetched at 357 px and shown
-  /// ~3x upscaled. `physicalSize` is always device pixels, so the larger of
-  /// the two is taken.
-  @visibleForTesting
-  static int renderWidthForDisplay() {
-    final view = ui.PlatformDispatcher.instance.implicitView;
-    final sides = <double>[
-      ?view?.display.size.shortestSide,
-      ?view?.physicalSize.shortestSide,
-    ];
-    final width = sides.isEmpty
-        ? maxRenderWidth.toDouble()
-        : sides.reduce((a, b) => a > b ? a : b);
-    if (!width.isFinite || width <= 0) return maxRenderWidth;
-    return (width * _sharpness).round().clamp(minRenderWidth, maxRenderWidth);
-  }
-
-  /// See [renderWidthForDisplay]. 1080 px x 1.15 = 1242, which snaps up to the
-  /// server's 1260 rung.
-  static const double _sharpness = 1.15;
+  /// The host's client; null for an unconfigured store.
+  QuranImageClient? get client => _client;
 
   // ---- page shape --------------------------------------------------------- #
 
-  /// Width ÷ height of [pageNumber] — exactly the pixel shape of its image.
-  ///
-  /// Every page of a set is rendered at one width at the server's fixed φ
-  /// shape, so all 604 share one exact `width / height`; it is read once from
-  /// the set's own cached layouts ([PageAssetCache.pageAspectRatio]), which
-  /// makes the box right from the first frame, before the page itself has
-  /// been decoded. Only with nothing cached at all (never true once the reader
-  /// is open) does it fall back to the natural 1:φ. Never the window's shape:
-  /// the page is drawn at its own proportions and any height the window has
-  /// beyond them is left as background — see `fitPageRect`, which keeps a
-  /// page unstretched even if a box and an image ever disagree.
-  double aspectRatioOf(int pageNumber) =>
-      layoutOf(pageNumber)?.aspectRatio ??
-      _setAspect ??
-      Mushaf.naturalPageAspectRatio;
+  /// Width ÷ height of [pageNumber]. Every page on a device is the same shape
+  /// (the grid's), so this does not depend on what has been read.
+  double aspectRatioOf(int pageNumber) => grid.width / grid.height;
 
   /// The shape Auto Scroll's list gives every leaf: the set's one shape.
-  double get narrowestAspectRatio =>
-      _setAspect ?? Mushaf.naturalPageAspectRatio;
+  double get narrowestAspectRatio => aspectRatioOf(Mushaf.firstPage);
 
-  /// See [aspectRatioOf]. Cached once found; retried while nothing is cached.
-  double? get _setAspect => _setAspectRatio ??= _cache?.pageAspectRatio();
-  double? _setAspectRatio;
-
-  // ---- geometry ---------------------------------------------------------- #
+  // ---- geometry ----------------------------------------------------------- #
 
   /// [pageNumber]'s word geometry if the page is already decoded in memory —
   /// synchronous, null otherwise. A caller that must have it awaits [render]
-  /// instead; this is the fast path for a page already on screen (a long
-  /// press hit-test, a tracker reveal).
+  /// instead; this is the fast path for a page already on screen (a long press
+  /// hit-test, a tracker reveal).
   PageLayout? layoutOf(int pageNumber) {
     final page = Mushaf.clampPage(pageNumber);
     return _memory[page]?.layout;
   }
 
-  // ---- fetching -------------------------------------------------------- #
+  /// The word positions database, opened once and kept. Null when it is not
+  /// there or cannot be read — pages then draw without word geometry rather
+  /// than not at all (Quran Android's behaviour: its page shows and only the
+  /// ayah highlight is unavailable).
+  Future<LineInfoDatabase?> _openLineInfo() {
+    return _lineInfo ??= () async {
+      final cache = _cache;
+      if (cache == null || !cache.hasLineInfo) return null;
+      try {
+        return await LineInfoDatabase.open(cache.lineInfoFile, grid: grid);
+      } on Object catch (error) {
+        debugPrint('MushafPageStore: lineinfo unreadable ($error)');
+        return null;
+      }
+    }();
+  }
+
+  /// Drops what was read from the files — the word database handle and every
+  /// decoded page — so the next read sees files that were just replaced (a
+  /// download, a patch). Call after the set on disk changes.
+  Future<void> reloadFromDisk() async {
+    final open = _lineInfo;
+    _lineInfo = null;
+    _memory.clear();
+    if (open != null) {
+      final db = await open;
+      await db?.close();
+    }
+    notifyListeners();
+  }
+
+  /// Deletes what an earlier build left in `mushaf_pages/` — pages rendered one
+  /// by one by a server, in sets this build no longer reads. Best effort; only
+  /// called once the new set is whole, so a device is never left with nothing.
+  Future<void> removeLegacyPages() async {
+    final supportDir = _supportDir;
+    if (supportDir == null) return;
+    final legacy = Directory(p.join(supportDir.path, 'mushaf_pages'));
+    try {
+      if (await legacy.exists()) await legacy.delete(recursive: true);
+    } on FileSystemException catch (error) {
+      debugPrint('MushafPageStore: could not remove old pages ($error)');
+    }
+  }
+
+  // ---- reading ----------------------------------------------------------- #
 
   /// [pageNumber] if it is already decoded in memory, without any I/O.
   ///
@@ -370,88 +261,10 @@ class MushafPageStore extends ChangeNotifier {
     return _memory[page] = cached;
   }
 
-  /// Whether [pageNumber]'s image and layout are already on disk — a cheap
-  /// existence check the initial-download flow uses to resume. Always false
-  /// for an unconfigured store.
-  bool isPageCached(int pageNumber) {
-    final cache = _cache;
-    if (cache == null) return false;
-    return cache.has(Mushaf.clampPage(pageNumber));
-  }
-
-  /// Fetches [pageNumber]'s image + layout from the server and writes them to
-  /// the disk cache, without decoding the image or touching the in-memory
-  /// cache — the initial download of all 604 pages must not leave hundreds of
-  /// decoded bitmaps in memory. A no-op if the page is already on disk or the
-  /// store has no server.
+  /// [pageNumber], from memory or from disk.
   ///
-  /// A clean return means the bytes were fetched and handed to the cache — not
-  /// that they are on disk and readable ([PageAssetCache.write] is best effort).
-  /// `MushafDownloadController` re-reads every page afterwards
-  /// ([verifyPageReadable]) and re-fetches any that did not land.
-  ///
-  /// Throws [QuranImageException] on a network/server failure so the caller
-  /// (see `MushafDownloadController`) can retry it.
-  Future<void> prefetchToDisk(int pageNumber) async {
-    final client = _client;
-    final cache = _cache;
-    if (client == null || cache == null) return;
-    final page = Mushaf.clampPage(pageNumber);
-    if (cache.has(page)) return;
-
-    final (image, layout) = await _fetch(client, page, exact: true);
-    if (image.isFallback || layout.isFallback) {
-      // The server sent a stand-in at another width while it renders this
-      // one. Keeping it would make it this page for good; failing the attempt
-      // makes the download controller come back for the real one.
-      throw const QuranImageException(
-        'server returned a fallback render',
-        retryAfter: Duration(seconds: 2),
-      );
-    }
-    final problem = _pairProblem(image, layout);
-    if (problem != null) {
-      throw QuranImageException('page $page refused: $problem');
-    }
-    if (image.layoutVersion != cache.layoutVersion) {
-      // The server moved to another layout version mid-download. Writing this
-      // page here would mix two versions in one set; failing it makes the
-      // controller re-read the server's version and start that set instead.
-      throw QuranImageException(
-        'server now renders layout version ${image.layoutVersion}, '
-        'not ${cache.layoutVersion}',
-      );
-    }
-    await cache.write(page, imageBytes: image.bytes, layout: layout.layout);
-  }
-
-  Future<(PageImageResponse, PageLayoutResponse)> _fetch(
-    QuranImageClient client,
-    int page, {
-    bool exact = false,
-  }) async {
-    final results = await Future.wait([
-      client.fetchPageImage(
-        page,
-        renderWidth,
-        assetVersion: _requestVersion,
-        exact: exact,
-      ),
-      client.fetchPageLayout(
-        page,
-        renderWidth,
-        assetVersion: _requestVersion,
-        exact: exact,
-      ),
-    ]);
-    return (results[0] as PageImageResponse, results[1] as PageLayoutResponse);
-  }
-
-  /// [pageNumber], from memory, from the disk cache, or from the server.
-  ///
-  /// Concurrent calls for the same page share one fetch: the reader can ask
-  /// for a page it is already waiting on — a rebuild mid-swipe does exactly
-  /// that.
+  /// Concurrent calls for the same page share one read: the reader can ask for
+  /// a page it is already waiting on — a rebuild mid-swipe does exactly that.
   Future<RenderedMushafPage> render(int pageNumber) {
     final page = Mushaf.clampPage(pageNumber);
     final ready = renderedOrNull(page);
@@ -462,64 +275,84 @@ class MushafPageStore extends ChangeNotifier {
   }
 
   Future<RenderedMushafPage> _load(int pageNumber) async {
-    final client = _client;
     final cache = _cache;
-    if (client == null || cache == null) {
-      throw const QuranImageException(
-        'the Mushaf page server is not configured',
-      );
+    if (cache == null || _client == null) {
+      throw const QuranImageException('the Mushaf pages are not configured');
     }
 
-    final cached = await cache.read(pageNumber);
-    if (cached != null) {
-      final image = await _decode(cached.imageBytes);
-      final rendered = RenderedMushafPage(image: image, layout: cached.layout);
-      _remember(pageNumber, rendered);
-      return rendered;
-    }
-
-    final (imageResponse, layoutResponse) = await _fetch(client, pageNumber);
-    final problem = _pairProblem(imageResponse, layoutResponse);
-    if (problem != null) {
-      // A PNG and a layout that are not one pair would put every highlight
-      // and tap in the wrong place: not shown, not kept.
-      throw QuranImageException('page $pageNumber refused: $problem');
-    }
-    final layout = layoutResponse.layout;
-    final image = await _decode(imageResponse.bytes);
-
-    if (imageResponse.isFallback ||
-        layoutResponse.isFallback ||
-        imageResponse.layoutVersion != cache.layoutVersion) {
-      // A coherent pair, so it can be shown — but kept nowhere: a fallback is
-      // replaced by the exact width on the next open, and a page of another
-      // layout version must not join this set.
-      return RenderedMushafPage(image: image, layout: layout);
-    }
-
-    final rendered = RenderedMushafPage(image: image, layout: layout);
-    _remember(pageNumber, rendered);
-    final write = cache.write(
-      pageNumber,
-      imageBytes: imageResponse.bytes,
+    final lines = await Future.wait([
+      for (var line = 1; line <= MushafWidth.linesPerPage; line++)
+        _decodeLine(cache, pageNumber, line),
+    ]);
+    final layout = await _layoutFor(cache, pageNumber);
+    final rendered = RenderedMushafPage(
+      raster: LinePageRaster(grid: grid, lines: lines),
       layout: layout,
     );
-    _writes.add(write);
-    unawaited(write.whenComplete(() => _writes.remove(write)));
+    _remember(pageNumber, rendered);
     return rendered;
   }
 
-  /// Disk writes started by [render] and not yet finished. A render never
-  /// waits for its own write — the page is shown first.
-  final Set<Future<void>> _writes = {};
-
-  /// Completes once every disk write [render] has started has landed, so a
-  /// test can end without its temp folder being deleted under a write.
-  @visibleForTesting
-  Future<void> get writesSettled async {
-    while (_writes.isNotEmpty) {
-      await Future.wait(_writes.toList());
+  /// One line's image: from disk, or — if it is missing, or is there but will
+  /// not decode — fetched on its own, written to disk, and decoded.
+  ///
+  /// Quran Android's `QuranDisplayHelper.getQuranPage`: file first, then the
+  /// network for that one file. A damaged file is removed first, so the repair
+  /// replaces it rather than being shadowed by it.
+  Future<ui.Image> _decodeLine(PageAssetCache cache, int page, int line) async {
+    if (cache.hasLine(page, line)) {
+      try {
+        return await _decode(await cache.lineFile(page, line).readAsBytes());
+      } on Object catch (error) {
+        debugPrint(
+          'MushafPageStore: page $page line $line unreadable ($error), '
+          'repairing',
+        );
+        await cache.deleteLine(page, line);
+      }
     }
+    final bytes = await _client!.fetchLine(cache.width, page, line);
+    final problem = _fetchedLineProblem(cache, bytes);
+    if (problem != null) {
+      throw QuranImageException('page $page line $line from the host $problem');
+    }
+    final image = await _decode(bytes);
+    try {
+      await cache.writeLine(page, line, bytes);
+    } on Object catch (error) {
+      // Shown anyway; the next open of this page asks the host again.
+      debugPrint(
+        'MushafPageStore: could not keep page $page line $line ($error)',
+      );
+    }
+    return image;
+  }
+
+  /// Why [bytes] are not a line image of [cache]'s set, or null if they are.
+  static String? _fetchedLineProblem(PageAssetCache cache, Uint8List bytes) {
+    final size = PageAssetCache.pngSize(bytes);
+    if (size == null) return 'is not a PNG';
+    if (size.$1 != cache.width || size.$2 != cache.lineHeight) {
+      return 'is ${size.$1}x${size.$2}, not ${cache.width}x${cache.lineHeight}';
+    }
+    return null;
+  }
+
+  Future<PageLayout> _layoutFor(PageAssetCache cache, int page) async {
+    final db = await _openLineInfo();
+    if (db != null) {
+      try {
+        return await db.layoutFor(page);
+      } on Object catch (error) {
+        debugPrint('MushafPageStore: no word boxes for page $page ($error)');
+      }
+    }
+    return PageLayout(
+      pageNumber: page,
+      width: grid.width.toDouble(),
+      height: grid.height.toDouble(),
+      wordBboxes: const [],
+    );
   }
 
   Future<ui.Image> _decode(Uint8List bytes) async {
@@ -531,7 +364,6 @@ class MushafPageStore extends ChangeNotifier {
   }
 
   void _remember(int pageNumber, RenderedMushafPage rendered) {
-    _setAspectRatio ??= rendered.aspectRatio;
     _memory[pageNumber] = rendered;
     while (_memory.length > _memoryCacheSize) {
       _memory.remove(_memory.keys.first);
@@ -545,12 +377,13 @@ class MushafPageStore extends ChangeNotifier {
   /// kept only for a *future* build — the rest of the prefetch window. Called
   /// when the platform reports memory pressure (see
   /// `QuranReaderScreen.didHaveMemoryPressure`). A page dropped here is not
-  /// gone for good — the next open renders it again, from the disk cache.
+  /// gone for good — the next open reads it again from disk.
   void trimMemory() => _memory.clear();
 
   @override
   void dispose() {
     if (_ownsClient) _client?.close();
+    unawaited(_lineInfo?.then((db) => db?.close()) ?? Future<void>.value());
     super.dispose();
   }
 }

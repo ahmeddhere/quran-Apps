@@ -113,19 +113,9 @@ void main() {
         TextDirection.rtl,
       );
 
-      // A chapter's hadith list: the app bar follows the interface, but its
-      // title is the Arabic chapter heading and is shaped right-to-left.
+      // A chapter opens the reader at its first hadith: the whole page
+      // stays right-to-left in every language.
       await tester.tap(find.byType(HadithIndexCard).first);
-      await tester.pumpAndSettle();
-      final heading = find.descendant(
-        of: find.byType(AppBar),
-        matching: find.text('كتاب 1: بدء الوحى'),
-      );
-      expect(directionAt(tester, heading), interface);
-      expect(tester.widget<Text>(heading).textDirection, TextDirection.rtl);
-
-      // The reader: the whole page stays right-to-left in every language.
-      await tester.tap(find.text('حديث رقم 1'));
       await tester.pumpAndSettle();
       expect(
         directionAt(tester, find.text(hadith1.arabicText)),

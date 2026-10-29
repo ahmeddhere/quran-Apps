@@ -32,7 +32,14 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.quran_app"
+        // APP_ID_SUFFIX (an environment variable, unset for every normal build)
+        // installs a build beside the real app under another id - own storage,
+        // own icon label - so a build can be tried on a device without touching
+        // the installed one: `APP_ID_SUFFIX=.test flutter build apk --debug`.
+        val appIdSuffix = System.getenv("APP_ID_SUFFIX") ?: ""
+        applicationId = "com.example.quran_app$appIdSuffix"
+        manifestPlaceholders["appLabel"] =
+            if (appIdSuffix.isEmpty()) "quran_app" else "quran_app $appIdSuffix"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = maxOf(flutter.minSdkVersion, 24)

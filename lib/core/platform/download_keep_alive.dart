@@ -19,7 +19,9 @@ class DownloadKeepAlive {
 
   static final DownloadKeepAlive instance = DownloadKeepAlive._();
 
-  static const MethodChannel _channel = MethodChannel('app.quran_app/downloads');
+  static const MethodChannel _channel = MethodChannel(
+    'app.quran_app/downloads',
+  );
 
   // The real host, not defaultTargetPlatform: `flutter test` reports Android
   // there, with no binding behind the channel.
@@ -96,7 +98,8 @@ class DownloadKeepAlive {
     final tasks = _tasks.values.toList();
     final known = tasks.where((t) => t.fraction != null).toList();
     final progress = known.length == tasks.length
-        ? (known.fold<double>(0, (sum, t) => sum + t.fraction!) / tasks.length *
+        ? (known.fold<double>(0, (sum, t) => sum + t.fraction!) /
+                  tasks.length *
                   100)
               .round()
               .clamp(0, 100)

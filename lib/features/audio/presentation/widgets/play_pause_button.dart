@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 
+import '../../../../core/widgets/progress_gauge.dart';
 import '../../domain/audio_download_progress.dart';
 
 /// The one play/pause control every part of the reader that can start audio
@@ -66,28 +67,31 @@ class PlayPauseButton extends StatelessWidget {
     );
     final ring = ringColor ?? iconColor;
 
+    // Mid-download the button gives way to the gauge itself — the percent in
+    // the middle says what the icon can't, and there is nothing to tap yet.
+    if (isDownloading) {
+      return Tooltip(
+        message: tooltip,
+        child: ProgressGauge(
+          value: progress!.fraction,
+          size: size,
+          color: ring,
+        ),
+      );
+    }
+
     return SizedBox.square(
       dimension: size,
       child: Stack(
         alignment: Alignment.center,
         children: [
-          if (isDownloading)
-            SizedBox.square(
-              dimension: size,
-              child: CircularProgressIndicator(
-                value: progress!.fraction,
-                strokeWidth: 2.5,
-                color: ring,
-                backgroundColor: ring.withValues(alpha: 0.15),
-              ),
-            ),
           if (fillColor != null)
             Material(
               color: fillColor,
               shape: const CircleBorder(),
               child: InkWell(
                 customBorder: const CircleBorder(),
-                onTap: isDownloading ? null : onTap,
+                onTap: onTap,
                 child: SizedBox.square(dimension: size - 8, child: icon),
               ),
             )
@@ -98,7 +102,7 @@ class PlayPauseButton extends StatelessWidget {
                 padding: EdgeInsets.zero,
                 iconSize: iconSize,
                 tooltip: tooltip,
-                onPressed: isDownloading ? null : onTap,
+                onPressed: onTap,
                 icon: icon,
               ),
             ),

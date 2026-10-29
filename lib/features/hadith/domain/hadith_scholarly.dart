@@ -204,9 +204,10 @@ class HadithToolSummary {
 }
 
 /// What sunnah.com prints after the hadith that the stored text left out
-/// (`sunnah_hadith_text`): the compiler's own words — "قال أبو عيسى …",
-/// "قال أبو عبد الله …" — and an English translation where the stored row
-/// has none.
+/// (`sunnah_hadith_text`) — the rest of the narration ("قالت عائشة …"),
+/// other narrators' wordings, and the compiler's own words ("قال أبو عيسى
+/// …") — and an English translation where the stored row has none. See
+/// [splitCompilerRemark] for telling the narration from the compiler.
 @immutable
 class HadithFullText {
   final String? arabicAfter;
@@ -217,6 +218,92 @@ class HadithFullText {
   static const HadithFullText none = HadithFullText(
     arabicAfter: null,
     englishFull: null,
+  );
+}
+
+/// [HadithFullText.arabicAfter] split where its compiler's own remark
+/// begins: [narration] is everything before (shown as part of the hadith),
+/// [compilerRemark] that remark to the end (shown once, in شرح). Both are
+/// verbatim slices of the stored text; either may be null.
+typedef HadithTextTail = ({String? narration, String? compilerRemark});
+
+/// How each compiler's own words open, keyed by `HadithBook.slug` — his
+/// name or kunya in "قال …", and at-Tirmidhi's grading and "وفي الباب"
+/// formulas — undiacritized. Only these confirm a remark is the
+/// compiler's; a narrator's or transmitter's addition (al-Bukhari's "تابعه
+/// …", al-Qattan's "قال أبو الحسن" in Ibn Majah) is not, so it stays with
+/// the narration. Muslim, Malik and Ahmad have no such formula in the data.
+const Map<String, List<String>> _compilerRemarkOpenings = {
+  'bukhari': ['قال أبو عبد الله'],
+  'abudawud': ['قال أبو داود'],
+  'tirmidhi': [
+    'قال أبو عيسى',
+    'وفي الباب عن',
+    'قال وفي الباب',
+    'قال هذا حديث',
+    'هذا حديث',
+  ],
+  'nasai': ['قال أبو عبد الرحمن'],
+  'ibnmajah': ['قال ابن ماجه', 'قال أبو عبد الله'],
+  'darimi': ['قال أبو محمد'],
+};
+
+/// Splits [after] — [HadithFullText.arabicAfter] of a hadith in [bookSlug] —
+/// at the first of its compiler's openings (see [_compilerRemarkOpenings])
+/// that starts the text or a new sentence. Without one, all of [after] is
+/// narration: nothing is taken out of the hadith unless it is confirmed to
+/// be the compiler speaking.
+HadithTextTail splitCompilerRemark(String? after, String bookSlug) {
+  // A slice with no word in it (a stray "‏.‏" before the remark) is nothing.
+  String? nonEmpty(String s) {
+    final trimmed = s.trim();
+    return RegExp('[ء-ي]').hasMatch(trimmed) ? trimmed : null;
+  }
+
+  if (after == null) return (narration: null, compilerRemark: null);
+  final openings = _compilerRemarkOpenings[bookSlug];
+  if (openings == null) {
+    return (narration: nonEmpty(after), compilerRemark: null);
+  }
+
+  // The text without its diacritics, tatweel and direction marks, spaces
+  // collapsed — each kept character remembering where it came from.
+  final marks = RegExp(
+    '[ؐ-ًؚ-ٰٟۖ-ۭـ'
+    '‎‏]',
+  );
+  final bare = StringBuffer();
+  final origin = <int>[];
+  var lastWasSpace = false;
+  for (var i = 0; i < after.length; i++) {
+    final ch = after[i];
+    if (marks.hasMatch(ch)) continue;
+    final space = ch.trim().isEmpty;
+    if (space && lastWasSpace) continue;
+    bare.write(space ? ' ' : ch);
+    origin.add(i);
+    lastWasSpace = space;
+  }
+  final text = bare.toString();
+
+  int? start;
+  for (final opening in openings) {
+    final pattern = RegExp('${RegExp.escape(opening)}(?=[\\s:.,،]|\$)');
+    for (final match in pattern.allMatches(text)) {
+      final before = text.substring(0, match.start).trimRight();
+      if (before.isEmpty || '.:"»)؟!؛'.contains(before[before.length - 1])) {
+        if (start == null || match.start < start) start = match.start;
+        break;
+      }
+    }
+  }
+  if (start == null) {
+    return (narration: nonEmpty(after), compilerRemark: null);
+  }
+  final cut = origin[start];
+  return (
+    narration: nonEmpty(after.substring(0, cut)),
+    compilerRemark: nonEmpty(after.substring(cut)),
   );
 }
 

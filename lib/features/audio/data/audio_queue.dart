@@ -8,6 +8,12 @@ import '../domain/audio_file_naming.dart';
 import '../domain/ayah_position.dart';
 import '../domain/local_audio_files.dart';
 import '../domain/reciter.dart';
+import 'recitation_timings.dart';
+
+/// What to play for one ayah: the local file, and — for a gapless reciter,
+/// whose file holds the whole surah — the span of it that is the ayah. Both
+/// bounds are null for a per-ayah file, which is the ayah from end to end.
+typedef AyahClip = ({String path, Duration? start, Duration? end});
 
 /// Controls ayah-by-ayah playback order over a range of one [reciter]'s
 /// already-downloaded EveryAyah/data audio.
@@ -28,6 +34,11 @@ class AudioQueue {
   final QuranMetadataRepository quranMetadata;
   final Directory audioDirectory;
   final String extension;
+
+  /// Where each ayah sits in its surah file — consulted only for an
+  /// [Reciter.isGapless] [reciter]; without it such a reciter has nothing it
+  /// can play.
+  final RecitationTimings? timings;
 
   /// How many times in a row to play one ayah before moving on. 1 means no
   /// repeat; [infiniteRepeat] means the current ayah plays on forever and
@@ -102,6 +113,7 @@ class AudioQueue {
     required this.quranMetadata,
     required this.audioDirectory,
     this.extension = 'mp3',
+    this.timings,
     this.ayahRepeatCount = 1,
     this.rangeRepeatCount = 1,
   }) : assert(allowedExtensions.contains(extension)),
@@ -231,7 +243,38 @@ class AudioQueue {
   /// order, and returns the first one already on disk — never a network
   /// URL: a file that has already been downloaded is always played from
   /// [audioDirectory], never streamed.
-  String? getAudioPath() => _existingPathFor(currentSurah, currentAyah);
+  String? getAudioPath() => clipFor(currentSurah, currentAyah)?.path;
+
+  /// What to play for [surah]/[ayah], or null if it cannot be played yet: its
+  /// file is not downloaded, or — for a gapless reciter — there is no timing
+  /// for it.
+  ///
+  /// [withLeadIn] starts a gapless surah's first ayah at the very start of
+  /// the file, so the Bismillah the recording opens with is heard — the
+  /// gapless counterpart of [shouldPlayBismillah]'s separate clip.
+  AyahClip? clipFor(int surah, int ayah, {bool withLeadIn = false}) {
+    if (!reciter.isGapless) {
+      final path = _existingPathFor(surah, ayah);
+      return path == null ? null : (path: path, start: null, end: null);
+    }
+    final span = timings?.spanOf(reciter.id, surah, ayah);
+    if (span == null) return null;
+    for (final ext in allowedExtensions) {
+      final fileName = AudioFileNaming.surahFileNameFor(surah, ext);
+      if (audioFileExists(audioDirectory, fileName)) {
+        return (
+          path: p.join(audioDirectory.path, fileName),
+          start: withLeadIn && ayah == 1 ? Duration.zero : span.start,
+          end: span.end,
+        );
+      }
+    }
+    // Without the surah file, the ayah may be on disk on its own — cut out of
+    // it to the Download amount (see `GappedDownloadStrategy`), so the whole
+    // file is the ayah.
+    final path = _existingPathFor(surah, ayah);
+    return path == null ? null : (path: path, start: null, end: null);
+  }
 
   /// The local path to the shared Bismillah clip — see
   /// [GappedDownloadStrategy]'s doc comment for why every surah's Bismillah
@@ -251,7 +294,7 @@ class AudioQueue {
   /// it is not on disk — the same lookup [getAudioPath] does, but for an
   /// arbitrary position rather than the queue's current one. What Subac
   /// probes a not-yet-recited ayah's length from.
-  String? audioPathFor(int surah, int ayah) => _existingPathFor(surah, ayah);
+  String? audioPathFor(int surah, int ayah) => clipFor(surah, ayah)?.path;
 
   String? _existingPathFor(int surah, int ayah) {
     for (final ext in allowedExtensions) {

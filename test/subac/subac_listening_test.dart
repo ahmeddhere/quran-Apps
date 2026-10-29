@@ -1,5 +1,5 @@
-// Subac with AI listening: the reciter recites an ayah, then the mic opens by
-// itself for the reader's ayah, which is uncovered word by word as it is said
+// Subac with AI listening: the reciter recites an ayah, then the reader taps
+// the mic for their ayah (here a reader who taps at once), which is uncovered word by word as it is said
 // right. Mistakes earn a second try, then a hint and a last try; the session
 // never stops on an ayah, and ↻ goes over the ayahs that needed a hint.
 //
@@ -63,7 +63,7 @@ void main() {
 
   late FakeAudioPlayerEngine engine;
 
-  SubacController build(FakeEar ear) {
+  SubacController build(FakeEar ear, {bool tapsMic = true}) {
     final queue = AudioQueue(
       _reciter,
       const AyahPosition(1, 1),
@@ -74,21 +74,26 @@ void main() {
     engine = FakeAudioPlayerEngine()
       ..durationsToReturn = [const Duration(seconds: 4)];
     final service = AudioPlaybackService(queue: queue, engine: engine);
-    return SubacController(
+    final c = SubacController(
       playback: service,
       playbackState: PlaybackStateRepository(service),
       quranMetadata: metadata,
       ear: ear,
       words: FakeSource(),
     );
+    // A reader who taps the mic as soon as it is their turn.
+    if (tapsMic) {
+      c.addListener(() {
+        if (c.awaitingTap) c.startListening();
+      });
+    }
+    return c;
   }
 
   const setup = SubacSetup(
     start: AyahPosition(1, 1),
     end: AyahPosition(1, 4),
     reciterStarts: true,
-    reviewMode: SubacReviewMode.skip,
-    aiListening: true,
   );
 
   /// Starts the session and lets the reciter finish ayah 1: the reader's turn
@@ -115,7 +120,7 @@ void main() {
   }
 
   test(
-    'the mic opens by itself on the reader\'s turn; the ayah is hidden word by word',
+    'the mic opens on the reader\'s tap; the ayah is hidden word by word',
     () {
       fakeAsync((async) {
         final ear = FakeEar(script: [Try.good]);
@@ -304,7 +309,7 @@ void main() {
     });
   });
 
-  test('pause drops the try and closes the mic; resume opens it again', () {
+  test('pause drops the try and closes the mic; resume and a tap open it again', () {
     fakeAsync((async) {
       final ear = FakeEar(script: [Try.silent, Try.good]);
       final c = build(ear);
@@ -393,6 +398,27 @@ void main() {
       );
       expect(ear.turns, 0);
 
+      c.stop();
+      async.flushMicrotasks();
+    });
+  });
+
+  test("the reader's turn waits, mic closed, until they tap it", () {
+    fakeAsync((async) {
+      final ear = FakeEar();
+      final c = build(ear, tapsMic: false);
+      toFirstTurn(async, c);
+      expect(c.phase, SubacPhase.userReading);
+      expect(c.awaitingTap, isTrue);
+      async.elapse(const Duration(seconds: 30));
+      expect(ear.turns, 0, reason: 'no mic until the tap');
+      expect(c.awaitingTap, isTrue);
+
+      c.startListening();
+      async.flushMicrotasks();
+      expect(c.awaitingTap, isFalse);
+      expect(c.isListening, isTrue);
+      expect(ear.turns, 1);
       c.stop();
       async.flushMicrotasks();
     });

@@ -14,6 +14,7 @@ import 'package:quran_app/core/theme/reader_chrome_tokens.dart';
 import 'package:quran_app/features/audio/data/audio_download_controller.dart';
 import 'package:quran_app/features/audio/data/playback_state_repository.dart';
 import 'package:quran_app/features/bookmarks/presentation/bookmark_provider.dart';
+import 'package:quran_app/features/help/presentation/help_screen.dart';
 import 'package:quran_app/features/notes/domain/word_note_repository.dart';
 import 'package:quran_app/features/quran/data/mushaf_page_store.dart';
 import 'package:quran_app/features/quran/data/quran_database_data_source.dart';
@@ -35,6 +36,7 @@ import 'package:quran_app/features/settings/presentation/theme_provider.dart';
 import 'package:quran_app/features/tags/domain/tag_repository.dart';
 import 'package:quran_app/features/translation/presentation/translation_provider.dart';
 import 'package:quran_app/l10n/l10n.dart';
+import 'package:quran_app/l10n/somali_fallback_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -166,7 +168,10 @@ void main() {
             darkTheme: AppTheme.dark,
             locale: locale,
             supportedLocales: AppLocalizations.supportedLocales,
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            localizationsDelegates: const [
+              ...AppLocalizations.localizationsDelegates,
+              ...somaliFallbackDelegates,
+            ],
             // Distinct key per starting page: without it a second pumpWidget
             // in the same test would reuse the State and skip initState.
             home: QuranReaderScreen(
@@ -293,7 +298,7 @@ void main() {
     for (final label in [
       'Index and menu',
       'Add bookmark',
-      // AI Search, Go To Page and Settings live behind this one button now.
+      // Go To Page and Settings live behind this one button now.
       'More options',
       // Light is the default theme, so this is the switch's label at rest.
       'Switch to dark mode',
@@ -407,19 +412,37 @@ void main() {
     expect(find.text('page 604'), findsOneWidget);
   });
 
-  testWidgets('tapping the right edge advances, left edge goes back', (
-    tester,
-  ) async {
+  testWidgets('a touch on either edge turns no page', (tester) async {
     await pumpReader(tester, initialPage: 10);
     final size = tester.view.physicalSize / tester.view.devicePixelRatio;
 
     await tester.tapAt(Offset(size.width - 20, size.height / 2));
     await tester.pumpAndSettle();
-    expect(find.text('page 11'), findsOneWidget);
+    expect(find.text('page 10'), findsOneWidget);
 
     await tester.tapAt(Offset(20, size.height / 2));
     await tester.pumpAndSettle();
     expect(find.text('page 10'), findsOneWidget);
+
+    // Swiping still turns it.
+    await swipeRight(tester);
+    expect(find.text('page 11'), findsOneWidget);
+  });
+
+  testWidgets('a screen reader still turns the page from either edge', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pumpReader(tester, initialPage: 10);
+
+    tester.semantics.tap(find.semantics.byLabel('Next page'));
+    await tester.pumpAndSettle();
+    expect(find.text('page 11'), findsOneWidget);
+
+    tester.semantics.tap(find.semantics.byLabel('Previous page'));
+    await tester.pumpAndSettle();
+    expect(find.text('page 10'), findsOneWidget);
+    semantics.dispose();
   });
 
   testWidgets('opens on exactly the requested page, and stays there', (
@@ -454,11 +477,12 @@ void main() {
     await pumpReader(tester, initialPage: 1);
     await openMenu(tester);
 
-    // AI Search, Go To Page and Settings: the three actions with nowhere
-    // else to live once the bar was cut to four buttons.
-    expect(find.text('AI Search'), findsOneWidget);
+    // Go To Page, Settings and Help: the actions with nowhere else to live
+    // once the bar was cut to four buttons.
+    expect(find.text('AI Search'), findsNothing);
     expect(find.text('Go To Page'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Help'), findsOneWidget);
 
     // Everything else already has its own real destination elsewhere —
     // Dark Mode on the bar itself, Auto Scroll/Audio as floating buttons,
@@ -497,7 +521,7 @@ void main() {
     await pumpReader(tester, initialPage: 1);
     await openMenu(tester);
 
-    for (final label in ['AI Search', 'Go To Page', 'Settings']) {
+    for (final label in ['Go To Page', 'Settings', 'Help']) {
       final row = tester.getRect(
         find
             .ancestor(of: find.text(label), matching: find.byType(InkWell))
@@ -511,6 +535,23 @@ void main() {
     }
   });
 
+  testWidgets('Help opens the guide, and back returns to the same page', (
+    tester,
+  ) async {
+    await pumpReader(tester, initialPage: 42);
+    await openMenu(tester);
+    await tester.tap(find.text('Help'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(HelpScreen), findsOneWidget);
+    expect(find.text('Reading the Mushaf'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(HelpScreen), findsNothing);
+    expect(find.text('page 42'), findsOneWidget);
+  });
+
   // ---- index sheet ----------------------------------------------------
   //
   // Surahs, Parts and Bookmarks moved off a standalone bottom navigation bar
@@ -519,15 +560,68 @@ void main() {
 
   testWidgets('the hamburger opens the Index sheet, three tabs pinned above '
       'the same reading position', (tester) async {
+    final semantics = tester.ensureSemantics();
     await pumpReader(tester, initialPage: 5);
     await openIndexSheet(tester);
 
-    // The header title and the first tab's own label — both read "Index".
+    // The header title and the selected tab's pill — both read "Index". The
+    // other tabs are bare icons that still announce their names.
     expect(find.text('Index'), findsNWidgets(2));
     for (final tab in ['Parts', 'Bookmarks']) {
-      expect(find.text(tab), findsOneWidget, reason: '$tab tab missing');
+      expect(
+        find.bySemanticsLabel(tab),
+        findsOneWidget,
+        reason: '$tab tab missing',
+      );
     }
+    semantics.dispose();
     expect(find.textContaining('Al-Faatiha'), findsWidgets);
+  });
+
+  // The Index follows the interface language — labels and Surah names alike
+  // — and lays out right-to-left only for Arabic.
+  testWidgets('Arabic interface: the Index sheet reads in Arabic, '
+      'right-to-left', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pumpReader(tester, initialPage: 5, locale: const Locale('ar'));
+    await tester.tap(find.byTooltip('الفهرس والقائمة'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('الفهرس'), findsNWidgets(2));
+    expect(find.bySemanticsLabel('الأجزاء'), findsOneWidget);
+    expect(find.text('الجزء 1'), findsWidgets);
+    expect(find.text('الفاتحة'), findsOneWidget);
+    expect(find.text('البقرة'), findsOneWidget);
+    expect(find.textContaining('Al-Faatiha'), findsNothing);
+    expect(
+      Directionality.of(tester.element(find.text('الفاتحة'))),
+      TextDirection.rtl,
+    );
+
+    // The Parts tab names each marker's Surah in Arabic too.
+    await tester.tap(find.bySemanticsLabel('الأجزاء'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('الفاتحة: 1'), findsOneWidget);
+    expect(find.textContaining('Al-Faatiha'), findsNothing);
+    semantics.dispose();
+  });
+
+  testWidgets('Somali interface: the Index sheet reads in Somali, '
+      'left-to-right', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pumpReader(tester, initialPage: 5, locale: const Locale('so'));
+    await tester.tap(find.byTooltip('Tusmada iyo liiska'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tusmada'), findsNWidgets(2));
+    expect(find.bySemanticsLabel('Qaybaha'), findsOneWidget);
+    expect(find.text('Al-Faatiha'), findsOneWidget);
+    expect(find.text('الفاتحة'), findsNothing);
+    expect(
+      Directionality.of(tester.element(find.text('Al-Faatiha'))),
+      TextDirection.ltr,
+    );
+    semantics.dispose();
   });
 
   testWidgets(
@@ -950,11 +1044,13 @@ void main() {
       await swipeRight(tester);
       expect(find.text('page 43'), findsOneWidget);
 
+      final semantics = tester.ensureSemantics();
       await openIndexSheet(tester);
-      await tester.tap(find.text('Bookmarks'));
+      await tester.tap(find.bySemanticsLabel('Bookmarks'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Page 42'));
       await tester.pumpAndSettle();
+      semantics.dispose();
 
       expect(find.text('page 42'), findsOneWidget);
       // Back on the reader that was already open, not a second copy of it.

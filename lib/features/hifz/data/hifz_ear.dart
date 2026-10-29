@@ -56,9 +56,17 @@ abstract class HifzEar {
     void Function(List<HifzWordResult>) onUpdate,
   );
 
-  /// Ends the turn: stops the mic, recognises what is left, and returns the
-  /// final results (words not reached still pending).
-  Future<List<HifzWordResult>> finish();
+  /// Without closing the mic, starts matching over on [words] from what the
+  /// reader says from now on — what was heard before no longer counts.
+  /// Tasmee' uses it to have the reader say a missed word again. A no-op
+  /// with no turn on.
+  void rematch(List<HifzWord> words);
+
+  /// Ends the turn: recognises what is left and returns the final results
+  /// (words not reached still pending). The mic is stopped too, unless
+  /// [keepMic] leaves it open for the next [start] (audio between turns is
+  /// dropped); [cancel] closes it.
+  Future<List<HifzWordResult>> finish({bool keepMic = false});
 
   /// Abandons the turn without a result.
   Future<void> cancel();
@@ -99,6 +107,10 @@ class OnDeviceEar implements HifzEar {
   AudioRecorder? _recorderInstance;
   AudioRecorder get _recorder => _recorderInstance ??= AudioRecorder();
 
+  /// The open mic stream, kept across turns when [finish] gets `keepMic`.
+  /// Its one listener hands audio to the turn in progress, if any.
+  StreamSubscription<Uint8List>? _micSub;
+
   // The turn in progress.
   _Turn? _turn;
   Future<void> _pipeline = Future.value();
@@ -119,8 +131,8 @@ class OnDeviceEar implements HifzEar {
   void warmUp() {
     if (_engine != null || _opening != null) return;
     unawaited(() async {
-      if (!await _store.isInstalled()) return;
       try {
+        if (!await _store.isInstalled()) return;
         await _open();
       } catch (_) {
         // [prepare] reports it, when a lesson actually needs the model.
@@ -186,7 +198,8 @@ class OnDeviceEar implements HifzEar {
     List<HifzWord> words,
     void Function(List<HifzWordResult>) onUpdate,
   ) async {
-    await cancel();
+    _turn = null; // the mic, if open, stays open
+    _level.value = 0;
     // A step left over from a turn cut short must finish before the model's
     // caches are reset, or it would write stale caches back.
     await _pipeline;
@@ -200,20 +213,27 @@ class OnDeviceEar implements HifzEar {
     );
     _turn = turn;
     try {
-      final stream = await _recorder.startStream(
-        const RecordConfig(
-          encoder: AudioEncoder.pcm16bits,
-          sampleRate: LogMelExtractor.sampleRate,
-          numChannels: 1,
-          // autoGain / echoCancel / noiseSuppress stay at their default (off):
-          // the model was trained on unprocessed phone audio.
-        ),
-      );
-      if (!identical(_turn, turn)) {
-        await _recorder.stop();
-        return;
+      if (_micSub == null) {
+        final stream = await _recorder.startStream(
+          const RecordConfig(
+            encoder: AudioEncoder.pcm16bits,
+            sampleRate: LogMelExtractor.sampleRate,
+            numChannels: 1,
+            // autoGain / echoCancel / noiseSuppress stay at their default
+            // (off): the model was trained on unprocessed phone audio.
+          ),
+        );
+        if (!identical(_turn, turn)) {
+          await _recorder.stop();
+          return;
+        }
+        // One listener for as long as the mic is open; audio that arrives
+        // with no turn on (the teacher's voice) is dropped.
+        _micSub = stream.listen((bytes) {
+          final current = _turn;
+          if (current != null) _onAudio(current, bytes);
+        });
       }
-      turn.mic = stream.listen((bytes) => _onAudio(turn, bytes));
     } catch (e) {
       debugPrint('Hifz: mic failed: $e');
       _turn = null;
@@ -222,12 +242,27 @@ class OnDeviceEar implements HifzEar {
   }
 
   @override
-  Future<List<HifzWordResult>> finish() async {
+  void rematch(List<HifzWord> words) {
+    final turn = _turn;
+    if (turn == null) return;
+    turn.matcher = RecitationMatcher(words);
+    // Audio already captured belongs to what came before: its letters, as
+    // they are recognised, are skipped (see [_recognise]).
+    turn.cutoffFrame = turn.framesIn;
+    turn.letterOffset = hifzLetters(turn.decoder.text).length;
+  }
+
+  @override
+  Future<List<HifzWordResult>> finish({bool keepMic = false}) async {
     final turn = _turn;
     if (turn == null) return const [];
-    await _stopMic(turn);
+    // Audio from here on belongs to no turn.
+    _turn = null;
+    if (!keepMic) await _closeMic();
     _level.value = 0;
-    turn.pending.addAll(turn.mel.finish());
+    final last = turn.mel.finish();
+    turn.framesIn += last.length;
+    turn.pending.addAll(last);
     _drain(turn, flush: true);
     await _pipeline;
     if (identical(_turn, turn)) _turn = null;
@@ -236,15 +271,14 @@ class OnDeviceEar implements HifzEar {
 
   @override
   Future<void> cancel() async {
-    final turn = _turn;
     _turn = null;
     _level.value = 0;
-    if (turn != null) await _stopMic(turn);
+    await _closeMic();
   }
 
-  Future<void> _stopMic(_Turn turn) async {
-    final sub = turn.mic;
-    turn.mic = null;
+  Future<void> _closeMic() async {
+    final sub = _micSub;
+    _micSub = null;
     if (sub == null) return;
     await _recorder.stop();
     await sub.cancel();
@@ -279,7 +313,9 @@ class OnDeviceEar implements HifzEar {
       final now = (math.sqrt(energy / count) / _fullLevel).clamp(0.0, 1.0);
       _level.value = math.max(now, _level.value * 0.8);
     }
-    turn.pending.addAll(turn.mel.addSamples(samples));
+    final frames = turn.mel.addSamples(samples);
+    turn.framesIn += frames.length;
+    turn.pending.addAll(frames);
     _drain(turn, flush: false);
   }
 
@@ -295,22 +331,36 @@ class OnDeviceEar implements HifzEar {
         _assets!.cmvnStd,
       );
       turn.pending.removeRange(0, take);
-      _pipeline = _pipeline.then((_) => _recognise(turn, chunk, take));
+      turn.framesOut += take;
+      final endFrame = turn.framesOut;
+      _pipeline = _pipeline.then(
+        (_) => _recognise(turn, chunk, take, endFrame),
+      );
     }
   }
 
+  /// [endFrame] is the count of frames through this chunk's last, so a
+  /// chunk wholly before a [rematch] is told apart from one after it.
   Future<void> _recognise(
     _Turn turn,
     Float32List chunk,
     int validFrames,
+    int endFrame,
   ) async {
     final engine = _engine;
     if (engine == null || _disposed || !identical(_turn, turn)) return;
     try {
       final ids = await engine.step(chunk, validFrames);
       if (_disposed || !identical(_turn, turn)) return;
-      if (turn.decoder.addFrames(ids)) {
-        turn.matcher.update(turn.decoder.text);
+      final changed = turn.decoder.addFrames(ids);
+      final letters = hifzLetters(turn.decoder.text);
+      if (endFrame <= turn.cutoffFrame) {
+        // Heard before the last [rematch]: not part of what is matched now.
+        turn.letterOffset = letters.length;
+        return;
+      }
+      if (changed) {
+        turn.matcher.update(letters.substring(turn.letterOffset));
         turn.onUpdate(turn.matcher.results());
       }
     } catch (e) {
@@ -322,9 +372,9 @@ class OnDeviceEar implements HifzEar {
   void dispose() {
     _disposed = true;
     _level.dispose();
-    final turn = _turn;
     _turn = null;
-    unawaited(turn?.mic?.cancel());
+    unawaited(_micSub?.cancel());
+    _micSub = null;
     unawaited(_recorderInstance?.dispose());
     // Let a step still in flight finish before freeing the native session.
     final engine = _engine;
@@ -336,13 +386,24 @@ class OnDeviceEar implements HifzEar {
 class _Turn {
   final LogMelExtractor mel;
   final CtcDecoder decoder;
-  final RecitationMatcher matcher;
+
+  /// Replaced by [OnDeviceEar.rematch].
+  RecitationMatcher matcher;
   final void Function(List<HifzWordResult>) onUpdate;
   final List<Float32List> pending = [];
-  StreamSubscription<Uint8List>? mic;
   int? oddByte; // a PCM16 sample split across two mic buffers
   DateTime? lastVoice;
   final DateTime startedAt = clock.now();
+
+  /// Log-mel frames made from the mic so far, and packed for the recogniser.
+  int framesIn = 0;
+  int framesOut = 0;
+
+  /// Since the last [OnDeviceEar.rematch]: frames before [cutoffFrame] are
+  /// not matched, and the matcher reads the recognised letters from
+  /// [letterOffset] on.
+  int cutoffFrame = 0;
+  int letterOffset = 0;
 
   _Turn({
     required this.mel,

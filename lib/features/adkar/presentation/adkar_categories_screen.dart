@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/pill_tab_bar.dart';
 import '../../../core/widgets/sheet_body.dart';
 import '../../../l10n/l10n.dart';
 import '../../hadith/presentation/hadith_reader_colors.dart';
@@ -47,19 +47,8 @@ class AdkarCategoriesScreen extends StatelessWidget {
               onPressed: () => AdkarSearchScreen.show(context),
             ),
           ],
-          // Tabs set in the navy frame: white for the selected one, muted
-          // white for the other, a white underline — no divider, so the bar
-          // meets the white sheet cleanly.
-          bottom: TabBar(
-            labelColor: AppColors.of(context).onFrame,
-            unselectedLabelColor: AppColors.of(context).onFrameMuted,
-            indicatorColor: AppColors.of(context).onFrame,
-            indicatorSize: TabBarIndicatorSize.label,
-            dividerColor: Colors.transparent,
-            tabs: [
-              Tab(text: context.l10n.adkarAllDhikr),
-              Tab(text: context.l10n.adkarFavorites),
-            ],
+          bottom: PillTabBar(
+            labels: [context.l10n.adkarAllDhikr, context.l10n.adkarFavorites],
           ),
         ),
         body: const SheetBody(

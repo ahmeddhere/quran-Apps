@@ -54,7 +54,7 @@ class SubacSetupScreen extends StatefulWidget {
 }
 
 class _SubacSetupScreenState extends State<SubacSetupScreen> {
-  static const int _stepCount = 3;
+  static const int _stepCount = 2;
 
   late final AppSettings _appSettings;
   late final QuranMetadataRepository _metadata;
@@ -78,9 +78,6 @@ class _SubacSetupScreenState extends State<SubacSetupScreen> {
   // Step 2 — who starts.
   late bool _reciterStarts;
 
-  // Step 3 — review.
-  late SubacReviewMode _reviewMode;
-
   bool _preparing = false;
 
   @override
@@ -97,7 +94,6 @@ class _SubacSetupScreenState extends State<SubacSetupScreen> {
     _fromJuz = firstJuz;
     _toJuz = firstJuz;
     _reciterStarts = _appSettings.getSubacReciterStarts();
-    _reviewMode = _appSettings.getSubacReviewMode();
   }
 
   @override
@@ -134,10 +130,6 @@ class _SubacSetupScreenState extends State<SubacSetupScreen> {
         _rangeError = null;
         _step = 1;
       });
-      return;
-    }
-    if (_step == 1) {
-      setState(() => _step = 2);
       return;
     }
     await _start();
@@ -245,7 +237,6 @@ class _SubacSetupScreenState extends State<SubacSetupScreen> {
     await Future.wait([
       _appSettings.setSubacRangeMode(_rangeMode),
       _appSettings.setSubacReciterStarts(value: _reciterStarts),
-      _appSettings.setSubacReviewMode(_reviewMode),
     ]);
     if (!mounted) return;
 
@@ -253,8 +244,6 @@ class _SubacSetupScreenState extends State<SubacSetupScreen> {
       start: bounds.start,
       end: bounds.end,
       reciterStarts: _reciterStarts,
-      reviewMode: _reviewMode,
-      aiListening: _appSettings.getSubacAiListening(),
     );
     final startPage = _metadata.pageForAyah(
       bounds.start.surah,
@@ -274,8 +263,7 @@ class _SubacSetupScreenState extends State<SubacSetupScreen> {
 
   static String _stepTitle(AppLocalizations l10n, int step) => switch (step) {
     0 => l10n.subacStepAyahRange,
-    1 => l10n.subacStepWhoStarts,
-    _ => l10n.subacStepReview,
+    _ => l10n.subacStepWhoStarts,
   };
 
   @override
@@ -382,15 +370,10 @@ class _SubacSetupScreenState extends State<SubacSetupScreen> {
           onToJuzChanged: (juz) => setState(() => _toJuz = juz ?? _toJuz),
           error: _rangeError,
         );
-      case 1:
+      default:
         return _FirstTurnStep(
           reciterStarts: _reciterStarts,
           onChanged: (value) => setState(() => _reciterStarts = value!),
-        );
-      default:
-        return _ReviewStep(
-          reviewMode: _reviewMode,
-          onChanged: (mode) => setState(() => _reviewMode = mode!),
         );
     }
   }
@@ -772,37 +755,6 @@ class _FirstTurnStep extends StatelessWidget {
                 subtitle: Text(context.l10n.subacYouFirstSubtitle),
                 value: false,
               ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Step 3: what happens right after the reader's own turn.
-class _ReviewStep extends StatelessWidget {
-  final SubacReviewMode reviewMode;
-  final ValueChanged<SubacReviewMode?> onChanged;
-
-  const _ReviewStep({required this.reviewMode, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _StepHeading(context.l10n.subacAfterYourTurn),
-        RadioGroup<SubacReviewMode>(
-          groupValue: reviewMode,
-          onChanged: onChanged,
-          child: Column(
-            children: [
-              for (final mode in SubacReviewMode.values)
-                RadioListTile<SubacReviewMode>(
-                  title: Text(mode.label(context.l10n)),
-                  value: mode,
-                ),
             ],
           ),
         ),

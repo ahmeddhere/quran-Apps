@@ -10,7 +10,6 @@ import '../../../l10n/l10n.dart';
 import '../../audio/presentation/audio_manager_screen.dart';
 import '../../subac/domain/subac_setup.dart';
 import '../../subac/presentation/subac_labels.dart';
-import '../../subac/presentation/subac_rules_sheet.dart';
 import '../data/app_settings.dart';
 import '../domain/app_language.dart';
 import '../domain/download_amount.dart';
@@ -44,8 +43,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late SubacRangeMode _subacRangeMode;
   late SubacStartFrom _subacStartFrom;
   late bool _subacReciterStarts;
-  late SubacReviewMode _subacReviewMode;
-  late bool _subacAiListening;
 
   @override
   void initState() {
@@ -56,8 +53,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _subacRangeMode = _appSettings.getSubacRangeMode();
     _subacStartFrom = _appSettings.getSubacStartFrom();
     _subacReciterStarts = _appSettings.getSubacReciterStarts();
-    _subacReviewMode = _appSettings.getSubacReviewMode();
-    _subacAiListening = _appSettings.getSubacAiListening();
   }
 
   Future<void> _pickSubacRangeMode() async {
@@ -157,38 +152,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (selected == null || selected == _subacReciterStarts) return;
     setState(() => _subacReciterStarts = selected);
     await _appSettings.setSubacReciterStarts(value: selected);
-  }
-
-  Future<void> _pickSubacReviewMode() async {
-    final selected = await showDialog<SubacReviewMode>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.l10n.settingsSubacReview),
-        content: RadioGroup<SubacReviewMode>(
-          groupValue: _subacReviewMode,
-          onChanged: (value) => Navigator.of(context).pop(value),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final mode in SubacReviewMode.values)
-                RadioListTile<SubacReviewMode>(
-                  title: Text(mode.label(context.l10n)),
-                  value: mode,
-                ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(context.l10n.commonCancelUpper),
-          ),
-        ],
-      ),
-    );
-    if (selected == null || selected == _subacReviewMode) return;
-    setState(() => _subacReviewMode = selected);
-    await _appSettings.setSubacReviewMode(selected);
   }
 
   Future<void> _setShouldStream(bool value) async {
@@ -342,31 +305,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
     if (selected == null) return;
     await localeProvider.setLanguage(selected);
+    _close();
   }
 
-  Future<void> _pickKhatmaNotifyTime(
-    ReadingPreferencesProvider preferences,
-  ) async {
-    final current = TimeOfDay(
-      hour: preferences.khatmaNotifyMinutes ~/ 60,
-      minute: preferences.khatmaNotifyMinutes % 60,
-    );
-    final selected = await showTimePicker(
-      context: context,
-      initialTime: current,
-    );
-    if (selected == null || selected == current) return;
-    await preferences.setKhatmaNotifyMinutes(
-      selected.hour * 60 + selected.minute,
-    );
-  }
-
-  /// "8:00 PM" from minutes-since-midnight — [TimeOfDay.format] needs a
-  /// [BuildContext] just to read the locale's hour format, which the trailing
-  /// label here already has.
-  String _formatTimeOfDay(int minutes) {
-    final time = TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60);
-    return time.format(context);
+  /// Leaves Settings for the screen it was opened from — after a language or
+  /// Dark Mode change, whose whole effect is on that screen, not this list.
+  void _close() {
+    if (mounted) Navigator.of(context).maybePop();
   }
 
   @override
@@ -406,8 +351,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               title: Text(l10n.settingsDarkMode),
               subtitle: Text(l10n.settingsDarkModeSubtitle),
               value: isDark,
-              onChanged: (_) =>
+              onChanged: (_) {
+                unawaited(
                   context.read<ThemeProvider>().toggleDarkMode(context),
+                );
+                _close();
+              },
             ),
             _SectionHeader(title: l10n.settingsSectionDownloadOptions),
             SwitchListTile(
@@ -471,19 +420,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onChanged: (value) =>
                   readingPreferences.setKhatmaNotify(value: value),
             ),
-            if (readingPreferences.khatmaNotify)
-              ListTile(
-                leading: const Icon(
-                  FlutterRemix.time_line,
-                  size: AppIconSize.listInline,
-                ),
-                title: Text(l10n.settingsReminderTime),
-                subtitle: Text(l10n.settingsReminderTimeSubtitle),
-                trailing: Text(
-                  _formatTimeOfDay(readingPreferences.khatmaNotifyMinutes),
-                ),
-                onTap: () => _pickKhatmaNotifyTime(readingPreferences),
-              ),
             SwitchListTile(
               secondary: const Icon(
                 FlutterRemix.information_line,
@@ -560,38 +496,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _subacReciterStarts ? l10n.subacWhoReciter : l10n.subacWhoYou,
               ),
               onTap: _pickSubacFirstReader,
-            ),
-            ListTile(
-              leading: const Icon(
-                FlutterRemix.eye_line,
-                size: AppIconSize.listInline,
-              ),
-              title: Text(l10n.settingsSubacReview),
-              subtitle: Text(l10n.settingsSubacReviewSubtitle),
-              trailing: Text(_subacReviewMode.shortLabel(l10n)),
-              onTap: _pickSubacReviewMode,
-            ),
-            SwitchListTile(
-              secondary: const Icon(
-                FlutterRemix.mic_2_line,
-                size: AppIconSize.listInline,
-              ),
-              title: Text(l10n.settingsSubacAi),
-              subtitle: Text(l10n.settingsSubacAiSubtitle),
-              value: _subacAiListening,
-              onChanged: (value) {
-                setState(() => _subacAiListening = value);
-                unawaited(_appSettings.setSubacAiListening(value: value));
-              },
-            ),
-            ListTile(
-              leading: const Icon(
-                FlutterRemix.question_line,
-                size: AppIconSize.listInline,
-              ),
-              title: Text(l10n.settingsSubacRules),
-              subtitle: Text(l10n.settingsSubacRulesSubtitle),
-              onTap: () => unawaited(showSubacRules(context)),
             ),
           ],
         ),

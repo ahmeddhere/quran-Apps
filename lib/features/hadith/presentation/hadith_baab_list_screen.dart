@@ -10,17 +10,17 @@ import '../domain/hadith.dart';
 import '../domain/hadith_baab.dart';
 import '../domain/hadith_book.dart';
 import '../domain/hadith_chapter.dart';
-import 'hadith_list_screen.dart';
+import 'hadith_page.dart';
 import 'hadith_provider.dart';
 import 'hadith_takhrij.dart';
 import 'widgets/hadith_index_card.dart';
 import 'widgets/hadith_section_nav.dart';
 
-/// [chapter]'s Baabs (أبواب) — the step between a Kitab and its hadith list
-/// in Book → Chapter → Baab → Hadith List → Hadith Detail.
+/// [chapter]'s Baabs (أبواب) — the step between a Kitab and the reader in
+/// Book → Chapter → Baab → Hadith Detail.
 ///
 /// Only Kitabs sunnah.com gives Baab headings reach this screen; the rest go
-/// straight to their hadith list — see [openChapter]. Baabs are listed
+/// straight to the reader — see [openChapter]. Baabs are listed
 /// exactly as sunnah.com heads them, including al-Bukhari's heading-only
 /// Baabs (a title and tarjama with no hadith under it), shown but not
 /// tappable. Hadith sunnah.com places before a Kitab's first Baab heading
@@ -43,7 +43,7 @@ class HadithBaabListScreen extends StatelessWidget {
   });
 
   /// Opens [chapter]: its Baab list when sunnah.com gives it Baabs,
-  /// otherwise its hadith list directly (Malik, Ahmad, Darimi).
+  /// otherwise the reader at its first hadith (Malik, Ahmad, Darimi).
   static Future<void> openChapter(
     BuildContext context, {
     required HadithBook book,
@@ -53,7 +53,7 @@ class HadithBaabListScreen extends StatelessWidget {
     final baabs = await context.read<HadithProvider>().baabsFor(chapter);
     if (!context.mounted) return;
     if (baabs.isEmpty) {
-      return HadithListScreen.show(
+      return openSection(
         context,
         book: book,
         chapter: chapter,
@@ -69,6 +69,45 @@ class HadithBaabListScreen extends StatelessWidget {
           onSwitchDestination: onSwitchDestination,
         ),
       ),
+    );
+  }
+
+  /// Opens the reader (`HadithPage`) at the first hadith of [chapter] — or,
+  /// with [baab], of that Baab and [mergedBaabs] (see [groupRepeatedBaabs]);
+  /// with [beforeFirstBaab], of the hadith sunnah.com places before the
+  /// Kitab's first Baab heading. There is no hadith list in between: the
+  /// reader spans the whole book, so swiping carries on from there. A
+  /// section the bundled data holds no hadith for says so instead.
+  static Future<void> openSection(
+    BuildContext context, {
+    required HadithBook book,
+    required HadithChapter chapter,
+    required ValueChanged<ReaderDestination> onSwitchDestination,
+    HadithBaab? baab,
+    List<HadithBaab> mergedBaabs = const [],
+    bool beforeFirstBaab = false,
+  }) async {
+    final all = await context.read<HadithProvider>().hadithsFor(chapter);
+    if (!context.mounted) return;
+    final baabIds = {?baab?.id, for (final b in mergedBaabs) b.id};
+    final first = all
+        .where(
+          (h) => baab != null
+              ? baabIds.contains(h.baabId)
+              : !beforeFirstBaab || h.baabId == null,
+        )
+        .firstOrNull;
+    if (first == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.hadithEmptyChapterTitle)),
+      );
+      return;
+    }
+    return HadithPage.show(
+      context,
+      book: book,
+      initialHadithId: first.id,
+      onSwitchDestination: onSwitchDestination,
     );
   }
 
@@ -118,7 +157,7 @@ class HadithBaabListScreen extends StatelessWidget {
                       if (leadIn > 0 && index == 0) {
                         return HadithIndexCard(
                           title: context.l10n.hadithBeforeFirstBaab,
-                          onTap: () => HadithListScreen.show(
+                          onTap: () => openSection(
                             context,
                             book: book,
                             chapter: chapter,
@@ -142,7 +181,7 @@ class HadithBaabListScreen extends StatelessWidget {
                             : null,
                         onTap: count == 0
                             ? null
-                            : () => HadithListScreen.show(
+                            : () => openSection(
                                 context,
                                 book: book,
                                 chapter: chapter,

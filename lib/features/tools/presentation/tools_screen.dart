@@ -9,13 +9,15 @@ import '../../../core/widgets/sheet_body.dart';
 import '../../../l10n/l10n.dart';
 import '../../quran/presentation/widgets/reader_bottom_nav.dart';
 import 'adawaat_screen.dart';
+import 'widgets/adhkar_card.dart';
 import 'widgets/daily_reminder_card.dart';
 import 'widgets/tool_card.dart';
 
 /// Maktabada (the Library) — the bottom nav's [ReaderDestination.tools]
 /// destination. One compact row of three entries — Duruus (lessons),
 /// Muxaadaraat (lectures) and Adawaat, which holds every standalone tool
-/// this page used to list itself (see [AdawaatScreen]) — and, filling the
+/// this page used to list itself (see [AdawaatScreen]) — then the Adhkar
+/// card's Morning and Evening lists (see [AdhkarCard]) and, filling the
 /// rest of the page, Thaakiratal Yowm: the day's hadith or dua (see
 /// [DailyReminderCard]).
 class ToolsScreen extends StatelessWidget {
@@ -134,6 +136,8 @@ class ToolsScreen extends StatelessWidget {
                         ),
                       ],
                     ),
+                    const SizedBox(height: AppSpacing.lg),
+                    const AdhkarCard(),
                     SectionHeader(
                       l10n.dailyReminderTitle,
                       padding: const EdgeInsetsDirectional.only(

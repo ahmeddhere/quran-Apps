@@ -43,8 +43,14 @@ void main() {
     expect(segmentsFor(ScrollingMode.xisbi).segments, hasLength(60));
   });
 
+  test('Non-stop has no boundaries at all', () {
+    expect(segmentsFor(ScrollingMode.continuous).segments, isEmpty);
+    expect(ScrollingMode.continuous.snapsToBoundaries, isFalse);
+  });
+
   test('every unit opens on page 1 and runs in ascending page order', () {
     for (final mode in ScrollingMode.values) {
+      if (!mode.snapsToBoundaries) continue;
       final segments = segmentsFor(mode).segments;
       expect(segments.first.startPage, Mushaf.firstPage, reason: mode.name);
       for (var i = 1; i < segments.length; i++) {

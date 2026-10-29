@@ -1,4 +1,5 @@
 {
   "QURAN_IMAGE_URL": "https://212.47.78.160",
-  "HIFZ_MODEL_URL": "https://212.47.78.160/hifz/model.q8.onnx"
+  "HIFZ_MODEL_URL": "https://212.47.78.160/hifz/model.q8.onnx",
+  "HADITH_AUDIO_URL": "https://212.47.78.160/Hadith_audio"
 }

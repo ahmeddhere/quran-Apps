@@ -8,8 +8,8 @@ abstract class HadithProgressRepository {
   ///
   /// Null is deliberately not "the first hadith of the first book": a reader
   /// who has never opened anything should be met by the normal flow — the
-  /// Nine Books, then a chapter's list — not dropped into a hadith they never
-  /// chose. See `HadithListScreen`.
+  /// Nine Books, then the Fahras — not dropped into a hadith they never
+  /// chose. See `HadithBaabListScreen.openChapter`.
   Future<HadithReadingPosition?> getLastPosition();
 
   /// Stores [position] as the last hadith read, replacing any earlier one.

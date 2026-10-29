@@ -45,8 +45,10 @@ class FakeTeacher implements HifzTeacher {
 }
 
 /// How the reader does on one turn: every word right, only the first (the
-/// rest never reached), every word but the first only close, or nothing.
-enum Try { good, bad, close, silent }
+/// rest never reached), every word but the first only close, or nothing —
+/// or (Tasmee') the first word wrong, or the second skipped with the rest
+/// right.
+enum Try { good, bad, close, silent, firstWrong, skipSecond }
 
 class FakeEar implements HifzEar {
   bool permission = true;
@@ -54,7 +56,15 @@ class FakeEar implements HifzEar {
   final List<Try> script;
   Try fallback;
   int turns = 0;
+
+  /// The `keepMic` of each [finish], in order.
+  final finishes = <bool>[];
+
+  /// Times matching started over with the mic left open ([rematch]); each
+  /// takes the next entry of [script], as a turn does.
+  int rematches = 0;
   Timer? _speaking;
+  void Function(List<HifzWordResult>)? _onUpdate;
   List<HifzWordResult> _last = const [];
   DateTime? _lastVoice;
 
@@ -84,10 +94,31 @@ class FakeEar implements HifzEar {
     List<HifzWord> words,
     void Function(List<HifzWordResult>) onUpdate,
   ) async {
-    final kind = turns < script.length ? script[turns] : fallback;
+    final kind = _next();
     turns++;
     if (startDelay > Duration.zero) await Future<void>.delayed(startDelay);
     _lastVoice = null;
+    _onUpdate = onUpdate;
+    _speak(words, kind);
+  }
+
+  Try _next() {
+    final i = turns + rematches;
+    return i < script.length ? script[i] : fallback;
+  }
+
+  @override
+  void rematch(List<HifzWord> words) {
+    final onUpdate = _onUpdate;
+    if (onUpdate == null) return;
+    final kind = _next();
+    rematches++;
+    _speaking?.cancel();
+    _speak(words, kind);
+  }
+
+  void _speak(List<HifzWord> words, Try kind) {
+    final onUpdate = _onUpdate!;
     _last = [for (final w in words) HifzWordResult(w, HifzWordStatus.pending)];
     if (kind == Try.silent) return;
     // The reader speaks for a second, then the recogniser reports.
@@ -95,27 +126,36 @@ class FakeEar implements HifzEar {
       _lastVoice = clock.now();
       _last = [
         for (var i = 0; i < words.length; i++)
-          HifzWordResult(
-            words[i],
-            kind == Try.good || i == 0
-                ? HifzWordStatus.correct
-                : kind == Try.close
-                ? HifzWordStatus.unclear
-                : HifzWordStatus.pending,
-          ),
+          HifzWordResult(words[i], switch (kind) {
+            Try.firstWrong =>
+              i == 0 ? HifzWordStatus.wrong : HifzWordStatus.pending,
+            Try.skipSecond =>
+              i == 1 ? HifzWordStatus.missed : HifzWordStatus.correct,
+            _ =>
+              kind == Try.good || i == 0
+                  ? HifzWordStatus.correct
+                  : kind == Try.close
+                  ? HifzWordStatus.unclear
+                  : HifzWordStatus.pending,
+          }),
       ];
       onUpdate(_last);
     });
   }
 
   @override
-  Future<List<HifzWordResult>> finish() async {
+  Future<List<HifzWordResult>> finish({bool keepMic = false}) async {
+    finishes.add(keepMic);
     _speaking?.cancel();
+    _onUpdate = null;
     return _last;
   }
 
   @override
-  Future<void> cancel() async => _speaking?.cancel();
+  Future<void> cancel() async {
+    _speaking?.cancel();
+    _onUpdate = null;
+  }
 
   @override
   DateTime? get lastVoice => _lastVoice;

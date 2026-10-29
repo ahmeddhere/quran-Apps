@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/widgets/progress_gauge.dart';
+
 /// A solid circular icon button, with a progress ring drawn around it while
 /// [progress] is non-null — the same shape whether idle or in flight, so a
 /// row's action button never jumps position when a download starts.
@@ -40,14 +42,13 @@ class CircularStatusIcon extends StatelessWidget {
         alignment: Alignment.center,
         children: [
           if (isBusy)
-            SizedBox.square(
-              dimension: size,
-              child: CircularProgressIndicator(
-                value: progress! > 0 ? progress : null,
-                strokeWidth: 2.5,
-                color: background,
-                backgroundColor: background.withValues(alpha: 0.2),
-              ),
+            ProgressGauge(
+              value: progress! > 0 ? progress : null,
+              size: size,
+              color: background,
+              trackColor: background.withValues(alpha: 0.2),
+              strokeWidth: 3,
+              showValue: false,
             ),
           Material(
             color: background,

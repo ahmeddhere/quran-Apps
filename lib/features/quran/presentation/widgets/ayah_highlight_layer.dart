@@ -13,6 +13,7 @@ import '../../../audio/data/tafsir_playback_controller.dart';
 import '../../../audio/domain/ayah_position.dart';
 import '../../../audio/domain/playback_state.dart';
 import '../../../audio/presentation/audio_download_error_message.dart';
+import '../../../audio/presentation/widgets/ayah_range_sheet.dart';
 import '../../../hifz/data/hifz_controller.dart';
 import '../../../hifz/domain/hifz_lesson.dart';
 import '../../../hifz/domain/hifz_word.dart';
@@ -24,14 +25,13 @@ import '../../../notes/presentation/widgets/word_note_dialog.dart';
 import '../../../notes/presentation/widgets/word_notes_layer.dart';
 import '../../../settings/data/app_settings.dart';
 import '../../../subac/data/subac_controller.dart';
-import '../../../subac/domain/subac_phase.dart';
 import '../../../subac/domain/subac_range_resolver.dart';
 import '../../../subac/domain/subac_setup.dart';
 import '../../../subac/presentation/subac_range_download.dart';
-import '../../../subac/presentation/subac_rules_sheet.dart';
 import '../../../subac/presentation/widgets/subac_curtain.dart';
 import '../../../tags/domain/tag_repository.dart';
 import '../../../tags/presentation/widgets/tag_picker_sheet.dart';
+import '../../../tasmee/data/tasmee_controller.dart';
 import '../../../translation/presentation/ayah_translation_screen.dart';
 import '../../../translation/presentation/translation_language_screen.dart';
 import '../../../translation/presentation/translation_provider.dart';
@@ -289,10 +289,10 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
       onPlayTap: () => _togglePlayPauseForAyah(ayah),
       onTafsirTap: () => _playTafsir(ayah),
       onTranslateTap: () => _openTranslationPicker(ayah),
+      onTasmeeTap: () => _startTasmee(ayah),
       onSubacTap: () => _startSubacFromAyah(ayah),
       onHifzTap: () => _startHifzCheck(ayah),
       onShareTap: () => _shareAyah(ayah),
-      onCopyTap: () => _copyAyah(ayah),
       onTagTap: () => _openTagPicker(ayah),
       onNoteTap: _selectedWord == null
           ? null
@@ -365,12 +365,44 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
   /// then a teacher-led Hifz lesson over it on the Mushaf, driven from the
   /// player bar. See [HifzController].
   Future<void> _startHifzCheck(SelectedAyah ayah) async {
+    // A Tasmee' session shares the mic and the speech model with Macalin.
+    final tasmee = context.read<TasmeeController>();
+    if (tasmee.isActive) await tasmee.stop();
     if (!mounted) return;
     await openHifzRangePicker(
       context,
       hifz: context.read<HifzController>(),
       first: AyahPosition(ayah.surahId, ayah.ayahNumber),
     );
+  }
+
+  /// What the action sheet's Tasmee' tile calls: the range sheet — From at
+  /// [ayah], To where the reader likes (the same ayah for just that one) —
+  /// then a Tasmee' session over it on the Mushaf itself, the ayahs hidden
+  /// and the reader reciting them from memory. See [TasmeeController].
+  ///
+  /// It shares the reader's one ear (mic and speech model), so a Subac
+  /// session or Macalin lesson ends first, and the recitation playing is
+  /// paused so the mic does not hear it.
+  Future<void> _startTasmee(SelectedAyah ayah) async {
+    final tasmee = context.read<TasmeeController>();
+    final subac = context.read<SubacController>();
+    final hifz = context.read<HifzController>();
+    // While the reader picks the range, the model loads in the background.
+    tasmee.warmUp();
+    final choice = await AyahRangeSheet.show(
+      context,
+      first: AyahPosition(ayah.surahId, ayah.ayahNumber),
+      applyLabel: context.l10n.tasmeeStart,
+      rangeOnly: true,
+    );
+    final range = choice?.range;
+    if (range == null || !mounted) return;
+    if (subac.isActive) await subac.stop();
+    if (hifz.isActive) await hifz.stop();
+    if (!mounted) return;
+    await context.read<PlaybackStateRepository>().pause();
+    await tasmee.start(range.$1, range.$2);
   }
 
   /// What the action sheet's Subac tile calls: starts a Subac (alternating
@@ -386,10 +418,13 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
   /// [ayah] on top of a running one would leave two clashing at once.
   Future<void> _startSubacFromAyah(SelectedAyah ayah) async {
     final subac = context.read<SubacController>();
-    // A Macalin lesson shares the mic and the speech model with Subac.
+    // A Macalin lesson or a Tasmee' session shares the mic and the speech
+    // model with Subac.
     final hifz = context.read<HifzController>();
+    final tasmee = context.read<TasmeeController>();
     if (subac.isActive) await subac.stop();
     if (hifz.isActive) await hifz.stop();
+    if (tasmee.isActive) await tasmee.stop();
     if (!mounted) return;
 
     final metadata = context.read<QuranMetadataRepository>();
@@ -407,8 +442,6 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
       return;
     }
 
-    await showSubacRulesFirstTime(context, settings);
-    if (!mounted) return;
     final ready = await downloadSubacRange(context, subac, bounds);
     if (!ready || !mounted) return;
     await subac.start(
@@ -416,8 +449,6 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
         start: bounds.start,
         end: bounds.end,
         reciterStarts: settings.getSubacReciterStarts(),
-        reviewMode: settings.getSubacReviewMode(),
-        aiListening: settings.getSubacAiListening(),
       ),
     );
   }
@@ -442,16 +473,6 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
     final text = await _citedAyahText(ayah);
     if (text == null) return;
     unawaited(SharePlus.instance.share(ShareParams(text: text)));
-  }
-
-  Future<void> _copyAyah(SelectedAyah ayah) async {
-    final text = await _citedAyahText(ayah);
-    if (text == null) return;
-    await Clipboard.setData(ClipboardData(text: text));
-    if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(context.l10n.ayahCopied)));
   }
 
   /// Tarjuma's language step, gate and all, mirrors Tools -> Translation's
@@ -635,8 +656,8 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
     return SelectedAyah(surahId: ayah.surah, ayahNumber: ayah.ayah);
   }
 
-  /// One line strip per ayah on this page that sits inside [subac]'s range
-  /// but whose turn has not yet come: the page reads as clean paper where a
+  /// One line strip per ayah on this page that sits inside a Subac (or
+  /// Tasmee') session's range but whose turn has not yet come: the page reads as clean paper where a
   /// hidden ayah is. Covers the ayah's words and the small marks round them
   /// (stop signs and the like, which are `wordPosition == 0` too) — nothing
   /// of its text may be legible, or the reader could just read ahead — but
@@ -645,17 +666,22 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
   /// (see [_bleedCurtainRect]) so stacked tashkeel and the seam between
   /// adjacent lines are covered too. Keyed by `(surah, ayah)` so
   /// [SubacCurtain] can animate each ayah's reveal independently.
-  Map<Object, List<Rect>> _subacHiddenAyahs(
-    PageLayout layout,
-    SubacController subac,
-  ) {
+  ///
+  /// [isInRange], [isRevealed] and [hiddenWordsOf] are the session's own —
+  /// see [SubacController] and [TasmeeController], which answer them alike.
+  Map<Object, List<Rect>> _hiddenAyahs(
+    PageLayout layout, {
+    required bool Function(int surah, int ayah) isInRange,
+    required bool Function(int surah, int ayah) isRevealed,
+    required Set<int>? Function(int surah, int ayah) hiddenWordsOf,
+  }) {
     // The ayahs to cover, with each one's boxes and its number badge.
     final boxes = <(int, int), List<WordBbox>>{};
     final lastWord = <(int, int), WordBbox>{};
     final marks = <(int, int), List<WordBbox>>{};
     for (final box in layout.wordBboxes) {
-      if (!subac.isInRange(box.suraNumber, box.ayahNumber)) continue;
-      if (subac.isRevealed(box.suraNumber, box.ayahNumber)) continue;
+      if (!isInRange(box.suraNumber, box.ayahNumber)) continue;
+      if (isRevealed(box.suraNumber, box.ayahNumber)) continue;
       final key = (box.suraNumber, box.ayahNumber);
       (boxes[key] ??= <WordBbox>[]).add(box);
       if (box.wordPosition <= 0) {
@@ -680,7 +706,7 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
       ];
       // The ayah being recited with AI listening: each word keeps its own
       // cover until it is said right; its marks stay covered till the end.
-      final hidden = subac.hiddenWordsOf(key.$1, key.$2);
+      final hidden = hiddenWordsOf(key.$1, key.$2);
       if (hidden != null) {
         for (final box in covered) {
           if (box.wordPosition <= 0 || hidden.contains(box.wordPosition)) {
@@ -741,6 +767,11 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
         ? hifz.grades
         : const <(int, int), HifzAyahGrade>{};
 
+    // A Tasmee' session hides its range on the page as Subac does, the
+    // current ayah lifting word by word as the reader recites it.
+    final tasmee = context.watch<TasmeeController>();
+    final tasmeeActive = tasmee.isActive && !subacActive;
+
     // Resolved as soon as the playing ayah, a tagged ayah, or a Subac
     // session needs painting, rather than waiting for a long press: unlike
     // the touch-and-hold selection, each of these has to show the moment the
@@ -751,6 +782,7 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
             _selected != null ||
             _taggedAyahs.isNotEmpty ||
             subacActive ||
+            tasmeeActive ||
             hifzMarks.isNotEmpty ||
             hifzGrades.isNotEmpty ||
             _notes.isNotEmpty) &&
@@ -761,29 +793,36 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
     final layout = _layout;
     final selected = _selected;
 
-    final hiddenAyahs = layout == null || !subacActive
+    final hiddenAyahs = layout == null
         ? const <Object, List<Rect>>{}
-        : _subacHiddenAyahs(layout, subac);
+        : subacActive
+        ? _hiddenAyahs(
+            layout,
+            isInRange: subac.isInRange,
+            isRevealed: subac.isRevealed,
+            hiddenWordsOf: subac.hiddenWordsOf,
+          )
+        : tasmeeActive
+        ? _hiddenAyahs(
+            layout,
+            isInRange: tasmee.isInRange,
+            isRevealed: tasmee.isRevealed,
+            hiddenWordsOf: tasmee.hiddenWordsOf,
+          )
+        : const <Object, List<Rect>>{};
 
     // With AI listening, the reader's words: green once said right, and the
     // yellow / red tint of a word still under its cover; then the ring.
     final subacMarks = subacActive && subac.aiActive
         ? subac.marks
+        : tasmeeActive
+        ? tasmee.marks
         : const <(int, int, int), HifzWordStatus>{};
     final subacGrades = subacActive && subac.aiActive
         ? subac.grades
+        : tasmeeActive
+        ? tasmee.grades
         : const <(int, int), HifzAyahGrade>{};
-
-    // The verse just recited from memory, shown only for the review moment:
-    // during [SubacPhase.userReading] the ayah is still under the curtain and
-    // a mark would poke out around it and give the hidden verse's place away.
-    final subacReviewAyah =
-        subacActive &&
-            !subac.aiActive &&
-            subac.phase == SubacPhase.userReview &&
-            subac.currentAyah != null
-        ? subac.currentAyah
-        : null;
 
     // Every wash for this page in one list for the shared
     // [MushafHighlightLayer] — declaration order here does not matter, the
@@ -803,12 +842,6 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
           playing.surahId,
           playing.ayahNumber,
           AyahHighlightStyle.playing,
-        ),
-      if (subacReviewAyah != null)
-        AyahHighlight(
-          subacReviewAyah.surah,
-          subacReviewAyah.ayah,
-          AyahHighlightStyle.subacUser,
         ),
     ];
 
@@ -866,12 +899,12 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
                 marks: subacMarks,
                 grades: subacGrades,
               ),
-            // A reader's interlinear word notes — rendered above every wash
-            // and the Subac curtain (a note is the reader's own mark, not
-            // page content to be hidden). A selection's own actions now live
-            // in the bottom sheet [_openActionSheet] opens, not in this
-            // Stack. Positioned entirely from word coordinates: a page with
-            // no notes adds nothing here.
+            // A reader's word notes — a wash over each noted word, above
+            // every other wash and the Subac curtain (a note is the reader's
+            // own mark, not page content to be hidden). Tapping the word
+            // shows its note in a popup; tapping the popup edits it. The
+            // note's text is never drawn on the page. A page with no notes
+            // adds nothing here.
             if (_notes.isNotEmpty &&
                 layout != null &&
                 constraints.biggest.isFinite)
@@ -879,6 +912,7 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
                 notes: _notes,
                 layout: layout,
                 renderedSize: constraints.biggest,
+                onEditNote: _openNoteDialog,
               ),
           ],
         );

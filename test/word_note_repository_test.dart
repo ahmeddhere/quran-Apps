@@ -138,6 +138,31 @@ void main() {
     expect(miss, isNull);
   });
 
+  test('a note survives closing and reopening the database', () async {
+    await repository.saveNote(
+      surahNumber: 2,
+      ayahNumber: 255,
+      wordIndex: 4,
+      pageNumber: 42,
+      text: 'kept',
+    );
+    await db.close();
+
+    // As on an app restart: the same file, opened afresh.
+    db = await AppDatabase.open(
+      migrations: [...WordNoteTable.migrations],
+      path: dbPath(),
+    );
+    repository = WordNoteRepositoryImpl(WordNoteDatabaseDataSource(db));
+
+    final onPage = await repository.getNotesForPage(42);
+    expect(onPage, hasLength(1));
+    expect(onPage.single.surahNumber, 2);
+    expect(onPage.single.ayahNumber, 255);
+    expect(onPage.single.wordIndex, 4);
+    expect(onPage.single.text, 'kept');
+  });
+
   test('deleteNote removes the row and reports whether it did', () async {
     await repository.saveNote(
       surahNumber: 5,

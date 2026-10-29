@@ -78,7 +78,12 @@ class TafsirAudioStore {
 
   final Directory directory;
   final http.Client _client;
-  final TafsirAudioConfig _config;
+
+  /// Where on the server a file name is fetched from, in the order to try.
+  /// [TafsirAudioConfig.urlsFor] unless the store was built with its own —
+  /// the Hadith reader keeps one store per book (see `HadithAudioController`),
+  /// whose files are named and hosted differently.
+  final List<Uri> Function(String fileName) _urlsFor;
 
   /// Pause before a retry, growing with the attempt number (3 s, 6 s, … 30 s).
   final Duration retryBackoff;
@@ -87,10 +92,11 @@ class TafsirAudioStore {
     required this.directory,
     http.Client? client,
     TafsirAudioConfig? config,
+    List<Uri> Function(String fileName)? urlsFor,
     this.retryBackoff = const Duration(seconds: 3),
     this.maxAttempts = 8,
   }) : _client = client ?? http.Client(),
-       _config = config ?? TafsirAudioConfig.dev;
+       _urlsFor = urlsFor ?? (config ?? TafsirAudioConfig.dev).urlsFor;
 
   /// In-flight downloads, keyed by file name, so two ayahs of the same file
   /// asked for at once — a fast Stop/Tafsiir/Tafsiir again — share one request
@@ -342,7 +348,7 @@ class TafsirAudioStore {
     String fileName, {
     int? rangeFrom,
   }) async {
-    final urls = _config.urlsFor(fileName);
+    final urls = _urlsFor(fileName);
     for (var i = 0; ; i++) {
       final url = urls[i];
       final response = await _client

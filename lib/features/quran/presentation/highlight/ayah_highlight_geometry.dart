@@ -7,9 +7,9 @@ import '../../domain/page_layout.dart';
 /// layout-pixel space — the shared geometry behind every highlight wash and
 /// the Subac curtain.
 ///
-/// The boxes come from the very layout the page image was rendered from — the
-/// `quran-image` server returns a pixel box per word alongside each page — so a
-/// mark measured here cannot drift out of step with what is on screen.
+/// The boxes come from the same set the page image does — `ayahinfo_<W>.db`
+/// holds a pixel box per word in the pixels of that width's images — so a mark
+/// measured here cannot drift out of step with what is on screen.
 abstract final class AyahHighlightGeometry {
   const AyahHighlightGeometry._();
 

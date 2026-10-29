@@ -71,7 +71,7 @@ class HadithProvider extends ChangeNotifier {
   ///
   /// Deliberately does **not** notify: nothing renders the position, it is
   /// only read imperatively at the moment a chapter is opened (see
-  /// `HadithListScreen`). Notifying would rebuild every `showTranslation`
+  /// `HadithScreen`). Notifying would rebuild every `showTranslation`
   /// watcher — the reader among them — once per swipe, for a value none of
   /// them display, and the reader records its first position while it is
   /// still building. Anything that does come to *show* this (a "continue
@@ -239,7 +239,8 @@ class HadithProvider extends ChangeNotifier {
           chain.isNotEmpty ||
           filled(hadith.sanadText) ||
           filled(hadith.narrator),
-      hasGrade: grades.isNotEmpty || sunnahGrades.isNotEmpty,
+      hasGrade:
+          isSahihayn(bookSlug) || grades.isNotEmpty || sunnahGrades.isNotEmpty,
       hasSharh:
           filled(text.arabicAfter) ||
           compilerNoteOf(hadith, bookSlug) != null ||

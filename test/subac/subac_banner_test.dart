@@ -80,6 +80,10 @@ void main() {
       ear: ear,
       words: FakeSource(),
     );
+    // A reader who taps the mic as soon as it is their turn.
+    subac.addListener(() {
+      if (subac.awaitingTap) subac.startListening();
+    });
     addTearDown(subac.dispose);
     await tester.pumpWidget(
       MaterialApp(
@@ -102,8 +106,6 @@ void main() {
     start: AyahPosition(1, 1),
     end: AyahPosition(1, 2),
     reciterStarts: true,
-    reviewMode: SubacReviewMode.skip,
-    aiListening: true,
   );
 
   testWidgets('the reciter\'s turn is an icon, the reader\'s a red mic and ✓', (

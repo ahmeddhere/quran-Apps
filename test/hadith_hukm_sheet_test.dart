@@ -78,31 +78,108 @@ class _GradedRepository extends FakeHadithRepository {
   ];
 }
 
+const _muslim = HadithBook(
+  id: 2,
+  slug: 'muslim',
+  nameAr: 'صحيح مسلم',
+  nameEn: 'Sahih Muslim',
+  sortOrder: 2,
+);
+const _muslimChapter = HadithChapter(
+  id: 20,
+  bookId: 2,
+  chapterNumber: 1,
+  titleAr: 'كتاب الإيمان',
+  titleEn: 'Faith',
+);
+const _muslimHadith = Hadith(
+  id: 5,
+  bookId: 2,
+  chapterId: 20,
+  hadithNumber: 8,
+  reference: 'Sahih Muslim 8a',
+  inBookReference: 'Book 1, Hadith 1',
+  narrator: null,
+  arabicText: 'نص',
+  translationText: null,
+  grade: null,
+  hadithKey: 'muslim:8a',
+);
+
+/// Opens the حكم sheet on [hadithId] of [book] over [repository].
+Future<void> _openHukm(
+  WidgetTester tester,
+  FakeHadithRepository repository,
+  HadithBook book,
+  int hadithId,
+) async {
+  tester.view.physicalSize = const Size(1080, 3000);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    ChangeNotifierProvider(
+      create: (_) => HadithProvider(repository, books: [book]),
+      child: MaterialApp(
+        home: HadithPage(
+          book: book,
+          initialHadithId: hadithId,
+          onSwitchDestination: (_) {},
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(Key('hadith-tool-${HadithTool.hukm.name}')));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('a hadith of Sahih Muslim is صحيح, credited to الصحيحين', (
+    tester,
+  ) async {
+    await _openHukm(
+      tester,
+      FakeHadithRepository(
+        books: const [_muslim],
+        chapters: const [_muslimChapter],
+        hadiths: const [_muslimHadith],
+      ),
+      _muslim,
+      _muslimHadith.id,
+    );
+
+    expect(find.byKey(const Key('hadith-grade-ar')), findsOneWidget);
+    expect(find.text('صحيح'), findsOneWidget);
+    expect(find.text('في الصحيحين'), findsOneWidget);
+    expect(find.byKey(const Key('hadith-grade')), findsNothing);
+    expect(find.text('لا يوجد حكم مسجّل لهذا الحديث'), findsNothing);
+  });
+
+  testWidgets('any other book with no grading still says it has none', (
+    tester,
+  ) async {
+    await _openHukm(
+      tester,
+      FakeHadithRepository(
+        books: const [_book],
+        chapters: const [_chapter],
+        hadiths: const [_hadith],
+      ),
+      _book,
+      _hadith.id,
+    );
+
+    expect(find.text('لا يوجد حكم مسجّل لهذا الحديث'), findsOneWidget);
+    expect(find.byKey(const Key('hadith-grade-ar')), findsNothing);
+    expect(find.textContaining('في الصحيحين'), findsNothing);
+  });
 
   testWidgets('every grader of the hadith, verbatim, with source', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(1080, 3000);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      ChangeNotifierProvider(
-        create: (_) =>
-            HadithProvider(_GradedRepository(), books: const [_book]),
-        child: MaterialApp(
-          home: HadithPage(
-            book: _book,
-            initialHadithId: 1,
-            onSwitchDestination: (_) {},
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(Key('hadith-tool-${HadithTool.hukm.name}')));
-    await tester.pumpAndSettle();
+    await _openHukm(tester, _GradedRepository(), _book, 1);
 
     expect(find.byKey(const Key('hadith-grade')), findsNWidgets(2));
     expect(find.text('Sahih'), findsOneWidget);

@@ -11,7 +11,7 @@ import 'package:quran_app/features/hadith/domain/hadith_baab.dart';
 import 'package:quran_app/features/hadith/domain/hadith_book.dart';
 import 'package:quran_app/features/hadith/domain/hadith_chapter.dart';
 import 'package:quran_app/features/hadith/presentation/hadith_baab_list_screen.dart';
-import 'package:quran_app/features/hadith/presentation/hadith_list_screen.dart';
+import 'package:quran_app/features/hadith/presentation/hadith_page.dart';
 import 'package:quran_app/features/hadith/presentation/hadith_provider.dart';
 import 'package:quran_app/features/hadith/presentation/hadith_screen.dart';
 import 'package:quran_app/features/hadith/presentation/widgets/hadith_index_card.dart';
@@ -106,12 +106,12 @@ void main() {
     expect(find.textContaining(baab2.titleAr!), findsOneWidget);
   });
 
-  testWidgets('a Baab opens only its own hadiths', (tester) async {
+  testWidgets('a Baab opens the reader at its first hadith', (tester) async {
     await openChapter(tester, 'كتاب بدء الوحى');
     await tester.tap(find.textContaining(baab1.titleAr!));
     await tester.pumpAndSettle();
 
-    expect(find.byType(HadithListScreen), findsOneWidget);
+    expect(find.byType(HadithPage), findsOneWidget);
     expect(find.textContaining(inBaab1.arabicText), findsWidgets);
     expect(find.textContaining(leadIn.arabicText), findsNothing);
   });
@@ -121,7 +121,7 @@ void main() {
     await tester.tap(find.textContaining(baab2.titleAr!));
     await tester.pumpAndSettle();
 
-    expect(find.byType(HadithListScreen), findsNothing);
+    expect(find.byType(HadithPage), findsNothing);
   });
 
   testWidgets('hadith before the first Baab stay reachable', (tester) async {
@@ -133,13 +133,13 @@ void main() {
     expect(find.textContaining(inBaab1.arabicText), findsNothing);
   });
 
-  testWidgets('a Kitab without Baabs goes straight to its hadith list', (
+  testWidgets('a Kitab without Baabs goes straight to the reader', (
     tester,
   ) async {
     await openChapter(tester, 'كتاب بلا أبواب');
 
     expect(find.byType(HadithBaabListScreen), findsNothing);
-    expect(find.byType(HadithListScreen), findsOneWidget);
+    expect(find.byType(HadithPage), findsOneWidget);
     expect(find.textContaining(plain.arabicText), findsWidgets);
   });
 
@@ -150,11 +150,8 @@ void main() {
     // Kitab heading on the Baab list, Baab rows carry their own numbers.
     expect(find.text('كتاب 1: كتاب بدء الوحى'), findsOneWidget);
 
+    // A Baab opens the reader directly at its first hadith.
     await tester.tap(find.textContaining(baab1.titleAr!));
-    await tester.pumpAndSettle();
-    expect(find.text('باب 1: باب كيف كان بدء الوحى'), findsOneWidget);
-
-    await tester.tap(find.text('حديث رقم 101'));
     await tester.pumpAndSettle();
     // Detail: book, Kitab and Baab by title only, then the hadith number —
     // no English reference line.
@@ -175,10 +172,7 @@ void main() {
     ];
     expect(tops, orderedEquals([...tops]..sort()));
 
-    // Back: the Baab's list, then the Baab list, headings unchanged.
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    expect(find.text('باب 1: باب كيف كان بدء الوحى'), findsOneWidget);
+    // Back: straight to the Baab list, heading unchanged.
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('كتاب 1: كتاب بدء الوحى'), findsOneWidget);

@@ -1,10 +1,9 @@
 // The reader's own doors back into the Fahras (chapter index) — the "الكتب"
 // nav slot, the "المزيد" menu's "فهرس الكتاب" entry, and the reading page's
 // own chapter heading all funnel through the same `_tableOfContents` in
-// `HadithPage`. Picking a chapter there has to land on that chapter's hadith
-// list (HadithListScreen) — the same screen a first-time tap on the book
-// from the Nine Books opens — rather than jumping the reader straight to the
-// chapter's first hadith in place.
+// `HadithPage`. Picking a chapter there opens it the way a first-time tap on
+// the book from the Nine Books does: the reader at the chapter's first
+// hadith (or its Baab list, where sunnah.com gives it Baabs).
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -96,8 +95,8 @@ void main() {
   }
 
   testWidgets(
-    'the "الكتب" nav slot opens the Fahras, and picking a chapter opens its '
-    'list, not the reader in place',
+    'the "الكتب" nav slot opens the Fahras, and picking a chapter opens the '
+    'reader at its first hadith',
     (tester) async {
       await tester.pumpWidget(buildApp());
       await tester.pumpAndSettle();
@@ -113,14 +112,7 @@ void main() {
       await tester.tap(find.textContaining('الإيمان').last);
       await tester.pumpAndSettle();
 
-      // The list — hadith2's own row shows, but not yet its full text, the
-      // same as tapping the book fresh from the Nine Books would open.
-      expect(find.text('حديث رقم ${hadith2.hadithNumber}'), findsOneWidget);
-      expect(find.text(hadith2.translationText!), findsNothing);
-
-      // And from there, tapping the row opens the reader on it, same as ever.
-      await tester.tap(find.text('حديث رقم ${hadith2.hadithNumber}'));
-      await tester.pumpAndSettle();
+      // Straight into the reader at the chapter's first hadith.
       expect(find.text(hadith2.arabicText), findsOneWidget);
       // The translation is off by default (toggled from the reader's
       // globe button), so only the Arabic is on screen.
@@ -129,7 +121,7 @@ void main() {
   );
 
   testWidgets(
-    'the "المزيد" menu\'s "فهرس الكتاب" leads to the same chapter list',
+    'the "المزيد" menu\'s "فهرس الكتاب" leads to the same chapter',
     (tester) async {
       // The default 800×600 test surface is too short for the menu's six
       // full-width buttons — a real device's taller screen never overflows
@@ -155,7 +147,7 @@ void main() {
       await tester.tap(find.textContaining('الإيمان').last);
       await tester.pumpAndSettle();
 
-      expect(find.text('حديث رقم ${hadith2.hadithNumber}'), findsOneWidget);
+      expect(find.text(hadith2.arabicText), findsOneWidget);
       expect(find.text(hadith2.translationText!), findsNothing);
     },
   );

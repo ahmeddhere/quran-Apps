@@ -1,96 +1,77 @@
 import 'dart:async';
-import 'dart:collection';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
 import '../../../core/constants/mushaf.dart';
 import '../../../core/platform/download_keep_alive.dart';
+import '../../audio/domain/free_space_provider.dart';
+import 'line_info_database.dart';
 import 'mushaf_page_store.dart';
-import 'quran_image_client.dart' show QuranImageException;
+import 'mushaf_width.dart';
+import 'mushaf_zip.dart';
+import 'page_asset_cache.dart';
+import 'quran_image_client.dart';
+import 'quran_image_config.dart';
 
-/// Where the initial full-Mushaf download is in its life.
+/// Where the first-run Mushaf download is in its life.
 enum MushafDownloadStatus {
-  /// Sweeping the disk cache to see how much is left to fetch.
+  /// Looking at the disk to see what is already there.
   checking,
 
-  /// Pulling pages from the server.
+  /// Downloading and unpacking the set for this device's width.
   downloading,
 
-  /// Every page is on disk; re-reading all 604 to confirm each one is
-  /// non-empty and its layout parses before the app is allowed to open.
+  /// Every file is in place; confirming each of the 604 pages is a whole page
+  /// of this set before the app is allowed to open.
   verifying,
 
-  /// Every page is on disk and verified. The app may open.
+  /// The set is on disk and verified. The app may open.
   complete,
 
-  /// The download could not finish — the server was unreachable for a run of
-  /// pages even after automatic retries. The user is offered a manual retry,
-  /// and the run also retries itself on a backoff (see [_autoRetryBackoff]) so
-  /// a connection that comes back resumes on its own.
+  /// The download could not finish — the host was unreachable, or the disk is
+  /// full. The user is offered a manual retry, and the run also retries itself
+  /// on a backoff so a connection that comes back resumes on its own.
   failed,
 }
 
-/// Downloads and caches **all 604 Mushaf pages** on the first run, so the
-/// reader never has to wait on the network or show a per-page failure.
+/// Gets the Mushaf onto the device the way Quran Android does — one zip of
+/// pages for this device's width, one small database of word positions —
+/// instead of fetching 604 pages one at a time.
 ///
-/// * Resumable — a run that was interrupted picks up only the pages still
-///   missing from the disk cache (see [MushafPageStore.isPageCached]).
-/// * Self-retrying — each page is retried a few times, then the whole set of
-///   stragglers is re-attempted; a run that still fails is retried on a
-///   backoff and can be retried by hand, and either resumes where it stalled.
-/// * Verified — once every page is on disk, all 604 are re-read
-///   ([MushafPageStore.verifyPageReadable]); any that are truncated or corrupt
-///   are evicted and re-fetched. The run is only [complete] when 604/604 pass.
-/// * Disk-decided — completion is decided purely by what is actually on disk,
-///   on every launch. A later launch simply finds all 604 pages already there
-///   and finishes instantly, offline included; only a page genuinely missing
-///   from disk (a fresh install, or one the OS evicted) is ever fetched.
-/// * Versioned — a first run asks the server which layout version it renders
-///   ([MushafPageStore.fetchServerLayoutVersion]) and downloads that one. A
-///   device that already has a complete set checks the same thing in the
-///   background once the app is open ([_checkForUpdate]); if the server has
-///   moved on, the new set is downloaded beside the old one, which the reader
-///   keeps showing — two versions are never mixed — and becomes the set the
-///   next launch opens once all 604 new pages verify. The old set is then
-///   deleted. The gate never closes again for this: [status] stays
-///   [complete] throughout.
+/// What a run does, in order, deciding each step from what is already on disk:
 ///
-/// Nothing here decodes an image or fills [MushafPageStore]'s in-memory cache;
-/// it only writes (and reads back) the on-disk cache the reader already reads
-/// from.
+///  1. **Lines.** If the line images are not all there, download
+///     `zips/lines_<W>.zip` and unpack it. The download is resumable (see
+///     [QuranImageClient.download]), so a dropped connection costs only what
+///     had not arrived yet.
+///  2. **Version.** If the pages are there but not stamped as image version
+///     [QuranImageConfig.imageVersion] — the host published new images — fetch
+///     that version's patch, or the whole set again when none was published.
+///  3. **Word positions.** If `lineinfo_<W>.db` is missing, download that.
+///  4. **Verify.** Check all 604 pages are whole (see
+///     [PageAssetCache.findProblems]); fetch any line that is not on its own.
+///
+/// So a later launch finds everything in place and finishes at once, offline
+/// included, and only a genuinely missing piece is ever downloaded.
+///
+/// The page and word counts in [downloadedPages] and [verifiedPages] are a
+/// presentation of progress: bytes received, then files unpacked, scaled onto
+/// the 604 pages the screen counts.
 class MushafDownloadController extends ChangeNotifier {
-  /// How many pages are fetched (or verified) at once. Small enough to be
-  /// gentle on a phone connection, large enough to hide per-request latency.
-  static const int _concurrency = 6;
+  /// Share of the progress ring the download itself fills; the unpacking fills
+  /// the rest.
+  static const double _downloadShare = 0.9;
 
-  /// Concurrency for the background update: the reader is open and in use
-  /// while it runs, so it takes a smaller share of the connection.
-  static const int _backgroundConcurrency = 3;
+  /// Pages repaired at once, and attempts at each.
+  static const int _repairConcurrency = 4;
+  static const int _repairAttempts = 3;
 
-  /// Per-page attempts before a page is set aside as a straggler.
-  static const int _attemptsPerPage = 3;
+  /// Free space kept beyond a download, as Quran Android does.
+  static const int _spareBytes = 20 * 1024 * 1024;
 
-  /// Full re-passes over the stragglers (and over pages that fail
-  /// verification) before the run is declared failed.
-  static const int _retryPasses = 2;
-
-  /// Assigned in the constructor body rather than as an initializing formal:
-  /// the field is private and the parameter shares its name, which an
-  /// initializing formal cannot express (Dart has no private named
-  /// parameters).
   late final MushafPageStore _store;
-
-  /// Backoff between per-page attempts (grows with the attempt number) and
-  /// between whole re-passes over the stragglers. Injectable so a test does
-  /// not sit through real seconds of waiting.
-  late final Duration _retryBackoff;
-  late final Duration _passBackoff;
-
-  /// Ceiling on a `Retry-After` the server asks us to wait before retrying a
-  /// page (a `503` while its render queue is saturated). Honoured up to here so
-  /// a saturated server is not hammered, but capped so one odd header cannot
-  /// stall the whole first run.
-  static const Duration _maxRetryAfter = Duration(seconds: 20);
+  late final FreeSpaceProvider? _freeSpace;
 
   /// Delay before a [failed] run retries itself, multiplied by the attempt
   /// number and capped at 3×. `Duration.zero` disables the self-retry (tests).
@@ -103,28 +84,23 @@ class MushafDownloadController extends ChangeNotifier {
   Future<void>? _run;
   Timer? _autoRetryTimer;
   int _autoRetryAttempt = 0;
-
-  // Background update state — see [_checkForUpdate].
-  Future<void>? _update;
-  Timer? _updateRetryTimer;
-  int _updateRetryAttempt = 0;
-  int? _updateTarget;
-  int _updateDownloaded = 0;
-  bool _updateReady = false;
   bool _disposed = false;
+
+  /// Set when a run ended because what the host serves is not a usable set
+  /// (wrong size, mostly truncated): downloading it again, on a timer, would
+  /// only repeat tens of megabytes of the same mistake. A manual retry still
+  /// runs.
+  bool _holdAutoRetry = false;
 
   MushafDownloadController({
     required MushafPageStore store,
-    @visibleForTesting
-    Duration retryBackoff = const Duration(milliseconds: 300),
-    @visibleForTesting Duration passBackoff = const Duration(seconds: 2),
+    FreeSpaceProvider? freeSpace,
     @visibleForTesting Duration autoRetryBackoff = const Duration(seconds: 10),
   }) {
     _store = store;
-    _retryBackoff = retryBackoff;
-    _passBackoff = passBackoff;
+    _freeSpace = freeSpace;
     _autoRetryBackoff = autoRetryBackoff;
-    // A store with no server behind it (tests) has nothing to download.
+    // A store with nothing behind it (tests) has nothing to download.
     if (!_store.isConfigured) {
       _status = MushafDownloadStatus.complete;
       _downloaded = _total;
@@ -132,16 +108,31 @@ class MushafDownloadController extends ChangeNotifier {
     } else {
       // Fire-and-forget; [start] is idempotent so the gate widget can await it
       // too without kicking a second run. Even the "already done" case goes
-      // through here so the disk is swept before the reader is let in.
+      // through here so the disk is checked before the reader is let in.
       unawaited(start());
     }
   }
+
+  /// A controller frozen in a given state, running nothing — for a widget test
+  /// that only needs the screen to show one. [start] on it finishes at once, as
+  /// for any store with nothing behind it.
+  @visibleForTesting
+  MushafDownloadController.preview({
+    required MushafDownloadStatus status,
+    int downloaded = 0,
+    int verified = 0,
+  }) : _store = MushafPageStore.unavailable(),
+       _freeSpace = null,
+       _autoRetryBackoff = Duration.zero,
+       _status = status,
+       _downloaded = downloaded,
+       _verified = verified;
 
   MushafDownloadStatus get status => _status;
 
   bool get isComplete => _status == MushafDownloadStatus.complete;
 
-  /// 0.0–1.0 across the whole 604-page set. `1.0` once [isComplete].
+  /// 0.0–1.0 across the whole set. `1.0` once [isComplete].
   double get progress =>
       _total == 0 ? 1 : (_downloaded / _total).clamp(0.0, 1.0);
 
@@ -151,17 +142,6 @@ class MushafDownloadController extends ChangeNotifier {
   int get downloadedPages => _downloaded;
   int get verifiedPages => _verified;
   int get totalPages => _total;
-
-  /// The server layout version a background update is downloading, or null
-  /// when none is running.
-  int? get updateTargetVersion => _updateTarget;
-
-  /// Pages of the background update already on disk.
-  int get updateDownloadedPages => _updateDownloaded;
-
-  /// The background update finished and verified: the next launch opens the
-  /// new set.
-  bool get updateReady => _updateReady;
 
   /// The single number the loading screen shows large: download progress while
   /// downloading, verification progress while verifying, `100` once complete.
@@ -179,9 +159,9 @@ class MushafDownloadController extends ChangeNotifier {
   }
 
   /// Runs (or resumes) the download. Safe to call repeatedly — a run already
-  /// in flight is returned as-is, and a finished [complete] run does nothing.
-  /// The loading screen's Retry button calls this after a [failed] run; so
-  /// does the self-retry timer.
+  /// in flight is returned as-is, and a finished run does nothing. The loading
+  /// screen's Retry button calls this after a [failed] run; so does the
+  /// self-retry timer.
   Future<void> start() {
     if (_status == MushafDownloadStatus.complete) return Future.value();
     _cancelAutoRetry();
@@ -191,266 +171,265 @@ class MushafDownloadController extends ChangeNotifier {
   }
 
   Future<void> _download() async {
-    if (!_store.isConfigured) {
+    final cache = _store.cache;
+    final client = _store.client;
+    if (!_store.isConfigured || cache == null || client == null) {
       _finish();
       return;
     }
 
-    _set(status: MushafDownloadStatus.checking);
+    _set(status: MushafDownloadStatus.checking, downloaded: 0, verified: 0);
+    try {
+      final wasWhole = cache.hasEveryLineFile;
+      final needsDownload =
+          !wasWhole || !cache.hasVersion(QuranImageConfig.imageVersion);
+      final needsLineInfo = !cache.hasLineInfo;
 
-    // The only source of truth for what still needs fetching is the disk
-    // itself — no version flag to trust or distrust first.
-    var missing = _missingPages(_store);
-
-    if (missing.isEmpty && _store.isSetVerified) {
-      _finish();
-      // The reader opens on the complete set at once; whether the server has
-      // moved on to a newer layout is a question for the background.
-      unawaited(_checkForUpdate());
-      return;
-    }
-
-    if (missing.isEmpty) {
-      // Every file is there but the set was never recorded as verified — one
-      // a build finished before that was recorded. Verify it (and repair any
-      // page that is not a pair) before it is trusted, and before anything is
-      // ever pruned on its account.
-      if (await _verifyAll(_store)) {
-        await _store.markActive();
-        _finish();
-        unawaited(_checkForUpdate());
-      } else {
-        _fail();
+      if (needsDownload || needsLineInfo) {
+        // Held as a foreground service so the download goes on with the app
+        // backgrounded or closed; the disk-decided resume covers a process kill.
+        await DownloadKeepAlive.instance.track('Downloading the Mushaf', (
+          report,
+        ) async {
+          void onChange() => report(progress);
+          addListener(onChange);
+          try {
+            _set(status: MushafDownloadStatus.downloading);
+            if (!wasWhole) {
+              await _fetchSet(cache, client);
+            } else if (needsDownload) {
+              await _patchOrReplace(cache, client);
+            }
+            if (needsLineInfo) await _fetchLineInfo(cache, client);
+            await _ensureLineInfoReadable(cache, client);
+          } finally {
+            removeListener(onChange);
+          }
+        });
       }
-      return;
-    }
+      if (_disposed) return;
 
-    // No complete set to show, so the gate is closed either way: fetch the
-    // version the server renders *now*, rather than a set that is already
-    // out of date the moment it finishes. Offline, the store keeps the
-    // directory it opened and the fetches below fail and retry as before.
-    final serverVersion = await _store.fetchServerLayoutVersion();
-    if (serverVersion != null && serverVersion != _store.layoutVersion) {
-      await _store.retarget(serverVersion);
-      missing = _missingPages(_store);
-    }
-
-    // Held as a foreground service so the download goes on with the app
-    // backgrounded or closed; the disk-decided resume covers a process kill.
-    await DownloadKeepAlive.instance.track('Downloading the Mushaf', (
-      report,
-    ) async {
-      void onChange() => report(progress);
-      addListener(onChange);
-      try {
-        _set(
-          status: MushafDownloadStatus.downloading,
-          downloaded: _total - missing.length,
-        );
-
-        var stragglers = missing;
-        for (var pass = 0; pass <= _retryPasses; pass++) {
-          stragglers = await _runPass(_store, stragglers);
-          if (stragglers.isEmpty) break;
-          // A short breather before re-attacking the stragglers — a transient
-          // outage often clears in a second or two.
-          await Future<void>.delayed(_passBackoff);
-        }
-        if (stragglers.isNotEmpty) {
+      // A set that was already verified whole, and has not been touched since,
+      // opens at once: the 604-page check is for a fresh or changed set only.
+      final alreadyVerified =
+          !needsDownload &&
+          cache.isVerified(QuranImageConfig.imageVersion) &&
+          cache.hasEveryLineFile;
+      if (!alreadyVerified) {
+        await cache.clearVerified();
+        if (!await _verifyAndRepair(cache, client)) {
           _fail();
           return;
         }
-
-        // Every page is on disk. Confirm every page is actually readable before the
-        // app is allowed to open.
-        if (await _verifyAll(_store)) {
-          await _store.markActive();
-          _finish();
-          unawaited(_checkForUpdate());
-        } else {
-          _fail();
-        }
-      } finally {
-        removeListener(onChange);
+        await cache.markVerified(QuranImageConfig.imageVersion);
       }
-    });
-  }
-
-  /// Brings the device onto the server's current layout version without ever
-  /// closing the gate: the reader keeps its complete set while the new one is
-  /// downloaded into a separate directory, which becomes the set the next
-  /// launch opens only once all 604 pages are in and verified. A failure just
-  /// leaves the old set in place and tries again later.
-  Future<void> _checkForUpdate() {
-    return _update ??= _runUpdate().whenComplete(() => _update = null);
-  }
-
-  Future<void> _runUpdate() async {
-    _cancelUpdateRetry();
-    final serverVersion = await _store.fetchServerLayoutVersion();
-    if (_disposed || serverVersion == null) return;
-
-    if (serverVersion == _store.layoutVersion) {
-      // Up to date. Clear out what a finished update (or an older build) left
-      // behind — this is the launch after the switch-over.
-      await _store.pruneOtherCaches();
-      return;
-    }
-
-    final staging = await _store.openStaging(serverVersion);
-    if (staging == null || _disposed) return;
-    // Keep only the set being read and the one being built: a half-finished
-    // download of a version the server has already left goes.
-    await _store.pruneOtherCaches(alsoKeep: staging);
-
-    var stragglers = _missingPages(staging);
-    _setUpdate(target: serverVersion, downloaded: _total - stragglers.length);
-    for (var pass = 0; pass <= _retryPasses && stragglers.isNotEmpty; pass++) {
-      if (pass > 0) await Future<void>.delayed(_passBackoff);
-      if (_disposed) return;
-      stragglers = await _runPass(staging, stragglers, background: true);
-    }
-
-    if (stragglers.isEmpty && await _verifyAll(staging, background: true)) {
-      await staging.markActive();
-      _updateRetryAttempt = 0;
-      _setUpdate(target: null, ready: true);
-      return;
-    }
-    _setUpdate(target: null);
-    _scheduleUpdateRetry();
-  }
-
-  /// The pages of [store] whose image + layout are not both on disk right now.
-  List<int> _missingPages(MushafPageStore store) => <int>[
-    for (var page = Mushaf.firstPage; page <= Mushaf.lastPage; page++)
-      if (!store.isPageCached(page)) page,
-  ];
-
-  /// Fetches every page in [pages] into [store] across [_concurrency] workers
-  /// ([_backgroundConcurrency] for a [background] update), each page retried
-  /// up to [_attemptsPerPage] times. Returns the pages that still failed.
-  Future<List<int>> _runPass(
-    MushafPageStore store,
-    List<int> pages, {
-    bool background = false,
-  }) async {
-    final queue = Queue<int>.of(pages);
-    final failed = <int>[];
-
-    Future<void> worker() async {
-      while (queue.isNotEmpty && !(background && _disposed)) {
-        final page = queue.removeFirst();
-        if (await _fetchWithRetry(store, page)) {
-          if (background) {
-            _setUpdate(downloaded: _updateDownloaded + 1);
-          } else {
-            _set(downloaded: _downloaded + 1);
-          }
-        } else {
-          failed.add(page);
-        }
+      await cache.pinWidth();
+      // Whole and verified: stamp it if the zip came without the marker, and
+      // make the store read what is now on disk.
+      if (!cache.hasVersion(QuranImageConfig.imageVersion)) {
+        await cache.markVersion(QuranImageConfig.imageVersion);
       }
+      await _store.reloadFromDisk();
+      unawaited(_store.removeLegacyPages());
+      _finish();
+    } on QuranImageException catch (error) {
+      debugPrint('MushafDownloadController: $error');
+      _fail();
+    } on Object catch (error, stack) {
+      // A zip that would not unpack, a disk that would not write: not a
+      // network problem, but the same answer — try again from what is on disk.
+      debugPrint('MushafDownloadController: $error\n$stack');
+      _fail();
     }
-
-    final workers = background ? _backgroundConcurrency : _concurrency;
-    await Future.wait([for (var i = 0; i < workers; i++) worker()]);
-    return failed;
   }
 
-  Future<bool> _fetchWithRetry(MushafPageStore store, int page) async {
-    for (var attempt = 1; attempt <= _attemptsPerPage; attempt++) {
-      try {
-        await store.prefetchToDisk(page);
-        return true;
-      } on Object catch (error) {
-        if (attempt < _attemptsPerPage) {
-          // A saturated server (`503`) tells us how long to hold off; honour it
-          // up to [_maxRetryAfter] and fall back to the growing linear backoff
-          // otherwise. Whichever is longer wins so a tiny `Retry-After` never
-          // shortens the normal backoff.
-          final retryAfter = error is QuranImageException
-              ? error.retryAfter
-              : null;
-          final wait = retryAfter == null
-              ? _retryBackoff * attempt
-              : _clampDuration(
-                  retryAfter,
-                  _retryBackoff * attempt,
-                  _maxRetryAfter,
-                );
-          await Future<void>.delayed(wait);
-        } else {
-          debugPrint(
-            'MushafDownloadController: page $page still failing '
-            'after $attempt attempts ($error)',
-          );
-        }
-      }
-    }
-    return false;
+  // ---- fetching ---------------------------------------------------------- #
+
+  /// The whole set: `images_<W>.zip`, unpacked into [cache].
+  Future<void> _fetchSet(PageAssetCache cache, QuranImageClient client) async {
+    await _fetchZip(client.zipUrl(cache.width), cache.zipFile, cache.root);
   }
 
-  /// [value] pulled into `[min, max]`. Used for the server's `Retry-After`.
-  static Duration _clampDuration(Duration value, Duration min, Duration max) {
-    if (value < min) return min;
-    if (value > max) return max;
-    return value;
-  }
-
-  /// Re-reads all 604 pages of [store]. Any that are missing or unreadable are
-  /// evicted and re-fetched, then the whole set is re-checked, bounded by
-  /// [_retryPasses]. Returns whether every page passed. A [background] run
-  /// leaves the gate's own [status] and counters alone.
-  Future<bool> _verifyAll(
-    MushafPageStore store, {
-    bool background = false,
-  }) async {
-    var bad = await _verifyPass(store, background: background);
-    for (var pass = 0; pass < _retryPasses && bad.isNotEmpty; pass++) {
-      debugPrint(
-        'MushafDownloadController: ${bad.length} pages failed verification '
-        '— re-fetching (pass ${pass + 1})',
+  /// A device that has every page but an older image version: that version's
+  /// patch if the host published one, otherwise the whole set again.
+  Future<void> _patchOrReplace(
+    PageAssetCache cache,
+    QuranImageClient client,
+  ) async {
+    try {
+      await _fetchZip(
+        client.patchUrl(cache.width, QuranImageConfig.imageVersion),
+        cache.patchZipFile(QuranImageConfig.imageVersion),
+        cache.root,
       );
-      if (!background) _set(status: MushafDownloadStatus.downloading);
-      for (final page in bad) {
-        await store.evictPage(page);
-      }
-      final stillFailing = await _runPass(store, bad, background: background);
-      if (stillFailing.isNotEmpty) return false;
-      await Future<void>.delayed(_passBackoff);
-      bad = await _verifyPass(store, background: background);
+    } on QuranImageException catch (error) {
+      if (!error.notFound) rethrow;
+      await _fetchSet(cache, client);
     }
-    return bad.isEmpty;
   }
 
-  /// One sweep of [MushafPageStore.verifyPageReadable] over all 604 pages of
-  /// [store] across [_concurrency] workers. Returns the pages that did not
-  /// verify.
-  Future<List<int>> _verifyPass(
-    MushafPageStore store, {
-    bool background = false,
-  }) async {
-    if (!background) _set(status: MushafDownloadStatus.verifying, verified: 0);
-    final queue = Queue<int>.of([
-      for (var page = Mushaf.firstPage; page <= Mushaf.lastPage; page++) page,
-    ]);
-    final bad = <int>[];
-    var done = 0;
+  /// The word database opens and has rows — a file that does not (an
+  /// interrupted unpack, a wrong file) is deleted and fetched once more, since
+  /// a page would otherwise draw with no word boxes and no one would know why.
+  Future<void> _ensureLineInfoReadable(
+    PageAssetCache cache,
+    QuranImageClient client,
+  ) async {
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        final db = await LineInfoDatabase.open(
+          cache.lineInfoFile,
+          grid: _store.grid,
+        );
+        try {
+          if (await db.glyphCount() > 0) return;
+        } finally {
+          await db.close();
+        }
+      } on Object catch (error) {
+        debugPrint('MushafDownloadController: lineinfo unreadable ($error)');
+      }
+      if (attempt == 0) {
+        if (await cache.lineInfoFile.exists()) {
+          await cache.lineInfoFile.delete();
+        }
+        await _fetchLineInfo(cache, client);
+      }
+    }
+    throw const QuranImageException('the word positions database is unusable');
+  }
 
+  Future<void> _fetchLineInfo(
+    PageAssetCache cache,
+    QuranImageClient client,
+  ) async {
+    await _fetchZip(
+      client.lineInfoUrl(cache.width),
+      cache.lineInfoZipFile,
+      cache.databasesDir,
+    );
+  }
+
+  /// Downloads [url] to [zip], unpacks it into [into], deletes the zip.
+  ///
+  /// A zip that does not unpack is deleted too, with its `.part`: continuing a
+  /// download whose bytes were wrong would only fail again.
+  Future<void> _fetchZip(Uri url, File zip, Directory into) async {
+    await _store.client!.download(
+      url,
+      zip,
+      isCancelled: () => _disposed,
+      onTotal: (total) => _requireSpace(zip, total),
+      onProgress: (received, total) {
+        if (total <= 0) return;
+        _advance(((received / total) * _downloadShare * _total).floor());
+      },
+    );
+    try {
+      await extractMushafZip(
+        zip,
+        into,
+        onProgress: (done, total) {
+          if (total <= 0) return;
+          _advance(
+            (_downloadShare * _total).floor() +
+                ((done / total) * (1 - _downloadShare) * _total).floor(),
+          );
+        },
+      );
+    } on Object {
+      for (final f in [zip, File('${zip.path}.part')]) {
+        try {
+          if (await f.exists()) await f.delete();
+        } on FileSystemException {
+          // A leftover is overwritten by the next download.
+        }
+      }
+      rethrow;
+    }
+    if (await zip.exists()) await zip.delete();
+  }
+
+  /// Quran Android's `isSpaceAvailable`: the download and what it unpacks to,
+  /// plus a margin. Refuses with a `fatal` error — retrying cannot help.
+  Future<void> _requireSpace(File zip, int total) async {
+    final provider = _freeSpace;
+    if (provider == null) return;
+    await zip.parent.create(recursive: true);
+    final free = await provider.freeBytesAt(zip.parent.path);
+    // The zip is stored, not compressed, so it unpacks to about its own size.
+    if (free < total * 2 + _spareBytes) {
+      throw const QuranImageException(
+        'not enough free space for the Mushaf',
+        fatal: true,
+      );
+    }
+  }
+
+  // ---- verifying --------------------------------------------------------- #
+
+  /// Checks every line of every page, and fetches the ones that are not whole
+  /// one by one — Quran Android's `PartialPageCheckingWorker` and
+  /// `MissingPageDownloadWorker`. True when the whole set checks out.
+  Future<bool> _verifyAndRepair(
+    PageAssetCache cache,
+    QuranImageClient client,
+  ) async {
+    _set(status: MushafDownloadStatus.verifying, verified: 0);
+    final problems = await cache.findProblems(
+      onProgress: (checked) => _set(verified: checked),
+    );
+    if (problems.isEmpty) return true;
+    debugPrint(
+      'MushafDownloadController: ${problems.length} line(s) to repair '
+      '(${problems.entries.take(3).map((e) => '${e.key}: ${e.value}').join('; ')})',
+    );
+
+    // A set with this much wrong is not worth patching up line by line: it is
+    // the wrong set (another width, a zip that stopped half way). Start again.
+    final total = Mushaf.pageCount * MushafWidth.linesPerPage;
+    if (problems.length > total ~/ 4) {
+      await cache.clear();
+      _holdAutoRetry = true;
+      return false;
+    }
+
+    final queue = List<(int, int)>.of(problems.keys);
     Future<void> worker() async {
-      while (queue.isNotEmpty) {
-        final page = queue.removeFirst();
-        if (!await store.verifyPageReadable(page)) bad.add(page);
-        done++;
-        if (!background) _set(verified: done);
+      while (queue.isNotEmpty && !_disposed) {
+        final (page, line) = queue.removeLast();
+        await _repairLine(cache, client, page, line);
       }
     }
 
-    final workers = background ? _backgroundConcurrency : _concurrency;
-    await Future.wait([for (var i = 0; i < workers; i++) worker()]);
-    return bad;
+    await Future.wait([for (var i = 0; i < _repairConcurrency; i++) worker()]);
+    if (_disposed) return false;
+
+    for (final (page, line) in problems.keys) {
+      if (await cache.lineProblem(page, line) != null) return false;
+    }
+    return true;
   }
+
+  Future<void> _repairLine(
+    PageAssetCache cache,
+    QuranImageClient client,
+    int page,
+    int line,
+  ) async {
+    for (var attempt = 0; attempt < _repairAttempts; attempt++) {
+      try {
+        final bytes = await client.fetchLine(cache.width, page, line);
+        await cache.writeLine(page, line, bytes);
+        if (await cache.lineProblem(page, line) == null) return;
+      } on QuranImageException catch (error) {
+        debugPrint('MushafDownloadController: page $page line $line: $error');
+        if (error.notFound) return;
+      }
+    }
+  }
+
+  // ---- state ------------------------------------------------------------- #
 
   void _finish() {
     _cancelAutoRetry();
@@ -463,7 +442,12 @@ class MushafDownloadController extends ChangeNotifier {
   }
 
   void _fail() {
+    if (_disposed) return;
     _set(status: MushafDownloadStatus.failed);
+    if (_holdAutoRetry) {
+      _holdAutoRetry = false;
+      return;
+    }
     _scheduleAutoRetry();
   }
 
@@ -482,21 +466,11 @@ class MushafDownloadController extends ChangeNotifier {
     _autoRetryTimer = null;
   }
 
-  /// Retries a failed background update: 6× [_autoRetryBackoff] per attempt,
-  /// capped at 5 attempts' worth (1 → 5 minutes by default). Disabled with
-  /// the self-retry (`autoRetryBackoff: Duration.zero`). A relaunch also
-  /// retries, since [_download] checks again on every start.
-  void _scheduleUpdateRetry() {
-    _cancelUpdateRetry();
-    if (_autoRetryBackoff <= Duration.zero || _disposed) return;
-    _updateRetryAttempt++;
-    final delay = _autoRetryBackoff * 6 * _updateRetryAttempt.clamp(1, 5);
-    _updateRetryTimer = Timer(delay, () => unawaited(_checkForUpdate()));
-  }
-
-  void _cancelUpdateRetry() {
-    _updateRetryTimer?.cancel();
-    _updateRetryTimer = null;
+  /// Moves the download count forward to [pages], never back: a run is
+  /// several downloads (the set, then the word database) and each reports its
+  /// own 0→100, which the ring must not show as it going backwards.
+  void _advance(int pages) {
+    if (pages > _downloaded) _set(downloaded: pages);
   }
 
   void _set({MushafDownloadStatus? status, int? downloaded, int? verified}) {
@@ -507,22 +481,10 @@ class MushafDownloadController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// [target] is written as given (null ends the update), unlike the others.
-  void _setUpdate({Object? target = _keep, int? downloaded, bool? ready}) {
-    if (_disposed) return;
-    if (!identical(target, _keep)) _updateTarget = target as int?;
-    if (downloaded != null) _updateDownloaded = downloaded.clamp(0, _total);
-    if (ready != null) _updateReady = ready;
-    notifyListeners();
-  }
-
-  static const Object _keep = Object();
-
   @override
   void dispose() {
     _disposed = true;
     _cancelAutoRetry();
-    _cancelUpdateRetry();
     super.dispose();
   }
 }

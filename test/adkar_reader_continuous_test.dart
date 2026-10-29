@@ -1,0 +1,100 @@
+// The Adkar reader is one continuous page: every dhikr of the Dua laid out
+// top to bottom, read by scrolling — no pages to swipe, no counter to tap —
+// with the floating recitation controller only when the Dua has audio.
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:quran_app/core/theme/app_theme.dart';
+import 'package:quran_app/features/adkar/domain/adkar.dart';
+import 'package:quran_app/features/adkar/domain/adkar_repository.dart';
+import 'package:quran_app/features/adkar/presentation/adkar_provider.dart';
+import 'package:quran_app/features/adkar/presentation/adkar_reader_screen.dart';
+import 'package:quran_app/l10n/l10n.dart';
+import 'package:quran_app/l10n/somali_fallback_localizations.dart';
+
+class _FakeAdkarRepository implements AdkarRepository {
+  @override
+  Future<List<AdkarCategory>> loadCategories() async => const [];
+  @override
+  Set<int> getFavoriteCategoryIds() => {};
+  @override
+  Future<void> setCategoryFavorite(int categoryId, {required bool value}) =>
+      Future.value();
+  @override
+  int getCount(String key) => 0;
+  @override
+  Future<void> saveCount(String key, int count) => Future.value();
+  @override
+  Future<void> resetCategoryCounts(int categoryId) => Future.value();
+  @override
+  bool getShowTranslation() => false;
+  @override
+  Future<void> setShowTranslation({required bool value}) => Future.value();
+}
+
+const _category = AdkarCategory(
+  id: 1,
+  name: 'أذكار الصباح',
+  items: [
+    AdkarDhikr(id: 1, text: 'الذكر الأول', count: 3),
+    AdkarDhikr(id: 2, text: 'الذكر الثاني'),
+    AdkarDhikr(id: 3, text: 'الذكر الثالث'),
+  ],
+);
+
+const _categoryWithAudio = AdkarCategory(
+  id: 2,
+  name: 'أذكار المساء',
+  items: [AdkarDhikr(id: 1, text: 'الذكر الأول', audioFilename: '75')],
+);
+
+Widget _app(AdkarCategory category, {Locale locale = const Locale('ar')}) {
+  return ChangeNotifierProvider(
+    create: (_) =>
+        AdkarProvider(_FakeAdkarRepository(), categories: [category]),
+    child: MaterialApp(
+      theme: AppTheme.light,
+      locale: locale,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: const [
+        ...AppLocalizations.localizationsDelegates,
+        ...somaliFallbackDelegates,
+      ],
+      home: AdkarReaderScreen(category: category),
+    ),
+  );
+}
+
+void main() {
+  for (final locale in const [Locale('ar'), Locale('en'), Locale('so')]) {
+    testWidgets('every dhikr is on one scrolling page, in '
+        '${locale.languageCode}', (tester) async {
+      await tester.pumpWidget(_app(_category, locale: locale));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PageView), findsNothing);
+      for (final dhikr in _category.items) {
+        expect(find.text(dhikr.text), findsOneWidget);
+      }
+      expect(find.byType(SingleChildScrollView), findsOneWidget);
+    });
+  }
+
+  testWidgets('no audio controller for a Dua without recitation', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app(_category));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('adkar-audio-controller')), findsNothing);
+  });
+
+  testWidgets('a floating play/stop controller for a Dua with recitation', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app(_categoryWithAudio));
+    await tester.pump();
+    expect(find.byKey(const Key('adkar-audio-controller')), findsOneWidget);
+    expect(find.byTooltip('تشغيل'), findsOneWidget);
+  });
+}

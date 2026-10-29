@@ -22,13 +22,17 @@ enum SurahDownloadStatus {
 /// The [SurahDownloadStatus] of every Surah in [surahs], for whichever
 /// reciter [directory] belongs to.
 ///
+/// For a [gapless] reciter a Surah is one file (`SSS.mp3`), so it is either
+/// [SurahDownloadStatus.complete] or [SurahDownloadStatus.none].
+///
 /// One directory listing rather than one existence check per ayah — cheap
 /// even for a reciter with the full Quran downloaded, since it scales with
 /// files actually on disk rather than with every ayah that might be.
 Map<int, SurahDownloadStatus> computeSurahStatuses(
   Directory directory,
-  List<Surah> surahs,
-) {
+  List<Surah> surahs, {
+  bool gapless = false,
+}) {
   if (!directory.existsSync()) {
     return {for (final surah in surahs) surah.number: SurahDownloadStatus.none};
   }
@@ -41,6 +45,16 @@ Map<int, SurahDownloadStatus> computeSurahStatuses(
 
   final statuses = <int, SurahDownloadStatus>{};
   for (final surah in surahs) {
+    // A gapless surah is complete with its one file; short of it, its ayahs
+    // may be on disk one by one, cut out of it (see `GappedDownloadStrategy`).
+    if (gapless &&
+        onDisk.contains(
+          AudioFileNaming.surahFileNameFor(surah.number, 'mp3'),
+        )) {
+      statuses[surah.number] = SurahDownloadStatus.complete;
+      continue;
+    }
+
     var downloaded = 0;
     for (var ayah = 1; ayah <= surah.ayahCount; ayah++) {
       if (onDisk.contains(

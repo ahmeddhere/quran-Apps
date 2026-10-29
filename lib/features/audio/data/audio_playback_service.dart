@@ -167,6 +167,12 @@ class AudioPlaybackService extends ChangeNotifier {
   }
 
   Future<void> stop() async {
+    await _unload();
+    _setState(PlaybackState.stopped);
+  }
+
+  /// Everything [stop] does short of publishing the stopped state.
+  Future<void> _unload() async {
     _onSingleAyahEnded = null;
     // Dropped before the engine call, not after: a completion event already in
     // flight must not be read as the segment reaching its end and start the
@@ -177,7 +183,6 @@ class AudioPlaybackService extends ChangeNotifier {
     _loadedPath = null;
     _position = Duration.zero;
     _duration = Duration.zero;
-    _setState(PlaybackState.stopped);
   }
 
   Future<void> next() async {
@@ -242,8 +247,11 @@ class AudioPlaybackService extends ChangeNotifier {
   /// times its silent "your turn" phase from. See
   /// [AudioPlayerEngine.probeDuration].
   Future<Duration?> probeDuration(int surah, int ayah) {
-    final path = queue.audioPathFor(surah, ayah);
-    if (path == null) return Future<Duration?>.value();
+    final clip = queue.clipFor(surah, ayah);
+    if (clip == null) return Future<Duration?>.value();
+    final (:path, :start, :end) = clip;
+    // A gapless ayah's length is its timing; the file is the whole surah.
+    if (start != null && end != null) return Future.value(end - start);
     return engine.probeDuration(path);
   }
 
@@ -253,11 +261,31 @@ class AudioPlaybackService extends ChangeNotifier {
   /// Nothing plays afterwards on its own: the same as picking a reciter
   /// never plays anything by itself in [next]/[previous]/[play], choosing
   /// one here only makes it the one a following [play] will use.
-  Future<void> switchQueue(AudioQueue newQueue) async {
-    await stop();
+  ///
+  /// With [keepSessionOpen], a session that is live (playing, paused or
+  /// preparing) goes straight to preparing at the ayah being heard, never
+  /// through stopped, so the player stays up while the caller starts the new
+  /// reciter there (see `AudioDownloadController.switchReciter`).
+  Future<void> switchQueue(
+    AudioQueue newQueue, {
+    bool keepSessionOpen = false,
+  }) async {
+    final surah = _publishedSurah;
+    final ayah = _publishedAyah;
+    final carryOn =
+        keepSessionOpen &&
+        _state != PlaybackState.stopped &&
+        surah != null &&
+        ayah != null;
+    await _unload();
     newQueue.rangeFirst = queue.rangeFirst;
     newQueue.rangeLast = queue.rangeLast;
     queue = newQueue;
+    if (carryOn) {
+      beginPreparing(surah: surah, ayah: ayah);
+      return;
+    }
+    _setState(PlaybackState.stopped);
     notifyListeners();
   }
 
@@ -294,16 +322,19 @@ class AudioPlaybackService extends ChangeNotifier {
   /// [onEnded] fires when the segment plays out on its own. It does not fire
   /// for a [stop], a [switchQueue], or another [playSegment]/[play] replacing
   /// it — so cancelling automatic continuation is exactly what stopping does.
+  ///
+  /// A null [end] plays to the end of the file — a tafsir recorded one file
+  /// per ayah, whose length nothing has measured in advance.
   Future<void> playSegment({
     required String path,
     required int surah,
     required int ayah,
     required Duration start,
-    required Duration end,
+    required Duration? end,
     required void Function() onEnded,
     String? reciterName,
   }) async {
-    assert(start < end);
+    assert(end == null || start < end);
     _onSingleAyahEnded = null;
     _onSegmentEnded = onEnded;
     _isSegment = true;
@@ -320,7 +351,9 @@ class AudioPlaybackService extends ChangeNotifier {
     // The engine holds the span from here: it plays `[start, end]` and reports
     // that as the whole of what is loaded, so it ends the ayah itself — to the
     // sample, with nothing above it watching the clock.
-    _duration = await engine.setClip(start: start, end: end) ?? end - start;
+    _duration =
+        await engine.setClip(start: start, end: end) ??
+        (end == null ? Duration.zero : end - start);
     _position = Duration.zero;
     await engine.setSpeed(_speed);
     await engine.play();
@@ -411,8 +444,12 @@ class AudioPlaybackService extends ChangeNotifier {
   /// started, so [AudioQueue.shouldPlayBismillah] would still say yes and
   /// loop Bismillah forever rather than ever reaching the ayah it precedes.
   Future<void> _loadAyah() async {
-    final ayahPath = queue.getAudioPath();
-    if (ayahPath == null) {
+    final clip = queue.clipFor(
+      queue.currentSurah,
+      queue.currentAyah,
+      withLeadIn: queue.shouldPlayBismillah,
+    );
+    if (clip == null) {
       _isCurrentAudioMissing = true;
       _loadedClip = null;
       _setState(PlaybackState.stopped);
@@ -429,8 +466,31 @@ class AudioPlaybackService extends ChangeNotifier {
     // about to start sounding.
     _publishedSurah = queue.currentSurah;
     _publishedAyah = queue.currentAyah;
-    await _load(ayahPath, _LoadedClip.ayah);
+    final (:path, :start, :end) = clip;
+    if (start != null && end != null) {
+      await _loadSpan(path, start, end);
+    } else {
+      await _load(path, _LoadedClip.ayah);
+    }
     notifyListeners();
+  }
+
+  /// [_load] for a gapless reciter's ayah: `[start, end]` of the surah file
+  /// at [path]. The file is only loaded when it is not already — moving on to
+  /// the next ayah of the same surah is a new clip on the loaded file — and
+  /// the engine's clip is what ends the ayah, reported as an ordinary
+  /// completion, so the queue advances exactly as it does between ayah files.
+  Future<void> _loadSpan(String path, Duration start, Duration end) async {
+    if (_loadedPath != path) {
+      await engine.load(path);
+      _loadedPath = path;
+    }
+    _position = Duration.zero;
+    _duration = await engine.setClip(start: start, end: end) ?? end - start;
+    await engine.setSpeed(_speed);
+    await engine.play();
+    _loadedClip = _LoadedClip.ayah;
+    _setState(PlaybackState.playing);
   }
 
   Future<void> _load(String path, _LoadedClip clip) async {

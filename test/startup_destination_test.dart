@@ -8,7 +8,6 @@
 // preferences, because the rule lives in how the two are wired together — the
 // initial route stack — and not in any one of them.
 
-import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -17,6 +16,7 @@ import 'package:quran_app/app/app.dart';
 import 'package:quran_app/app/dependencies.dart';
 import 'package:quran_app/features/audio/data/playback_state_repository.dart';
 import 'package:quran_app/features/hijri_calendar/data/calendar_note_repository_impl.dart';
+import 'package:quran_app/features/quran/data/mushaf_download_controller.dart';
 import 'package:quran_app/features/quran/data/mushaf_page_store.dart';
 import 'package:quran_app/features/quran/data/quran_database_data_source.dart';
 import 'package:quran_app/features/quran/data/quran_metadata_repository_impl.dart';
@@ -64,7 +64,7 @@ void main() {
   Future<void> pumpApp(
     WidgetTester tester, {
     Map<String, Object> preferences = const {},
-    MushafPageStore? pages,
+    MushafDownloadController? download,
   }) async {
     // A language is already chosen: these tests are about the reader, not the
     // first-launch language step (see onboarding_flow_test.dart).
@@ -78,7 +78,8 @@ void main() {
     final dependencies = await AppDependencies.resolve(
       prefs: prefs,
       quranMetadata: metadata,
-      pages: pages ?? MushafPageStore.unavailable(),
+      pages: MushafPageStore.unavailable(),
+      mushafDownload: download,
       bookmarks: FakeBookmarkRepository(),
       tags: FakeTagRepository(),
       wordNotes: FakeWordNoteRepository(),
@@ -178,15 +179,18 @@ void main() {
       'blocks the app on the download screen until every page is cached, '
       'then opens the reader',
       (tester) async {
-        final store = _GatePagesStore();
+        final download = MushafDownloadController.preview(
+          status: MushafDownloadStatus.downloading,
+          downloaded: 100,
+        );
 
-        await pumpApp(tester, pages: store);
+        await pumpApp(tester, download: download);
 
         // Downloading — the reader is unreachable.
         expect(find.byType(MushafDownloadScreen), findsOneWidget);
         expect(find.byType(QuranReaderScreen), findsNothing);
 
-        store.releaseAll();
+        await download.start(); // the Mushaf is on disk
         await tester.pumpAndSettle();
 
         expect(find.byType(MushafDownloadScreen), findsNothing);
@@ -194,29 +198,4 @@ void main() {
       },
     );
   });
-}
-
-/// A configured page store whose 604 downloads all block on one gate, so a
-/// test can hold the app on the download screen and then let it through.
-class _GatePagesStore extends MushafPageStore {
-  _GatePagesStore() : super.unavailable();
-
-  final Completer<void> _gate = Completer<void>();
-  final Set<int> _onDisk = <int>{};
-
-  void releaseAll() {
-    if (!_gate.isCompleted) _gate.complete();
-  }
-
-  @override
-  bool get isConfigured => true;
-
-  @override
-  bool isPageCached(int pageNumber) => _onDisk.contains(pageNumber);
-
-  @override
-  Future<void> prefetchToDisk(int pageNumber) async {
-    await _gate.future;
-    _onDisk.add(pageNumber);
-  }
 }

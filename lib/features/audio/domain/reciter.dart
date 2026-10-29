@@ -2,13 +2,11 @@ import 'package:flutter/foundation.dart';
 
 /// A reciter whose Quran recitation audio can be played ayah by ayah.
 ///
-/// [baseUrl] points at the folder that holds one audio file per ayah (a
-/// "gapped" recitation, as opposed to one file per surah with no silence
-/// between ayahs); every reciter this app ships is served from
-/// EveryAyah.com's `/data/` catalog. [databaseName] only applies to a
-/// [isGapless] reciter — it names the local timing database that maps ayah
-/// boundaries inside that reciter's per-surah files — so it is null for a
-/// gapped reciter, which needs no such lookup.
+/// For a gapped reciter, [baseUrl] points at the folder that holds one audio
+/// file per ayah (`SSSAAA.mp3`, see `EveryAyahReciters`). For an [isGapless]
+/// one it is the folder holding one file per surah (`SSS.mp3`, see
+/// `GaplessReciters`), and each ayah is a span inside that file, found
+/// through `RecitationTimings`. [databaseName] is unused.
 @immutable
 class Reciter {
   final int id;

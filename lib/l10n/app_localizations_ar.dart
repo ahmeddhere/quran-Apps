@@ -329,12 +329,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsNotifySubtitle => 'ذكّرني إن لم أقرأ وردي من الختمة';
 
   @override
-  String get settingsReminderTime => 'وقت التذكير';
-
-  @override
-  String get settingsReminderTimeSubtitle => 'متى نذكّرك إن لم تقرأ';
-
-  @override
   String get settingsShowPageInfo => 'إظهار معلومات الصفحة';
 
   @override
@@ -363,14 +357,14 @@ class AppLocalizationsAr extends AppLocalizations {
       'التنقّل بين الصفحات باستخدام أزرار الصوت';
 
   @override
-  String get settingsSectionSubacOptions => 'خيارات التسميع الذكي';
+  String get settingsSectionSubacOptions => 'خيارات التسميع الآلي';
 
   @override
   String get settingsSubacRange => 'النطاق';
 
   @override
   String get settingsSubacRangeSubtitle =>
-      'يُحدَّد مسبقًا عند فتح التسميع الذكي';
+      'يُحدَّد مسبقًا عند فتح التسميع الآلي';
 
   @override
   String get settingsSubacStartFrom => 'البدء من';
@@ -385,61 +379,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsSubacFirstReciterSubtitle => 'من يقرأ الآية الأولى';
 
   @override
-  String get settingsSubacFirstReciterDialog => 'القارئ الأول في التسميع الذكي';
-
-  @override
-  String get settingsSubacReview => 'المراجعة بعد دورك';
-
-  @override
-  String get settingsSubacReviewSubtitle =>
-      'إظهار الآية التي قرأتها لمدة 5 ثوانٍ';
-
-  @override
-  String get settingsSubacAi => 'الاستماع الذكي';
-
-  @override
-  String get settingsSubacAiSubtitle => 'يسمع دورك ويُظهر كل كلمة تقولها صحيحة';
-
-  @override
-  String get settingsSubacRules => 'كيف يعمل التسميع الذكي';
-
-  @override
-  String get settingsSubacRulesSubtitle => 'القواعد في أسطر قليلة';
-
-  @override
-  String get subacRulesTitle => 'كيف يعمل التسميع الذكي';
-
-  @override
-  String get subacRulesGotIt => 'فهمت';
-
-  @override
-  String get subacRuleListen => 'استمع إلى القارئ وهو يتلو آية.';
-
-  @override
-  String get subacRuleRecite =>
-      'ثم اقرأ الآية التالية من حفظك. الهاتف يستمع إليك.';
-
-  @override
-  String get subacRuleRight => 'كل كلمة تقولها صحيحة تظهر باللون الأخضر.';
-
-  @override
-  String get subacRuleWrong =>
-      'الكلمة الخاطئة أو الناقصة أو القريبة تبقى مخفية بغطاء أحمر أو أصفر.';
-
-  @override
-  String get subacRuleAgain => 'ثم أعد الآية لتصحيح الكلمات المغطاة.';
-
-  @override
-  String get subacRuleHint =>
-      'ما زالت خاطئة بعد محاولتين؟ تظهر الكلمة كتلميح، ثم تحاول مرة أخيرة.';
-
-  @override
-  String get subacSayAgain => 'أعدها مرة أخرى';
-
-  @override
-  String subacStatsSummary(int good, int fixed, int hinted) {
-    return '$good صحيحة، $fixed صُحّحت في المحاولة الثانية، $hinted احتاجت تلميحًا';
-  }
+  String get settingsSubacFirstReciterDialog => 'القارئ الأول في التسميع الآلي';
 
   @override
   String get subacGettingReady => 'جارٍ التجهيز';
@@ -449,6 +389,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get subacWhoYou => 'أنت';
+
+  @override
+  String get scrollingModeContinuous => 'متواصل';
 
   @override
   String get scrollingModeThuluth => 'الثُّلث';
@@ -467,6 +410,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get scrollingModeXisbi => 'الحزب';
+
+  @override
+  String get scrollingModeContinuousDescription =>
+      'قراءة متصلة دون توقف، من جزء أو حزب إلى ما بعده';
 
   @override
   String get scrollingModeThuluthDescription =>
@@ -521,18 +468,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get subacStartSelectedRange => 'النطاق المحدد';
-
-  @override
-  String get subacReviewFiveSeconds => 'مراجعة لمدة 5 ثوانٍ';
-
-  @override
-  String get subacReviewSkip => 'تخطي المراجعة';
-
-  @override
-  String get subacReviewFiveSecondsShort => 'مراجعة 5ث';
-
-  @override
-  String get subacReviewSkipShort => 'تخطٍّ';
 
   @override
   String indexSurahSubtitle(int count, String type) {
@@ -604,6 +539,29 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get adkarResetDhikr => 'إعادة تعيين هذا الذكر';
+
+  @override
+  String adkarRepeatTimes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مرة',
+      many: '$count مرة',
+      few: '$count مرات',
+      two: 'مرتان',
+      one: 'مرة واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get adhkarMorning => 'الصباح';
+
+  @override
+  String get adhkarEvening => 'المساء';
+
+  @override
+  String get adhkarSource => 'من حصن المسلم';
 
   @override
   String audioSurahsDownloaded(int count) {
@@ -685,10 +643,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get audioRangeOnly => 'تشغيل الآيات أعلاه فقط';
 
   @override
-  String get subacResume => 'استئناف التسميع الذكي';
+  String get subacResume => 'استئناف التسميع الآلي';
 
   @override
-  String get subacPause => 'إيقاف التسميع الذكي مؤقتًا';
+  String get subacPause => 'إيقاف التسميع الآلي مؤقتًا';
 
   @override
   String get audioSelectReciter => 'اختر قارئًا';
@@ -714,28 +672,37 @@ class AppLocalizationsAr extends AppLocalizations {
   String get audioReadyToPlay => 'جاهز للتشغيل';
 
   @override
-  String get subacStatusPaused => 'التسميع الذكي متوقف مؤقتًا';
+  String get subacStatusPaused => 'التسميع الآلي متوقف مؤقتًا';
 
   @override
-  String get subacStatusListen => 'التسميع الذكي — استمع';
+  String get subacStatusListen => 'التسميع الآلي — استمع';
 
   @override
-  String get subacStatusYourTurn => 'التسميع الذكي — دورك';
+  String get subacStatusYourTurn => 'التسميع الآلي — دورك';
 
   @override
-  String get subacStatusReview => 'التسميع الذكي — مراجعة';
+  String get subacStatusComplete => 'اكتمل التسميع الآلي';
 
   @override
-  String get subacStatusComplete => 'اكتمل التسميع الذكي';
-
-  @override
-  String get subacName => 'التسميع الذكي';
+  String get subacName => 'التسميع الآلي';
 
   @override
   String get audioAllReciters => 'كل القراء';
 
   @override
   String get audioNotDownloaded => 'غير منزَّلة';
+
+  @override
+  String get audioSearchReciters => 'ابحث عن قارئ';
+
+  @override
+  String get audioCurrentReciter => 'القارئ الحالي';
+
+  @override
+  String get audioOnThisPhone => 'على هذا الهاتف';
+
+  @override
+  String get audioSavedTag => 'محفوظ';
 
   @override
   String tafsirNotAvailableYet(int surah, int ayah) {
@@ -1135,6 +1102,76 @@ class AppLocalizationsAr extends AppLocalizations {
   String hadithNumberRangeHint(String range) {
     return 'رقم الحديث ($range)';
   }
+
+  @override
+  String get hadithAudioListen => 'استمع إلى هذا الحديث';
+
+  @override
+  String hadithAudioTrackTitle(String book, int number) {
+    return '$book، الحديث $number';
+  }
+
+  @override
+  String get hadithAudioPlayThis => 'شغّل الحديث المعروض';
+
+  @override
+  String get hadithAudioLoading => 'جارٍ تحميل الصوت…';
+
+  @override
+  String get hadithAudioNotRecorded => 'لم يُسجَّل هذا الحديث صوتيًا بعد.';
+
+  @override
+  String get hadithAudioNoInternet =>
+      'لا يوجد اتصال بالإنترنت. اتصل ثم حاول مرة أخرى.';
+
+  @override
+  String get hadithAudioServerUnavailable =>
+      'خادم الصوت لا يستجيب. حاول لاحقًا.';
+
+  @override
+  String get hadithAudioNoSpace =>
+      'لا توجد مساحة كافية على هاتفك لتحميل هذا الصوت.';
+
+  @override
+  String hadithAudioBackSeconds(int seconds) {
+    return 'رجوع $seconds ثانية';
+  }
+
+  @override
+  String hadithAudioForwardSeconds(int seconds) {
+    return 'تقديم $seconds ثانية';
+  }
+
+  @override
+  String hadithAudioNumber(int number) {
+    return 'حديث رقم $number';
+  }
+
+  @override
+  String get hadithAudioPrevious => 'الحديث السابق';
+
+  @override
+  String get hadithAudioNext => 'الحديث التالي';
+
+  @override
+  String get hadithAudioRange => 'نطاق الأحاديث';
+
+  @override
+  String get hadithAudioRangeEachRepeat => 'تكرار الحديث';
+
+  @override
+  String get hadithAudioRangeOnly => 'تشغيل الأحاديث أعلاه فقط';
+
+  @override
+  String get hadithAudioRepeatInfinite => 'تكرار الحديث (∞) — اضغط لمرة واحدة';
+
+  @override
+  String hadithAudioRepeatCount(int count, String nextCount) {
+    return 'تكرار الحديث ($count×) — اضغط لـ $nextCount';
+  }
+
+  @override
+  String get hadithAudioRepeatOff => 'تكرار الحديث — اضغط لمرتين';
 
   @override
   String get hijriMonth1 => 'محرّم';
@@ -1665,16 +1702,13 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get readerSubacComplete => 'اكتمل التسميع الذكي — أحسنت التلاوة';
+  String get readerSubacComplete => 'اكتمل التسميع الآلي — أحسنت التلاوة';
 
   @override
   String get readerAutoScrollEnd => 'توقف التمرير التلقائي — نهاية المصحف';
 
   @override
-  String get readerSubacUnavailable => 'التسميع الذكي غير متاح في هذه الصفحة';
-
-  @override
-  String get readerAiSearchComingSoon => 'البحث الذكي قادم قريبًا';
+  String get readerSubacUnavailable => 'التسميع الآلي غير متاح في هذه الصفحة';
 
   @override
   String get readerToggleBars => 'إظهار الأشرطة أو إخفاؤها';
@@ -1792,9 +1826,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get topBarMoreOptions => 'خيارات أخرى';
-
-  @override
-  String get topBarAiSearch => 'البحث الذكي';
 
   @override
   String get ayahActionTilawa => 'تلاوة';
@@ -1934,15 +1965,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get subacStepWhoStarts => 'من يبدأ';
 
   @override
-  String get subacStepReview => 'المراجعة';
-
-  @override
   String subacSetupTitle(String step) {
-    return 'التسميع الذكي — $step';
+    return 'التسميع الآلي — $step';
   }
 
   @override
-  String get subacStart => 'ابدأ التسميع الذكي';
+  String get subacStart => 'ابدأ التسميع الآلي';
 
   @override
   String get subacPreparingAudio => 'جارٍ تجهيز الصوت…';
@@ -1974,16 +2002,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get subacYouFirstSubtitle => 'دورك أولًا، من حفظك';
 
   @override
-  String get subacAfterYourTurn => 'بعد دورك';
-
-  @override
   String get subacListen => 'استمع';
 
   @override
   String get subacYourTurn => 'دورك';
-
-  @override
-  String get subacCheck => 'تحقّق';
 
   @override
   String get subacDone => 'تم';
@@ -1994,7 +2016,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get subacStop => 'إيقاف التسميع الذكي';
+  String get subacStop => 'إيقاف التسميع الآلي';
 
   @override
   String get tafsirDownloadsTitle => 'صوت التفسير';
@@ -2084,4 +2106,439 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get macalinListening => 'الهاتف يستمع إليك';
+
+  @override
+  String get commonHelp => 'المساعدة';
+
+  @override
+  String get helpIntro => 'اضغط على أي موضوع لترى طريقة استخدامه خطوة بخطوة.';
+
+  @override
+  String helpStepNumber(int number) {
+    return 'الخطوة $number';
+  }
+
+  @override
+  String get helpReadingTitle => 'قراءة المصحف';
+
+  @override
+  String get helpReadingStep1 =>
+      'اسحب الصفحة، أو اضغط على طرفها الأيمن أو الأيسر، لتقليب الصفحات.';
+
+  @override
+  String get helpReadingStep2 =>
+      'اضغط على وسط الصفحة لإظهار الشريطين العلوي والسفلي أو إخفائهما.';
+
+  @override
+  String get helpReadingStep3 =>
+      'يفتح التطبيق حيث توقفت آخر مرة، لتكمل القراءة.';
+
+  @override
+  String get helpReadingStep4 =>
+      'اضغط على زر الشمس أو القمر في الأعلى للتبديل بين الوضع الفاتح والداكن.';
+
+  @override
+  String get helpFindTitle => 'البحث عن سورة أو صفحة';
+
+  @override
+  String get helpFindStep1 =>
+      'اضغط ☰ في الأعلى لفتح الفهرس. اختر سورة من «الفهرس»، أو جزءًا أو حزبًا من «الأجزاء»، أو صفحة محفوظة من «العلامات المرجعية».';
+
+  @override
+  String get helpFindStep2 =>
+      'اضغط على شريط البحث في الأعلى واكتب كلمة للبحث في المصحف. اضغط على نتيجة للانتقال إلى صفحتها.';
+
+  @override
+  String get helpFindStep3 =>
+      'اضغط ⋮ ثم «الانتقال إلى صفحة». اكتب رقم الصفحة، أو اختر سورة وآية، ثم اضغط «انتقال».';
+
+  @override
+  String get helpBookmarksTitle => 'العلامات المرجعية';
+
+  @override
+  String get helpBookmarksStep1 =>
+      'اضغط على زر العلامة المرجعية في الأعلى لحفظ الصفحة التي أنت عليها.';
+
+  @override
+  String get helpBookmarksStep2 => 'اضغط عليه مرة أخرى لإزالة العلامة.';
+
+  @override
+  String get helpBookmarksStep3 =>
+      'تجد كل علاماتك في الفهرس، تحت «العلامات المرجعية».';
+
+  @override
+  String get helpAyahTitle => 'خيارات الآية';
+
+  @override
+  String get helpAyahStep1 =>
+      'اضغط مطولًا على آية لتحديدها، فتظهر قائمة الخيارات.';
+
+  @override
+  String get helpAyahStep2 =>
+      '«تلاوة» تشغّل الآية، و«تفسير» يشرحها، و«ترجمة» تعرض معناها بالترجمة التي تختارها.';
+
+  @override
+  String get helpAyahStep3 =>
+      '«التسميع الآلي» و«المعلّم الذكي» يساعدانك على الحفظ بدءًا من هذه الآية.';
+
+  @override
+  String get helpAyahStep4 =>
+      '«مشاركة» و«نسخ» لإرسال نص الآية، و«وسم» لإضافتها إلى مجموعة آيات، و«ملاحظة» لكتابة ملاحظة على الكلمة التي ضغطت عليها.';
+
+  @override
+  String get helpAudioTitle => 'الاستماع إلى التلاوة';
+
+  @override
+  String get helpAudioStep1 =>
+      'اضغط زر التشغيل أسفل الصفحة لسماع التلاوة من الصفحة التي أنت عليها.';
+
+  @override
+  String get helpAudioStep2 =>
+      'استخدم شريط المشغّل للإيقاف المؤقت أو الاستئناف، واضغط على اسم القارئ فيه لاختيار قارئ آخر.';
+
+  @override
+  String get helpAudioStep3 => 'تتبع الصفحة التلاوة وتُبرز الآية التي تُقرأ.';
+
+  @override
+  String get helpAudioStep4 =>
+      'للاستماع دون إنترنت، نزّل قارئًا من الإعدادات ← إدارة الصوتيات.';
+
+  @override
+  String get helpAutoScrollTitle => 'التمرير التلقائي';
+
+  @override
+  String get helpAutoScrollStep1 =>
+      'اضغط زر التمرير التلقائي في الأسفل لتتحرك الصفحة وحدها.';
+
+  @override
+  String get helpAutoScrollStep2 =>
+      'استخدم زر السرعة بجانبه للقراءة بسرعة أكبر أو أبطأ.';
+
+  @override
+  String get helpAutoScrollStep3 =>
+      'اضغط زر التمرير التلقائي مرة أخرى للإيقاف.';
+
+  @override
+  String get helpAutoScrollStep4 =>
+      'يتوقف عند نهاية وردك اليومي. اضغط زر «التالي» للمتابعة.';
+
+  @override
+  String get helpWirdTitle => 'الورد اليومي والتذكير';
+
+  @override
+  String get helpWirdStep1 =>
+      'افتح الإعدادات واضغط «الختمة (التمرير)» لاختيار وردك: الثُّلث، أو المجلّد، أو ثلاثة أجزاء، أو جزءان، أو الجزء، أو الحزب.';
+
+  @override
+  String get helpWirdStep2 =>
+      'تتوقف القراءة عند آخر صفحة من وردك. اضغط زر «التالي» لبدء الورد التالي.';
+
+  @override
+  String get helpWirdStep3 =>
+      'التنبيه مفعّل افتراضيًا. إن لم تقرأ اليوم، يصلك تذكير قبل الساعة 6:00 مساءً، ويكون أبكر كلما طال الورد (5:30 مساءً للجزء، و4:00 مساءً للمجلّد). أما للثُّلث فيصل الساعة 6:00 صباحًا.';
+
+  @override
+  String get helpWirdStep4 =>
+      'أوقف «التنبيه» من الإعدادات إن كنت لا تريد التذكير.';
+
+  @override
+  String get helpSubacTitle => 'التسميع الآلي — الحفظ بالتناوب';
+
+  @override
+  String get helpSubacStep1 =>
+      'اضغط مطولًا على الآية التي تريد البدء منها، ثم اضغط «التسميع الآلي».';
+
+  @override
+  String get helpSubacStep2 =>
+      'يقرأ القارئ آية، ثم تُخفى الآية التالية: اقرأها بصوت مسموع من حفظك. تظهر كل كلمة باللون الأخضر حين تنطقها صحيحة.';
+
+  @override
+  String get helpSubacStep3 =>
+      'عند الانتهاء، اسكت لحظة أو اضغط ✓. إن نقصت كلمات فأعد القراءة، وبعدها تحصل على تلميح. وفي النهاية ترى عدد الآيات التي أصبت فيها.';
+
+  @override
+  String get helpSubacStep4 =>
+      'استخدم زرّي الإيقاف المؤقت و✕ في الشريط العائم الصغير، واسحبه إن غطّى الصفحة.';
+
+  @override
+  String get helpSubacStep5 =>
+      'اختر النطاق ونقطة البدء ومن يقرأ أولًا من الإعدادات ← خيارات التسميع الآلي.';
+
+  @override
+  String get helpMacalinTitle => 'المعلّم الذكي — التسميع على المعلّم';
+
+  @override
+  String get helpMacalinStep1 =>
+      'اضغط مطولًا على آية، ثم اضغط «المعلّم الذكي».';
+
+  @override
+  String get helpMacalinStep2 => 'استمع إلى المعلّم وهو يتلو الآية.';
+
+  @override
+  String get helpMacalinStep3 =>
+      'عندما يظهر «دورك»، اقرأ الآية بصوت مسموع ثم اضغط «تم».';
+
+  @override
+  String get helpMacalinStep4 =>
+      'تُلوَّن كلماتك على الصفحة: الأخضر صحيح، والأصفر قريب، والأحمر يحتاج إلى تدريب.';
+
+  @override
+  String get helpMacalinStep5 =>
+      'في المرة الأولى يطلب التطبيق إذن الميكروفون وينزّل ما يحتاجه لسماعك.';
+
+  @override
+  String get helpTranslationTitle => 'الترجمة';
+
+  @override
+  String get helpTranslationStep1 => 'اضغط مطولًا على آية، ثم اضغط «ترجمة».';
+
+  @override
+  String get helpTranslationStep2 =>
+      'اختر لغة أو مترجمًا من القائمة. الترجمات التي نزّلتها تعمل دون إنترنت أيضًا.';
+
+  @override
+  String get helpTranslationStep3 =>
+      'اقرأ الآية ومعناها تحتها، وتابع التمرير إلى الآيات التي تليها.';
+
+  @override
+  String get helpSessionsTitle => 'الجلسات';
+
+  @override
+  String get helpSessionsStep1 =>
+      'اضغط «الجلسات» في الشريط السفلي لترى مواضع قراءتك المحفوظة.';
+
+  @override
+  String get helpSessionsStep2 =>
+      'اضغط + لبدء جلسة جديدة، مثلًا جلسة لجزئك اليومي.';
+
+  @override
+  String get helpSessionsStep3 =>
+      'اضغط على جلسة للعودة إلى حيث توقفت. يُحفظ موضعك أثناء القراءة.';
+
+  @override
+  String get helpSessionsStep4 =>
+      'اسحب الجلسة جانبًا، أو اضغط عليها مطولًا، لحذفها.';
+
+  @override
+  String get helpHadithTitle => 'الحديث';
+
+  @override
+  String get helpHadithStep1 =>
+      'اضغط «الحديث» في الشريط السفلي واختر أحد الكتب التسعة.';
+
+  @override
+  String get helpHadithStep2 =>
+      'استخدم «الكتب» لتصفّح الأبواب، و«البحث» لإيجاد حديث بكلماته أو رقمه أو راويه أو بابه.';
+
+  @override
+  String get helpHadithStep3 =>
+      'تحت كل حديث يمكنك الاستماع إليه، وسماع معناه، وترجمته، وإضافة ملاحظة أو وسم.';
+
+  @override
+  String get helpHadithStep4 =>
+      'احفظ الأحاديث في مجلدات، وتجدها مجددًا في «ملفاتي».';
+
+  @override
+  String get helpFiqhTitle => 'فقه الشافعي';
+
+  @override
+  String get helpFiqhStep1 => 'اضغط «فقه الشافعي» في الشريط السفلي.';
+
+  @override
+  String get helpFiqhStep2 =>
+      'اختر مستوى، من المبتدئين إلى المتقدمين، ثم افتح كتابًا.';
+
+  @override
+  String get helpFiqhStep3 => 'بعض الكتب لا تزال قيد الإضافة وستتوفر قريبًا.';
+
+  @override
+  String get helpLibraryTitle => 'المكتبة';
+
+  @override
+  String get helpLibraryStep1 => 'اضغط «المكتبة» في الشريط السفلي.';
+
+  @override
+  String get helpLibraryStep2 => '«تذكرة اليوم» تعرض تذكيرًا قصيرًا لليوم.';
+
+  @override
+  String get helpLibraryStep3 =>
+      '«الدروس» و«المحاضرات» قريبًا. اضغط «الأدوات» للتسبيح والأذكار والتقويم الهجري والقبلة.';
+
+  @override
+  String get helpToolsTitle => 'الأدوات';
+
+  @override
+  String get helpToolsStep1 =>
+      'التسبيح: اضغط على الدائرة للعدّ، واضغط مطولًا للتراجع. اختر ذكرًا، وحدّد هدفًا، وشغّل الصوت أو الاهتزاز أو أوقفهما.';
+
+  @override
+  String get helpToolsStep2 =>
+      'الأذكار: افتح قسمًا واضغط على كل ذكر لعدّه. اضغط النجمة لحفظ الدعاء في المفضلة.';
+
+  @override
+  String get helpToolsStep3 =>
+      'التقويم الهجري: اطّلع على الأشهر الهجرية والمناسبات القادمة. اضغط على يوم لعرضه وإضافة ملاحظة.';
+
+  @override
+  String get helpToolsStep4 =>
+      'القبلة: اسمح بالوصول إلى الموقع، ثم أدر هاتفك حتى يظهر أنك تواجه القبلة.';
+
+  @override
+  String get helpSettingsTitle => 'الإعدادات';
+
+  @override
+  String get helpSettingsStep1 => 'افتح الإعدادات من ⋮ في أعلى الشاشة.';
+
+  @override
+  String get helpSettingsStep2 =>
+      '«اللغة» و«الوضع الداكن» يغيّران مظهر التطبيق، واختيار أيٍّ منهما يعيدك مباشرة إلى صفحتك.';
+
+  @override
+  String get helpSettingsStep3 =>
+      '«البث» و«مقدار التنزيل» و«إدارة الصوتيات» تتحكم في تشغيل التلاوات وتنزيلها.';
+
+  @override
+  String get helpSettingsStep4 =>
+      '«الختمة (التمرير)» و«التنبيه» يحددان وردك اليومي وتذكيره.';
+
+  @override
+  String get helpSettingsStep5 =>
+      '«إظهار معلومات الصفحة» و«إظهار تنبيهات العلامات» و«تمييز العلامات المرجعية» و«التنقّل بأزرار الصوت» تغيّر شكل الصفحات وطريقة تقليبها.';
+
+  @override
+  String get helpSettingsStep6 =>
+      '«خيارات التسميع الآلي» تحدد النطاق ونقطة البدء ومن يقرأ أولًا.';
+
+  @override
+  String get helpWhatItIs => 'ما هي';
+
+  @override
+  String get helpHowToUse => 'طريقة الاستخدام';
+
+  @override
+  String get helpGroupReading => 'قراءة القرآن';
+
+  @override
+  String get helpGroupListening => 'الاستماع والحفظ';
+
+  @override
+  String get helpGroupKeepingUp => 'المداومة على القراءة';
+
+  @override
+  String get helpGroupMore => 'المزيد في التطبيق';
+
+  @override
+  String get helpSearchHint => 'ابحث في المساعدة';
+
+  @override
+  String helpNoMatch(String query) {
+    return 'لا شيء في المساعدة يطابق «$query»';
+  }
+
+  @override
+  String get helpNoMatchHint => 'جرّب كلمة أقصر أو مختلفة.';
+
+  @override
+  String get helpReadingAbout =>
+      'المصحف هو الشاشة الرئيسية في التطبيق: القرآن معروضًا صفحة صفحة كالنسخة المطبوعة، من اليمين إلى اليسار.';
+
+  @override
+  String get helpFindAbout =>
+      'طرق للوصول سريعًا إلى أي موضع في القرآن: بالسورة، أو بالجزء والحزب، أو برقم الصفحة، أو بالبحث عن كلمات.';
+
+  @override
+  String get helpBookmarksAbout =>
+      'العلامة المرجعية تحفظ صفحة لتعود إليها لاحقًا بضغطة واحدة.';
+
+  @override
+  String get helpAyahAbout =>
+      'لكل آية قائمة خاصة بها: استمع إليها، أو اقرأ تفسيرها أو معناها، أو احفظها، أو شاركها، أو دوّن عليها ملاحظاتك.';
+
+  @override
+  String get helpAudioAbout =>
+      'استمع إلى القرآن بصوت القارئ الذي تختاره، بينما تتابع الصفحة الآية التي تُقرأ.';
+
+  @override
+  String get helpAutoScrollAbout =>
+      'التمرير التلقائي يحرّك المصحف ببطء من تلقاء نفسه، لتقرأ دون لمس الهاتف.';
+
+  @override
+  String get helpWirdAbout =>
+      'وردك هو الجزء الذي تقرؤه من القرآن كل يوم، كجزء واحد مثلًا. يوقفك التطبيق عند نهايته ويذكّرك إن لم تقرأ بعد.';
+
+  @override
+  String get helpSubacAbout =>
+      'التسميع الآلي يساعدك على الحفظ بالتناوب مع القارئ: يقرأ القارئ آية، ثم تقرأ أنت التي تليها من حفظك والهاتف يستمع إليك.';
+
+  @override
+  String get helpMacalinAbout =>
+      'المعلّم الذكي كالتسميع على معلّم: تسمع الآية، ثم تعيدها، فيستمع التطبيق ويُظهر الكلمات التي أصبت فيها.';
+
+  @override
+  String get helpTranslationAbout =>
+      'اقرأ معنى الآية بلغتك، من ترجمات أعدّها مترجمون موثوقون.';
+
+  @override
+  String get helpSessionsAbout =>
+      'الجلسة موضع محفوظ في قراءتك. خصّص جلسة لكل هدف: جزء يومي، أو ختمة، أو حفظ.';
+
+  @override
+  String get helpHadithAbout =>
+      'كتب الحديث التسعة، بأبوابها والبحث فيها، مع أدوات للاستماع إلى الأحاديث وترجمتها وحفظها.';
+
+  @override
+  String get helpFiqhAbout =>
+      'منهج لدراسة الفقه الشافعي، مرتّب في مستويات من المبتدئين إلى العلماء، ولكل مستوى كتبه.';
+
+  @override
+  String get helpLibraryAbout =>
+      'المكتبة تجمع الدروس والمحاضرات والأدوات اليومية وتذكرة اليوم في مكان واحد.';
+
+  @override
+  String get helpToolsAbout =>
+      'أدوات يومية للعبادة: عدّاد للذكر، والأذكار، والتقويم الهجري، واتجاه القبلة.';
+
+  @override
+  String get helpSettingsAbout =>
+      'تتيح لك الإعدادات تغيير اللغة ومظهر التطبيق والصوت ووردك اليومي وسلوك الصفحات.';
+
+  @override
+  String get subacSayAgain => 'أعدها مرة أخرى';
+
+  @override
+  String subacStatsSummary(int good, int fixed, int hinted) {
+    return '$good صحيحة، $fixed صُحّحت في المحاولة الثانية، $hinted احتاجت تلميحًا';
+  }
+
+  @override
+  String get tasmeeName => 'تسميع';
+
+  @override
+  String get ayahActionTasmeeTooltip =>
+      'سمّع هذه الآية من حفظك ويتحقق منها المعلّم الذكي';
+
+  @override
+  String get tasmeeStart => 'ابدأ التسميع';
+
+  @override
+  String tasmeeReciteFromMemory(int ayah) {
+    return 'سمّع الآية $ayah من حفظك';
+  }
+
+  @override
+  String get tasmeeFixedResult => 'صحيحة بعد محاولة أخرى';
+
+  @override
+  String get tasmeeHintedResult => 'احتاجت تلميحًا — كرّرها لتثبت';
+
+  @override
+  String get tasmeeRepeatAyah => 'كرّر';
+
+  @override
+  String get tasmeeFinish => 'إنهاء';
+
+  @override
+  String tasmeeProgress(int current, int total) {
+    return 'الآية $current من $total';
+  }
 }

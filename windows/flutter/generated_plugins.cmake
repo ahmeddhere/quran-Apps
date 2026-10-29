@@ -3,7 +3,10 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  connectivity_plus
+  flutter_webrtc
   geolocator_windows
+  livekit_client
   record_windows
   share_plus
   url_launcher_windows

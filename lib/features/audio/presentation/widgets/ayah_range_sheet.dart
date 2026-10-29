@@ -46,6 +46,7 @@ class AyahRangeSheet extends StatefulWidget {
     this.speed = 1.0,
     this.applyLabel,
     this.footnote,
+    this.rangeOnly = false,
   });
 
   final AyahPosition initialFirst;
@@ -60,6 +61,10 @@ class AyahRangeSheet extends StatefulWidget {
   /// A small line under the buttons (e.g. a credit), or nothing.
   final String? footnote;
 
+  /// Just From / To and the apply button — no repeats, speed, "only this
+  /// range" or Reset, for a range that is not played (Tasmee').
+  final bool rangeOnly;
+
   /// Null when dismissed without choosing.
   static Future<AyahRangeChoice?> show(
     BuildContext context, {
@@ -70,6 +75,7 @@ class AyahRangeSheet extends StatefulWidget {
     double speed = 1.0,
     String? applyLabel,
     String? footnote,
+    bool rangeOnly = false,
   }) {
     return showModalBottomSheet<AyahRangeChoice>(
       context: context,
@@ -82,6 +88,7 @@ class AyahRangeSheet extends StatefulWidget {
         speed: speed,
         applyLabel: applyLabel,
         footnote: footnote,
+        rangeOnly: rangeOnly,
       ),
       sheetAnimationStyle: AnimationStyle(
         duration: AppMotion.duration(context, AppMotion.slow),
@@ -162,7 +169,7 @@ class _AyahRangeSheetState extends State<AyahRangeSheet> {
                   Row(
                     children: [
                       Expanded(
-                        child: _EndTile(
+                        child: RangeEndTile(
                           label: l10n.audioRangeFrom,
                           value:
                               '${_surah(_from.surah).transliteration} ${_from.ayah}',
@@ -172,7 +179,7 @@ class _AyahRangeSheetState extends State<AyahRangeSheet> {
                       ),
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
-                        child: _EndTile(
+                        child: RangeEndTile(
                           label: l10n.audioRangeTo,
                           value:
                               '${_surah(_to.surah).transliteration} ${_to.ayah}',
@@ -189,7 +196,7 @@ class _AyahRangeSheetState extends State<AyahRangeSheet> {
                       children: [
                         Expanded(
                           flex: 3,
-                          child: _Wheel(
+                          child: RangeWheel(
                             key: ValueKey('surah-$_editingTo'),
                             initialIndex: active.surah - 1,
                             count: _surahs.length,
@@ -200,7 +207,7 @@ class _AyahRangeSheetState extends State<AyahRangeSheet> {
                           ),
                         ),
                         Expanded(
-                          child: _Wheel(
+                          child: RangeWheel(
                             key: ValueKey('ayah-$_editingTo-${active.surah}'),
                             initialIndex: active.ayah - 1,
                             count: surah.ayahCount,
@@ -212,49 +219,51 @@ class _AyahRangeSheetState extends State<AyahRangeSheet> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _CyclePill<int>(
-                          label: l10n.audioRangeSetRepeat,
-                          values: _repeats,
-                          value: _setRepeat,
-                          text: _repeatText,
-                          onChanged: (v) => setState(() => _setRepeat = v),
+                  if (!widget.rangeOnly) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: RangeCyclePill<int>(
+                            label: l10n.audioRangeSetRepeat,
+                            values: _repeats,
+                            value: _setRepeat,
+                            text: _repeatText,
+                            onChanged: (v) => setState(() => _setRepeat = v),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: _CyclePill<int>(
-                          label: l10n.audioRangeEachRepeat,
-                          values: _repeats,
-                          value: _eachRepeat,
-                          text: _repeatText,
-                          onChanged: (v) => setState(() => _eachRepeat = v),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: RangeCyclePill<int>(
+                            label: l10n.audioRangeEachRepeat,
+                            values: _repeats,
+                            value: _eachRepeat,
+                            text: _repeatText,
+                            onChanged: (v) => setState(() => _eachRepeat = v),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: _CyclePill<double>(
-                          label: l10n.audioRangeSpeed,
-                          values: supportedPlaybackSpeeds,
-                          value: _speed,
-                          text: (v) => '$v×',
-                          onChanged: (v) => setState(() => _speed = v),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: RangeCyclePill<double>(
+                            label: l10n.audioRangeSpeed,
+                            values: supportedPlaybackSpeeds,
+                            value: _speed,
+                            text: (v) => '$v×',
+                            onChanged: (v) => setState(() => _speed = v),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  CheckboxListTile(
-                    dense: true,
-                    visualDensity: VisualDensity.compact,
-                    contentPadding: EdgeInsets.zero,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    value: _onlyRange,
-                    onChanged: (v) => setState(() => _onlyRange = v ?? true),
-                    title: Text(l10n.audioRangeOnly),
-                  ),
+                      ],
+                    ),
+                    CheckboxListTile(
+                      dense: true,
+                      visualDensity: VisualDensity.compact,
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      value: _onlyRange,
+                      onChanged: (v) => setState(() => _onlyRange = v ?? true),
+                      title: Text(l10n.audioRangeOnly),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -282,12 +291,13 @@ class _AyahRangeSheetState extends State<AyahRangeSheet> {
                   ),
                   child: Text(widget.applyLabel ?? l10n.audioRangeApply),
                 ),
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(
-                    AyahRangeChoice(eachRepeat: _eachRepeat, speed: _speed),
+                if (!widget.rangeOnly)
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(
+                      AyahRangeChoice(eachRepeat: _eachRepeat, speed: _speed),
+                    ),
+                    child: Text(l10n.commonReset),
                   ),
-                  child: Text(l10n.commonReset),
-                ),
                 if (widget.footnote != null) ...[
                   const SizedBox(height: AppSpacing.sm),
                   Text(
@@ -307,8 +317,9 @@ class _AyahRangeSheetState extends State<AyahRangeSheet> {
 
 /// One end of the range: a small label over "Surah ayah". The selected tile is
 /// the one the wheels edit — outlined and tinted, nothing else changes.
-class _EndTile extends StatefulWidget {
-  const _EndTile({
+class RangeEndTile extends StatefulWidget {
+  const RangeEndTile({
+    super.key,
     required this.label,
     required this.value,
     required this.selected,
@@ -321,10 +332,10 @@ class _EndTile extends StatefulWidget {
   final VoidCallback onTap;
 
   @override
-  State<_EndTile> createState() => _EndTileState();
+  State<RangeEndTile> createState() => _RangeEndTileState();
 }
 
-class _EndTileState extends State<_EndTile> {
+class _RangeEndTileState extends State<RangeEndTile> {
   bool _pressed = false;
 
   @override
@@ -391,8 +402,8 @@ class _EndTileState extends State<_EndTile> {
 }
 
 /// A scroll wheel over [count] rows, with a light tick per row passed.
-class _Wheel extends StatelessWidget {
-  const _Wheel({
+class RangeWheel extends StatelessWidget {
+  const RangeWheel({
     super.key,
     required this.initialIndex,
     required this.count,
@@ -447,8 +458,9 @@ class _Wheel extends StatelessWidget {
 /// A small pill showing a label over its current value; each tap steps to the
 /// next value and wraps - the same pattern as the player's Repeat and speed
 /// buttons.
-class _CyclePill<T> extends StatelessWidget {
-  const _CyclePill({
+class RangeCyclePill<T> extends StatelessWidget {
+  const RangeCyclePill({
+    super.key,
     required this.label,
     required this.values,
     required this.value,

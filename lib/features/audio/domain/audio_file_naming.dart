@@ -17,6 +17,13 @@ class AudioFileNaming {
     return '$surahPart$ayahPart.$extension';
   }
 
+  /// A gapless reciter's per-surah filename: the surah number padded to
+  /// three digits, e.g. `surahFileNameFor(1, 'mp3')` => `001.mp3` — the
+  /// name quranicaudio.com and mp3quran.net both serve a whole surah under,
+  /// and the name it is saved under on this device.
+  static String surahFileNameFor(int surah, String extension) =>
+      '${surah.toString().padLeft(3, '0')}.$extension';
+
   /// Whether ayah 1 of [surah] must be preceded by Bismillah.
   ///
   /// True for every surah's opening ayah except Surah 9 (At-Tawbah), which

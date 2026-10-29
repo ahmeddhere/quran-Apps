@@ -26,18 +26,6 @@ enum SubacRangeMode { page, surah, juz }
 ///   page begins exactly at that verse.
 enum SubacStartFrom { currentPage, selectedRange }
 
-/// What happens right after the user finishes their turn on an ayah, before
-/// the session moves on — chosen in Settings ("Subac Options" → "Review after
-/// your turn"). The user's ayah stays hidden for their turn either way; this
-/// only decides whether they then get a moment to check it.
-///
-/// - [reviewFiveSeconds] — reveal the ayah and hold the session paused for
-///   five fixed seconds so the reader can check what they recited from memory,
-///   then continue automatically.
-/// - [skip] — no pause; continue to the next ayah at once. (The ayah is still
-///   revealed as the session moves on — there is just no dedicated wait.)
-enum SubacReviewMode { reviewFiveSeconds, skip }
-
 /// Everything one Subac session needs, as chosen in the setup sheet: the
 /// inclusive ayah range to alternate over, and who takes the first ayah.
 @immutable
@@ -53,21 +41,10 @@ class SubacSetup {
   /// leaving the user the ones in between. False hands [start] to the user.
   final bool reciterStarts;
 
-  /// What happens after each of the user's turns — a five-second review
-  /// window, or straight on to the next ayah.
-  final SubacReviewMode reviewMode;
-
-  /// Whether the phone listens on the reader's turns and reveals each word
-  /// as they say it right (Subac Options → AI listening). Without it — or
-  /// without the speech model or the mic — a turn is a silent timer.
-  final bool aiListening;
-
   const SubacSetup({
     required this.start,
     required this.end,
     required this.reciterStarts,
-    required this.reviewMode,
-    this.aiListening = false,
   });
 
   @override
@@ -75,16 +52,12 @@ class SubacSetup {
       other is SubacSetup &&
       other.start == start &&
       other.end == end &&
-      other.reciterStarts == reciterStarts &&
-      other.reviewMode == reviewMode &&
-      other.aiListening == aiListening;
+      other.reciterStarts == reciterStarts;
 
   @override
-  int get hashCode =>
-      Object.hash(start, end, reciterStarts, reviewMode, aiListening);
+  int get hashCode => Object.hash(start, end, reciterStarts);
 
   @override
   String toString() =>
-      'SubacSetup($start → $end, reciterStarts: $reciterStarts, '
-      'reviewMode: ${reviewMode.name}, aiListening: $aiListening)';
+      'SubacSetup($start → $end, reciterStarts: $reciterStarts)';
 }

@@ -1,6 +1,5 @@
 // The reader's reaction to the "Khatma (Scrolling)" setting changing under
-// it: it re-seats itself on the boundary of the newly chosen unit that it is
-// already inside.
+// it: it stays on the page it was on — only the unit's boundary moves.
 //
 // Plus the paginated view's own half of the mode: a unit's last page is as
 // far forward as a turn goes, in either orientation. Landscape gets its own
@@ -91,8 +90,7 @@ void main() {
     prefs = await SharedPreferences.getInstance();
     final repository = ReadingPreferencesRepositoryImpl(prefs);
     // Seeded as the reader's saved mode rather than switched to once the
-    // screen is up: a switch re-seats them on the unit's opening page, and
-    // the cases below need to start on the page they name.
+    // screen is up, so the cases below open already reading by it.
     if (mode != null) await repository.setScrollingMode(mode);
     preferences = ReadingPreferencesProvider(
       repository,
@@ -194,7 +192,7 @@ void main() {
     expect(find.text('page 30'), findsOneWidget);
   });
 
-  testWidgets("switching to Juz' seats the reader at the head of its Juz'", (
+  testWidgets("switching to Juz' leaves the reader on the page it was on", (
     tester,
   ) async {
     // Page 30 is inside Juz' 2, which opens on page 22. Seeded on a
@@ -202,44 +200,29 @@ void main() {
     await pumpReader(tester, initialPage: 30, mode: ScrollingMode.jalad);
     await chooseMode(tester, ScrollingMode.juz);
 
-    expect(find.text('page 22'), findsOneWidget);
-    // Never a reset to page 1, which is what a naive re-seat would do.
-    expect(find.text('page 1'), findsNothing);
+    // Not pulled back to the head of the unit (22), nor to page 1.
+    expect(find.text('page 30'), findsOneWidget);
   });
 
-  testWidgets('switching to Xisbi seats the reader at the head of its Xisbi', (
+  testWidgets('switching to Xisbi or Jalad leaves the reader where it was', (
     tester,
   ) async {
-    // Xisbi 2 opens on page 11 — the fifth Maqra' of Juz' 1.
-    await pumpReader(tester, initialPage: 13);
-    await chooseMode(tester, ScrollingMode.xisbi);
-
-    expect(find.text('page 11'), findsOneWidget);
-  });
-
-  testWidgets('switching to Jalad seats the reader at the head of its volume', (
-    tester,
-  ) async {
-    // Jalad Sabti runs pages 88-172.
     await pumpReader(tester, initialPage: 120);
-    await chooseMode(tester, ScrollingMode.jalad);
+    await chooseMode(tester, ScrollingMode.xisbi);
+    expect(find.text('page 120'), findsOneWidget);
 
-    expect(find.text('page 88'), findsOneWidget);
+    await chooseMode(tester, ScrollingMode.jalad);
+    expect(find.text('page 120'), findsOneWidget);
   });
 
-  testWidgets(
-    'switching to a coarser unit re-seats at that unit\'s own boundary',
-    (tester) async {
-      await pumpReader(tester, initialPage: 30, mode: ScrollingMode.jalad);
-      await chooseMode(tester, ScrollingMode.juz);
-      expect(find.text('page 22'), findsOneWidget);
-
-      // Sedex Juz groups Juz' 1-3 together, so Juz' 2's own boundary (page
-      // 22) is no longer one — the group's is page 1.
-      await chooseMode(tester, ScrollingMode.sedexJuz);
-      expect(find.text('page 1'), findsOneWidget);
-    },
-  );
+  testWidgets('switching to a coarser unit leaves the reader where it was', (
+    tester,
+  ) async {
+    await pumpReader(tester, initialPage: 30, mode: ScrollingMode.jalad);
+    await chooseMode(tester, ScrollingMode.juz);
+    await chooseMode(tester, ScrollingMode.sedexJuz);
+    expect(find.text('page 30'), findsOneWidget);
+  });
 
   testWidgets('a reader already on a boundary is left untouched', (
     tester,
@@ -288,9 +271,7 @@ void main() {
     expect(find.text(ScrollingMode.juz.nextLabel(english)), findsOneWidget);
   });
 
-  testWidgets('landscape: the offer carries the reader into the next unit', (
-    tester,
-  ) async {
+  testWidgets('landscape: Next turns on to the next page', (tester) async {
     await pumpReader(
       tester,
       initialPage: 21,
@@ -302,9 +283,27 @@ void main() {
     await tester.tap(find.text(ScrollingMode.juz.nextLabel(english)));
     await tester.pumpAndSettle();
 
+    // Turned on into Juz' 2, and the offer is spent.
     expect(find.text('page 22'), findsOneWidget);
-    // Spent, and Juz' 2 is not offering its own end from its first page.
+    expect(find.text('page 21'), findsNothing);
+    // Juz' 2 is not offering its own end from its first page.
     expect(find.text(ScrollingMode.juz.nextLabel(english)), findsNothing);
+  });
+
+  testWidgets("portrait: after Next, the swipe is held again at Juz' 2's end", (
+    tester,
+  ) async {
+    await pumpReader(tester, initialPage: 21, mode: ScrollingMode.juz);
+    await tester.tap(find.text(ScrollingMode.juz.nextLabel(english)));
+    await tester.pumpAndSettle();
+    expect(find.text('page 22'), findsOneWidget);
+
+    // Juz' 2 runs pages 22-41: its own end still holds.
+    tester.widget<PageView>(find.byType(PageView)).controller!.jumpToPage(40);
+    await tester.pumpAndSettle();
+    await swipeToNextPage(tester);
+    expect(find.text('page 41'), findsOneWidget);
+    expect(find.text(ScrollingMode.juz.nextLabel(english)), findsOneWidget);
   });
 
   testWidgets('landscape: turning back out of the unit is never barred', (
@@ -343,11 +342,21 @@ void main() {
 
     await tester.tap(find.text(ScrollingMode.jalad.nextLabel(english)));
     await tester.pumpAndSettle();
-    // Sabti opens on the page Jumca ended on, so the reader stays put and is
-    // free to read on from here.
-    expect(find.text('page 88'), findsOneWidget);
-    await swipeToNextPage(tester);
+    // Sabti opens on the page Jumca ended on, which the reader has in front
+    // of them already: Next turns on to the page after it.
     expect(find.text('page 89'), findsOneWidget);
+  });
+
+  testWidgets("Non-stop: a swipe reads straight on into the next Juz'", (
+    tester,
+  ) async {
+    await pumpReader(tester, initialPage: 21, mode: ScrollingMode.continuous);
+
+    await swipeToNextPage(tester);
+
+    expect(find.text('page 22'), findsOneWidget);
+    // No unit, so nothing to offer.
+    expect(find.text(ScrollingMode.juz.nextLabel(english)), findsNothing);
   });
 
   testWidgets('portrait stops at the same boundary', (tester) async {

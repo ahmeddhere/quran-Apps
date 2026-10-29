@@ -16,8 +16,8 @@ import '../domain/subac_recall.dart';
 import '../domain/subac_setup.dart';
 
 /// Drives one Subac (alternating recitation) session as a deterministic state
-/// machine — `reciterPlaying → userReading → [userReview] → reciterPlaying → …
-/// → completed` — over an explicit ayah range.
+/// machine — `reciterPlaying → userReading → reciterPlaying → … → completed`
+/// — over an explicit ayah range.
 ///
 /// Reuses the app's one audio stack rather than building a second: the
 /// reciter's turns play through [AudioPlaybackService.playOneAyah] (one ayah,
@@ -28,22 +28,18 @@ import '../domain/subac_setup.dart';
 /// always picking up with the ayah immediately after the one the user just
 /// recalled, never re-reciting anything.
 ///
-/// The two silent phases:
-/// - [SubacPhase.userReading] (the user's turn to recite this ayah from
-///   memory, still hidden) lasts as long as that ayah's own recitation would
-///   — its audio length, read without playing it — divided by the current
-///   playback speed, so speeding the session up shortens the recall window
-///   the same way it shortens the reciter's turns.
-/// - [SubacPhase.userReview] (the ayah revealed, a moment to check it) is a
-///   fixed [_reviewDuration] and only happens when the session's
-///   [SubacReviewMode] is [SubacReviewMode.reviewFiveSeconds]; with
-///   [SubacReviewMode.skip] the next ayah begins the instant the user's turn
-///   ends. Either way the ayah is revealed as the turn ends and stays so.
+/// The silent phase, [SubacPhase.userReading] (the user's turn to recite
+/// this ayah from memory, still hidden), lasts as long as that ayah's own
+/// recitation would — its audio length, read without playing it — divided by
+/// the current playback speed, so speeding the session up shortens the recall
+/// window the same way it shortens the reciter's turns. The next ayah begins
+/// the instant the user's turn ends; their ayah is revealed then and stays so.
 ///
-/// With [SubacSetup.aiListening] (and the speech model and the mic at hand),
-/// the reader's turn is listened to instead of timed: the mic opens as the
-/// reciter stops, each word appears as the reader says it right, and the
-/// turn ends on a pause in their voice or the ✓ — see [SubacRecall] for the
+/// With the speech model and the mic at hand,
+/// the reader's turn is listened to instead of timed: when the reciter stops
+/// the turn waits for the reader to tap the mic ([startListening]), each
+/// word appears as the reader says it right, and the turn ends on a pause in
+/// their voice or the ✓ — see [SubacRecall] for the
 /// tries and hints. The page shows it through [marks], [grades] and
 /// [hiddenWordsOf].
 ///
@@ -94,11 +90,6 @@ class SubacController extends ChangeNotifier {
     playbackState.addListener(_onPlaybackStatusChanged);
   }
 
-  /// The fixed window the ayah stays revealed after the user's turn so they
-  /// can check what they recited, when the session's [SubacReviewMode] asks
-  /// for it. Like [_userReadingDuration], a reading pace — never speed-scaled.
-  static const Duration _reviewDuration = Duration(seconds: 5);
-
   /// Stand-in length used before any real one has been measured, and whenever
   /// an ayah's own length can't be read (its audio isn't downloaded). Every
   /// following ayah re-measures, so a wrong guess here is one slightly-off
@@ -135,6 +126,18 @@ class SubacController extends ChangeNotifier {
 
   /// A try just ended with words to fix; the next opens in a moment.
   bool get isBetweenTries => _session?.betweenTries ?? false;
+
+  /// The reader's listened turn is waiting for them to tap the mic.
+  bool get awaitingTap => _session?.awaitingTap ?? false;
+
+  /// Opens the mic on the reader's turn — the mic button they tap when
+  /// they are ready to recite.
+  Future<void> startListening() async {
+    final session = _session;
+    if (session == null || !session.awaitingTap || session.isPaused) return;
+    session.awaitingTap = false;
+    await _listen(session.index);
+  }
 
   /// The current listened ayah's try, 1-based.
   int get recallTry {
@@ -235,8 +238,8 @@ class SubacController extends ChangeNotifier {
   bool get isPaused => _session?.isPaused ?? false;
 
   /// The ayah currently in play — the reciter's during
-  /// [SubacPhase.reciterPlaying], the user's during [SubacPhase.userReading]
-  /// and [SubacPhase.userReview]. Null when no session is running.
+  /// [SubacPhase.reciterPlaying], the user's during [SubacPhase.userReading].
+  /// Null when no session is running.
   AyahPosition? get currentAyah => _session?.current;
 
   /// Whether it is the reciter's turn on the current ayah (as opposed to the
@@ -250,7 +253,7 @@ class SubacController extends ChangeNotifier {
   /// How many ayahs the running session covers.
   int get total => _session?.ayahs.length ?? 0;
 
-  /// Full length of the current silent turn (your turn or review), or null
+  /// Full length of the current silent turn (the user's turn), or null
   /// while the reciter is playing or the turn's length is still being read.
   Duration? get turnLength {
     final session = _session;
@@ -297,8 +300,9 @@ class SubacController extends ChangeNotifier {
     await _begin(
       ayahs,
       reciterStarts: setup.reciterStarts,
-      reviewMode: setup.reviewMode,
-      ai: setup.aiListening,
+      // Every session listens; [_readyEar] falls back to timed turns when
+      // the mic or the speech model cannot be had.
+      ai: true,
     );
   }
 
@@ -319,22 +323,14 @@ class SubacController extends ChangeNotifier {
       users.add(ayahs.length);
       ayahs.add(w);
     }
-    final reviewMode = session.reviewMode;
     final ai = session.ai;
     await stop();
-    await _begin(
-      ayahs,
-      reciterStarts: true,
-      reviewMode: reviewMode,
-      ai: ai,
-      userIndexes: users,
-    );
+    await _begin(ayahs, reciterStarts: true, ai: ai, userIndexes: users);
   }
 
   Future<void> _begin(
     List<AyahPosition> ayahs, {
     required bool reciterStarts,
-    required SubacReviewMode reviewMode,
     required bool ai,
     Set<int>? userIndexes,
   }) async {
@@ -344,7 +340,6 @@ class SubacController extends ChangeNotifier {
     _session = _SubacSession(
       ayahs: ayahs,
       reciterStarts: reciterStarts,
-      reviewMode: reviewMode,
       ai: listening,
       userIndexes: userIndexes,
     );
@@ -381,7 +376,10 @@ class SubacController extends ChangeNotifier {
         },
       );
       return _epoch == epoch;
-    } on HifzEarException catch (e) {
+    } catch (e) {
+      // Any failure — no permission, no model, or a recorder plugin that is
+      // not there at all — means timed turns, never a session that cannot
+      // start.
       debugPrint('Subac: listening unavailable ($e); turns are timed');
       return false;
     } finally {
@@ -405,9 +403,10 @@ class SubacController extends ChangeNotifier {
     if (session.phase == SubacPhase.reciterPlaying) {
       await playback.pause();
     } else if (session.ai && session.phase == SubacPhase.userReading) {
-      // A listened turn cannot hold mid-sentence: the try is dropped and
-      // starts over on resume.
+      // A listened turn cannot hold mid-sentence: the try is dropped, and
+      // on resume the reader taps the mic to start it over.
       await _dropTry(session);
+      session.awaitingTap = true;
     } else if (session.timer != null) {
       final elapsed = clock.now().difference(session.timerStartedAt!);
       var remaining = session.timerTotal - elapsed;
@@ -426,7 +425,7 @@ class SubacController extends ChangeNotifier {
     if (session.phase == SubacPhase.reciterPlaying) {
       await playback.resume();
     } else if (session.ai && session.phase == SubacPhase.userReading) {
-      unawaited(_listen(session.index));
+      // Waits for the reader's tap on the mic (see [startListening]).
     } else if (session.onTimerDone != null) {
       _armTimer(session, session.pausedRemaining, session.onTimerDone!);
     }
@@ -531,7 +530,7 @@ class SubacController extends ChangeNotifier {
   Future<void> _beginUserReading(int index) async {
     final session = _session;
     if (session == null) return;
-    if (session.ai) return _listen(index);
+    if (session.ai) return _awaitTap(index);
     final epoch = _epoch;
     _cancelTimer(session);
     session.index = index;
@@ -564,6 +563,21 @@ class SubacController extends ChangeNotifier {
   /// so the mic's late callbacks and timers from it are ignored.
   int _turnEpoch = 0;
 
+  /// The reader's listened turn at [index]: the ayah stays hidden and the
+  /// mic stays closed until they tap it ([startListening]).
+  void _awaitTap(int index) {
+    final session = _session;
+    if (session == null) return;
+    _turnEpoch++;
+    _cancelTimer(session);
+    _cancelListen(session);
+    session.index = index;
+    session.phase = SubacPhase.userReading;
+    session.betweenTries = false;
+    session.awaitingTap = true;
+    notifyListeners();
+  }
+
   /// Opens the mic for a try at [index], the reader's ayah.
   Future<void> _listen(int index) async {
     final session = _session;
@@ -587,7 +601,12 @@ class SubacController extends ChangeNotifier {
     }
     recall.beginTry();
     notifyListeners();
-    if (session.isPaused) return; // [resume] opens it
+    if (session.isPaused) {
+      // Paused while the words loaded: the reader taps the mic on resume.
+      session.awaitingTap = true;
+      notifyListeners();
+      return;
+    }
 
     _micOpen = true;
     session.listening = true;
@@ -603,7 +622,8 @@ class SubacController extends ChangeNotifier {
           });
         }
       });
-    } on HifzEarException catch (e) {
+    } catch (e) {
+      // As in [_readyEar]: whatever stops the mic, the turn is timed instead.
       debugPrint('Subac: mic failed ($e); turns are timed from here');
       _micOpen = false;
       session.listening = false;
@@ -708,9 +728,7 @@ class SubacController extends ChangeNotifier {
   }
 
   /// The user's turn on [index] is over. Their ayah is revealed now and stays
-  /// so for the rest of the session. Then, depending on the session's
-  /// [SubacReviewMode], either hold on [SubacPhase.userReview] for a fixed
-  /// five-second check or continue to the next ayah at once.
+  /// so for the rest of the session, and the next ayah begins at once.
   void _endUserTurn(int index) {
     final session = _session;
     if (session == null || session.index != index) return;
@@ -721,18 +739,7 @@ class SubacController extends ChangeNotifier {
       return;
     }
 
-    if (session.reviewMode == SubacReviewMode.reviewFiveSeconds) {
-      session.phase = SubacPhase.userReview;
-      notifyListeners();
-      _startTimer(
-        session,
-        _reviewDuration,
-        () => unawaited(_enterAyah(index + 1)),
-      );
-      return;
-    }
-
-    // Skip review — straight on, the ayah simply left revealed behind us.
+    // Straight on, the ayah simply left revealed behind us.
     notifyListeners();
     unawaited(_enterAyah(index + 1));
   }
@@ -800,8 +807,7 @@ class SubacController extends ChangeNotifier {
   /// Rescales the part of a running [SubacPhase.userReading] recall window
   /// still to come whenever the reader changes playback speed mid-turn, so the
   /// change lands immediately and proportionally — the same way it already
-  /// does for the reciter's own audio. [SubacPhase.userReview] is a fixed
-  /// window and is deliberately left untouched.
+  /// does for the reciter's own audio.
   void _onPlaybackStatusChanged() {
     final speed = playbackState.value.speed;
     if (speed == _lastSpeed) return;
@@ -860,7 +866,6 @@ class _SubacSession {
   final List<AyahPosition> ayahs;
   final Map<(int, int), int> indexByAyah;
   final bool reciterStarts;
-  final SubacReviewMode reviewMode;
 
   /// The reader's ayahs, when they are not every other one (a session over
   /// the weak ayahs only).
@@ -875,6 +880,7 @@ class _SubacSession {
 
   bool listening = false;
   bool betweenTries = false;
+  bool awaitingTap = false;
   DateTime? turnStartedAt;
   Timer? listenTimer;
   Timer? endTimer;
@@ -898,7 +904,6 @@ class _SubacSession {
   _SubacSession({
     required this.ayahs,
     required this.reciterStarts,
-    required this.reviewMode,
     this.ai = false,
     this.userIndexes,
   }) : indexByAyah = {

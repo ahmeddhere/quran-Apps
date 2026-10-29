@@ -641,12 +641,16 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // No position yet: book → Fahras → chapter → hadith.
+      // No position yet: book → Fahras → chapter (the reader opens at its
+      // first hadith) → swipe on to the next.
       await tester.tap(find.text(bukhari.nameAr));
       await tester.pumpAndSettle();
       await tester.tap(find.textContaining(revelation.titleAr!).last);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('حديث رقم ${bukhari2.hadithNumber}'));
+      await tester.drag(
+        find.byKey(const Key('hadith-reader-page-view')),
+        const Offset(600, 0),
+      );
       await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 1));
 

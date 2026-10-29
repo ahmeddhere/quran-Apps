@@ -21,6 +21,7 @@ import 'package:quran_app/features/settings/domain/mushaf_page_type.dart';
 import 'package:quran_app/features/settings/domain/preference_keys.dart';
 import 'package:quran_app/features/settings/domain/scrolling_mode.dart';
 import 'package:quran_app/features/settings/presentation/settings_labels.dart';
+import 'package:quran_app/features/settings/presentation/settings_screen.dart';
 import 'package:quran_app/features/tasbih/data/tasbih_repository_impl.dart';
 import 'package:quran_app/l10n/l10n.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -119,12 +120,16 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> openSettings(WidgetTester tester) async {
+  Future<void> openSettings(
+    WidgetTester tester, {
+    AppLocalizations? l10n,
+  }) async {
+    final strings = l10n ?? english;
     // Settings lives behind the top bar's "More options" (⋮) menu, along
-    // with Go To Page and AI Search — see `_OverflowMenuButton`.
-    await tester.tap(find.byTooltip('More options'));
+    // with Go To Page — see `_OverflowMenuButton`.
+    await tester.tap(find.byTooltip(strings.topBarMoreOptions));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Settings'));
+    await tester.tap(find.text(strings.commonSettings));
     await tester.pumpAndSettle();
   }
 
@@ -318,47 +323,14 @@ void main() {
     );
   });
 
-  testWidgets('the review-after-your-turn row defaults to Skip', (
+  testWidgets('Subac Options has no review-after-your-turn row', (
     tester,
   ) async {
     await pumpApp(tester);
     await openSettings(tester);
-    await revealRow(tester, 'Review after your turn');
+    await revealRow(tester, english.settingsSubacFirstReciter);
 
-    final row = find.widgetWithText(ListTile, 'Review after your turn');
-    expect(row, findsOneWidget);
-    expect(
-      find.descendant(of: row, matching: find.text('Skip')),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('picking a 5s review persists it and updates the row', (
-    tester,
-  ) async {
-    await pumpApp(tester);
-    await openSettings(tester);
-    await revealRow(tester, 'Review after your turn');
-
-    await tester.tap(find.widgetWithText(ListTile, 'Review after your turn'));
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.text('Review for 5 seconds'),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(
-      prefs.getString(PreferenceKeys.subacReviewMode),
-      'reviewFiveSeconds',
-    );
-    final row = find.widgetWithText(ListTile, 'Review after your turn');
-    expect(
-      find.descendant(of: row, matching: find.text('Review 5s')),
-      findsOneWidget,
-    );
+    expect(find.text('Review after your turn'), findsNothing);
   });
 
   testWidgets('picking the Subac first reciter persists it', (tester) async {
@@ -610,16 +582,112 @@ void main() {
     expect(find.text(ScrollingMode.juz.label(english)), findsOneWidget);
   });
 
-  testWidgets('toggling Khatma Notify persists immediately', (tester) async {
+  testWidgets('a saved Non-stop choice is kept', (tester) async {
+    await pumpApp(
+      tester,
+      storedPrefs: {
+        PreferenceKeys.scrollingMode: ScrollingMode.continuous.name,
+      },
+    );
+    await openSettings(tester);
+    await scrollSettingsUntilVisible(tester, find.text('Khatma (Scrolling)'));
+
+    expect(find.text(ScrollingMode.continuous.label(english)), findsOneWidget);
+  });
+
+  testWidgets('Khatma Notify is on by default, and turning it off persists', (
+    tester,
+  ) async {
     await pumpApp(tester);
     await openSettings(tester);
     final finder = find.widgetWithText(SwitchListTile, 'Notify');
     await scrollSettingsUntilVisible(tester, finder);
+    expect(tester.widget<SwitchListTile>(finder).value, isTrue);
 
     await tester.tap(finder);
     await tester.pumpAndSettle();
 
-    expect(prefs.getBool(PreferenceKeys.khatmaNotify), isTrue);
+    expect(prefs.getBool(PreferenceKeys.khatmaNotify), isFalse);
+    // The time is the Wird's own (see ScrollingMode.reminderMinutes), not
+    // something picked here.
+    expect(find.text('Reminder time'), findsNothing);
+  });
+
+  /// The Mushaf page the reader's PageView is showing, 1-based.
+  int shownPage(WidgetTester tester) =>
+      tester.widget<PageView>(find.byType(PageView)).controller!.page!.round() +
+      1;
+
+  testWidgets('the Dark Mode switch closes Settings, back on the same page', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      storedPrefs: {ReadingProgressRepositoryImpl.lastReadPageKey: 142},
+    );
+    tester.widget<PageView>(find.byType(PageView)).controller!.jumpToPage(517);
+    await tester.pumpAndSettle();
+    expect(shownPage(tester), 518);
+
+    await openSettings(tester);
+    await tester.tap(find.widgetWithText(SwitchListTile, 'Dark Mode'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SettingsScreen), findsNothing);
+    expect(prefs.getString(SettingsRepositoryImpl.themeModeKey), isNotNull);
+    expect(shownPage(tester), 518);
+  });
+
+  testWidgets('picking a language closes Settings, back on the same page', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      storedPrefs: {ReadingProgressRepositoryImpl.lastReadPageKey: 142},
+    );
+    tester.widget<PageView>(find.byType(PageView)).controller!.jumpToPage(517);
+    await tester.pumpAndSettle();
+
+    await openSettings(tester);
+    await tester.tap(find.text(english.settingsLanguage));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Soomaali'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SettingsScreen), findsNothing);
+    expect(prefs.getString(SettingsRepositoryImpl.appLanguageKey), 'so');
+    expect(shownPage(tester), 518);
+  });
+
+  testWidgets('changing the Wird and going back keeps the reader on its page', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      storedPrefs: {ReadingProgressRepositoryImpl.lastReadPageKey: 142},
+    );
+    tester.widget<PageView>(find.byType(PageView)).controller!.jumpToPage(517);
+    await tester.pumpAndSettle();
+
+    await openSettings(tester);
+    await scrollSettingsUntilVisible(tester, find.text('Khatma (Scrolling)'));
+    await tester.tap(find.text('Khatma (Scrolling)'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(ScrollingMode.thuluth.label(english)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // Unrelated settings leave Settings open.
+    expect(find.byType(SettingsScreen), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SettingsScreen), findsNothing);
+    expect(shownPage(tester), 518);
   });
 
   group('Language', () {
@@ -628,15 +696,22 @@ void main() {
 
     /// Picks [nativeName] from the Language row, which is itself labelled in
     /// whichever language is on screen now ([current]).
+    ///
+    /// Picking a language closes Settings, back to the reader; Settings is
+    /// then opened again, in the newly chosen language ([chosen]), so the
+    /// cases below can look at it.
     Future<void> pickLanguage(
       WidgetTester tester,
       String nativeName, {
+      required AppLocalizations chosen,
       AppLocalizations? current,
     }) async {
       await tester.tap(find.text((current ?? english).settingsLanguage));
       await tester.pumpAndSettle();
       await tester.tap(find.text(nativeName));
       await tester.pumpAndSettle();
+      expect(find.byType(SettingsScreen), findsNothing);
+      await openSettings(tester, l10n: chosen);
     }
 
     testWidgets('shows the language chosen on first launch (English here)', (
@@ -659,9 +734,9 @@ void main() {
       await pumpApp(tester);
       await openSettings(tester);
 
-      await pickLanguage(tester, 'العربية');
-
       final arabic = lookupAppLocalizations(const Locale('ar'));
+      await pickLanguage(tester, 'العربية', chosen: arabic);
+
       expect(find.text(arabic.commonSettings), findsOneWidget);
       expect(find.text(arabic.settingsDarkMode), findsOneWidget);
       expect(find.text(english.commonSettings), findsNothing);
@@ -674,9 +749,9 @@ void main() {
       await pumpApp(tester);
       await openSettings(tester);
 
-      await pickLanguage(tester, 'Soomaali');
-
       final somali = lookupAppLocalizations(const Locale('so'));
+      await pickLanguage(tester, 'Soomaali', chosen: somali);
+
       expect(find.text(somali.commonSettings), findsOneWidget);
       expect(settingsDirection(tester), TextDirection.ltr);
       // Flutter ships no Somali Material strings; the back button's tooltip
@@ -689,12 +764,9 @@ void main() {
       await pumpApp(tester);
       await openSettings(tester);
 
-      await pickLanguage(tester, 'العربية');
-      await pickLanguage(
-        tester,
-        'English',
-        current: lookupAppLocalizations(const Locale('ar')),
-      );
+      final arabic = lookupAppLocalizations(const Locale('ar'));
+      await pickLanguage(tester, 'العربية', chosen: arabic);
+      await pickLanguage(tester, 'English', chosen: english, current: arabic);
 
       expect(find.text(english.commonSettings), findsOneWidget);
       expect(settingsDirection(tester), TextDirection.ltr);

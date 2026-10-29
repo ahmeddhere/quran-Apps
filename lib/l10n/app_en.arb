@@ -210,8 +210,6 @@
   "settingsKhatmaScrollingSubtitle": "The unit the reader moves through",
   "settingsNotify": "Notify",
   "settingsNotifySubtitle": "Remind me if I haven't read my Khatma",
-  "settingsReminderTime": "Reminder time",
-  "settingsReminderTimeSubtitle": "When to remind you, if you haven't read",
   "settingsShowPageInfo": "Show page info",
   "settingsShowPageInfoSubtitle": "Overlay page number, Surah name, and Juz' number while reading",
   "settingsDisplayMarkerPopups": "Display marker popups",
@@ -228,38 +226,17 @@
   "settingsSubacFirstReciter": "First reciter",
   "settingsSubacFirstReciterSubtitle": "Who takes the first verse",
   "settingsSubacFirstReciterDialog": "Subac AI first reciter",
-  "settingsSubacReview": "Review after your turn",
-  "settingsSubacReviewSubtitle": "Reveal the verse you read for 5s",
-  "settingsSubacAi": "AI listening",
-  "settingsSubacAiSubtitle": "Hears your turn and shows each word you say right",
-  "settingsSubacRules": "How Subac AI works",
-  "settingsSubacRulesSubtitle": "The rules, in a few lines",
-  "subacRulesTitle": "How Subac AI works",
-  "subacRulesGotIt": "Got it",
-  "subacRuleListen": "Listen to the reciter say one ayah.",
-  "subacRuleRecite": "Then say the next ayah from memory. The phone listens.",
-  "subacRuleRight": "Each word you say right appears in green.",
-  "subacRuleWrong": "A wrong, missed or close word stays hidden, with a red or yellow cover.",
-  "subacRuleAgain": "Then say the ayah again to fix the covered words.",
-  "subacRuleHint": "Still wrong after two tries? The word is shown as a hint, and you try once more.",
-  "subacSayAgain": "Say it again",
-  "subacStatsSummary": "{good} right, {fixed} fixed on a second try, {hinted} needed a hint",
-  "@subacStatsSummary": {
-    "placeholders": {
-      "good": {"type": "int"},
-      "fixed": {"type": "int"},
-      "hinted": {"type": "int"}
-    }
-  },
   "subacGettingReady": "Getting ready",
   "subacWhoReciter": "Reciter",
   "subacWhoYou": "You",
+  "scrollingModeContinuous": "Non-stop",
   "scrollingModeThuluth": "Thuluth",
   "scrollingModeJalad": "Jalad",
   "scrollingModeSedexJuz": "Sedex Juz",
   "scrollingModeLabaJuz": "Laba Juz",
   "scrollingModeJuz": "Juz'",
   "scrollingModeXisbi": "Xisbi",
+  "scrollingModeContinuousDescription": "Read straight through, from one Juz' or Hizb into the next",
   "scrollingModeThuluthDescription": "The Quran split into three equal parts",
   "scrollingModeJaladDescription": "Seven bound volumes, one for each day of the week",
   "scrollingModeSedexJuzDescription": "Ten groups of three Juz' each",
@@ -284,10 +261,6 @@
   "subacRangeJuz": "Juz",
   "subacStartCurrentPage": "Current page",
   "subacStartSelectedRange": "Selected range",
-  "subacReviewFiveSeconds": "Review for 5 seconds",
-  "subacReviewSkip": "Skip review",
-  "subacReviewFiveSecondsShort": "Review 5s",
-  "subacReviewSkipShort": "Skip",
   "indexSurahSubtitle": "verse {count} - {type}",
   "@indexSurahSubtitle": {
     "description": "Surah row in the index: ayah count and Makki/Madani.",
@@ -344,6 +317,17 @@
   "commonDecreaseTextSize": "Decrease text size",
   "commonIncreaseTextSize": "Increase text size",
   "adkarResetDhikr": "Reset this dhikr",
+  "adkarRepeatTimes": "{count, plural, =1{Once} =2{Twice} other{{count} times}}",
+  "@adkarRepeatTimes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "adhkarMorning": "Morning",
+  "adhkarEvening": "Evening",
+  "adhkarSource": "From Ḥiṣn al-Muslim",
   "audioSurahsDownloaded": "{count, plural, =1{{count} surah downloaded} other{{count} surahs downloaded}}",
   "@audioSurahsDownloaded": {
     "placeholders": {
@@ -392,7 +376,7 @@
   "subacResume": "Resume Subac AI",
   "subacPause": "Pause Subac AI",
   "audioSelectReciter": "Select a reciter",
-  "audioSelectReciterTitle": "Select a Reciter",
+  "audioSelectReciterTitle": "Select a reciter",
   "audioDownloadingProgress": "Downloading {completed}/{total}",
   "@audioDownloadingProgress": {
     "placeholders": {
@@ -411,7 +395,6 @@
   "subacStatusPaused": "Subac AI paused",
   "subacStatusListen": "Subac AI — listen",
   "subacStatusYourTurn": "Subac AI — your turn",
-  "subacStatusReview": "Subac AI — review",
   "subacStatusComplete": "Subac AI complete",
   "subacName": "Subac AI",
   "@subacName": {
@@ -419,6 +402,10 @@
   },
   "audioAllReciters": "All reciters",
   "audioNotDownloaded": "Not downloaded",
+  "audioSearchReciters": "Search reciters",
+  "audioCurrentReciter": "Current reciter",
+  "audioOnThisPhone": "On this phone",
+  "audioSavedTag": "Saved",
   "tafsirNotAvailableYet": "Tafsiir for {surah}:{ayah} is not available yet.",
   "@tafsirNotAvailableYet": {
     "placeholders": {
@@ -639,6 +626,66 @@
       }
     }
   },
+  "hadithAudioListen": "Listen to this hadith",
+  "hadithAudioTrackTitle": "{book}, hadith {number}",
+  "@hadithAudioTrackTitle": {
+    "placeholders": {
+      "book": {
+        "type": "String"
+      },
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "hadithAudioPlayThis": "Play the hadith on screen",
+  "hadithAudioLoading": "Loading audio…",
+  "hadithAudioNotRecorded": "This hadith hasn't been recorded yet.",
+  "hadithAudioNoInternet": "No internet connection. Connect and try again.",
+  "hadithAudioServerUnavailable": "The audio server is not responding. Try again later.",
+  "hadithAudioNoSpace": "Not enough storage on your phone to load this audio.",
+  "hadithAudioBackSeconds": "Back {seconds} seconds",
+  "@hadithAudioBackSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "hadithAudioForwardSeconds": "Forward {seconds} seconds",
+  "@hadithAudioForwardSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "hadithAudioNumber": "Hadith {number}",
+  "@hadithAudioNumber": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "hadithAudioPrevious": "Previous hadith",
+  "hadithAudioNext": "Next hadith",
+  "hadithAudioRange": "Hadith range",
+  "hadithAudioRangeEachRepeat": "Repeat hadith",
+  "hadithAudioRangeOnly": "Only play the above hadiths",
+  "hadithAudioRepeatInfinite": "Repeat hadith (∞) — tap for 1×",
+  "hadithAudioRepeatCount": "Repeat hadith ({count}×) — tap for {nextCount}",
+  "@hadithAudioRepeatCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "nextCount": {
+        "type": "String"
+      }
+    }
+  },
+  "hadithAudioRepeatOff": "Repeat hadith — tap for 2×",
   "hijriMonth1": "Muharram",
   "hijriMonth2": "Safar",
   "hijriMonth3": "Rabi' al-Awwal",
@@ -1000,7 +1047,6 @@
   "readerSubacComplete": "Subac AI complete — well recited",
   "readerAutoScrollEnd": "Auto-scroll stopped — end of the Mushaf",
   "readerSubacUnavailable": "Subac AI is unavailable on this page",
-  "readerAiSearchComingSoon": "AI Search is coming soon",
   "readerToggleBars": "Show or hide the bars",
   "readerPreviousPage": "Previous page",
   "readerNextPage": "Next page",
@@ -1071,7 +1117,6 @@
   "topBarLightMode": "Switch to light mode",
   "topBarDarkMode": "Switch to dark mode",
   "topBarMoreOptions": "More options",
-  "topBarAiSearch": "AI Search",
   "ayahActionTilawa": "Tilawa",
   "ayahActionPlayTooltip": "Play this ayah",
   "ayahActionTafsir": "Tafsir",
@@ -1155,7 +1200,6 @@
   },
   "subacStepAyahRange": "Ayah range",
   "subacStepWhoStarts": "Who starts",
-  "subacStepReview": "Review",
   "subacSetupTitle": "Subac AI — {step}",
   "@subacSetupTitle": {
     "placeholders": {
@@ -1184,10 +1228,8 @@
   "subacWhoFirst": "Who takes the first turn?",
   "subacReciterFirstSubtitle": "The reciter opens; your turns come after",
   "subacYouFirstSubtitle": "Your turn comes first, from memory",
-  "subacAfterYourTurn": "After your turn",
   "subacListen": "Listen",
   "subacYourTurn": "Your turn",
-  "subacCheck": "Check",
   "subacDone": "Done",
   "subacCountdown": "{title} {seconds}s",
   "@subacCountdown": {
@@ -1288,5 +1330,162 @@
   "onboardingAllow": "Allow",
   "onboardingNotNow": "Not now",
   "hifzStopLesson": "Stop",
-  "macalinListening": "The phone is listening"
+  "macalinListening": "The phone is listening",
+  "commonHelp": "Help",
+  "helpIntro": "Tap a topic to see how it works, step by step.",
+  "helpStepNumber": "Step {number}",
+  "@helpStepNumber": {
+    "description": "Screen-reader label for a numbered step in the Help guide.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "helpReadingTitle": "Reading the Mushaf",
+  "helpReadingStep1": "Swipe the page, or tap its left or right edge, to turn pages.",
+  "helpReadingStep2": "Tap the middle of the page to show or hide the top and bottom bars.",
+  "helpReadingStep3": "The app opens where you stopped last time, so you can carry on reading.",
+  "helpReadingStep4": "Tap the sun or moon button at the top to switch between light and dark.",
+  "helpFindTitle": "Finding a Surah or page",
+  "helpFindStep1": "Tap ☰ at the top to open the Index. Choose a Surah under Index, a Juz' or Hizb under Parts, or a saved page under Bookmarks.",
+  "helpFindStep2": "Tap the search bar at the top and type a word to search the Mushaf. Tap a result to go to its page.",
+  "helpFindStep3": "Tap ⋮, then Go To Page. Type a page number, or choose a Surah and verse, then tap Go.",
+  "helpBookmarksTitle": "Bookmarks",
+  "helpBookmarksStep1": "Tap the bookmark button at the top to save the page you are on.",
+  "helpBookmarksStep2": "Tap it again to remove the bookmark.",
+  "helpBookmarksStep3": "Find all your bookmarks in the Index, under Bookmarks.",
+  "helpAyahTitle": "Verse actions",
+  "helpAyahStep1": "Press and hold a verse to select it. A menu of actions opens.",
+  "helpAyahStep2": "Tilawa plays the verse. Tafsir explains it. Tarjuma shows its meaning in your chosen translation.",
+  "helpAyahStep3": "Subac AI and Macalin AI help you memorise, starting from this verse.",
+  "helpAyahStep4": "Share and Copy send the verse's text. Tag adds it to a group of verses. Note writes a note on the word you held.",
+  "helpAudioTitle": "Listening to recitation",
+  "helpAudioStep1": "Tap the play button at the bottom of the page to hear the recitation from the page you are on.",
+  "helpAudioStep2": "Use the player bar to pause or resume. Tap the reciter in the player bar to choose a different one.",
+  "helpAudioStep3": "The page follows the recitation and highlights the verse being read.",
+  "helpAudioStep4": "To listen without internet, download a reciter in Settings → Audio Manager.",
+  "helpAutoScrollTitle": "Auto-scroll",
+  "helpAutoScrollStep1": "Tap the auto-scroll button at the bottom to let the page move by itself.",
+  "helpAutoScrollStep2": "Use the speed button next to it to read faster or slower.",
+  "helpAutoScrollStep3": "Tap the auto-scroll button again to stop.",
+  "helpAutoScrollStep4": "It stops at the end of your daily Wird. Tap the Next button to carry on.",
+  "helpWirdTitle": "Daily Wird and reminder",
+  "helpWirdStep1": "Open Settings and tap Khatma (Scrolling) to choose your Wird: Thuluth, Jalad, Sedex Juz, Laba Juz, Juz' or Xisbi.",
+  "helpWirdStep2": "Reading stops at the last page of your Wird. Tap the Next button to start the next one.",
+  "helpWirdStep3": "Notify is on by default. If you haven't read yet today, a reminder comes before 6:00 PM — earlier for a longer Wird (5:30 PM for one Juz', 4:00 PM for a Jalad). For Thuluth it comes at 6:00 AM.",
+  "helpWirdStep4": "Turn Notify off in Settings if you don't want reminders.",
+  "helpSubacTitle": "Subac AI — memorise by turns",
+  "helpSubacStep1": "Press and hold the verse to start from, then tap Subac AI.",
+  "helpSubacStep2": "The reciter reads one verse. The next verse is hidden: recite it aloud from memory. Each word appears, in green, as you say it right.",
+  "helpSubacStep3": "When you finish, stop for a moment or tap ✓. If words are missing, say it again; after that you get a hint. At the end you see how many verses you got right.",
+  "helpSubacStep4": "Use the pause and ✕ buttons in the small floating pill. Drag the pill if it covers the page.",
+  "helpSubacStep5": "Choose the range, where to start and who reads first in Settings → Subac AI Options.",
+  "helpMacalinTitle": "Macalin AI — recite to a teacher",
+  "helpMacalinStep1": "Press and hold a verse, then tap Macalin AI.",
+  "helpMacalinStep2": "Listen to the teacher recite the verse.",
+  "helpMacalinStep3": "When it says Your turn, recite the verse aloud, then tap Done.",
+  "helpMacalinStep4": "Your words are coloured on the page: green is right, yellow is almost, red needs practice.",
+  "helpMacalinStep5": "The first time, the app asks for the microphone and downloads what it needs to hear you.",
+  "helpTranslationTitle": "Translation",
+  "helpTranslationStep1": "Press and hold a verse, then tap Tarjuma.",
+  "helpTranslationStep2": "Choose a language or translator from the list. Downloaded translations also work offline.",
+  "helpTranslationStep3": "Read the verse with its meaning under it, and scroll on to the verses that follow.",
+  "helpSessionsTitle": "Sessions",
+  "helpSessionsStep1": "Tap Sessions in the bottom bar to see your saved reading places.",
+  "helpSessionsStep2": "Tap + to start a new session, for example one for your daily Juz'.",
+  "helpSessionsStep3": "Tap a session to go back to where it stopped. Your place is saved as you read.",
+  "helpSessionsStep4": "Swipe a session, or press and hold it, to delete it.",
+  "helpHadithTitle": "Hadith",
+  "helpHadithStep1": "Tap Hadith in the bottom bar and choose one of the Nine Books.",
+  "helpHadithStep2": "Use Books to browse the chapters, and Search to find a hadith by its words, its number, a narrator or a chapter.",
+  "helpHadithStep3": "Under a hadith you can listen to it, hear its meaning, translate it, add a note or tag it.",
+  "helpHadithStep4": "Save hadiths into folders, and find them again in My files.",
+  "helpFiqhTitle": "Fiqh al-Shafi'i",
+  "helpFiqhStep1": "Tap Fiqh in the bottom bar.",
+  "helpFiqhStep2": "Choose a level, from beginners to the most advanced, then open a book.",
+  "helpFiqhStep3": "Some books are still being added and will come soon.",
+  "helpLibraryTitle": "Library",
+  "helpLibraryStep1": "Tap Library in the bottom bar.",
+  "helpLibraryStep2": "Today's Reminder shows a short reminder for the day.",
+  "helpLibraryStep3": "Lessons and Lectures are coming soon. Tap Tools for Tasbih, Adkar, the Hijri calendar and the Qibla.",
+  "helpToolsTitle": "Tools",
+  "helpToolsStep1": "Tasbih: tap the circle to count, hold it to undo. Choose a dhikr, set a target, and turn sound or vibration on or off.",
+  "helpToolsStep2": "Adkar: open a category and tap each dhikr to count it. Tap the star to keep a dua in Favorites.",
+  "helpToolsStep3": "Hijri calendar: see the Islamic months and coming events. Tap a day to see it and add a note.",
+  "helpToolsStep4": "Qibla: allow location, then turn your phone until it says you're facing the Qibla.",
+  "helpSettingsTitle": "Settings",
+  "helpSettingsStep1": "Open Settings from ⋮ at the top right.",
+  "helpSettingsStep2": "Language and Dark Mode change how the app looks. Choosing either one takes you straight back to your page.",
+  "helpSettingsStep3": "Streaming, Download amount and Audio Manager control how recitations are played and downloaded.",
+  "helpSettingsStep4": "Khatma (Scrolling) and Notify set your daily Wird and its reminder.",
+  "helpSettingsStep5": "Show page info, Display marker popups, Highlight bookmarks and Volume key navigation change how pages look and turn.",
+  "helpSettingsStep6": "Subac AI Options set the range, the start and who reads first in Subac AI.",
+  "helpWhatItIs": "What it is",
+  "helpHowToUse": "How to use it",
+  "helpGroupReading": "Reading the Quran",
+  "helpGroupListening": "Listening and memorising",
+  "helpGroupKeepingUp": "Keeping up your reading",
+  "helpGroupMore": "More in the app",
+  "helpSearchHint": "Search help",
+  "helpNoMatch": "Nothing in help matches “{query}”",
+  "@helpNoMatch": {"placeholders": {"query": {"type": "String"}}},
+  "helpNoMatchHint": "Try a shorter or different word.",
+  "helpReadingAbout": "The Mushaf is the main screen of the app: the Quran shown page by page, just like a printed copy, right to left.",
+  "helpFindAbout": "Ways to reach any part of the Quran quickly — by Surah, by Juz' or Hizb, by page number, or by searching for words.",
+  "helpBookmarksAbout": "A bookmark saves a page so you can come back to it later with one tap.",
+  "helpAyahAbout": "Every verse has its own menu: listen to it, read its explanation or meaning, memorise it, share it, or keep notes on it.",
+  "helpAudioAbout": "Hear the Quran recited by a reciter you choose, while the page follows along with the verse being read.",
+  "helpAutoScrollAbout": "Auto-scroll moves the Mushaf slowly up the screen by itself, so you can read without touching the phone.",
+  "helpWirdAbout": "Your Wird is the part of the Quran you read each day, such as one Juz'. The app stops you at the end of it and reminds you if you haven't read yet.",
+  "helpSubacAbout": "Subac AI helps you memorise by taking turns with a reciter: the reciter reads one verse, then you recite the next one from memory while the phone listens.",
+  "helpMacalinAbout": "Macalin AI is like reciting to a teacher: you hear a verse, say it back, and the app listens and shows which words you got right.",
+  "helpTranslationAbout": "Read the meaning of a verse in your own language, from translations made by trusted translators.",
+  "helpSessionsAbout": "A session is a saved place in your reading. Keep a separate one for each goal — a daily Juz', a Khatma, or memorising.",
+  "helpHadithAbout": "The Nine Books of Hadith, with their chapters, search, and tools to listen to, translate and save hadiths.",
+  "helpFiqhAbout": "A study path through Shafi'i fiqh, arranged in levels from beginners to scholars, each with its own books.",
+  "helpLibraryAbout": "The Library gathers lessons, lectures, everyday tools and a reminder for the day in one place.",
+  "helpToolsAbout": "Everyday tools for worship: a dhikr counter, the Adkar, the Islamic calendar and the direction of the Qibla.",
+  "helpSettingsAbout": "Settings let you change the language, the look of the app, audio, your daily Wird and how pages behave.",
+  "subacSayAgain": "Say it again",
+  "subacStatsSummary": "{good} right, {fixed} fixed on a second try, {hinted} needed a hint",
+  "@subacStatsSummary": {
+    "placeholders": {
+      "good": {
+        "type": "int"
+      },
+      "fixed": {
+        "type": "int"
+      },
+      "hinted": {
+        "type": "int"
+      }
+    }
+  },
+  "tasmeeName": "Memorization",
+  "ayahActionTasmeeTooltip": "Recite this ayah from memory and get checked",
+  "tasmeeStart": "Start reciting",
+  "tasmeeReciteFromMemory": "Recite ayah {ayah} from memory",
+  "@tasmeeReciteFromMemory": {
+    "placeholders": {
+      "ayah": {
+        "type": "int"
+      }
+    }
+  },
+  "tasmeeFixedResult": "Right on another try",
+  "tasmeeHintedResult": "Needed a hint — repeat it to make it firm",
+  "tasmeeRepeatAyah": "Repeat",
+  "tasmeeFinish": "Finish",
+  "tasmeeProgress": "Ayah {current} of {total}",
+  "@tasmeeProgress": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  }
 }

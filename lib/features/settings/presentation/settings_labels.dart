@@ -8,6 +8,7 @@ import '../domain/scrolling_mode.dart';
 extension ScrollingModeText on ScrollingMode {
   /// Name shown in the picker.
   String label(AppLocalizations l10n) => switch (this) {
+    ScrollingMode.continuous => l10n.scrollingModeContinuous,
     ScrollingMode.thuluth => l10n.scrollingModeThuluth,
     ScrollingMode.jalad => l10n.scrollingModeJalad,
     ScrollingMode.sedexJuz => l10n.scrollingModeSedexJuz,
@@ -18,6 +19,7 @@ extension ScrollingModeText on ScrollingMode {
 
   /// What the unit is, for the picker row's second line.
   String description(AppLocalizations l10n) => switch (this) {
+    ScrollingMode.continuous => l10n.scrollingModeContinuousDescription,
     ScrollingMode.thuluth => l10n.scrollingModeThuluthDescription,
     ScrollingMode.jalad => l10n.scrollingModeJaladDescription,
     ScrollingMode.sedexJuz => l10n.scrollingModeSedexJuzDescription,

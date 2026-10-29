@@ -10,14 +10,17 @@ import '../../data/audio_download_controller.dart';
 import '../../data/audio_manager_controller.dart';
 import '../../data/playback_state_repository.dart';
 import '../../data/reciter_selection_controller.dart';
+import '../../domain/audio_download_cancelled_exception.dart';
 import '../../domain/playback_state.dart';
 import '../../domain/reciter.dart';
+import '../audio_download_error_message.dart';
+import 'reciter_list_items.dart';
 
-/// The "Select a Qari" picker, opened as a bottom sheet: every reciter,
-/// grouped by whether their audio is already downloaded to this device, with
-/// the currently active one checked off. Opens via `showModalBottomSheet` so
-/// it inherits the app's `ThemeData.bottomSheetTheme` — dark, rounded top
-/// corners — like every other sheet.
+/// The "Select a reciter" picker, opened as a bottom sheet: a search field,
+/// the active reciter on its own card, then everyone else — those whose audio
+/// is already on this phone first. Typing narrows it to one flat list of
+/// matches, where a reciter on this phone is tagged "Saved". Opens via `showModalBottomSheet` so it inherits
+/// the app's `ThemeData.bottomSheetTheme` like every other sheet.
 ///
 /// Picking a reciter always calls [ReciterSelectionController.selectReciter]
 /// to switch [PlaybackStateRepository] onto them. When this sheet was opened
@@ -37,6 +40,9 @@ class ReciterPickerSheet extends StatefulWidget {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      // Below the status bar, so the near-full-height sheet never runs under
+      // the clock and notch.
+      useSafeArea: true,
       builder: (_) => ReciterPickerSheet(pageNumber: pageNumber),
       sheetAnimationStyle: AnimationStyle(
         duration: AppMotion.duration(context, AppMotion.slow),
@@ -54,12 +60,24 @@ class ReciterPickerSheet extends StatefulWidget {
 class _ReciterPickerSheetState extends State<ReciterPickerSheet> {
   late final AudioManagerController _manager;
   late final Future<Set<int>> _downloadedIds;
+  final TextEditingController _search = TextEditingController();
+  String _query = '';
 
   @override
   void initState() {
     super.initState();
     _manager = context.read<AudioManagerController>();
     _downloadedIds = _manager.reciterIdsWithDownloads();
+    _search.addListener(() {
+      final query = _searchKey(_search.text);
+      if (query != _query) setState(() => _query = query);
+    });
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
   }
 
   Future<void> _selectReciter(Reciter reciter) async {
@@ -67,30 +85,47 @@ class _ReciterPickerSheetState extends State<ReciterPickerSheet> {
     final playbackState = context.read<PlaybackStateRepository>();
     final downloadController = context.read<AudioDownloadController>();
     final pageNumber = widget.pageNumber;
-    final alreadyPlaying = playbackState.value.state == PlaybackState.playing;
+    final live = playbackState.value.state != PlaybackState.stopped;
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
 
     Navigator.of(context).pop();
 
-    await selection.selectReciter(reciter);
-    if (pageNumber == null || alreadyPlaying) return;
-    await downloadController.playCurrentPage(pageNumber);
+    try {
+      if (live) {
+        // The player stays open: the same ayah carries on in the new voice.
+        await downloadController.switchReciter(
+          () => selection.selectReciter(reciter, keepSessionOpen: true),
+        );
+        return;
+      }
+      await selection.selectReciter(reciter);
+      if (pageNumber == null) return;
+      await downloadController.playCurrentPage(pageNumber);
+    } on AudioDownloadCancelledException {
+      // Stop was pressed while it downloaded: nothing went wrong to report.
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(audioDownloadErrorMessage(l10n, error))),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     final activeReciter = context
         .read<ReciterSelectionController>()
         .activeReciter;
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
 
-    return SafeArea(
-      top: false,
-      bottom: false,
+    return Padding(
+      // Keeps the list above the keyboard while searching.
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: FractionallySizedBox(
-        heightFactor: 0.85,
+        heightFactor: 0.99,
         child: Column(
-          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
@@ -98,13 +133,34 @@ class _ReciterPickerSheetState extends State<ReciterPickerSheet> {
                 AppSpacing.xl,
                 AppSpacing.md,
                 AppSpacing.xl,
-                AppSpacing.sm,
+                AppSpacing.md,
               ),
               child: Text(
-                context.l10n.audioSelectReciterTitle,
+                l10n.audioSelectReciterTitle,
                 style: theme.textTheme.titleLarge,
               ),
             ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              child: TextField(
+                controller: _search,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: l10n.audioSearchReciters,
+                  prefixIcon: const Icon(FlutterRemix.search_line),
+                  suffixIcon: _query.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: MaterialLocalizations.of(
+                            context,
+                          ).deleteButtonTooltip,
+                          icon: const Icon(FlutterRemix.close_line),
+                          onPressed: _search.clear,
+                        ),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
             Expanded(
               child: FutureBuilder<Set<int>>(
                 future: _downloadedIds,
@@ -112,45 +168,77 @@ class _ReciterPickerSheetState extends State<ReciterPickerSheet> {
                   if (!snapshot.hasData) {
                     return const LoadingView();
                   }
-                  final downloadedIds = snapshot.data!;
-                  final allReciters = _manager.allReciters;
-                  final downloaded = [
-                    for (final reciter in allReciters)
-                      if (downloadedIds.contains(reciter.id)) reciter,
-                  ];
+                  final saved = snapshot.data!;
+                  final listPadding = EdgeInsets.only(
+                    bottom: bottomInset + AppSpacing.sm,
+                  );
+                  // "Saved" is tagged only on search results: unfiltered,
+                  // the "On this phone" section already says it.
+                  Widget row(Reciter reciter, {bool tagSaved = false}) =>
+                      ReciterRow(
+                        name: reciter.name,
+                        isSelected: reciter == activeReciter,
+                        isSaved: tagSaved && saved.contains(reciter.id),
+                        onTap: () => _selectReciter(reciter),
+                      );
+
+                  if (_query.isNotEmpty) {
+                    final matches = [
+                      for (final reciter in _manager.allReciters)
+                        if (_searchKey(reciter.name).contains(_query)) reciter,
+                    ];
+                    if (matches.isEmpty) {
+                      return Padding(
+                        padding: const EdgeInsets.all(AppSpacing.xxxl),
+                        child: Text(
+                          l10n.commonNoResults,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      );
+                    }
+                    return ListView(
+                      padding: listPadding,
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      children: [
+                        for (final reciter in matches)
+                          row(reciter, tagSaved: true),
+                      ],
+                    );
+                  }
+
                   final others = [
-                    for (final reciter in allReciters)
-                      if (!downloadedIds.contains(reciter.id)) reciter,
+                    for (final reciter in _manager.allReciters)
+                      if (reciter != activeReciter) reciter,
+                  ];
+                  final onPhone = [
+                    for (final reciter in others)
+                      if (saved.contains(reciter.id)) reciter,
+                  ];
+                  final rest = [
+                    for (final reciter in others)
+                      if (!saved.contains(reciter.id)) reciter,
                   ];
 
                   return ListView(
-                    padding: EdgeInsets.only(
-                      bottom: bottomInset + AppSpacing.sm,
-                    ),
+                    padding: listPadding,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
                     children: [
-                      if (downloaded.isNotEmpty) ...[
-                        SectionHeader(context.l10n.commonDownloaded),
-                        for (final reciter in downloaded)
-                          _ReciterRow(
-                            reciter: reciter,
-                            isSelected: reciter == activeReciter,
-                            isDownloaded: true,
-                            onTap: () => _selectReciter(reciter),
-                          ),
+                      CurrentReciterCard(
+                        name: activeReciter.name,
+                        onTap: () => Navigator.of(context).pop(),
+                      ),
+                      if (onPhone.isNotEmpty) ...[
+                        SectionHeader(l10n.audioOnThisPhone),
+                        for (final reciter in onPhone) row(reciter),
                       ],
-                      if (others.isNotEmpty) ...[
-                        SectionHeader(
-                          downloaded.isEmpty
-                              ? context.l10n.audioAllReciters
-                              : context.l10n.audioNotDownloaded,
-                        ),
-                        for (final reciter in others)
-                          _ReciterRow(
-                            reciter: reciter,
-                            isSelected: reciter == activeReciter,
-                            isDownloaded: false,
-                            onTap: () => _selectReciter(reciter),
-                          ),
+                      if (rest.isNotEmpty) ...[
+                        SectionHeader(l10n.audioAllReciters),
+                        for (final reciter in rest) row(reciter),
                       ],
                     ],
                   );
@@ -164,33 +252,8 @@ class _ReciterPickerSheetState extends State<ReciterPickerSheet> {
   }
 }
 
-class _ReciterRow extends StatelessWidget {
-  const _ReciterRow({
-    required this.reciter,
-    required this.isSelected,
-    required this.isDownloaded,
-    required this.onTap,
-  });
-
-  final Reciter reciter;
-  final bool isSelected;
-  final bool isDownloaded;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return ListTile(
-      onTap: onTap,
-      selected: isSelected,
-      leading: Icon(
-        isDownloaded ? FlutterRemix.download_2_fill : FlutterRemix.cloud_line,
-        color: isDownloaded ? scheme.primary : scheme.onSurfaceVariant,
-      ),
-      title: Text(reciter.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-      trailing: isSelected
-          ? Icon(FlutterRemix.check_line, color: scheme.primary)
-          : null,
-    );
-  }
-}
+/// [text] reduced to what a search compares: lower case, letters and digits
+/// only — so "zahrani" finds "Az-Zahrani" and "abdur rashid" finds
+/// "Abdur-Rashid".
+String _searchKey(String text) =>
+    text.toLowerCase().replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '');

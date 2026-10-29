@@ -61,6 +61,7 @@ class ReadingSegments {
     ScrollingMode mode,
   ) {
     final segments = switch (mode) {
+      ScrollingMode.continuous => const <ReadingSegment>[],
       ScrollingMode.thuluth => _groupedJuzSegments(
         repository,
         juzPerGroup: _juzPerThuluth,

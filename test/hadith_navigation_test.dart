@@ -1,8 +1,8 @@
-// The Nine Books -> Chapters -> Hadith List -> Hadith Detail flow, driven
+// The Nine Books -> Chapters -> Hadith Detail flow, driven
 // entirely off a FakeHadithRepository — no real database needed, since none
 // of these screens ever queries sqflite directly (see HadithProvider).
-// Tapping a chapter opens its hadiths as a list (HadithListScreen); tapping
-// a hadith there opens the swipeable reader (HadithPage) at that hadith.
+// Tapping a chapter (one sunnah.com gives no Baabs) opens the swipeable
+// reader (HadithPage) straight at its first hadith — there is no hadith list.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -86,9 +86,9 @@ void main() {
     );
   }
 
-  /// Books -> Chapters -> [chapterTitle]'s hadith list, leaving the reader
-  /// itself unopened — the entry point every test below starts from.
-  Future<void> openChapterList(WidgetTester tester, String chapterTitle) async {
+  /// Books -> Chapters -> [chapterTitle], which opens the reader at its
+  /// first hadith — the entry point every test below starts from.
+  Future<void> openChapter(WidgetTester tester, String chapterTitle) async {
     await tester.pumpWidget(buildApp());
     await tester.pumpAndSettle();
     await tester.tap(find.text('صحيح البخاري'));
@@ -116,26 +116,8 @@ void main() {
     expect(find.byType(ReaderBottomNav), findsOneWidget);
   });
 
-  testWidgets(
-    'a chapter opens its hadiths as a list, not straight into the reader',
-    (tester) async {
-      await openChapterList(tester, 'بدء الوحى');
-
-      // The hadith list — its Arabic "حديث رقم N" name and preview text are
-      // visible, nav bar riding along same as every other Hadith screen.
-      expect(find.text('حديث رقم ${hadith1.hadithNumber}'), findsOneWidget);
-      expect(find.textContaining(hadith1.arabicText), findsWidgets);
-      expect(find.byType(ReaderBottomNav), findsOneWidget);
-    },
-  );
-
-  testWidgets('tapping a hadith in the list opens the reader at that hadith', (
-    tester,
-  ) async {
-    await openChapterList(tester, 'بدء الوحى');
-
-    await tester.tap(find.text('حديث رقم ${hadith1.hadithNumber}'));
-    await tester.pumpAndSettle();
+  testWidgets('a chapter opens the reader at its first hadith', (tester) async {
+    await openChapter(tester, 'بدء الوحى');
 
     expect(find.text(hadith1.arabicText), findsOneWidget);
     // The translation is off by default (toggled from the reader's
@@ -150,9 +132,7 @@ void main() {
   testWidgets(
     'swiping past a chapter\'s last hadith continues into the next chapter',
     (tester) async {
-      await openChapterList(tester, 'بدء الوحى');
-      await tester.tap(find.text('حديث رقم ${hadith1.hadithNumber}'));
-      await tester.pumpAndSettle();
+      await openChapter(tester, 'بدء الوحى');
 
       // Starts on chapter 1's only hadith.
       expect(find.text(hadith1.arabicText), findsOneWidget);

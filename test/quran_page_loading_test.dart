@@ -15,6 +15,8 @@ import 'package:provider/provider.dart';
 import 'package:quran_app/core/theme/app_theme.dart';
 import 'package:quran_app/core/theme/mushaf_colors.dart';
 import 'package:quran_app/features/quran/data/mushaf_page_store.dart';
+import 'package:quran_app/features/quran/data/mushaf_width.dart';
+import 'package:quran_app/features/quran/data/page_raster.dart';
 import 'package:quran_app/features/quran/domain/page_layout.dart';
 import 'package:quran_app/features/quran/presentation/widgets/quran_page_image.dart';
 
@@ -79,7 +81,10 @@ void main() {
   tearDownAll(() => image.dispose());
 
   RenderedMushafPage pageFor(int pageNumber) => RenderedMushafPage(
-    image: image,
+    raster: LinePageRaster(
+      grid: LinePageGrid(width: 480, ratio: pageBox.height / pageBox.width),
+      lines: List<ui.Image?>.filled(MushafWidth.linesPerPage, image),
+    ),
     layout: PageLayout(
       pageNumber: pageNumber,
       width: pageBox.width,

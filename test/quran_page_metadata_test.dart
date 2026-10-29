@@ -380,8 +380,48 @@ void main() {
     const page = 30;
     await pumpReader(tester, initialPage: page);
 
-    final frameRect = frameRectOf(tester, page);
+    // Measured against the screen, which is where the gesture bar is: the
+    // reader takes the inset off below the whole frame, so the folio has to
+    // end above `screen bottom - 48`, not 48 above the frame's own bottom.
+    final screenHeight =
+        tester.view.physicalSize.height / tester.view.devicePixelRatio;
     final number = rectOf(tester, page, pageNumberOn(page));
-    expect(number.bottom, lessThanOrEqualTo(frameRect.bottom - 48));
+    expect(number.bottom, lessThanOrEqualTo(screenHeight - 48));
+  });
+
+  testWidgets('the system bottom inset is taken off the page only once', (
+    tester,
+  ) async {
+    // Regression: the reader's body pads its bottom by the system bar inset,
+    // and each leaf's QuranPageMetadata also added that same inset to its
+    // folio band, so the page lost it twice. On a page that is bound by
+    // height - a tablet, a short window - that cost width as well: a Galaxy
+    // Tab A9 (800x1340, 48 dp taskbar) drew a 496 px-wide page block on an
+    // 800 px screen.
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(601, 1007); // Tab A9 in dp
+    tester.view.viewPadding = const FakeViewPadding(bottom: 48);
+    tester.view.padding = const FakeViewPadding(bottom: 48);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetViewPadding);
+    addTearDown(tester.view.resetPadding);
+
+    const page = 30;
+    await pumpReader(tester, initialPage: page);
+
+    final frameRect = frameRectOf(tester, page);
+    final window = tester.getRect(within(page, pageWindow));
+
+    // The frame ends where the system bar begins - not 48 above it.
+    expect(frameRect.bottom, moreOrLessEquals(1007 - 48, epsilon: 0.5));
+
+    // Inside it, the page window is the frame less one band at each end and
+    // nothing else (no second inset in the bottom band).
+    final band = (frameRect.height * 0.042).clamp(22.0, 40.0);
+    expect(
+      window.height,
+      moreOrLessEquals(frameRect.height - 2 * band, epsilon: 0.5),
+    );
   });
 }

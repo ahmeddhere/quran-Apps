@@ -61,6 +61,10 @@ enum HifzPhase {
   /// The teacher is reciting the current ayah; the reader listens.
   teacher,
 
+  /// The teacher is done: the reader's turn, waiting for them to tap the mic
+  /// ([HifzController.startTurn]).
+  yourTurn,
+
   /// The reader's turn: the mic is on and their words are marked on the page.
   student,
 
@@ -91,8 +95,8 @@ enum HifzError {
 /// ayahs and Done.
 ///
 /// Per ayah: the teacher (the reader's chosen reciter, at the player's speed)
-/// recites it, then the mic opens by itself and the reader repeats it, each
-/// word marked green / amber / red on the page as it is heard. That pair runs
+/// recites it, then the reader taps the mic and repeats it, each word marked
+/// green / amber / red on the page as it is heard. That pair runs
 /// [HifzSettings.eachRepeat] times; if the last try still has fewer than
 /// [HifzLessonRules.passRatio] of the words green, more pairs follow, up to
 /// [HifzLessonRules.maxTries] tries in all. Then the next ayah; at the end of
@@ -338,6 +342,8 @@ class HifzController extends ChangeNotifier {
         onEnded: (length) {
           if (epoch != _epoch) return;
           _teacherLength = length;
+          // No tap to open the mic: it is already open after the first
+          // ayah, and the reader just goes on reciting.
           unawaited(_studentTurn());
         },
       );
@@ -345,6 +351,13 @@ class HifzController extends ChangeNotifier {
       debugPrint('Hifz: teacher playback failed: $e');
       if (epoch == _epoch) _fail(HifzError.audioFailed);
     }
+  }
+
+  /// Opens the mic on the reader's turn — the mic button they tap when they
+  /// are ready to repeat the ayah.
+  Future<void> startTurn() async {
+    if (_phase != HifzPhase.yourTurn) return;
+    await _studentTurn();
   }
 
   Future<void> _studentTurn() async {
@@ -403,8 +416,9 @@ class HifzController extends ChangeNotifier {
     final epoch = _epoch;
     _cancelTimers();
     _setPhase(HifzPhase.checking);
-    final results = await _ear.finish();
-    _micOpen = false;
+    // The mic stays open into the next ayah (see [HifzEar.finish]); it
+    // closes when the lesson ends, fails or is stopped.
+    final results = await _ear.finish(keepMic: true);
     if (epoch != _epoch || _disposed) return;
 
     _setResults(
@@ -467,6 +481,8 @@ class HifzController extends ChangeNotifier {
       _marks = null;
       return _teacherTurn();
     }
+    _micOpen = false;
+    unawaited(_ear.cancel());
     _setPhase(HifzPhase.done);
   }
 
@@ -510,6 +526,8 @@ class HifzController extends ChangeNotifier {
 
   void _fail(HifzError error) {
     _cancelTimers();
+    _micOpen = false;
+    unawaited(_ear.cancel());
     _error = error;
     _setPhase(HifzPhase.error);
   }

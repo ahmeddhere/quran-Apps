@@ -221,11 +221,11 @@ class ReaderTopBar extends StatelessWidget {
 
   final VoidCallback onMenu;
 
-  /// The overflow menu's three actions — AI Search, Go to Page and Settings,
-  /// in that order.
-  final VoidCallback onAiSearch;
+  /// The overflow menu's three actions — Go to Page, Settings and Help, in
+  /// that order.
   final VoidCallback onGoToPage;
   final VoidCallback onSettings;
+  final VoidCallback onHelp;
 
   /// Flips the app between light and dark. The switch shows which of the two
   /// is live from the ambient [Theme], so it never needs telling.
@@ -263,9 +263,9 @@ class ReaderTopBar extends StatelessWidget {
     required this.visible,
     required this.progress,
     required this.onMenu,
-    required this.onAiSearch,
     required this.onGoToPage,
     required this.onSettings,
+    required this.onHelp,
     required this.onToggleTheme,
     required this.bookmarkAction,
     required this.searchActive,
@@ -368,9 +368,9 @@ class ReaderTopBar extends StatelessWidget {
                             bookmarkAction,
                             _ThemeToggle(onToggle: onToggleTheme),
                             _OverflowMenuButton(
-                              onAiSearch: onAiSearch,
                               onGoToPage: onGoToPage,
                               onSettings: onSettings,
+                              onHelp: onHelp,
                             ),
                           ],
                   ),
@@ -603,11 +603,11 @@ class _ThemeToggle extends StatelessWidget {
 }
 
 /// What each row of [_OverflowMenuButton]'s menu does when tapped.
-enum _OverflowAction { aiSearch, goToPage, settings }
+enum _OverflowAction { goToPage, settings, help }
 
 /// The trailing ⋮ button that closes the top bar: a single glyph standing in
 /// for three actions the row no longer has width to show as their own
-/// icons — AI Search, Go to Page and Settings — rather than one more square
+/// icons — Go to Page, Settings and Help — rather than one more square
 /// competing with bookmark and theme for the same sliver of glass.
 ///
 /// Built on [PopupMenuButton] rather than a bespoke overlay: Flutter's own
@@ -616,14 +616,14 @@ enum _OverflowAction { aiSearch, goToPage, settings }
 /// should have. Only its shape, surface and timing are tuned to sit inside
 /// the reader's own frosted glass rather than Material's default sheet.
 class _OverflowMenuButton extends StatelessWidget {
-  final VoidCallback onAiSearch;
   final VoidCallback onGoToPage;
   final VoidCallback onSettings;
+  final VoidCallback onHelp;
 
   const _OverflowMenuButton({
-    required this.onAiSearch,
     required this.onGoToPage,
     required this.onSettings,
+    required this.onHelp,
   });
 
   @override
@@ -664,21 +664,15 @@ class _OverflowMenuButton extends StatelessWidget {
           ),
           onSelected: (action) {
             switch (action) {
-              case _OverflowAction.aiSearch:
-                onAiSearch();
               case _OverflowAction.goToPage:
                 onGoToPage();
               case _OverflowAction.settings:
                 onSettings();
+              case _OverflowAction.help:
+                onHelp();
             }
           },
           itemBuilder: (context) => [
-            _OverflowMenuItem(
-              value: _OverflowAction.aiSearch,
-              icon: FlutterRemix.magic_line,
-              label: context.l10n.topBarAiSearch,
-              ink: mushafColors.onReaderBar,
-            ),
             _OverflowMenuItem(
               value: _OverflowAction.goToPage,
               icon: FlutterRemix.file_list_3_line,
@@ -689,6 +683,12 @@ class _OverflowMenuButton extends StatelessWidget {
               value: _OverflowAction.settings,
               icon: FlutterRemix.settings_4_line,
               label: context.l10n.commonSettings,
+              ink: mushafColors.onReaderBar,
+            ),
+            _OverflowMenuItem(
+              value: _OverflowAction.help,
+              icon: FlutterRemix.question_line,
+              label: context.l10n.commonHelp,
               ink: mushafColors.onReaderBar,
             ),
           ],

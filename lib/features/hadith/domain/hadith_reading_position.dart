@@ -32,7 +32,7 @@ class HadithReadingPosition {
   });
 
   /// Whether this position belongs to [chapterId] of [bookId] — the question
-  /// `HadithListScreen` asks before restoring. Both have to match: a chapter
+  /// a chapter asks before restoring. Both have to match: a chapter
   /// id is only unique within its own collection.
   bool isIn({required int bookId, required int chapterId}) =>
       this.bookId == bookId && this.chapterId == chapterId;

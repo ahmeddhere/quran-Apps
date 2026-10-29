@@ -1,6 +1,6 @@
-// The interlinear word-note feature's presentation pieces: the input dialog's
-// contract (character cap, Save / Cancel / Delete) and the overlay that draws
-// a saved note in the gap above its word.
+// The word-note feature's presentation pieces: the input dialog's contract
+// (character cap, Save / Cancel / Delete) and the overlay that marks a noted
+// word and shows its note in a popup above it.
 //
 // The full path — hold a word, tap Note, see it appear — needs a real Mushaf
 // renderer behind MushafPageStore, which `flutter test` has no app-support
@@ -121,8 +121,9 @@ void main() {
   });
 
   group('WordNotesLayer', () {
-    // Two Mushaf lines, 100px apart in a 400x600 page: line 1 at y 40-70,
-    // line 2 at y 200-230. A one-word ayah sits on line 2.
+    // Two Mushaf lines in a 400x600 page: line 1 at y 40-70 (too near the top
+    // for a popup above it), line 2 at y 200-230. The page is centred in the
+    // 800x600 test screen, so it sits at x 200..600.
     WordBbox box({
       required int line,
       required int surah,
@@ -168,22 +169,38 @@ void main() {
           minY: 200,
           maxY: 230,
         ),
+        // Another word of the same ayah, which must stay unmarked.
+        box(
+          line: 2,
+          surah: 1,
+          ayah: 2,
+          word: 2,
+          minX: 100,
+          maxX: 170,
+          minY: 200,
+          maxY: 230,
+        ),
       ],
     );
 
-    Widget host(List<WordNote> notes) => MaterialApp(
+    Widget host(
+      List<WordNote> notes, {
+      ValueChanged<WordBbox>? onEditNote,
+      PageLayout? pageLayout,
+      Size size = const Size(400, 600),
+    }) => MaterialApp(
       theme: AppTheme.light,
       home: Scaffold(
         body: Center(
-          child: SizedBox(
-            width: 400,
-            height: 600,
+          child: SizedBox.fromSize(
+            size: size,
             child: Stack(
               children: [
                 WordNotesLayer(
                   notes: notes,
-                  layout: layout,
-                  renderedSize: const Size(400, 600),
+                  layout: pageLayout ?? layout,
+                  renderedSize: size,
+                  onEditNote: onEditNote,
                 ),
               ],
             ),
@@ -192,9 +209,9 @@ void main() {
       ),
     );
 
-    WordNote note(String text, int word) => WordNote(
+    WordNote note(String text, {int ayah = 2, int word = 1}) => WordNote(
       surahNumber: 1,
-      ayahNumber: word == 1 ? 2 : 1,
+      ayahNumber: ayah,
       wordIndex: word,
       pageNumber: 1,
       text: text,
@@ -202,54 +219,190 @@ void main() {
       updatedAt: DateTime(2026),
     );
 
+    Finder washes() => find.descendant(
+      of: find.byType(WordNotesLayer),
+      matching: find.byType(DecoratedBox),
+    );
+    final popup = find.byKey(WordNotesLayer.popupKey);
+
+    // Word 1 of ayah 2, in screen coordinates.
+    const word = Rect.fromLTRB(380, 200, 440, 230);
+
     testWidgets('nothing renders with no notes', (tester) async {
       await tester.pumpWidget(host(const []));
       expect(find.byType(Text), findsNothing);
+      expect(washes(), findsNothing);
     });
 
-    testWidgets('a note renders in the gap above its word', (tester) async {
-      await tester.pumpWidget(host([note('mercy, not anger', 1)]));
+    testWidgets('only the noted word is marked, and its text is not drawn '
+        'on the page', (tester) async {
+      await tester.pumpWidget(host([note('mercy, not anger')]));
 
-      final label = find.text('mercy, not anger');
-      expect(label, findsOneWidget);
+      expect(find.text('mercy, not anger'), findsNothing);
+      expect(popup, findsNothing);
 
-      // Between the line above (ends y≈70) and the word it belongs to
-      // (starts y≈200), scaled 1:1 here.
-      final y = tester.getTopLeft(label).dy;
-      expect(y, greaterThan(70));
-      expect(y, lessThan(200));
+      // One wash, over that one word (plus a small bleed for its marks) —
+      // not its ayah's other word, not its line.
+      expect(washes(), findsOneWidget);
+      final wash = tester.getRect(washes());
+      expect(wash.center.dx, closeTo(word.center.dx, 0.01));
+      expect(wash.center.dy, closeTo(word.center.dy, 0.01));
+      expect(wash.width, lessThan(word.width + 8));
+      expect(wash.height, lessThan(word.height + 8));
+      expect(wash.contains(word.topLeft), isTrue);
+      expect(wash.contains(word.bottomRight - const Offset(0.1, 0.1)), isTrue);
     });
 
-    testWidgets('text size follows the smaller axis when the page is '
-        'stretched', (tester) async {
-      // A render box taller in proportion than the page (scaleY 1.125 vs
-      // scaleX 0.5) — as happens for a page whose native ratio is not the
-      // book's shared narrowest. The note must size off the smaller axis, so
-      // it reads the same weight rather than ballooning vertically.
-      Widget stretchedHost(Size rendered) => MaterialApp(
-        theme: AppTheme.light,
-        home: Scaffold(
-          body: Center(
-            child: SizedBox.fromSize(
-              size: rendered,
-              child: Stack(
-                children: [
-                  WordNotesLayer(
-                    notes: [note('grateful', 1)],
-                    layout: layout,
-                    renderedSize: rendered,
-                  ),
-                ],
-              ),
-            ),
+    testWidgets('tapping the word shows its note directly above it', (
+      tester,
+    ) async {
+      await tester.pumpWidget(host([note('mercy, not anger')]));
+      await tester.tapAt(word.center);
+      await tester.pumpAndSettle();
+
+      expect(popup, findsOneWidget);
+      expect(
+        find.descendant(of: popup, matching: find.text('mercy, not anger')),
+        findsOneWidget,
+      );
+      final rect = tester.getRect(popup);
+      expect(rect.bottom, lessThanOrEqualTo(word.top));
+      expect(rect.bottom, greaterThan(word.top - 20));
+      expect(rect.center.dx, closeTo(word.center.dx, 0.5));
+    });
+
+    testWidgets('a word too near the top gets its popup below it', (
+      tester,
+    ) async {
+      await tester.pumpWidget(host([note('top line', ayah: 1)]));
+      // Word 1 of ayah 1: x 500..560, y 40..70 on screen.
+      await tester.tapAt(const Offset(530, 55));
+      await tester.pumpAndSettle();
+
+      final rect = tester.getRect(popup);
+      expect(rect.top, greaterThanOrEqualTo(70));
+      expect(rect.top, lessThan(90));
+    });
+
+    testWidgets('a word at the screen edge keeps its popup on screen', (
+      tester,
+    ) async {
+      final edge = PageLayout(
+        pageNumber: 1,
+        width: 800,
+        height: 600,
+        wordBboxes: [
+          box(
+            line: 2,
+            surah: 1,
+            ayah: 2,
+            word: 1,
+            minX: 780,
+            maxX: 798,
+            minY: 300,
+            maxY: 330,
           ),
+        ],
+      );
+      await tester.pumpWidget(
+        host(
+          [note('a fairly long note')],
+          pageLayout: edge,
+          size: const Size(800, 600),
         ),
       );
+      await tester.tapAt(const Offset(789, 315));
+      await tester.pumpAndSettle();
 
-      await tester.pumpWidget(stretchedHost(const Size(200, 675)));
-      final style = tester.widget<Text>(find.text('grateful')).style!;
-      // line-height 30 * min(0.5, 1.125) * 0.6 = 9, not 30 * 1.125 * 0.6.
-      expect(style.fontSize, closeTo(9, 0.01));
+      final rect = tester.getRect(popup);
+      expect(rect.right, lessThanOrEqualTo(800));
+      expect(rect.left, greaterThanOrEqualTo(0));
+      expect(rect.bottom, lessThanOrEqualTo(300));
+    });
+
+    testWidgets('the popup closes on its own after 10 seconds; the mark '
+        'stays and a tap brings the note back', (tester) async {
+      await tester.pumpWidget(host([note('grateful')]));
+      await tester.tapAt(word.center);
+      await tester.pumpAndSettle();
+      expect(popup, findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 9));
+      expect(popup, findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(popup, findsNothing);
+      expect(washes(), findsOneWidget);
+
+      await tester.tapAt(word.center);
+      await tester.pumpAndSettle();
+      expect(find.text('grateful'), findsOneWidget);
+    });
+
+    testWidgets('reopening restarts the 10 second countdown', (tester) async {
+      await tester.pumpWidget(host([note('grateful')]));
+      await tester.tapAt(word.center);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 8));
+
+      await tester.tapAt(word.center);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 8));
+      expect(popup, findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 2));
+      expect(popup, findsNothing);
+    });
+
+    testWidgets('a touch anywhere else closes the popup at once, keeping '
+        'the mark', (tester) async {
+      await tester.pumpWidget(host([note('grateful')]));
+      await tester.tapAt(word.center);
+      await tester.pumpAndSettle();
+      expect(popup, findsOneWidget);
+
+      await tester.tapAt(const Offset(20, 580));
+      await tester.pump();
+      expect(popup, findsNothing);
+      expect(washes(), findsOneWidget);
+    });
+
+    testWidgets('tapping the popup hands its word over for editing', (
+      tester,
+    ) async {
+      WordBbox? edited;
+      await tester.pumpWidget(
+        host([note('grateful')], onEditNote: (box) => edited = box),
+      );
+      await tester.tapAt(word.center);
+      await tester.pumpAndSettle();
+
+      await tester.tap(popup);
+      await tester.pumpAndSettle();
+
+      expect(edited, isNotNull);
+      expect(edited!.suraNumber, 1);
+      expect(edited!.ayahNumber, 2);
+      expect(edited!.wordPosition, 1);
+      expect(popup, findsNothing);
+    });
+
+    testWidgets('an edited note shows its new text; a deleted one loses its '
+        'mark and popup', (tester) async {
+      await tester.pumpWidget(host([note('old')]));
+      await tester.tapAt(word.center);
+      await tester.pumpAndSettle();
+
+      await tester.pumpWidget(host([note('new')]));
+      await tester.pumpAndSettle();
+      expect(find.text('new'), findsOneWidget);
+      expect(find.text('old'), findsNothing);
+
+      await tester.pumpWidget(host(const []));
+      await tester.pumpAndSettle();
+      expect(popup, findsNothing);
+      expect(washes(), findsNothing);
     });
 
     testWidgets('a note whose word is not on the page is skipped', (
@@ -265,7 +418,141 @@ void main() {
         updatedAt: DateTime(2026),
       );
       await tester.pumpWidget(host([orphan]));
-      expect(find.text('no anchor'), findsNothing);
+      expect(washes(), findsNothing);
+    });
+  });
+
+  group('noted words and the edge page-turn strips', () {
+    // An 800x600 screen showing one 800x600 page of a two-page PageView, with
+    // the reader's 72 px tap strips lying over both edges. Noted words sit
+    // inside the left strip, inside the right strip, and in the middle.
+    const strip = 72.0;
+    const left = Rect.fromLTRB(10, 280, 60, 310);
+    const right = Rect.fromLTRB(740, 280, 790, 310);
+    const middle = Rect.fromLTRB(380, 280, 440, 310);
+
+    WordBbox at(Rect r, int word) => WordBbox(
+      lineNumber: 1,
+      suraNumber: 1,
+      ayahNumber: 1,
+      wordPosition: word,
+      minX: r.left.toInt(),
+      maxX: r.right.toInt(),
+      minY: r.top.toInt(),
+      maxY: r.bottom.toInt(),
+    );
+
+    final layout = PageLayout(
+      pageNumber: 1,
+      width: 800,
+      height: 600,
+      wordBboxes: [at(left, 1), at(right, 2), at(middle, 3)],
+    );
+
+    WordNote note(int word) => WordNote(
+      surahNumber: 1,
+      ayahNumber: 1,
+      wordIndex: word,
+      pageNumber: 1,
+      text: 'note $word',
+      createdAt: DateTime(2026),
+      updatedAt: DateTime(2026),
+    );
+
+    late PageController pages;
+    late List<String> turns;
+
+    Future<void> pump(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      pages = PageController();
+      addTearDown(pages.dispose);
+      turns = [];
+      Widget edge(Alignment alignment, String name) => Align(
+        alignment: alignment,
+        child: YieldToNotedWords(
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: () => turns.add(name),
+            child: const SizedBox(width: strip, height: double.infinity),
+          ),
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: Stack(
+              children: [
+                PageView(
+                  controller: pages,
+                  children: [
+                    Stack(
+                      children: [
+                        WordNotesLayer(
+                          notes: [note(1), note(2), note(3)],
+                          layout: layout,
+                          renderedSize: const Size(800, 600),
+                        ),
+                      ],
+                    ),
+                    const SizedBox.expand(),
+                  ],
+                ),
+                edge(Alignment.centerLeft, 'previous'),
+                edge(Alignment.centerRight, 'next'),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final popup = find.byKey(WordNotesLayer.popupKey);
+
+    for (final (name, rect, word) in [
+      ('left edge', left, 1),
+      ('right edge', right, 2),
+      ('middle', middle, 3),
+    ]) {
+      testWidgets('a tap on a noted word at the $name opens its note and '
+          'turns no page', (tester) async {
+        await pump(tester);
+        await tester.tapAt(rect.center);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.descendant(of: popup, matching: find.text('note $word')),
+          findsOneWidget,
+        );
+        expect(turns, isEmpty);
+        expect(pages.page, 0);
+      });
+    }
+
+    testWidgets('the strips still turn the page off a noted word', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.tapAt(const Offset(30, 100));
+      await tester.tapAt(const Offset(770, 500));
+      await tester.pumpAndSettle();
+
+      expect(turns, ['previous', 'next']);
+      expect(popup, findsNothing);
+    });
+
+    testWidgets('a swipe begun on a noted word turns no page', (tester) async {
+      await pump(tester);
+      await tester.dragFrom(right.center, const Offset(-500, 0));
+      await tester.pumpAndSettle();
+      expect(pages.page, 0);
+
+      // The same swipe begun off the word turns it as ever.
+      await tester.dragFrom(const Offset(600, 100), const Offset(-500, 0));
+      await tester.pumpAndSettle();
+      expect(pages.page, 1);
     });
   });
 }

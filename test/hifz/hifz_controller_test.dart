@@ -21,6 +21,10 @@ void main() {
     teacher = FakeTeacher();
     ear = FakeEar(script: script, fallback: fallback);
     hifz = HifzController(teacher: teacher, ear: ear, source: FakeSource());
+    // A reader who taps the mic as soon as it is their turn.
+    hifz.addListener(() {
+      if (hifz.phase == HifzPhase.yourTurn) hifz.startTurn();
+    });
   }
 
   HifzSettings range(int fromAyah, int toAyah, {int each = 1, int set = 1, bool only = true}) => HifzSettings(
@@ -227,7 +231,7 @@ void main() {
     expect(hifz.voiceLevel.value, 0.6);
   });
 
-  test('the lesson owns the mic from the moment it starts opening it until the turn ends', () {
+  test('the lesson owns the mic from the moment it starts opening it until the lesson ends', () {
     fakeAsync((async) {
       setUpLesson(fallback: Try.silent);
       ear.startDelay = const Duration(seconds: 2); // opening the mic is slow
@@ -238,9 +242,8 @@ void main() {
 
       async.elapse(FakeTeacher.length);
       // The teacher has finished and the mic is being opened — the moment the
-      // platform reports "another app took audio focus" — but the phase is
+      // platform reports "another app took audio focus" — while the phase is
       // still "teacher". The reader must not take that for a phone call.
-      expect(hifz.phase, HifzPhase.teacher);
       expect(hifz.ownsMic, isTrue, reason: 'ignore the audio-focus event our own mic causes');
 
       async.elapse(const Duration(seconds: 3));
@@ -249,7 +252,25 @@ void main() {
 
       hifz.finishTurn();
       async.elapse(const Duration(milliseconds: 100));
-      expect(hifz.ownsMic, isFalse, reason: 'the mic is closed after the turn');
+      expect(ear.finishes, [true], reason: 'the turn ends with the mic kept open');
+      expect(hifz.ownsMic, isTrue, reason: 'the mic stays open between ayahs');
+      hifz.stop();
+      async.flushMicrotasks();
+      expect(hifz.ownsMic, isFalse, reason: 'stopping the lesson closes it');
+    });
+  });
+
+  test("after the teacher, the reader's turn starts by itself — no tap", () {
+    fakeAsync((async) {
+      teacher = FakeTeacher();
+      ear = FakeEar();
+      hifz = HifzController(teacher: teacher, ear: ear, source: FakeSource());
+      hifz.start(range(1, 1));
+      async.flushMicrotasks();
+      async.elapse(FakeTeacher.length);
+      async.flushMicrotasks();
+      expect(hifz.phase, HifzPhase.student);
+      expect(ear.turns, 1);
       hifz.stop();
       async.flushMicrotasks();
     });

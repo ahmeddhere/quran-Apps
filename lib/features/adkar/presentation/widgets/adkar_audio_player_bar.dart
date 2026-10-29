@@ -16,7 +16,21 @@ import '../../../hadith/presentation/hadith_reader_colors.dart';
 class AdkarAudioPlayerBar extends StatefulWidget {
   final AudioPlayer player;
 
-  const AdkarAudioPlayerBar({super.key, required this.player});
+  /// Called for Play while nothing is loaded into [player] yet (or after a
+  /// stop), so the reader can load what to recite first. Otherwise Play
+  /// simply resumes [player].
+  final VoidCallback? onPlay;
+
+  /// Shows a close button at the end of the bar — the reader's way to stop
+  /// and put its headphone button back.
+  final VoidCallback? onClose;
+
+  const AdkarAudioPlayerBar({
+    super.key,
+    required this.player,
+    this.onPlay,
+    this.onClose,
+  });
 
   static const double height = 64;
 
@@ -98,32 +112,47 @@ class _AdkarAudioPlayerBarState extends State<AdkarAudioPlayerBar> {
                         tooltip: context.l10n.adkarBack5Seconds,
                         onPressed: seekable ? _rewind : null,
                       ),
-                      Material(
-                        color: colors.buttonFill,
-                        shape: const CircleBorder(),
-                        child: InkWell(
-                          customBorder: const CircleBorder(),
-                          onTap: () => playing
-                              ? widget.player.pause()
-                              : widget.player.play(),
-                          child: Padding(
-                            padding: const EdgeInsets.all(AppSpacing.sm),
-                            child: loading
-                                ? SizedBox(
-                                    width: AppIconSize.appBar,
-                                    height: AppIconSize.appBar,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
+                      Tooltip(
+                        message: playing
+                            ? context.l10n.commonPause
+                            : context.l10n.commonPlay,
+                        child: Material(
+                          color: colors.buttonFill,
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () {
+                              if (playing) {
+                                widget.player.pause();
+                              } else if (widget.onPlay != null &&
+                                  (processing == null ||
+                                      processing == ProcessingState.idle ||
+                                      processing ==
+                                          ProcessingState.completed)) {
+                                widget.onPlay!();
+                              } else {
+                                widget.player.play();
+                              }
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.all(AppSpacing.sm),
+                              child: loading
+                                  ? SizedBox(
+                                      width: AppIconSize.appBar,
+                                      height: AppIconSize.appBar,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: colors.onButtonFill,
+                                      ),
+                                    )
+                                  : Icon(
+                                      playing
+                                          ? FlutterRemix.pause_fill
+                                          : FlutterRemix.play_fill,
                                       color: colors.onButtonFill,
+                                      size: AppIconSize.appBar,
                                     ),
-                                  )
-                                : Icon(
-                                    playing
-                                        ? FlutterRemix.pause_fill
-                                        : FlutterRemix.play_fill,
-                                    color: colors.onButtonFill,
-                                    size: AppIconSize.appBar,
-                                  ),
+                            ),
                           ),
                         ),
                       ),
@@ -190,6 +219,13 @@ class _AdkarAudioPlayerBarState extends State<AdkarAudioPlayerBar> {
                         ),
                         child: Text(_speedLabel(_speeds[_speedIndex])),
                       ),
+                      if (widget.onClose case final onClose?)
+                        IconButton(
+                          icon: const Icon(FlutterRemix.close_line),
+                          color: colors.onChipFill,
+                          tooltip: context.l10n.commonClose,
+                          onPressed: onClose,
+                        ),
                     ],
                   ),
                 );

@@ -5,6 +5,7 @@ import 'package:audio_session/audio_session.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../l10n/l10n.dart';
+import '../../hadith/data/hadith_audio_controller.dart';
 import '../../quran/domain/quran_metadata_repository.dart';
 import '../../quran/domain/surah.dart';
 import '../domain/playback_state.dart';
@@ -30,20 +31,28 @@ import 'tafsir_playback_controller.dart';
 /// Two rules the reader already keeps, kept here too for when no screen is
 /// open: an interruption (a call, another app taking audio, headphones pulled
 /// out) pauses, and nothing ever resumes on its own afterwards.
+///
+/// A hadith recording ([HadithAudioController]) plays on a player of its own,
+/// but shares these controls: while a hadith session is active the
+/// notification describes it and its buttons drive it, and an interruption
+/// pauses it the same as recitation.
 class QuranAudioHandler extends media.BaseAudioHandler {
   QuranAudioHandler({
     required PlaybackStateRepository playbackState,
     required AudioDownloadController downloads,
     required QuranMetadataRepository metadata,
     TafsirPlaybackController? tafsir,
+    HadithAudioController? hadith,
     NowPlayingArtwork? artwork,
   }) : _playbackState = playbackState,
        _downloads = downloads,
        _metadata = metadata,
        _tafsir = tafsir,
+       _hadith = hadith,
        _artwork = artwork {
     _playbackState.addListener(_publish);
     _tafsir?.addListener(_publish);
+    _hadith?.addListener(_publish);
     _publish();
   }
 
@@ -51,6 +60,7 @@ class QuranAudioHandler extends media.BaseAudioHandler {
   final AudioDownloadController _downloads;
   final QuranMetadataRepository _metadata;
   final TafsirPlaybackController? _tafsir;
+  final HadithAudioController? _hadith;
   final NowPlayingArtwork? _artwork;
 
   AppLocalizations _l10n = lookupAppLocalizations(const Locale('en'));
@@ -101,14 +111,19 @@ class QuranAudioHandler extends media.BaseAudioHandler {
   @visibleForTesting
   void onInterruption(AudioInterruptionEvent event) {
     if (event.begin && event.type != AudioInterruptionType.duck) {
-      unawaited(_playbackState.pause());
+      _pauseEverything();
     }
   }
 
   /// Headphones pulled out or Bluetooth dropped: never carry on through the
   /// phone's speaker.
   @visibleForTesting
-  void onBecomingNoisy() => unawaited(_playbackState.pause());
+  void onBecomingNoisy() => _pauseEverything();
+
+  void _pauseEverything() {
+    unawaited(_playbackState.pause());
+    unawaited(_hadith?.pause());
+  }
 
   /// The interface language the notification's text is written in — kept in
   /// step with the app's own by `BackgroundAudioLocaleBinding`.
@@ -121,10 +136,24 @@ class QuranAudioHandler extends media.BaseAudioHandler {
 
   bool get _tafsirActive => _tafsir?.isActive ?? false;
 
+  /// The hadith session holding the controls, or null when recitation has
+  /// them.
+  HadithAudioController? get _activeHadith {
+    final hadith = _hadith;
+    return hadith != null && hadith.isActive ? hadith : null;
+  }
+
   // ---- transport: the same routing as the reader's mini player -----------
 
   @override
   Future<void> play() async {
+    final hadith = _activeHadith;
+    if (hadith != null) {
+      if (hadith.phase == HadithAudioPhase.paused) {
+        await hadith.togglePlayPause();
+      }
+      return;
+    }
     final tafsir = _tafsir;
     if (tafsir != null && tafsir.isActive) {
       if (_playbackState.value.state != PlaybackState.playing) {
@@ -143,10 +172,16 @@ class QuranAudioHandler extends media.BaseAudioHandler {
   }
 
   @override
-  Future<void> pause() => _playbackState.pause();
+  Future<void> pause() async {
+    final hadith = _activeHadith;
+    if (hadith != null) return hadith.pause();
+    return _playbackState.pause();
+  }
 
   @override
   Future<void> stop() async {
+    final hadith = _activeHadith;
+    if (hadith != null) return hadith.stop();
     final tafsir = _tafsir;
     if (tafsir != null && tafsir.isActive) {
       await tafsir.stop();
@@ -157,6 +192,8 @@ class QuranAudioHandler extends media.BaseAudioHandler {
 
   @override
   Future<void> skipToNext() async {
+    // A hadith is a single recording: there is no next track to skip to.
+    if (_activeHadith != null) return;
     final tafsir = _tafsir;
     if (tafsir != null && tafsir.isActive) return tafsir.next();
     return _playbackState.next();
@@ -164,6 +201,7 @@ class QuranAudioHandler extends media.BaseAudioHandler {
 
   @override
   Future<void> skipToPrevious() async {
+    if (_activeHadith != null) return;
     final tafsir = _tafsir;
     if (tafsir != null && tafsir.isActive) return tafsir.previous();
     return _playbackState.previous();
@@ -171,24 +209,45 @@ class QuranAudioHandler extends media.BaseAudioHandler {
 
   @override
   Future<void> seek(Duration position) async {
-    await _playbackState.seek(position);
+    final hadith = _activeHadith;
+    if (hadith != null) {
+      await hadith.seek(position);
+    } else {
+      await _playbackState.seek(position);
+    }
     _forcePositionUpdate = true;
     _publish();
   }
 
-  @override
-  Future<void> fastForward() =>
-      seek(_playbackState.value.position + PlaybackStateRepository.seekStep);
+  Duration get _position =>
+      _activeHadith?.position ?? _playbackState.value.position;
 
   @override
-  Future<void> rewind() =>
-      seek(_playbackState.value.position - PlaybackStateRepository.seekStep);
+  Future<void> fastForward() => seek(
+    _position +
+        (_activeHadith != null
+            ? HadithAudioController.forwardStep
+            : PlaybackStateRepository.seekStep),
+  );
+
+  @override
+  Future<void> rewind() => seek(
+    _position -
+        (_activeHadith != null
+            ? HadithAudioController.rewindStep
+            : PlaybackStateRepository.seekStep),
+  );
 
   /// The app swiped out of Recents. A session that is sounding keeps going —
   /// that is what the notification is for; one that is not is ended, so
   /// nothing lingers in the shade for audio no one is listening to.
   @override
   Future<void> onTaskRemoved() async {
+    final hadith = _activeHadith;
+    if (hadith != null) {
+      if (hadith.phase != HadithAudioPhase.playing) await hadith.stop();
+      return;
+    }
     if (_playbackState.value.state != PlaybackState.playing) await stop();
   }
 
@@ -198,9 +257,79 @@ class QuranAudioHandler extends media.BaseAudioHandler {
   bool _forcePositionUpdate = false;
 
   void _publish() {
+    final hadith = _activeHadith;
+    if (hadith != null) {
+      _publishHadith(hadith);
+      return;
+    }
     final status = _playbackState.value;
     _publishState(status);
     _publishItem(status);
+  }
+
+  /// The notification for a hadith recording: its book and number, play or
+  /// pause, stop and a seek bar — no skip buttons, there being no next track.
+  void _publishHadith(HadithAudioController hadith) {
+    final track = hadith.track;
+    if (track == null) return;
+    final key = 'hadith:${track.hadith.id}:${hadith.duration.inMilliseconds}';
+    if (key != _lastItemKey) {
+      _lastItemKey = key;
+      final bookName = _l10n.localeName == 'ar'
+          ? track.book.nameAr
+          : track.book.nameEn;
+      mediaItem.add(
+        media.MediaItem(
+          id: 'hadith:${track.book.slug}:${track.number}',
+          title: _l10n.hadithAudioTrackTitle(bookName, track.number),
+          album: _l10n.commonHadith,
+          duration: hadith.duration > Duration.zero ? hadith.duration : null,
+        ),
+      );
+      _forcePositionUpdate = true;
+    }
+
+    final playing = hadith.phase == HadithAudioPhase.playing;
+    final processing = hadith.phase == HadithAudioPhase.loading
+        ? media.AudioProcessingState.loading
+        : media.AudioProcessingState.ready;
+    final previous = playbackState.value;
+    final expected = previous.playing
+        ? previous.updatePosition +
+              DateTime.now().difference(previous.updateTime) * previous.speed
+        : previous.updatePosition;
+    final drifted =
+        (hadith.position - expected).abs() > const Duration(seconds: 1);
+    if (!_forcePositionUpdate &&
+        !drifted &&
+        previous.processingState == processing &&
+        // Loading counts as playing, as an ayah's does: the foreground
+        // service must not drop while the file arrives.
+        previous.playing ==
+            (playing || hadith.phase == HadithAudioPhase.loading) &&
+        previous.speed == hadith.speed) {
+      return;
+    }
+    _forcePositionUpdate = false;
+    playbackState.add(
+      media.PlaybackState(
+        processingState: processing,
+        playing: playing || hadith.phase == HadithAudioPhase.loading,
+        controls: [
+          if (playing) media.MediaControl.pause else media.MediaControl.play,
+          media.MediaControl.stop,
+        ],
+        androidCompactActionIndices: const [0, 1],
+        systemActions: const {
+          media.MediaAction.seek,
+          media.MediaAction.fastForward,
+          media.MediaAction.rewind,
+        },
+        updatePosition: hadith.position,
+        bufferedPosition: hadith.duration,
+        speed: hadith.speed,
+      ),
+    );
   }
 
   void _publishState(PlaybackStatus status) {
@@ -331,6 +460,7 @@ class QuranAudioHandler extends media.BaseAudioHandler {
   Future<void> close() async {
     _playbackState.removeListener(_publish);
     _tafsir?.removeListener(_publish);
+    _hadith?.removeListener(_publish);
     for (final subscription in _sessionSubscriptions) {
       await subscription.cancel();
     }

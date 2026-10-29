@@ -283,6 +283,21 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
   });
 
+  testWidgets("Non-stop: a session reads on past the end of a Juz'", (
+    tester,
+  ) async {
+    await pumpReader(tester, initialPage: 21, mode: ScrollingMode.continuous);
+    await tapAutoScrollButton(tester);
+    await pumpUntilFound(tester, find.text('page 23'));
+
+    // Ran straight through the Juz' 1/2 boundary on page 21 without stopping.
+    expect(find.text('page 23'), findsOneWidget);
+    for (final mode in ScrollingMode.values) {
+      expect(nextButton(mode), findsNothing, reason: mode.name);
+    }
+    await tapAutoScrollButton(tester);
+  });
+
   testWidgets('the Next button carries the reader into the next unit', (
     tester,
   ) async {
@@ -297,6 +312,42 @@ void main() {
     // Landed on the first page of Juz' 2, and the offer is spent.
     expect(find.text('page 22'), findsOneWidget);
     expect(nextButton(ScrollingMode.juz), findsNothing);
+  });
+
+  testWidgets('the Next button floats where it is dragged, and still works', (
+    tester,
+  ) async {
+    await pumpReader(tester, initialPage: 21, mode: ScrollingMode.juz);
+    await tapAutoScrollButton(tester);
+    await pumpUntilFound(tester, nextButton(ScrollingMode.juz));
+    final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+
+    final before = tester.getCenter(nextButton(ScrollingMode.juz));
+    await tester.drag(nextButton(ScrollingMode.juz), const Offset(-60, -200));
+    await tester.pump();
+    final after = tester.getCenter(nextButton(ScrollingMode.juz));
+    // Moved with the finger (less the drag's touch slop), and no page turned.
+    expect(after.dy, lessThan(before.dy - 150));
+    expect(after.dx, lessThan(before.dx - 30));
+    expect(find.text('page 22'), findsNothing);
+
+    // Dragged far past the screen's edge, it stops at the edge.
+    await tester.drag(nextButton(ScrollingMode.juz), const Offset(-2000, 0));
+    await tester.pump();
+    final rect = tester.getRect(
+      find.ancestor(
+        of: nextButton(ScrollingMode.juz),
+        matching: find.byType(FilledButton),
+      ),
+    );
+    expect(rect.left, greaterThanOrEqualTo(0));
+    expect(rect.right, lessThanOrEqualTo(screen.width));
+
+    // A tap where it now floats still carries the reader on.
+    await tester.tap(nextButton(ScrollingMode.juz));
+    await tester.pump();
+    await tester.pump(barTransition);
+    expect(find.text('page 22'), findsOneWidget);
   });
 
   testWidgets('resuming from the Next button reads on into the new unit', (

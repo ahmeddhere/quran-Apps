@@ -338,13 +338,6 @@ class AppLocalizationsSo extends AppLocalizations {
       'I xusuusi haddii aanan akhrin Khatmadayda';
 
   @override
-  String get settingsReminderTime => 'Waqtiga xusuusinta';
-
-  @override
-  String get settingsReminderTimeSubtitle =>
-      'Goorta lagu xusuusinayo, haddii aadan akhrin';
-
-  @override
   String get settingsShowPageInfo => 'Muuji macluumaadka bogga';
 
   @override
@@ -400,63 +393,6 @@ class AppLocalizationsSo extends AppLocalizations {
       'Akhristaha koowaad ee Subac AI';
 
   @override
-  String get settingsSubacReview => 'Dib u eeg dooradaada kadib';
-
-  @override
-  String get settingsSubacReviewSubtitle =>
-      'Muuji aayadda aad akhriday 5 ilbiriqsi';
-
-  @override
-  String get settingsSubacAi => 'Dhegeysi AI';
-
-  @override
-  String get settingsSubacAiSubtitle =>
-      'Wuu dhegeystaa jilkaaga oo muujiyaa eray kasta oo aad si sax ah u tiraahdo';
-
-  @override
-  String get settingsSubacRules => 'Sida Subac AI u shaqeeyo';
-
-  @override
-  String get settingsSubacRulesSubtitle => 'Xeerarka, in yar oo xariijin ah';
-
-  @override
-  String get subacRulesTitle => 'Sida Subac AI u shaqeeyo';
-
-  @override
-  String get subacRulesGotIt => 'Waan fahmay';
-
-  @override
-  String get subacRuleListen => 'Dhegeyso akhristaha oo aayad dhigaya.';
-
-  @override
-  String get subacRuleRecite =>
-      'Kadib aayadda xigta ka dheh xifdi. Taleefanku wuu dhegeystaa.';
-
-  @override
-  String get subacRuleRight =>
-      'Eray kasta oo aad si sax ah u tiraahdo wuxuu ka muuqdaa cagaar.';
-
-  @override
-  String get subacRuleWrong =>
-      'Erayga khaldan, ka tagay ama ku dhow wuu qarsoon yahay, isagoo leh dabool casaan ama jaalle ah.';
-
-  @override
-  String get subacRuleAgain =>
-      'Kadib mar kale dheh aayadda si aad u saxdo erayada la daboolay.';
-
-  @override
-  String get subacRuleHint =>
-      'Weli waa khaldan yahay labo isku day kadib? Erayga waa la tusayaa tilmaan ahaan, mar kalena waad isku daydaa.';
-
-  @override
-  String get subacSayAgain => 'Mar kale dheh';
-
-  @override
-  String subacStatsSummary(int good, int fixed, int hinted) {
-    return '$good sax, $fixed lagu saxay isku day labaad, $hinted u baahday tilmaan';
-  }
-
-  @override
   String get subacGettingReady => 'Diyaarin';
 
   @override
@@ -464,6 +400,9 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get subacWhoYou => 'Adiga';
+
+  @override
+  String get scrollingModeContinuous => 'Joogsi la\'aan';
 
   @override
   String get scrollingModeThuluth => 'Thuluth';
@@ -482,6 +421,10 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get scrollingModeXisbi => 'Xisbi';
+
+  @override
+  String get scrollingModeContinuousDescription =>
+      'Akhri adigoon joogsan, Juz\' ama Xisbi ilaa kan ku xiga';
 
   @override
   String get scrollingModeThuluthDescription =>
@@ -538,18 +481,6 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get subacStartSelectedRange => 'Xadka la doortay';
-
-  @override
-  String get subacReviewFiveSeconds => 'Dib u eeg 5 ilbiriqsi';
-
-  @override
-  String get subacReviewSkip => 'Ka bood dib-u-eegista';
-
-  @override
-  String get subacReviewFiveSecondsShort => 'Dib u eeg 5s';
-
-  @override
-  String get subacReviewSkipShort => 'Ka bood';
 
   @override
   String indexSurahSubtitle(int count, String type) {
@@ -622,6 +553,26 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get adkarResetDhikr => 'Dib u deji dhikrigan';
+
+  @override
+  String adkarRepeatTimes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count jeer',
+      one: 'Hal mar',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get adhkarMorning => 'Subaxa';
+
+  @override
+  String get adhkarEvening => 'Fiidka';
+
+  @override
+  String get adhkarSource => 'Laga soo xigtay Xisnul Muslim';
 
   @override
   String audioSurahsDownloaded(int count) {
@@ -738,9 +689,6 @@ class AppLocalizationsSo extends AppLocalizations {
   String get subacStatusYourTurn => 'Subac AI — waa kaa';
 
   @override
-  String get subacStatusReview => 'Subac AI — dib u eeg';
-
-  @override
   String get subacStatusComplete => 'Subac AI waa dhammaaday';
 
   @override
@@ -751,6 +699,18 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get audioNotDownloaded => 'Aan la soo dejin';
+
+  @override
+  String get audioSearchReciters => 'Raadi qaari';
+
+  @override
+  String get audioCurrentReciter => 'Qaariga hadda';
+
+  @override
+  String get audioOnThisPhone => 'Taleefankan ku jira';
+
+  @override
+  String get audioSavedTag => 'La keydiyay';
 
   @override
   String tafsirNotAvailableYet(int surah, int ayah) {
@@ -1150,6 +1110,76 @@ class AppLocalizationsSo extends AppLocalizations {
   String hadithNumberRangeHint(String range) {
     return 'Lambarka xadiiska ($range)';
   }
+
+  @override
+  String get hadithAudioListen => 'Dhageyso xadiiskan';
+
+  @override
+  String hadithAudioTrackTitle(String book, int number) {
+    return '$book, xadiiska $number';
+  }
+
+  @override
+  String get hadithAudioPlayThis => 'Shid xadiiska shaashadda ku jira';
+
+  @override
+  String get hadithAudioLoading => 'Codka waa la soo dejinayaa…';
+
+  @override
+  String get hadithAudioNotRecorded => 'Xadiiskan weli lama duubin.';
+
+  @override
+  String get hadithAudioNoInternet =>
+      'Internet ma jiro. Ku xirmo oo mar kale isku day.';
+
+  @override
+  String get hadithAudioServerUnavailable =>
+      'Server-ka codka ma jawaabayo. Mar dambe isku day.';
+
+  @override
+  String get hadithAudioNoSpace =>
+      'Kaydinta taleefankaagu kuma filna si codkan loo soo dejiyo.';
+
+  @override
+  String hadithAudioBackSeconds(int seconds) {
+    return 'Dib u celi $seconds ilbiriqsi';
+  }
+
+  @override
+  String hadithAudioForwardSeconds(int seconds) {
+    return 'Hor u mari $seconds ilbiriqsi';
+  }
+
+  @override
+  String hadithAudioNumber(int number) {
+    return 'Xadiis $number';
+  }
+
+  @override
+  String get hadithAudioPrevious => 'Xadiiskii hore';
+
+  @override
+  String get hadithAudioNext => 'Xadiiska xiga';
+
+  @override
+  String get hadithAudioRange => 'Xadiisyada la dhageysanayo';
+
+  @override
+  String get hadithAudioRangeEachRepeat => 'Ku celi xadiis';
+
+  @override
+  String get hadithAudioRangeOnly => 'Ku ekow xadiisyadan oo kaliya';
+
+  @override
+  String get hadithAudioRepeatInfinite => 'Ku celi xadiiska (∞) — taabo 1×';
+
+  @override
+  String hadithAudioRepeatCount(int count, String nextCount) {
+    return 'Ku celi xadiiska ($count×) — taabo $nextCount';
+  }
+
+  @override
+  String get hadithAudioRepeatOff => 'Ku celi xadiiska — taabo 2×';
 
   @override
   String get hijriMonth1 => 'Muxarram';
@@ -1694,9 +1724,6 @@ class AppLocalizationsSo extends AppLocalizations {
   String get readerSubacUnavailable => 'Subac AI laguma heli karo boggan';
 
   @override
-  String get readerAiSearchComingSoon => 'Raadinta AI dhawaan ayay imanaysaa';
-
-  @override
   String get readerToggleBars => 'Muuji ama qari baararka';
 
   @override
@@ -1816,9 +1843,6 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get topBarMoreOptions => 'Doorashooyin kale';
-
-  @override
-  String get topBarAiSearch => 'Raadinta AI';
 
   @override
   String get ayahActionTilawa => 'Tilaawo';
@@ -1959,9 +1983,6 @@ class AppLocalizationsSo extends AppLocalizations {
   String get subacStepWhoStarts => 'Cidda bilaabaysa';
 
   @override
-  String get subacStepReview => 'Dib u eegis';
-
-  @override
   String subacSetupTitle(String step) {
     return 'Subac AI — $step';
   }
@@ -2000,16 +2021,10 @@ class AppLocalizationsSo extends AppLocalizations {
   String get subacYouFirstSubtitle => 'Dooradaadu waa koowaad, xifdi ahaan';
 
   @override
-  String get subacAfterYourTurn => 'Dooradaada kadib';
-
-  @override
   String get subacListen => 'Dhageyso';
 
   @override
   String get subacYourTurn => 'Waa kaa';
-
-  @override
-  String get subacCheck => 'Hubi';
 
   @override
   String get subacDone => 'Dhammaad';
@@ -2111,4 +2126,445 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get macalinListening => 'Taleefanku wuu dhegeysanayaa';
+
+  @override
+  String get commonHelp => 'Caawimaad';
+
+  @override
+  String get helpIntro =>
+      'Taabo mawduuc si aad u aragto sida uu u shaqeeyo, tallaabo tallaabo.';
+
+  @override
+  String helpStepNumber(int number) {
+    return 'Tallaabada $number';
+  }
+
+  @override
+  String get helpReadingTitle => 'Akhrinta Kitaabka';
+
+  @override
+  String get helpReadingStep1 =>
+      'Bogga dhinac u jiid, ama taabo geeskiisa bidix ama midig, si aad bogagga u rogto.';
+
+  @override
+  String get helpReadingStep2 =>
+      'Taabo bartamaha bogga si aad u muujiso ama u qariso xariijimaha sare iyo hoose.';
+
+  @override
+  String get helpReadingStep3 =>
+      'Barnaamijku wuxuu ka furmaa meeshii aad ku joojisay markii ugu dambeysay, si aad akhriska u sii wadato.';
+
+  @override
+  String get helpReadingStep4 =>
+      'Taabo badhanka qorraxda ama dayaxa ee sare si aad u kala beddesho iftiinka iyo mugdiga.';
+
+  @override
+  String get helpFindTitle => 'Helitaanka Suurad ama bog';
+
+  @override
+  String get helpFindStep1 =>
+      'Taabo ☰ ee sare si aad u furto Tusmada. Ka dooro Suurad «Tusmada», Juz\' ama Xisbi «Qaybaha», ama bog la keydiyey «Calaamadaha».';
+
+  @override
+  String get helpFindStep2 =>
+      'Taabo goobta raadinta ee sare oo qor eray si aad uga raadiso Kitaabka. Taabo natiijo si aad ugu gudubto boggeeda.';
+
+  @override
+  String get helpFindStep3 =>
+      'Taabo ⋮, kadib «U gudub Bog». Qor lambarka bogga, ama dooro Suurad iyo aayad, kadib taabo «Tag».';
+
+  @override
+  String get helpBookmarksTitle => 'Calaamadaha';
+
+  @override
+  String get helpBookmarksStep1 =>
+      'Taabo badhanka calaamadda ee sare si aad u keydiso bogga aad joogto.';
+
+  @override
+  String get helpBookmarksStep2 =>
+      'Mar kale taabo si aad calaamadda uga saarto.';
+
+  @override
+  String get helpBookmarksStep3 =>
+      'Calaamadahaaga oo dhan waxaad ka helaysaa Tusmada, qaybta «Calaamadaha».';
+
+  @override
+  String get helpAyahTitle => 'Waxyaabaha aayadda';
+
+  @override
+  String get helpAyahStep1 =>
+      'Aayad ku hay farta si aad u doorato. Liis doorashooyin ah ayaa furmaya.';
+
+  @override
+  String get helpAyahStep2 =>
+      '«Tilaawo» waxay akhrisaa aayadda. «Tafsiir» wuu sharxaa. «Tarjuma» waxay muujisaa macnaheeda turjumaadda aad doorato.';
+
+  @override
+  String get helpAyahStep3 =>
+      '«Subac AI» iyo «Macalin AI» waxay kaa caawiyaan xifdinta, laga bilaabo aayaddan.';
+
+  @override
+  String get helpAyahStep4 =>
+      '«La wadaag» iyo «Koobiyee» waxay diraan qoraalka aayadda. «Summad» waxay ku dartaa koox aayado ah. «Qoraal» wuxuu qoraal ku qoraa erayga aad haysay.';
+
+  @override
+  String get helpAudioTitle => 'Dhageysiga tilaawada';
+
+  @override
+  String get helpAudioStep1 =>
+      'Taabo badhanka ciyaarista ee hoose si aad u dhageysato tilaawada laga bilaabo bogga aad joogto.';
+
+  @override
+  String get helpAudioStep2 =>
+      'Isticmaal xariijinta ciyaarista si aad u hakiso ama u sii wadato. Taabo akhristaha si aad u doorato mid kale.';
+
+  @override
+  String get helpAudioStep3 =>
+      'Boggu wuu la socdaa tilaawada wuxuuna iftiimiyaa aayadda la akhrinayo.';
+
+  @override
+  String get helpAudioStep4 =>
+      'Si aad u dhageysato internet la\'aan, soo deji akhriste Dejinta → Maamulka Codadka.';
+
+  @override
+  String get helpAutoScrollTitle => 'Dhaqdhaqaaq toos ah';
+
+  @override
+  String get helpAutoScrollStep1 =>
+      'Taabo badhanka dhaqdhaqaaqa tooska ah ee hoose si boggu iskiis u socdo.';
+
+  @override
+  String get helpAutoScrollStep2 =>
+      'Isticmaal badhanka xawaaraha ee ku xiga si aad u dedejiso ama u gaabiso.';
+
+  @override
+  String get helpAutoScrollStep3 =>
+      'Mar kale taabo badhanka dhaqdhaqaaqa si aad u joojiso.';
+
+  @override
+  String get helpAutoScrollStep4 =>
+      'Wuxuu istaagaa dhammaadka wirdigaaga maalinlaha ah. Taabo badhanka «ku xiga» si aad u sii wadato.';
+
+  @override
+  String get helpWirdTitle => 'Wirdiga maalinlaha iyo xusuusinta';
+
+  @override
+  String get helpWirdStep1 =>
+      'Fur Dejinta oo taabo «Khatmada (Dhaqdhaqaaqa)» si aad u doorato wirdigaaga: Thuluth, Jalad, Sedex Juz, Laba Juz, Juz\' ama Xisbi.';
+
+  @override
+  String get helpWirdStep2 =>
+      'Akhrisku wuxuu istaagaa bogga ugu dambeeya ee wirdigaaga. Taabo badhanka «ku xiga» si aad u bilowdo kan xiga.';
+
+  @override
+  String get helpWirdStep3 =>
+      'Ogeysiintu waa shidan tahay. Haddii aadan maanta akhrin, xusuusin ayaa kuu imaanaysa ka hor 6:00 galabnimo — goor hore haddii wirdigu dheer yahay (5:30 Juz\' kasta, 4:00 Jalad). Thuluth waxay imaanaysaa 6:00 subaxnimo.';
+
+  @override
+  String get helpWirdStep4 =>
+      'Dami «Ogeysii» Dejinta haddii aadan rabin xusuusin.';
+
+  @override
+  String get helpSubacTitle => 'Subac AI — ku xifdi kala wareeg';
+
+  @override
+  String get helpSubacStep1 =>
+      'Ku hay farta aayadda aad ka bilaabayso, kadib taabo «Subac AI».';
+
+  @override
+  String get helpSubacStep2 =>
+      'Akhristuhu hal aayad ayuu akhriyaa. Aayadda xigta waa qarsoon tahay: kor uga akhri xifdigaaga. Eray kasta wuxuu u soo baxayaa cagaar marka aad si sax ah u tiraahdo.';
+
+  @override
+  String get helpSubacStep3 =>
+      'Marka aad dhammeyso, aamus in yar ama taabo ✓. Haddii erayo ka dhiman yihiin, mar kale dheh; kadib waxaa lagu siinayaa tilmaan. Dhammaadka waxaad arkaysaa inta aayadood ee aad saxday.';
+
+  @override
+  String get helpSubacStep4 =>
+      'Isticmaal badhamada hakinta iyo ✕ ee xariijinta yar ee sabeynaysa. Jiid haddii ay bogga daboosho.';
+
+  @override
+  String get helpSubacStep5 =>
+      'Ka dooro xadka, meesha laga bilaabo iyo cidda hore u akhrisa Dejinta → Doorashooyinka Subac AI.';
+
+  @override
+  String get helpMacalinTitle => 'Macalin AI — u akhri macallin';
+
+  @override
+  String get helpMacalinStep1 =>
+      'Ku hay farta aayad, kadib taabo «Macalin AI».';
+
+  @override
+  String get helpMacalinStep2 => 'Dhageyso macallinka oo akhrinaya aayadda.';
+
+  @override
+  String get helpMacalinStep3 =>
+      'Marka uu yiraahdo «Waa markaaga», kor u akhri aayadda, kadib taabo «Dhammee».';
+
+  @override
+  String get helpMacalinStep4 =>
+      'Erayadaada ayaa bogga lagu midabeeyaa: cagaar waa sax, jaale waa ku dhow, casaan wuxuu u baahan yahay tababar.';
+
+  @override
+  String get helpMacalinStep5 =>
+      'Markii ugu horreysay, barnaamijku wuxuu codsanayaa makarafoonka wuxuuna soo dejinayaa waxa uu u baahan yahay si uu kuu maqlo.';
+
+  @override
+  String get helpTranslationTitle => 'Turjumaadda';
+
+  @override
+  String get helpTranslationStep1 =>
+      'Ku hay farta aayad, kadib taabo «Tarjuma».';
+
+  @override
+  String get helpTranslationStep2 =>
+      'Ka dooro luqad ama turjumaan liiska. Turjumaadaha la soo dejiyey internet la\'aan ayay ku shaqeeyaan.';
+
+  @override
+  String get helpTranslationStep3 =>
+      'Akhri aayadda iyo macnaheeda hoosteeda, kuna sii soco aayadaha xiga.';
+
+  @override
+  String get helpSessionsTitle => 'Fadhiyada';
+
+  @override
+  String get helpSessionsStep1 =>
+      'Taabo «Fadhiyada» ee xariijinta hoose si aad u aragto meelaha akhriskaaga la keydiyey.';
+
+  @override
+  String get helpSessionsStep2 =>
+      'Taabo + si aad u bilowdo fadhi cusub, tusaale ahaan mid Juz\'-gaaga maalinlaha ah.';
+
+  @override
+  String get helpSessionsStep3 =>
+      'Taabo fadhi si aad ugu noqoto meeshii uu ku istaagay. Meeshaada waa la keydiyaa inta aad akhrinayso.';
+
+  @override
+  String get helpSessionsStep4 =>
+      'Fadhiga dhinac u jiid, ama ku hay farta, si aad u tirtirto.';
+
+  @override
+  String get helpHadithTitle => 'Xadiis';
+
+  @override
+  String get helpHadithStep1 =>
+      'Taabo «Xadiis» ee xariijinta hoose oo dooro mid ka mid ah Sagaalka Kitaab.';
+
+  @override
+  String get helpHadithStep2 =>
+      'Isticmaal «Kutubta» si aad u dhex marto cutubyada, iyo «Raadi» si aad xadiis ugu hesho erayadiisa, lambarkiisa, weriyaha ama cutubka.';
+
+  @override
+  String get helpHadithStep3 =>
+      'Xadiis kasta hoostiisa waad dhageysan kartaa, maqli kartaa macnihiisa, turjumi kartaa, qoraal ku dari kartaa ama summadayn kartaa.';
+
+  @override
+  String get helpHadithStep4 =>
+      'Xadiisyada ku keydi galal, kana hel mar kale «Faylashayda».';
+
+  @override
+  String get helpFiqhTitle => 'Fiqhiga Shaaficiga';
+
+  @override
+  String get helpFiqhStep1 => 'Taabo «Fiqh» ee xariijinta hoose.';
+
+  @override
+  String get helpFiqhStep2 =>
+      'Dooro heer, laga bilaabo bilowga ilaa kan ugu sarreeya, kadib fur kitaab.';
+
+  @override
+  String get helpFiqhStep3 =>
+      'Kutubta qaar weli waa la soo darayaa, dhawaan ayay imaan doonaan.';
+
+  @override
+  String get helpLibraryTitle => 'Maktabada';
+
+  @override
+  String get helpLibraryStep1 => 'Taabo «Maktabada» ee xariijinta hoose.';
+
+  @override
+  String get helpLibraryStep2 =>
+      '«Thaakiratal Yowm» waxay muujisaa xusuusin gaaban oo maalinta ah.';
+
+  @override
+  String get helpLibraryStep3 =>
+      '«Duruus» iyo «Muxaadaraat» dhawaan ayay imaan doonaan. Taabo «Adawaat» si aad u hesho Tasbiixa, Adkaarta, Taariikhda Hijriyada iyo Qiblada.';
+
+  @override
+  String get helpToolsTitle => 'Adawaat';
+
+  @override
+  String get helpToolsStep1 =>
+      'Tasbiixa: taabo goobada si aad u tiriso, hay si aad uga noqoto. Dooro dikri, dhig tiro hadaf ah, shidna ama dami codka iyo gariirka.';
+
+  @override
+  String get helpToolsStep2 =>
+      'Adkaarta: fur qayb oo taabo dikri kasta si aad u tiriso. Taabo xiddigga si aad duco ugu keydiso kuwa la jecel yahay.';
+
+  @override
+  String get helpToolsStep3 =>
+      'Taariikhda Hijriyada: arag bilaha Islaamka iyo munaasabadaha soo socda. Taabo maalin si aad u aragto oo qoraal ugu darto.';
+
+  @override
+  String get helpToolsStep4 =>
+      'Qiblada: oggolow goobta, kadib wareeji taleefankaaga ilaa uu ku yiraahdo waxaad wajahaysaa Qiblada.';
+
+  @override
+  String get helpSettingsTitle => 'Dejinta';
+
+  @override
+  String get helpSettingsStep1 => 'Ka fur Dejinta ⋮ ee dhanka sare.';
+
+  @override
+  String get helpSettingsStep2 =>
+      '«Luqadda» iyo «Habka Mugdiga» waxay beddelaan muuqaalka barnaamijka. Dooro midkood oo si toos ah ayaa laguugu celinayaa boggaaga.';
+
+  @override
+  String get helpSettingsStep3 =>
+      '«Toos u dhageyso», «Inta la soo dejinayo» iyo «Maamulka Codadka» waxay maamulaan sida tilaawooyinka loo dhageysto loona soo dejiyo.';
+
+  @override
+  String get helpSettingsStep4 =>
+      '«Khatmada (Dhaqdhaqaaqa)» iyo «Ogeysii» waxay dejiyaan wirdigaaga maalinlaha ah iyo xusuusintiisa.';
+
+  @override
+  String get helpSettingsStep5 =>
+      '«Muuji macluumaadka bogga», «Muuji digniinaha calaamadaha», «Iftiimi calaamadaha» iyo «Ku dhex mar badhamada codka» waxay beddelaan muuqaalka bogagga iyo sida loo rogo.';
+
+  @override
+  String get helpSettingsStep6 =>
+      '«Doorashooyinka Subac AI» waxay dejiyaan xadka, meesha laga bilaabo iyo cidda hore u akhrisa.';
+
+  @override
+  String get helpWhatItIs => 'Waa maxay';
+
+  @override
+  String get helpHowToUse => 'Sida loo isticmaalo';
+
+  @override
+  String get helpGroupReading => 'Akhrinta Quraanka';
+
+  @override
+  String get helpGroupListening => 'Dhegeysiga iyo xifdinta';
+
+  @override
+  String get helpGroupKeepingUp => 'Joogtaynta akhrinta';
+
+  @override
+  String get helpGroupMore => 'Wax kale oo app-ka ku jira';
+
+  @override
+  String get helpSearchHint => 'Ka raadi caawinta';
+
+  @override
+  String helpNoMatch(String query) {
+    return 'Caawinta kuma jiro wax u dhigma “$query”';
+  }
+
+  @override
+  String get helpNoMatchHint => 'Isku day eray ka gaaban ama ka duwan.';
+
+  @override
+  String get helpReadingAbout =>
+      'Kitaabku waa shaashadda ugu muhiimsan ee barnaamijka: Quraanka oo bog bog loo muujiyey sida nuqulka daabacan, midig ilaa bidix.';
+
+  @override
+  String get helpFindAbout =>
+      'Siyaabo aad si degdeg ah ugu gaarto meel kasta oo Quraanka ah — Suurad, Juz\' ama Xisbi, lambarka bogga, ama raadinta erayo.';
+
+  @override
+  String get helpBookmarksAbout =>
+      'Calaamaddu waxay keydisaa bog si aad dib ugu soo noqoto hal taabasho.';
+
+  @override
+  String get helpAyahAbout =>
+      'Aayad kasta waxay leedahay liis u gaar ah: dhageyso, akhri tafsiirkeeda ama macnaheeda, xifdi, la wadaag, ama qoraal ku keydi.';
+
+  @override
+  String get helpAudioAbout =>
+      'Dhageyso Quraanka oo uu akhrinayo akhriste aad dooratay, inta boggu la socdo aayadda la akhrinayo.';
+
+  @override
+  String get helpAutoScrollAbout =>
+      'Dhaqdhaqaaqa tooska ahi wuxuu Kitaabka si tartiib ah iskiis u kor qaadaa, si aad u akhrido adigoon taleefanka taaban.';
+
+  @override
+  String get helpWirdAbout =>
+      'Wirdigaagu waa qaybta Quraanka aad maalin kasta akhrido, sida hal Juz\'. Barnaamijku wuu kuu joojinayaa dhammaadkiisa wuuna ku xusuusinayaa haddii aadan weli akhrin.';
+
+  @override
+  String get helpSubacAbout =>
+      'Subac AI wuxuu kaa caawiyaa xifdinta adigoo la kala wareegaya akhriste: akhristuhu hal aayad ayuu akhriyaa, kadibna adigu kan xiga ayaad xifdigaaga ka akhrisaa inta taleefanku ku dhageysanayo.';
+
+  @override
+  String get helpMacalinAbout =>
+      'Macalin AI waa sida aad macallin ugu akhrinayso: waxaad maqlaysaa aayad, dib u sheeg, barnaamijkuna wuu ku dhageysanayaa wuxuuna muujinayaa erayada aad saxday.';
+
+  @override
+  String get helpTranslationAbout =>
+      'Akhri macnaha aayadda luqaddaada, turjumaado ay sameeyeen turjumaanno la isku halleyn karo.';
+
+  @override
+  String get helpSessionsAbout =>
+      'Fadhigu waa meel la keydiyey oo akhriskaaga ah. Mid gaar ah u yeelo ujeeddo kasta — Juz\' maalinle ah, Khatmad, ama xifdi.';
+
+  @override
+  String get helpHadithAbout =>
+      'Sagaalka Kitaab ee Xadiiska, cutubyadooda, raadinta, iyo qalab lagu dhageysto, lagu turjumo laguna keydiyo xadiisyada.';
+
+  @override
+  String get helpFiqhAbout =>
+      'Waddo waxbarasho oo fiqhiga Shaaficiga ah, loo kala soocay heerar laga bilaabo bilowga ilaa culimada, heer kastana leeyahay kutub u gaar ah.';
+
+  @override
+  String get helpLibraryAbout =>
+      'Maktabadu waxay hal meel isugu keentaa duruusta, muxaadaraadka, qalabka maalinlaha ah iyo xusuusinta maalinta.';
+
+  @override
+  String get helpToolsAbout =>
+      'Qalab maalinle ah oo cibaadada ah: tiriye dikri, Adkaarta, taariikhda Islaamka iyo jihada Qiblada.';
+
+  @override
+  String get helpSettingsAbout =>
+      'Dejintu waxay kuu oggolaanaysaa inaad beddesho luqadda, muuqaalka barnaamijka, codka, wirdigaaga maalinlaha ah iyo sida bogaggu u dhaqmaan.';
+
+  @override
+  String get subacSayAgain => 'Mar kale dheh';
+
+  @override
+  String subacStatsSummary(int good, int fixed, int hinted) {
+    return '$good sax, $fixed lagu saxay isku day labaad, $hinted u baahday tilmaan';
+  }
+
+  @override
+  String get tasmeeName => 'Dareeris';
+
+  @override
+  String get ayahActionTasmeeTooltip => 'Aayaddan xifdi ka akhri oo la hubiyo';
+
+  @override
+  String get tasmeeStart => 'Bilow akhriska';
+
+  @override
+  String tasmeeReciteFromMemory(int ayah) {
+    return 'Xifdi ka akhri aayadda $ayah';
+  }
+
+  @override
+  String get tasmeeFixedResult => 'Sax — isku day kale kadib';
+
+  @override
+  String get tasmeeHintedResult =>
+      'Tilmaan ayay u baahatay — ku celi si ay kuu dhegto';
+
+  @override
+  String get tasmeeRepeatAyah => 'Ku celi';
+
+  @override
+  String get tasmeeFinish => 'Dhammee';
+
+  @override
+  String tasmeeProgress(int current, int total) {
+    return 'Aayadda $current ee $total';
+  }
 }

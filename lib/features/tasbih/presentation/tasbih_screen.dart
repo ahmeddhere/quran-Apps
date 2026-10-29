@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/sheet_body.dart';
 import '../../../l10n/l10n.dart';
+import '../domain/tasbih_dhikr.dart';
 import 'tasbih_provider.dart';
 import 'widgets/tasbih_dial.dart';
 
@@ -61,7 +62,7 @@ class TasbihScreen extends StatelessWidget {
             ),
             children: [
               Text(
-                provider.activeDhikr.transliteration,
+                provider.activeDhikr.nameIn(context),
                 textAlign: TextAlign.center,
                 style: theme.textTheme.headlineMedium?.copyWith(
                   fontWeight: FontWeight.w800,
@@ -150,7 +151,7 @@ class TasbihScreen extends StatelessWidget {
                     final dhikr = provider.presets[index];
                     final selected = dhikr.id == provider.activeDhikr.id;
                     return _DhikrChip(
-                      label: dhikr.transliteration,
+                      label: dhikr.nameIn(context),
                       selected: selected,
                       onTap: () => provider.selectDhikr(dhikr.id),
                     );
@@ -187,7 +188,7 @@ class TasbihScreen extends StatelessWidget {
         SnackBar(
           content: Text(
             context.l10n.tasbihLoopComplete(
-              provider.activeDhikr.transliteration,
+              provider.activeDhikr.nameIn(context),
               provider.target,
             ),
           ),
@@ -227,7 +228,7 @@ class TasbihScreen extends StatelessWidget {
       builder: (context) => AlertDialog(
         title: Text(context.l10n.tasbihResetQuestion),
         content: Text(
-          context.l10n.tasbihResetBody(provider.activeDhikr.transliteration),
+          context.l10n.tasbihResetBody(provider.activeDhikr.nameIn(context)),
         ),
         actions: [
           TextButton(
@@ -255,9 +256,9 @@ class TasbihScreen extends StatelessWidget {
             children: [
               for (final dhikr in provider.presets)
                 ListTile(
-                  title: Text(dhikr.transliteration),
+                  title: Text(dhikr.nameIn(context)),
                   subtitle: Text(
-                    dhikr.translation.isEmpty
+                    dhikr.translation.isEmpty || _isArabic(context)
                         ? context.l10n.tasbihTarget(dhikr.defaultTarget)
                         : dhikr.translation,
                   ),
@@ -307,7 +308,7 @@ class TasbihScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      provider.activeDhikr.transliteration,
+                      provider.activeDhikr.nameIn(context),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     SwitchListTile(
@@ -422,6 +423,19 @@ class TasbihScreen extends StatelessWidget {
       );
     }
   }
+}
+
+bool _isArabic(BuildContext context) =>
+    Localizations.localeOf(context).languageCode == 'ar';
+
+extension on TasbihDhikr {
+  /// The name this dhikr goes by in the interface language: its Arabic
+  /// script in Arabic (falling back to the typed phrase for a custom dhikr
+  /// saved without Arabic), the transliteration in Somali and English.
+  String nameIn(BuildContext context) =>
+      _isArabic(context) && arabicText.isNotEmpty
+      ? arabicText
+      : transliteration;
 }
 
 class _StatColumn extends StatelessWidget {

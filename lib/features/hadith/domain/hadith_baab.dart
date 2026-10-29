@@ -110,7 +110,7 @@ bool _isBareTitle(String? title) {
 }
 
 /// A Baab found by search, with the Kitab it belongs to — what opening it
-/// needs (`HadithListScreen` takes both).
+/// needs (`HadithBaabListScreen.openSection` takes both).
 @immutable
 class HadithBaabMatch {
   final HadithBaab baab;

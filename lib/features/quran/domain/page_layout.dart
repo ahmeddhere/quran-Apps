@@ -1,12 +1,11 @@
-/// The geometry of one Mushaf page as the `quran-image` server laid it out:
+/// The geometry of one Mushaf page as the page set was published with it:
 /// the pixel box of every word, in the coordinate space of the page image
 /// rendered at [width] × [height].
 ///
 /// Pure Dart on purpose — no Flutter import — so the domain and data layers can
-/// carry it without dragging the framework in. Fetched as JSON from
-/// `GET /v1/pages/{page}/layout?w=<width>` alongside the page image itself; the
-/// two always belong together and are cached together (see
-/// `QuranImageClient` / `PageAssetCache`).
+/// carry it without dragging the framework in. Read from the set's
+/// `ayahinfo_<width>.db` (see `AyahInfoDatabase`), in the pixels of the page
+/// images of that same width, so a page and its boxes always belong together.
 ///
 /// This replaces the type of the same name that the old on-device
 /// `mushaf_render` package produced. The field names are kept identical so the
@@ -19,7 +18,7 @@ library;
 ///
 /// Coordinates are in the rendered image's own pixel space at
 /// [PageLayout.width]; a widget drawing over the page scales them by
-/// `renderedSize / PageLayout.size`. The server normalises degenerate boxes so
+/// `renderedSize / PageLayout.size`. The page set is built so that
 /// [minX] ≤ [maxX] and [minY] ≤ [maxY] always hold.
 class WordBbox {
   /// 1..15, the Mushaf line this word sits on.
@@ -74,8 +73,8 @@ class PageLayout {
   final int pageNumber;
 
   /// The pixel size of the page image these boxes are measured against —
-  /// `height == (width * φ).floor()` for every page (the server never grows a
-  /// page for Surah headers the way `mushaf_render` did).
+  /// `height == (width * φ).floor()` for every page (a page is never grown for
+  /// Surah headers the way `mushaf_render` did).
   final double width;
   final double height;
 
@@ -84,8 +83,8 @@ class PageLayout {
   /// Where the drawn script actually starts and ends on this page, in the same
   /// pixel space as [wordBboxes], and how far apart its lines are.
   ///
-  /// These come from the server rather than being derived here because
-  /// [wordBboxes] genuinely cannot answer for them:
+  /// These are not derived from [wordBboxes] because it genuinely cannot answer
+  /// for them:
   ///
   ///  * a Surah-opening page draws its ornament and Basmalah with **no word
   ///    boxes at all** — page 50's boxes start on line 3, some 270px below its
@@ -93,11 +92,10 @@ class PageLayout {
   ///  * a short page (the Fatiha spread) has its block centred rather than run
   ///    to the margins, so neither end can be inferred from the page box.
   ///
-  /// Null when the server that produced this layout predates the fields, or
-  /// when it was read from a cache entry written by one; a caller must then
-  /// fall back to placing itself against the page box. See
-  /// `QuranPageMetadata`, which uses these to sit the running header and the
-  /// folio a fixed number of lines off the script.
+  /// Null when the layout carries none — which is always the case for one read
+  /// from `ayahinfo_<width>.db`, as Quran Android's own is: a caller then
+  /// places itself against the page box, as `QuranPageMetadata` does, setting
+  /// the running header and the folio in their bands at the top and bottom.
   final double? inkTop;
   final double? inkBottom;
   final double? lineHeight;

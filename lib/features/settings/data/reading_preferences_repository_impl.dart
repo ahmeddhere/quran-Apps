@@ -81,8 +81,7 @@ class ReadingPreferencesRepositoryImpl implements ReadingPreferencesRepository {
       _prefs.setDouble(PreferenceKeys.autoScrollSpeed, multiplier);
 
   @override
-  bool getKhatmaNotify() =>
-      _prefs.getBool(PreferenceKeys.khatmaNotify) ?? false;
+  bool getKhatmaNotify() => _prefs.getBool(PreferenceKeys.khatmaNotify) ?? true;
 
   @override
   Future<void> setKhatmaNotify({required bool value}) =>

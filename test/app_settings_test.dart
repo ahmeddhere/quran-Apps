@@ -44,10 +44,6 @@ void main() {
     test('Subac first reader defaults to the reciter', () {
       expect(settings.getSubacReciterStarts(), isTrue);
     });
-
-    test('Subac review after the user\'s turn defaults to skip', () {
-      expect(settings.getSubacReviewMode(), SubacReviewMode.skip);
-    });
   });
 
   group('Subac defaults', () {
@@ -84,20 +80,6 @@ void main() {
       expect(settings.getSubacReciterStarts(), isFalse);
     });
 
-    test('setSubacReviewMode persists immediately', () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
-      final settings = AppSettings(prefs);
-
-      await settings.setSubacReviewMode(SubacReviewMode.reviewFiveSeconds);
-
-      expect(
-        prefs.getString(PreferenceKeys.subacReviewMode),
-        'reviewFiveSeconds',
-      );
-      expect(settings.getSubacReviewMode(), SubacReviewMode.reviewFiveSeconds);
-    });
-
     test('the Subac defaults survive the app restarting', () async {
       SharedPreferences.setMockInitialValues({});
       final firstRun = await SharedPreferences.getInstance();
@@ -106,9 +88,6 @@ void main() {
         firstRun,
       ).setSubacStartFrom(SubacStartFrom.selectedRange);
       await AppSettings(firstRun).setSubacReciterStarts(value: false);
-      await AppSettings(
-        firstRun,
-      ).setSubacReviewMode(SubacReviewMode.reviewFiveSeconds);
 
       final restarted = await SharedPreferences.getInstance();
       final settings = AppSettings(restarted);
@@ -116,7 +95,6 @@ void main() {
       expect(settings.getSubacRangeMode(), SubacRangeMode.surah);
       expect(settings.getSubacStartFrom(), SubacStartFrom.selectedRange);
       expect(settings.getSubacReciterStarts(), isFalse);
-      expect(settings.getSubacReviewMode(), SubacReviewMode.reviewFiveSeconds);
     });
   });
 
@@ -152,6 +130,17 @@ void main() {
 
       expect(prefs.getString(PreferenceKeys.lastReciterKey), 'Alafasy_128kbps');
       expect(settings.getLastReciterKey(), 'Alafasy_128kbps');
+    });
+
+    test('the last tafsir Sheikh is kept until changed', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final settings = AppSettings(prefs);
+      expect(settings.getLastTafsirReciterId(), isNull);
+
+      await settings.setLastTafsirReciterId(201);
+
+      expect(AppSettings(prefs).getLastTafsirReciterId(), 201);
     });
   });
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../domain/adhkar_routine.dart';
 import '../domain/adkar.dart';
 import '../domain/adkar_repository.dart';
 
@@ -139,6 +140,15 @@ class AdkarProvider extends ChangeNotifier {
     notifyListeners();
     unawaited(_repository.saveCount(key, 0));
   }
+
+  late final Map<AdhkarRoutine, AdkarCategory?> _routines = {
+    for (final routine in AdhkarRoutine.values)
+      routine: routine.from(categories),
+  };
+
+  /// The morning or evening list, cut from the catalog once (see
+  /// [AdhkarRoutine.from]); null when the catalog lacks its chapter.
+  AdkarCategory? routine(AdhkarRoutine routine) => _routines[routine];
 
   /// Duas whose text, or whose category name, contains [query] — a plain
   /// substring match, case-insensitive. Cheap enough to run on every

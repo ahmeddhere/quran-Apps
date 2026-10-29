@@ -224,7 +224,7 @@ void main() {
                 fullTexts: const {
                   'abudawud:8': HadithFullText(
                     arabicAfter:
-                        'قَالَ أَبُو عِيسَى هَذَا حَدِيثٌ حَسَنٌ صَحِيحٌ ‏.‏ وَفِي الْبَابِ عَنْ أَبِي هُرَيْرَةَ وَأَنَسٍ ‏.‏ وَالْعَمَلُ عَلَى هَذَا',
+                        'قَالَ مُسَدَّدٌ فَحَدَّثْتُ بِهِ يَحْيَى فَأَنْكَرَهُ ‏.‏ قَالَ أَبُو دَاوُدَ وَفِي الْبَابِ عَنْ أَبِي هُرَيْرَةَ وَأَنَسٍ ‏.‏ وَالْعَمَلُ عَلَى هَذَا',
                     englishFull: null,
                   ),
                 },
@@ -303,9 +303,16 @@ void main() {
         expect(button(tool), findsOneWidget);
       }
 
+      // A hadith of Sahih al-Bukhari is صحيح by its collection — the one
+      // verdict not read from a grading row, credited to الصحيحين.
       await tap(tester, button(HadithTool.hukm));
-      expect(find.text('لا يوجد حكم مسجّل لهذا الحديث'), findsOneWidget);
-      expect(find.byKey(const Key('hadith-grade')), findsNothing);
+      expect(find.text('لا يوجد حكم مسجّل لهذا الحديث'), findsNothing);
+      expect(find.byKey(const Key('hadith-grade-ar')), findsOneWidget);
+      expect(find.text('صحيح'), findsOneWidget);
+      expect(
+        find.textContaining('في الصحيحين', findRichText: true),
+        findsOneWidget,
+      );
 
       await tap(tester, button(HadithTool.takhrij));
       expect(find.text('لا توجد متابعات لهذا الحديث'), findsOneWidget);
@@ -587,12 +594,20 @@ void main() {
       );
     });
 
-    testWidgets("the compiler's words after the hadith, as sunnah.com prints "
-        'them', (tester) async {
+    testWidgets("the rest of the narration under تتمة, the compiler's own "
+        'words once under تعليق المصنف', (tester) async {
       await pumpReader(tester, book: abudawud, hadithId: abudawud8.id);
       await tap(tester, button(HadithTool.sharh));
-      expect(find.byKey(const Key('hadith-sharh-after')), findsOneWidget);
       expect(find.text('تتمة نص الحديث'), findsOneWidget);
+      final after = tester.widget<SelectableText>(
+        find.byKey(const Key('hadith-sharh-after')),
+      );
+      expect(after.data, startsWith('قَالَ مُسَدَّدٌ'));
+      expect(after.data, isNot(contains('أَبُو دَاوُدَ')));
+      final remark = tester.widget<SelectableText>(
+        find.byKey(const Key('hadith-sharh-compiler-remark')),
+      );
+      expect(remark.data, startsWith('قَالَ أَبُو دَاوُدَ'));
     });
 
     testWidgets('nothing on record: says so, invents nothing', (tester) async {

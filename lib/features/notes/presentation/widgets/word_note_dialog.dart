@@ -29,8 +29,8 @@ class WordNoteDialogResult {
 /// `GoToPageDialog`, so every "type something, confirm it" moment in the app
 /// reads as one design. The character limit ([WordNote.maxLength]) is enforced
 /// in the field itself and shown as a live counter — the constraint is
-/// deliberate (it keeps a note able to sit between two lines of script), not a
-/// bug the reader has run into.
+/// deliberate (a note is a short reminder shown in a small popup over its
+/// word), not a bug the reader has run into.
 class WordNoteDialog extends StatefulWidget {
   /// Exposed so widget tests can target the field without depending on a
   /// label sitting inside it.

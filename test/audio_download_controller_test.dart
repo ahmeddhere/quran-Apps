@@ -377,6 +377,54 @@ void main() {
     );
   });
 
+  group('switchReciter', () {
+    const other = Reciter(
+      id: 8,
+      name: 'Other Reciter',
+      baseUrl: 'https://everyayah.com/data/Other_Reciter_128kbps/',
+      isGapless: false,
+    );
+
+    Future<void> Function() switchTo(
+      AudioPlaybackService playback,
+      Directory dir,
+    ) =>
+        () => playback.switchQueue(
+          AudioQueue(
+            other,
+            const AyahPosition(1, 1),
+            const AyahPosition(2, 5),
+            quranMetadata: metadata,
+            audioDirectory: dir,
+          )..playAt(playback.queue.currentSurah, playback.queue.currentAyah),
+          keepSessionOpen: true,
+        );
+
+    test('a playing session carries on at its ayah in the new voice', () async {
+      final env = await build();
+      await env.controller.playAyah(2, 3);
+      final otherDir = Directory('${audioRoot.path}/other')..createSync();
+
+      await env.controller.switchReciter(switchTo(env.playback, otherDir));
+
+      expect(env.playback.queue.reciter, other);
+      expect(env.playback.state, PlaybackState.playing);
+      expect((env.playback.currentSurah, env.playback.currentAyah), (2, 3));
+      expect(File('${otherDir.path}/${fileFor(2, 3)}').existsSync(), isTrue);
+    });
+
+    test('with nothing playing, it only switches', () async {
+      final env = await build();
+      final otherDir = Directory('${audioRoot.path}/other')..createSync();
+
+      await env.controller.switchReciter(switchTo(env.playback, otherDir));
+
+      expect(env.playback.queue.reciter, other);
+      expect(env.playback.state, PlaybackState.stopped);
+      expect(otherDir.listSync(), isEmpty);
+    });
+  });
+
   group('togglePlayPauseForAyah', () {
     // What the ayah action toolbar's own Play/Pause button calls — the
     // same control `togglePlayPause` is for the reader bar, scoped to one

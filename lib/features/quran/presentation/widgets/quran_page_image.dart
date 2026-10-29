@@ -1,10 +1,9 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/mushaf_colors.dart';
 import '../../data/mushaf_page_store.dart';
+import '../../data/page_raster.dart';
 import '../page_fit.dart';
 
 /// Renders a single Mushaf page, at whatever size it is given.
@@ -133,7 +132,7 @@ class _QuranPageImageState extends State<QuranPageImage> {
       // of re-painting it each time.
       content = RepaintBoundary(
         child: CustomPaint(
-          painter: _PagePainter(image: page.image, ink: colors.pageInk),
+          painter: _PagePainter(raster: page.raster, ink: colors.pageInk),
           isComplex: true,
           child: const SizedBox.expand(),
         ),
@@ -151,8 +150,8 @@ class _QuranPageImageState extends State<QuranPageImage> {
   }
 }
 
-/// Paints the rendered page into the box it is given, at the image's own
-/// proportions — never stretched.
+/// Paints the rendered page into the box it is given, at its own proportions —
+/// never stretched.
 ///
 /// The box is already this page's exact shape (see
 /// `MushafPageStore.aspectRatioOf`), so in practice the page fills it.
@@ -160,13 +159,13 @@ class _QuranPageImageState extends State<QuranPageImage> {
 /// Subac curtain place themselves with the same function, so the page and
 /// everything drawn over it stay in one coordinate space either way.
 class _PagePainter extends CustomPainter {
-  final ui.Image image;
+  final LinePageRaster raster;
 
-  /// What the rendered glyphs are painted as. The render itself is black on
+  /// What the rendered glyphs are painted as. The lines are black on
   /// transparent; this recolours the ink and leaves the ground alone.
   final Color ink;
 
-  const _PagePainter({required this.image, required this.ink});
+  const _PagePainter({required this.raster, required this.ink});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -174,17 +173,10 @@ class _PagePainter extends CustomPainter {
     final paint = Paint()
       ..filterQuality = FilterQuality.high
       ..colorFilter = ColorFilter.mode(ink, BlendMode.srcIn);
-    final width = image.width.toDouble();
-    final height = image.height.toDouble();
-    canvas.drawImageRect(
-      image,
-      Rect.fromLTWH(0, 0, width, height),
-      fitPageRect(size, width, height),
-      paint,
-    );
+    raster.paint(canvas, fitPageRect(size, raster.width, raster.height), paint);
   }
 
   @override
   bool shouldRepaint(covariant _PagePainter oldDelegate) =>
-      oldDelegate.image != image || oldDelegate.ink != ink;
+      oldDelegate.raster != raster || oldDelegate.ink != ink;
 }

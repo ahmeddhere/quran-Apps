@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/loading_view.dart';
 import '../../../core/widgets/sheet_body.dart';
 import '../../../l10n/l10n.dart';
 import '../../quran/presentation/widgets/reader_bottom_nav.dart';
@@ -123,9 +124,7 @@ class HadithTocScreen extends StatelessWidget {
                             ),
                             builder: (context, snapshot) {
                               if (!snapshot.hasData) {
-                                return const Center(
-                                  child: CircularProgressIndicator(),
-                                );
+                                return const LoadingView();
                               }
                               return _ChapterList(
                                 chapters: snapshot.data!,

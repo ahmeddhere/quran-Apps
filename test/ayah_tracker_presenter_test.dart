@@ -277,7 +277,6 @@ void main() {
         start: AyahPosition(2, 1),
         end: AyahPosition(2, 4),
         reciterStarts: true,
-        reviewMode: SubacReviewMode.skip,
       ),
     );
 
@@ -299,7 +298,6 @@ void main() {
         start: AyahPosition(2, 1),
         end: AyahPosition(2, 4),
         reciterStarts: true,
-        reviewMode: SubacReviewMode.skip,
       ),
     );
 
@@ -321,7 +319,6 @@ void main() {
         start: AyahPosition(2, 1),
         end: AyahPosition(2, 4),
         reciterStarts: true,
-        reviewMode: SubacReviewMode.skip,
       ),
     );
 

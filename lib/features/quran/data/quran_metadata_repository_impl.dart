@@ -42,6 +42,35 @@ class QuranMetadataRepositoryImpl implements QuranMetadataRepository {
   /// async zone.
   List<_IndexedAyah>? _searchIndex;
 
+  /// Every ayah by (Surah, ayah number), for the lookups that only want one
+  /// verse. Read from the database once and shared by every caller.
+  Map<(int, int), Ayah>? _ayahByKey;
+
+  /// The read in flight, so callers that arrive together share it instead of
+  /// each starting their own. `??=` on the cached value alone is not enough:
+  /// it is only assigned after the `await`, so every caller that comes in
+  /// before then still sees null and rebuilds the whole Quran. The Parts tab
+  /// asks for dozens of ayahs in its first frame.
+  Future<Map<(int, int), Ayah>>? _ayahByKeyLoad;
+  Future<List<_IndexedAyah>>? _searchIndexBuild;
+
+  Future<Map<(int, int), Ayah>> _ayahMap() async {
+    final ready = _ayahByKey;
+    if (ready != null) return ready;
+    return _ayahByKey = await (_ayahByKeyLoad ??= _loadAyahMap());
+  }
+
+  Future<Map<(int, int), Ayah>> _loadAyahMap() async {
+    final ayahs = await _dataSource.getAllAyahs();
+    return {for (final ayah in ayahs) (ayah.surahId, ayah.ayahNumber): ayah};
+  }
+
+  Future<List<_IndexedAyah>> _index() async {
+    final ready = _searchIndex;
+    if (ready != null) return ready;
+    return _searchIndex = await (_searchIndexBuild ??= _buildSearchIndex());
+  }
+
   @override
   Future<void> load() async {
     final pages = await _dataSource.getPages();
@@ -166,7 +195,7 @@ class QuranMetadataRepositoryImpl implements QuranMetadataRepository {
     if (needle.isEmpty) return const [];
 
     // The await sits inside the ??=, so it only runs the first time.
-    final index = _searchIndex ??= await _buildSearchIndex();
+    final index = await _index();
 
     final results = <Ayah>[];
     for (final entry in index) {
@@ -180,22 +209,17 @@ class QuranMetadataRepositoryImpl implements QuranMetadataRepository {
 
   @override
   Future<Ayah> getAyah(int surahId, int ayahNumber) async {
-    final index = _searchIndex ??= await _buildSearchIndex();
-    for (final entry in index) {
-      if (entry.ayah.surahId == surahId &&
-          entry.ayah.ayahNumber == ayahNumber) {
-        return entry.ayah;
-      }
-    }
-    return Ayah(surahId: surahId, ayahNumber: ayahNumber, text: '');
+    final byKey = _ayahByKey ?? await _ayahMap();
+    return byKey[(surahId, ayahNumber)] ??
+        Ayah(surahId: surahId, ayahNumber: ayahNumber, text: '');
   }
 
   @override
   Future<List<Ayah>> getSurahAyahs(int surahId) async {
-    final index = _searchIndex ??= await _buildSearchIndex();
+    final byKey = _ayahByKey ?? await _ayahMap();
     return [
-      for (final entry in index)
-        if (entry.ayah.surahId == surahId) entry.ayah,
+      for (final ayah in byKey.values)
+        if (ayah.surahId == surahId) ayah,
     ]..sort((a, b) => a.ayahNumber.compareTo(b.ayahNumber));
   }
 
@@ -276,7 +300,7 @@ class QuranMetadataRepositoryImpl implements QuranMetadataRepository {
   /// small enough to hold, and this avoids re-normalising it on every
   /// keystroke.
   Future<List<_IndexedAyah>> _buildSearchIndex() async {
-    final ayahs = await _dataSource.getAllAyahs();
+    final ayahs = (await _ayahMap()).values;
     return [
       for (final ayah in ayahs)
         _IndexedAyah(ayah, ArabicText.normalize(ayah.text)),

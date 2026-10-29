@@ -5,11 +5,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:quran_app/core/widgets/pill_tab_bar.dart';
 import 'package:quran_app/features/hadith/domain/hadith.dart';
 import 'package:quran_app/features/hadith/domain/hadith_baab.dart';
 import 'package:quran_app/features/hadith/domain/hadith_book.dart';
 import 'package:quran_app/features/hadith/domain/hadith_chapter.dart';
-import 'package:quran_app/features/hadith/presentation/hadith_list_screen.dart';
+import 'package:quran_app/features/hadith/presentation/hadith_page.dart';
 import 'package:quran_app/features/hadith/presentation/hadith_provider.dart';
 import 'package:quran_app/features/hadith/presentation/hadith_search_screen.dart';
 import 'package:quran_app/l10n/l10n.dart';
@@ -104,7 +105,10 @@ void main() {
     await pumpSearch(tester);
     expect(find.text('البحث'), findsOneWidget);
     for (final tab in ['الحديث', 'الرواة', 'الأبواب']) {
-      expect(find.widgetWithText(Tab, tab), findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(PillTabBar), matching: find.text(tab)),
+        findsOneWidget,
+      );
     }
     expect(find.text('اكتب كلمة البحث'), findsOneWidget);
     expect(find.text('البحث بحديث'), findsOneWidget);
@@ -121,7 +125,12 @@ void main() {
     tester,
   ) async {
     await pumpSearch(tester);
-    await tester.tap(find.widgetWithText(Tab, 'الرواة'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(PillTabBar),
+        matching: find.text('الرواة'),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('البحث بالراوي'), findsOneWidget);
 
@@ -132,7 +141,12 @@ void main() {
 
   testWidgets('الأبواب finds a Baab and opens its hadith', (tester) async {
     await pumpSearch(tester);
-    await tester.tap(find.widgetWithText(Tab, 'الأبواب'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(PillTabBar),
+        matching: find.text('الأبواب'),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('البحث في الأبواب'), findsOneWidget);
 
@@ -142,8 +156,8 @@ void main() {
 
     await tester.tap(find.text(baab.titleAr!));
     await tester.pumpAndSettle();
-    expect(find.byType(HadithListScreen), findsOneWidget);
-    expect(find.text('حديث رقم 1'), findsOneWidget);
-    expect(find.text('حديث رقم 2'), findsOneWidget);
+    // Straight to the reader, at the Baab's first hadith.
+    expect(find.byType(HadithPage), findsOneWidget);
+    expect(find.textContaining('حديث رقم 1'), findsWidgets);
   });
 }

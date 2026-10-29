@@ -247,7 +247,6 @@ class ReaderReciterBar extends StatelessWidget {
     return switch (subac.phase) {
       SubacPhase.reciterPlaying => l10n.subacStatusListen,
       SubacPhase.userReading => l10n.subacStatusYourTurn,
-      SubacPhase.userReview => l10n.subacStatusReview,
       SubacPhase.completed => l10n.subacStatusComplete,
       null => l10n.subacName,
     };

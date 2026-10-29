@@ -59,7 +59,8 @@ class HadithGrade {
 
   /// Null when [hadith] carries no grade — Sahih al-Bukhari, Sahih Muslim,
   /// Muwatta Malik and Sunan ad-Darimi never do in this data. No grade is
-  /// ever inferred from the collection's reputation.
+  /// ever inferred here; the حكم sheet shows الصحيحان's own verdict apart,
+  /// see [isSahihayn].
   static HadithGrade? of(Hadith hadith) {
     final stored = hadith.grade?.trim();
     if (stored == null || stored.isEmpty) return null;
@@ -71,6 +72,13 @@ class HadithGrade {
     );
   }
 }
+
+/// Whether [bookSlug] is one of الصحيحان — Sahih al-Bukhari and Sahih
+/// Muslim, whose every connected hadith the Ummah holds صحيح by the
+/// collection itself. The حكم sheet shows that verdict as the collection's,
+/// never as a grader's; no other book gets one.
+bool isSahihayn(String bookSlug) =>
+    bookSlug == 'bukhari' || bookSlug == 'muslim';
 
 /// How each collection's compiler opens his own remark, as
 /// `tool/build_hadith_db.py`'s `_COMPILER_NOTE_RE` found it — keyed by

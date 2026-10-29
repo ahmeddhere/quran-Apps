@@ -13,6 +13,7 @@ import 'package:quran_app/features/hadith/domain/hadith.dart';
 import 'package:quran_app/features/hadith/domain/hadith_book.dart';
 import 'package:quran_app/features/hadith/presentation/hadith_provider.dart';
 import 'package:quran_app/features/tools/presentation/tools_screen.dart';
+import 'package:quran_app/features/tools/presentation/widgets/adhkar_card.dart';
 import 'package:quran_app/features/tools/presentation/widgets/daily_reminder_card.dart';
 import 'package:quran_app/l10n/l10n.dart';
 import 'package:quran_app/l10n/somali_fallback_localizations.dart';
@@ -43,8 +44,11 @@ const _hadithText = 'إِنَّمَا الأَعْمَالُ بِالنِّيَ�
 const _duaText = 'الْحَمْدُ لِلَّهِ الَّذِي أَحْيَانَا';
 
 void main() {
-  Future<void> pumpLibrary(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1080, 2340);
+  Future<void> pumpLibrary(
+    WidgetTester tester, {
+    Size physicalSize = const Size(1080, 2340),
+  }) async {
+    tester.view.physicalSize = physicalSize;
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
 
@@ -138,6 +142,16 @@ void main() {
       ),
     );
     expect(reminder, findsOneWidget);
+  });
+
+  testWidgets('holds the Adhkar card, and fits a small phone', (tester) async {
+    // 360 × 640 logical — a small phone.
+    await pumpLibrary(tester, physicalSize: const Size(1080, 1920));
+
+    expect(find.byType(AdhkarCard), findsOneWidget);
+    expect(find.text('Subaxa'), findsOneWidget);
+    expect(find.text('Fiidka'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Adawaat holds the former Tools grid', (tester) async {

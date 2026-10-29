@@ -1,0 +1,41 @@
+{
+  "format": 3,
+  "reciters": [
+    {
+      "id": 101,
+      "name": "Abdullah Awad Al-Juhany",
+      "files": [
+        {
+          "name": "ayah_timings",
+          "version": "fa2efa22d60236846525249ead74a860018cad41c06228e1c99dca0a2941adf7",
+          "records": 6236,
+          "blob": "Recitation/Abdullah_Awad_Al-Juhany/ayah_timings.fa2efa22d6023684.bin"
+        }
+      ]
+    },
+    {
+      "id": 102,
+      "name": "Abdulaziz Az-Zahrani",
+      "files": [
+        {
+          "name": "ayah_timings",
+          "version": "05210dd306d57e054436bf55e73fd87472dd2e57b99f3df6f705aa0709166a3d",
+          "records": 6236,
+          "blob": "Recitation/Abdulaziz_Az-Zahrani/ayah_timings.05210dd306d57e05.bin"
+        }
+      ]
+    },
+    {
+      "id": 103,
+      "name": "Abdur-Rashid Sufi",
+      "files": [
+        {
+          "name": "ayah_timings",
+          "version": "d9377cf4fe27d7cb5e1b1df0852e26f748201386d34f709bbd5e941ef27a0f77",
+          "records": 6236,
+          "blob": "Recitation/Abdur-Rashid_Sufi/ayah_timings.d9377cf4fe27d7cb.bin"
+        }
+      ]
+    }
+  ]
+}

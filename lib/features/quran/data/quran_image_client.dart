@@ -1,213 +1,235 @@
 import 'dart:async';
-import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
-import '../domain/page_layout.dart';
-import 'quran_image_config.dart';
-
-/// Raised when the `quran-image` server could not be reached or returned
-/// something unusable. `MushafDownloadController` catches this to retry a page
-/// during the first-run download; `MushafPageStore` catches it to fall back to
-/// the on-disk cache.
+/// Raised when the host could not be reached or returned something unusable.
+/// `MushafDownloadController` catches it to retry; `MushafPageStore` to fall
+/// back to the cache.
 class QuranImageException implements Exception {
   final String message;
   final Object? cause;
 
-  /// Set when the server answered `503` with a `Retry-After` — the render
-  /// queue was saturated and the same request may succeed shortly.
+  /// Set when the host answered `503` with a `Retry-After`.
   final Duration? retryAfter;
 
-  const QuranImageException(this.message, {this.cause, this.retryAfter});
+  /// True for an HTTP `404`: the file is not published (a patch that was never
+  /// made, say) — retrying will not help, falling back to another file might.
+  final bool notFound;
+
+  /// True when trying again cannot change the outcome (the disk is full).
+  final bool fatal;
+
+  const QuranImageException(
+    this.message, {
+    this.cause,
+    this.retryAfter,
+    this.notFound = false,
+    this.fatal = false,
+  });
 
   @override
   String toString() => 'QuranImageException: $message';
 }
 
-/// One `200` answer for a page image.
-class PageImageResponse {
-  /// The encoded image bytes (PNG — see [QuranImageConfig.imageFormat]).
-  final Uint8List bytes;
-
-  /// The server answered `X-Fallback: 1`: the exact width asked for was not
-  /// rendered yet, so it sent the nearest width it had and is rendering the
-  /// real one in the background. Fine to show, never to keep — see
-  /// `MushafPageStore`.
-  final bool isFallback;
-
-  /// The server's `X-Layout-Version`: which layout version rendered these
-  /// bytes. Null from a server that predates the header.
-  final int? layoutVersion;
-
-  const PageImageResponse({
-    required this.bytes,
-    this.isFallback = false,
-    this.layoutVersion,
-  });
-}
-
-/// One `200` answer for a page's layout.
-class PageLayoutResponse {
-  final PageLayout layout;
-
-  /// Same as [PageImageResponse.isFallback], for the layout endpoint.
-  final bool isFallback;
-
-  /// Same as [PageImageResponse.layoutVersion], for the layout endpoint.
-  final int? layoutVersion;
-
-  const PageLayoutResponse({
-    required this.layout,
-    this.isFallback = false,
-    this.layoutVersion,
-  });
-}
-
-/// The one place the app talks to the `quran-image` server.
+/// The one place the app talks to the host of the Mushaf files.
 ///
-/// Modelled on [QuranEncApi] / [HttpAudioDownloader]: the [http.Client] is
-/// injectable so tests stand in a `MockClient`, and every failure mode is
-/// funnelled into one typed [QuranImageException]. It knows nothing about
-/// caching — that is `PageAssetCache` / `MushafPageStore`. The one thing it
-/// reads from the manifest is the server's layout version
-/// ([fetchLayoutVersion]), which is how a device learns its pages are out of
-/// date; there is no conditional-fetch (ETag) support — a page is fetched at
-/// most once per layout version.
+/// Quran Android's `QuranDownloadService` and `QuranFileUtils`, in Dart: it
+/// builds the URLs of a set's files and downloads them. A download is
+/// **resumable** — written to `<file>.part`, continued with a `Range` request
+/// after an interruption, renamed only when it is complete — and retried a few
+/// times. It knows nothing about what is in a file; unzipping, versions and
+/// verification live in `MushafDownloadController` and `PageAssetCache`.
+///
+/// The [http.Client] is injectable so tests stand in a `MockClient`.
 class QuranImageClient {
-  /// A page image at a tablet width is a few hundred KB; the layout JSON is a
-  /// few KB. Long enough for a slow connection and a cold server-side render,
-  /// short enough that one stalled request does not wedge the reader.
+  /// Attempts at one file before giving up, as in Quran Android.
+  static const int attempts = 3;
+
+  /// A page is a few hundred KB, so this is generous; a zip is tens of MB, but
+  /// the timeout is on each response's silence (see [download]), not its total
+  /// time, so a slow connection is not cut off while it is still delivering.
   static const Duration _timeout = Duration(seconds: 30);
 
-  /// Base URL of the server, no trailing slash — `/v1/...` paths are resolved
-  /// against it.
   final Uri baseUrl;
   final http.Client _client;
 
-  QuranImageClient({required this.baseUrl, http.Client? client})
-    : _client = client ?? http.Client();
+  /// Pause between attempts at one file. Quran Android waits 15 s; injectable
+  /// so a test does not.
+  final Duration retryWait;
 
-  /// [baseUrl] + [path] + [query], **preserving any path prefix the base URL
-  /// carries**.
-  ///
-  /// [Uri.resolve] cannot be used here: a reference beginning with `/` is
-  /// absolute-from-root, so against a base of `http://host/api` it resolves to
-  /// `http://host/v1/manifest` and silently drops the `/api` the deployment is
-  /// mounted under — every request then 404s. Every endpoint below goes through
-  /// this instead. A trailing slash on the base is tolerated so
-  /// `http://host/api` and `http://host/api/` behave identically.
-  Uri _endpoint(String path, [Map<String, String>? query]) {
+  QuranImageClient({
+    required this.baseUrl,
+    http.Client? client,
+    this.retryWait = const Duration(seconds: 15),
+  }) : _client = client ?? http.Client();
+
+  // ---- URLs -------------------------------------------------------------- #
+
+  /// [baseUrl] + [path], **keeping any path prefix the base carries**.
+  /// `Uri.resolve` cannot do this: a reference beginning with `/` is
+  /// absolute-from-root, so against `http://host/data` it would drop `/data`.
+  Uri _endpoint(String path) {
     final basePath = baseUrl.path;
     final prefix = basePath.endsWith('/')
         ? basePath.substring(0, basePath.length - 1)
         : basePath;
-    return baseUrl.replace(path: '$prefix$path', queryParameters: query);
+    return baseUrl.replace(path: '$prefix/$path');
   }
 
-  /// `GET /v1/pages/{page}?w=&fmt=png&v=`.
-  ///
-  /// No `a` (aspect) parameter is sent: every page is the server's fixed 1:φ
-  /// shape, the same on every device, and only its width follows the screen.
-  ///
-  /// [exact] asks the server to render this very width now rather than answer
-  /// with a nearer cached one (`X-Fallback`). The first-run download keeps what
-  /// it fetches, so it must never be handed a stand-in - and without this a
-  /// width the server has not warmed yet (a new device size, a new layout
-  /// version) would loop on fallbacks and never finish downloading.
-  Future<PageImageResponse> fetchPageImage(
-    int page,
-    int width, {
-    required String assetVersion,
-    bool exact = false,
-  }) async {
-    final url = _endpoint('/v1/pages/$page', {
-      'w': '$width',
-      'fmt': QuranImageConfig.imageFormat,
-      'v': assetVersion,
-      if (exact) 'exact': '1',
-    });
+  /// Every line of every page of the set of width [width], in one zip.
+  Uri zipUrl(int width) => _endpoint('zips/lines_$width.zip');
+
+  /// Where the words are, for the set of width [width].
+  Uri lineInfoUrl(int width) =>
+      _endpoint('databases/lineinfo/lineinfo_$width.zip');
+
+  /// Only the lines that changed in image version [version].
+  Uri patchUrl(int width, int version) =>
+      _endpoint('patches/v$version/patch_lines_${width}_v$version.zip');
+
+  /// One line image — the repair path for a line that is missing or damaged.
+  /// [line] is its grid row, 1 … 15 (the file's own name).
+  Uri lineUrl(int width, int page, int line) =>
+      _endpoint('lines_$width/$page/$line.png');
+
+  // ---- one line ---------------------------------------------------------- #
+
+  /// The bytes of one line image, or throws [QuranImageException].
+  Future<Uint8List> fetchLine(int width, int page, int line) async {
+    final url = lineUrl(width, page, line);
     final response = await _get(url);
-    if (response.statusCode != 200) {
-      throw _statusException(url, response);
-    }
+    if (response.statusCode != 200) throw _statusException(url, response);
     if (response.bodyBytes.isEmpty) {
-      throw QuranImageException('empty image from $url');
+      throw QuranImageException('empty line from $url');
     }
-    return PageImageResponse(
-      bytes: response.bodyBytes,
-      isFallback: _isFallback(response),
-      layoutVersion: _layoutVersion(response),
-    );
+    return response.bodyBytes;
   }
 
-  /// `GET /v1/pages/{page}/layout?w=&v=` — the word boxes, in the pixel space
-  /// of the image [fetchPageImage] returns for the same page and width.
-  Future<PageLayoutResponse> fetchPageLayout(
-    int page,
-    int width, {
-    required String assetVersion,
-    bool exact = false,
+  // ---- a file, resumable -------------------------------------------------- #
+
+  /// Downloads [url] to [target], resuming a partial `<target>.part`, and
+  /// retrying up to [attempts] times. [onProgress] is `(bytesSoFar, total)`;
+  /// total is 0 when the host does not say.
+  ///
+  /// Returns once [target] holds the complete file. Throws
+  /// [QuranImageException] otherwise, leaving the `.part` for the next call to
+  /// continue from — which is what makes a connection that keeps dropping
+  /// still finish.
+  ///
+  /// [onTotal] is told the size of the whole file once the host has said it,
+  /// before anything is written — Quran Android's free-space check. It may
+  /// throw a `fatal` [QuranImageException] to refuse the download.
+  Future<void> download(
+    Uri url,
+    File target, {
+    void Function(int received, int total)? onProgress,
+    Future<void> Function(int totalBytes)? onTotal,
+    bool Function()? isCancelled,
   }) async {
-    final url = _endpoint('/v1/pages/$page/layout', {
-      'w': '$width',
-      'v': assetVersion,
-      if (exact) 'exact': '1',
-    });
-    final response = await _get(url);
-    if (response.statusCode != 200) {
-      throw _statusException(url, response);
+    Object? last;
+    for (var attempt = 0; attempt < attempts; attempt++) {
+      if (attempt > 0) await Future<void>.delayed(retryWait);
+      if (isCancelled?.call() ?? false) {
+        throw const QuranImageException('download cancelled');
+      }
+      try {
+        await _downloadOnce(url, target, onProgress, onTotal, isCancelled);
+        return;
+      } on QuranImageException catch (error) {
+        last = error;
+        // Nothing to retry at an address that has no file, or on a full disk.
+        if (error.notFound || error.fatal) rethrow;
+      } on Object catch (error) {
+        last = error;
+      }
     }
+    if (last is QuranImageException) throw last;
+    throw QuranImageException('could not download $url', cause: last);
+  }
+
+  Future<void> _downloadOnce(
+    Uri url,
+    File target,
+    void Function(int received, int total)? onProgress,
+    Future<void> Function(int totalBytes)? onTotal,
+    bool Function()? isCancelled,
+  ) async {
+    await target.parent.create(recursive: true);
+    final part = File('${target.path}.part');
+    final have = await part.exists() ? await part.length() : 0;
+
+    final request = http.Request('GET', url);
+    if (have > 0) request.headers['Range'] = 'bytes=$have-';
+
+    final response = await _client.send(request).timeout(_timeout);
     try {
-      final decoded = jsonDecode(response.body);
-      if (decoded is Map<String, dynamic>) {
-        return PageLayoutResponse(
-          layout: PageLayout.fromJson(decoded),
-          isFallback: _isFallback(response),
-          layoutVersion: _layoutVersion(response),
+      if (response.statusCode == 416) {
+        // The .part is not a prefix of what the host holds (it changed, or the
+        // .part is longer than it) — start the file again.
+        await response.stream.drain<void>();
+        if (await part.exists()) await part.delete();
+        throw QuranImageException('stale partial download of $url');
+      }
+      if (response.statusCode == 404) {
+        await response.stream.drain<void>();
+        throw QuranImageException('$url not found', notFound: true);
+      }
+      if (response.statusCode != 200 && response.statusCode != 206) {
+        await response.stream.drain<void>();
+        throw QuranImageException(
+          '$url responded with status ${response.statusCode}',
         );
       }
-      throw const QuranImageException('layout was not a JSON object');
-    } on FormatException catch (error) {
-      throw QuranImageException(
-        'malformed layout JSON from $url',
-        cause: error,
+
+      // 206 continues the .part. A 200 to a Range request means the host
+      // ignored it and is sending the whole file: appending that to the .part
+      // would corrupt it, so start over.
+      final resumed = response.statusCode == 206 && have > 0;
+      final offset = resumed ? have : 0;
+      final total = (response.contentLength ?? 0) + offset;
+      if (onTotal != null && total > 0) {
+        try {
+          await onTotal(total);
+        } on Object {
+          // Not reading the body: let the connection go before leaving.
+          await response.stream.listen((_) {}).cancel();
+          rethrow;
+        }
+      }
+      final sink = part.openWrite(
+        mode: resumed ? FileMode.append : FileMode.write,
       );
+      var received = offset;
+      try {
+        await for (final chunk in response.stream.timeout(_timeout)) {
+          if (isCancelled?.call() ?? false) {
+            throw const QuranImageException('download cancelled');
+          }
+          sink.add(chunk);
+          received += chunk.length;
+          onProgress?.call(received, total);
+        }
+      } finally {
+        await sink.close();
+      }
+
+      if (total > 0 && received < total) {
+        throw QuranImageException('$url ended after $received of $total bytes');
+      }
+      if (await target.exists()) await target.delete();
+      await part.rename(target.path);
+    } on TimeoutException catch (error) {
+      throw QuranImageException('timed out downloading $url', cause: error);
+    } on SocketException catch (error) {
+      throw QuranImageException('could not reach $url', cause: error);
+    } on http.ClientException catch (error) {
+      throw QuranImageException('could not reach $url', cause: error);
     }
   }
 
-  /// `GET /v1/manifest` → its `layout_version`: the version every page the
-  /// server renders right now is laid out under. A device whose cached pages
-  /// carry another one downloads the new set (see `MushafDownloadController`).
-  ///
-  /// Throws [QuranImageException] when the server is unreachable or predates
-  /// the field; the caller then keeps the pages it has.
-  Future<int> fetchLayoutVersion() async {
-    final url = _endpoint('/v1/manifest');
-    final response = await _get(url);
-    if (response.statusCode != 200) {
-      throw _statusException(url, response);
-    }
-    try {
-      final decoded = jsonDecode(response.body);
-      final version = decoded is Map<String, dynamic>
-          ? decoded['layout_version']
-          : null;
-      if (version is int) return version;
-      throw QuranImageException('no layout_version in the manifest from $url');
-    } on FormatException catch (error) {
-      throw QuranImageException('malformed manifest from $url', cause: error);
-    }
-  }
-
-  /// Whether the server marked [response] as a transient stand-in
-  /// (`X-Fallback: 1`). `package:http` lower-cases header names.
-  static bool _isFallback(http.Response response) =>
-      response.headers['x-fallback']?.trim() == '1';
-
-  /// The response's `X-Layout-Version`, or null if absent or unparseable.
-  static int? _layoutVersion(http.Response response) =>
-      int.tryParse(response.headers['x-layout-version']?.trim() ?? '');
+  // ---- plumbing ---------------------------------------------------------- #
 
   Future<http.Response> _get(Uri url) async {
     try {
@@ -231,6 +253,7 @@ class QuranImageClient {
     return QuranImageException(
       '$url responded with status ${response.statusCode}',
       retryAfter: retryAfter,
+      notFound: response.statusCode == 404,
     );
   }
 

@@ -50,7 +50,13 @@ class ReciterSelectionController {
   ///
   /// A no-op when [reciter] is already [activeReciter] — nothing to switch,
   /// and re-loading the same reciter would only stop audio already playing.
-  Future<void> selectReciter(Reciter reciter) async {
+  ///
+  /// [keepSessionOpen] leaves a live session preparing at its ayah instead of
+  /// stopping it — see [AudioPlaybackService.switchQueue].
+  Future<void> selectReciter(
+    Reciter reciter, {
+    bool keepSessionOpen = false,
+  }) async {
     if (reciter == activeReciter) return;
 
     final current = playback.queue;
@@ -61,6 +67,7 @@ class ReciterSelectionController {
       quranMetadata: quranMetadata,
       audioDirectory: reciterAudioDirectory(audioRoot, reciter),
       extension: current.extension,
+      timings: current.timings,
       ayahRepeatCount: current.ayahRepeatCount,
       rangeRepeatCount: current.rangeRepeatCount,
     );
@@ -68,7 +75,7 @@ class ReciterSelectionController {
       newQueue.playAt(current.currentSurah, current.currentAyah);
     }
 
-    await playback.switchQueue(newQueue);
+    await playback.switchQueue(newQueue, keepSessionOpen: keepSessionOpen);
     await appSettings.setLastReciterKey(reciter.id.toString());
   }
 }

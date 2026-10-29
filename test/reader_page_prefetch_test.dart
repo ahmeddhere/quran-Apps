@@ -175,9 +175,10 @@ void main() {
 
   /// The right edge in this RTL reader advances a page; the left edge goes
   /// back — see reader_navigation_test.dart's own version of this tap.
-  Future<void> tapRightEdge(WidgetTester tester) async {
-    final size = tester.view.physicalSize / tester.view.devicePixelRatio;
-    await tester.tapAt(Offset(size.width - 20, size.height / 2));
+  /// A touch on the edge turns no page; a swipe does. Rightward is the next
+  /// page in this right-to-left reader.
+  Future<void> swipeToNextPage(WidgetTester tester) async {
+    await tester.drag(find.byType(PageView), const Offset(400, 0));
     await tester.pumpAndSettle();
   }
 
@@ -204,7 +205,7 @@ void main() {
     await pumpReader(tester, store: store, initialPage: 250);
     store.renderRequests.clear();
 
-    await tapRightEdge(tester);
+    await swipeToNextPage(tester);
     expect(find.text('page 251'), findsOneWidget);
 
     // The window has shifted forward by one: 256 is newly in range and
@@ -279,7 +280,7 @@ void main() {
         expect(find.text('page 250'), findsOneWidget);
 
         store.renderRequests.clear();
-        await tapRightEdge(tester);
+        await swipeToNextPage(tester);
         expect(find.text('page 251'), findsOneWidget);
         expect(store.renderRequests, contains(256));
       },

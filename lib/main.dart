@@ -28,7 +28,7 @@ Future<void> main() async {
 
   final dependencies = await AppDependencies.bootstrap();
 
-  // Recitation and Tafsiir outlive every screen: the handler is registered
+  // Recitation, Tafsiir and hadith audio outlive every screen: the handler is registered
   // once, here, over the app-wide playback service, and holds the system
   // media notification for as long as something is playing.
   final backgroundAudio = await QuranAudioHandler.start(
@@ -37,6 +37,7 @@ Future<void> main() async {
       downloads: dependencies.audioDownloadController,
       metadata: dependencies.quranMetadata,
       tafsir: dependencies.tafsirPlayback,
+      hadith: dependencies.hadithAudio,
       artwork: NowPlayingArtwork(getApplicationSupportDirectory),
     ),
   );
