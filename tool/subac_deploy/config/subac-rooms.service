@@ -1,0 +1,20 @@
+[Unit]
+Description=Group Subac rooms (session codes and LiveKit tokens)
+After=network-online.target livekit.service
+Wants=network-online.target
+
+[Service]
+User=subac
+Group=subac
+WorkingDirectory=/opt/subac-rooms
+EnvironmentFile=/etc/subac-rooms.env
+ExecStart=/opt/subac-rooms/venv/bin/uvicorn subac_rooms:app --host 127.0.0.1 --port 8091 --no-server-header
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

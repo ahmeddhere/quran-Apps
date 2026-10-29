@@ -1,0 +1,22 @@
+# LiveKit for group Subac. Written by install.sh; @VARS@ are filled in there.
+# Signalling stays on 127.0.0.1:7880 behind Apache (wss://<host>/livekit/);
+# the media ports below face the internet directly.
+port: 7880
+bind_addresses:
+  - 127.0.0.1
+rtc:
+  # Phones on networks that block UDP fall back to TCP here.
+  tcp_port: 7881
+  # Ten people's voices need few ports; keep the open range small.
+  port_range_start: 50000
+  port_range_end: 50200
+  use_external_ip: false
+  node_ip: @NODE_IP@
+room:
+  max_participants: 10
+  empty_timeout: 600
+  departure_timeout: 120
+keys:
+  @API_KEY@: @API_SECRET@
+logging:
+  level: info

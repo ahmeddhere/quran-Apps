@@ -110,6 +110,15 @@ WebRTC capture to the ear, `setSamplesReadyCallback` on Android).
 2. **Server** — `subac-rooms` endpoints (code generation, LiveKit token
    minting with the API secret kept on the server, room cap 10, expiry) next
    to the existing FastAPI service; LiveKit server with TURN on the same host.
+
+   *Built 2026-10-29, not yet deployed:* `tool/subac_deploy/` (see its
+   README). The rooms service is its own small FastAPI app rather than part
+   of quran-image, so installing it never touches the deployed `server.py`.
+   It keeps no state: a session is a LiveKit room named by its code, and
+   LiveKit counts who is in and closes it once empty. `install.sh` is run by
+   hand on the server (SSH there takes a password). No TURN yet: phones that
+   cannot reach UDP fall back to TCP 7881; add TURN/TLS if a carrier blocks
+   both.
 3. **Reader integration** — `SubacView` interface; reader provides whichever
    controller is active. Touches `subac_controller.dart` and
    `quran_reader_screen.dart`, which currently carry uncommitted work from
