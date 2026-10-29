@@ -3,7 +3,7 @@
 The app never holds the LiveKit secret. It asks this service for a ticket,
 then joins the LiveKit room with it:
 
-    POST /rooms                {"name": "Axmed"}
+    POST /rooms                {"name": "Axmed", "max_members": 5}
       201 {"code": "K7M2QX", "url": "wss://…/livekit", "token": "…"}
     POST /rooms/{code}/join    {"name": "Cali"}
       200 {"code": "K7M2QX", "url": "wss://…/livekit", "token": "…"}
@@ -48,6 +48,8 @@ CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O, 1/I
 CODE_LENGTH = 6
 CODE_RE = re.compile(rf"^[{CODE_ALPHABET}]{{{CODE_LENGTH}}}$")
 MAX_NAME = 40
+# The fewest a session can be capped at: Subac takes two.
+MIN_MEMBERS = 2
 
 
 @dataclass(frozen=True)
@@ -168,7 +170,7 @@ class LiveKitApi:
                 return room
         return None
 
-    def create_room(self, code: str) -> None:
+    def create_room(self, code: str, max_members: int) -> None:
         s = self._settings
         self._call(
             "CreateRoom",
@@ -176,7 +178,7 @@ class LiveKitApi:
                 "name": code,
                 "empty_timeout": s.empty_timeout,
                 "departure_timeout": s.departure_timeout,
-                "max_participants": s.max_members,
+                "max_participants": max_members,
             },
             {"roomCreate": True},
         )
@@ -187,11 +189,21 @@ def participants_in(room: dict) -> int:
     return int(room.get("num_participants") or room.get("numParticipants") or 0)
 
 
+def cap_of(room: dict, default: int) -> int:
+    """How many the room was opened for; [default] if LiveKit leaves it out."""
+    return int(room.get("max_participants") or room.get("maxParticipants") or default)
+
+
 # ---- the service --------------------------------------------------------
 
 
 class NameBody(BaseModel):
     name: str
+
+
+class CreateBody(NameBody):
+    # Null: as many as the server allows.
+    max_members: int | None = None
 
 
 def clean_name(raw: str) -> str:
@@ -254,16 +266,21 @@ def create_app(settings: Settings, livekit: LiveKitApi | None = None) -> FastAPI
     # Plain `def`: FastAPI runs these on its thread pool, so the blocking
     # calls to LiveKit never stall the event loop.
     @app.post("/rooms", status_code=201)
-    def create(body: NameBody, request: Request) -> dict:
+    def create(body: CreateBody, request: Request) -> dict:
         check_rate(request)
         name = clean_name(body.name)
+        cap = settings.max_members if body.max_members is None else body.max_members
+        if not MIN_MEMBERS <= cap <= settings.max_members:
+            raise HTTPException(
+                422, f"max_members must be {MIN_MEMBERS}-{settings.max_members}"
+            )
         try:
             for _ in range(5):
                 code = "".join(
                     secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH)
                 )
                 if api.room(code) is None:
-                    api.create_room(code)
+                    api.create_room(code, cap)
                     return ticket(code, name)
         except LiveKitError as e:
             raise HTTPException(503, "call server unavailable") from e
@@ -282,7 +299,7 @@ def create_app(settings: Settings, livekit: LiveKitApi | None = None) -> FastAPI
             raise HTTPException(503, "call server unavailable") from e
         if room is None:
             raise HTTPException(404, "no such session")
-        if participants_in(room) >= settings.max_members:
+        if participants_in(room) >= cap_of(room, settings.max_members):
             raise HTTPException(409, "session is full")
         return ticket(code, name)
 

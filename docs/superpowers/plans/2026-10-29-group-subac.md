@@ -123,6 +123,21 @@ WebRTC capture to the ear, `setSamplesReadyCallback` on Android).
    controller is active. Touches `subac_controller.dart` and
    `quran_reader_screen.dart`, which currently carry uncommitted work from
    another branch of effort: do this after that work is committed.
+
+   *Done 2026-10-29* (that work committed first, as its own WIP commit):
+   `SubacView` (`subac/domain/`), answered by both controllers; the
+   curtain (`AyahHighlightLayer`) and the page tracker read it, so the
+   reader shows a group session exactly as a solo one.
+   `QuranReaderScreen(groupSubac:)` provides the group controller, floats
+   `GroupSubacReaderCard` in the Subac slot, and runs `GroupSubacReciter`:
+   this phone's ear on its own turns, with solo Subac's tries, hints and
+   silence rules, publishing words and ending the turn with its grade; no
+   mic or model means the turn ends by hand (✓ / Done). The session screen
+   opens the Mushaf by itself when the host starts. Entry point: a "Subac
+   together" card in Adawaat. Left over:
+   * UI text still in `group_subac_strings.dart`, not yet in the ARB files.
+   * Untested on phones: whether the ear and the LiveKit call can share the
+     mic is Phase 5's question.
 4. **LiveKit transport + UI** — add `livekit_client`; `GroupSubacRoom`;
    create/join sheet (code, name), lobby (member list, host's Start), turn
    banner ("Cali's turn", "Your turn"), share link.

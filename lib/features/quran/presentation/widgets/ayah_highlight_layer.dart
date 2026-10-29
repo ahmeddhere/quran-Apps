@@ -27,6 +27,7 @@ import '../../../settings/data/app_settings.dart';
 import '../../../subac/data/subac_controller.dart';
 import '../../../subac/domain/subac_range_resolver.dart';
 import '../../../subac/domain/subac_setup.dart';
+import '../../../subac/domain/subac_view.dart';
 import '../../../subac/presentation/subac_range_download.dart';
 import '../../../subac/presentation/widgets/subac_curtain.dart';
 import '../../../tags/domain/tag_repository.dart';
@@ -417,6 +418,13 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
   /// rule the nav destination follows, since starting a second session over
   /// [ayah] on top of a running one would leave two clashing at once.
   Future<void> _startSubacFromAyah(SelectedAyah ayah) async {
+    // A group Subac owns this page; a solo one would clash with it.
+    if (!identical(
+      context.read<SubacView>(),
+      context.read<SubacController>(),
+    )) {
+      return;
+    }
     final subac = context.read<SubacController>();
     // A Macalin lesson or a Tasmee' session shares the mic and the speech
     // model with Subac.
@@ -752,10 +760,10 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
   Widget build(BuildContext context) {
     final playing = _playingAyah(context);
 
-    // A running Subac session hides every ayah in its range whose turn has
-    // not come, and marks the one it is the reader's turn to recite. Both
-    // read straight off the same layout the highlights use.
-    final subac = context.watch<SubacController>();
+    // A running Subac session (solo or group — see [SubacView]) hides every
+    // ayah in its range whose turn has not come, and marks the one being
+    // recited. Both read straight off the same layout the highlights use.
+    final subac = context.watch<SubacView>();
     final subacActive = subac.isActive;
 
     // A Hifz lesson marks the reader's words on the page as they are heard.

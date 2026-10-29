@@ -64,6 +64,12 @@ class GroupSubacState {
   /// How each listened ayah went, by index. A timed turn has none.
   final Map<int, SubacRecallGrade> grades;
 
+  /// The most members the creator opened the session for.
+  final int capacity;
+
+  /// The most any session can hold.
+  static const int maxCapacity = 10;
+
   const GroupSubacState({
     required this.version,
     required this.hostId,
@@ -74,21 +80,26 @@ class GroupSubacState {
     required this.turnOf,
     required this.revealedThrough,
     required this.grades,
+    this.capacity = maxCapacity,
   });
 
   /// A new session gathering in the lobby, [host] its only member.
-  factory GroupSubacState.lobby(GroupMember host, List<AyahPosition> ayahs) =>
-      GroupSubacState(
-        version: 1,
-        hostId: host.id,
-        members: List.unmodifiable([host]),
-        ayahs: List.unmodifiable(ayahs),
-        phase: GroupSubacPhase.lobby,
-        index: -1,
-        turnOf: null,
-        revealedThrough: -1,
-        grades: const {},
-      );
+  factory GroupSubacState.lobby(
+    GroupMember host,
+    List<AyahPosition> ayahs, {
+    int capacity = maxCapacity,
+  }) => GroupSubacState(
+    version: 1,
+    hostId: host.id,
+    members: List.unmodifiable([host]),
+    ayahs: List.unmodifiable(ayahs),
+    phase: GroupSubacPhase.lobby,
+    index: -1,
+    turnOf: null,
+    revealedThrough: -1,
+    grades: const {},
+    capacity: capacity,
+  );
 
   AyahPosition? get currentAyah =>
       index >= 0 && index < ayahs.length ? ayahs[index] : null;
@@ -121,6 +132,7 @@ class GroupSubacState {
     turnOf: turnOf,
     revealedThrough: revealedThrough ?? this.revealedThrough,
     grades: grades == null ? this.grades : Map.unmodifiable(grades),
+    capacity: capacity,
   );
 
   Map<String, Object?> toJson() => {
@@ -133,6 +145,7 @@ class GroupSubacState {
     'turn': turnOf,
     'revealed': revealedThrough,
     'grades': {for (final e in grades.entries) '${e.key}': e.value.name},
+    'cap': capacity,
   };
 
   static GroupSubacState fromJson(Map<String, Object?> json) {
@@ -153,6 +166,7 @@ class GroupSubacState {
         for (final e in grades.entries)
           int.parse(e.key): SubacRecallGrade.values.byName(e.value! as String),
       }),
+      capacity: json['cap'] as int? ?? maxCapacity,
     );
   }
 

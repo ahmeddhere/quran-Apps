@@ -1,6 +1,6 @@
 import '../../../audio/data/playback_state_repository.dart';
 import '../../../audio/domain/playback_state.dart';
-import '../../../subac/data/subac_controller.dart';
+import '../../../subac/domain/subac_view.dart';
 import '../../domain/quran_metadata_repository.dart';
 import 'ayah_tracker_item.dart';
 
@@ -9,7 +9,8 @@ import 'ayah_tracker_item.dart';
 ///
 /// It subscribes to the two things that move the focus onto an ayah — the
 /// app-scoped [PlaybackStateRepository] (real recitation) and the reader-scoped
-/// [SubacController] (whose silent phases move the focus with no audio to hear)
+/// [SubacView] (a solo or group Subac, whose silent phases move the focus
+/// with no audio to hear)
 /// — works out which Mushaf page that ayah is on, and hands the job to whichever
 /// bound [AyahTrackerItem] can currently act on that page.
 ///
@@ -31,7 +32,7 @@ class AyahTrackerPresenter {
   /// private and the parameters share their names, which an initializing formal
   /// cannot express (Dart has no private named parameters).
   late final PlaybackStateRepository _playbackState;
-  late final SubacController _subac;
+  late final SubacView _subac;
   late final QuranMetadataRepository _metadata;
 
   List<AyahTrackerItem> _items = const [NoOpAyahTrackerItem()];
@@ -47,7 +48,7 @@ class AyahTrackerPresenter {
 
   AyahTrackerPresenter({
     required PlaybackStateRepository playbackState,
-    required SubacController subac,
+    required SubacView subac,
     required QuranMetadataRepository metadata,
   }) {
     _playbackState = playbackState;

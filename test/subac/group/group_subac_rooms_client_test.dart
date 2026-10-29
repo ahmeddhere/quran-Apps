@@ -30,6 +30,9 @@ void main() {
       expect(seen.url.toString(), 'https://example.org/subac/rooms');
       expect(jsonDecode(seen.body), {'name': 'Axmed'});
       expect(t, (code: 'K7M2QX', url: 'wss://lk.example', token: 'jwt'));
+
+      await client.create('Axmed', maxMembers: 4);
+      expect(jsonDecode(seen.body), {'name': 'Axmed', 'max_members': 4});
     },
   );
 

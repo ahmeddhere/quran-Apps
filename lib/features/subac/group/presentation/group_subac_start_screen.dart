@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/widgets/section_header.dart';
@@ -11,11 +12,13 @@ import '../../../quran/presentation/quran_labels.dart';
 import '../group_subac_controller.dart';
 import '../group_subac_room.dart';
 import '../group_subac_rooms_client.dart';
+import '../group_subac_state.dart';
 import 'group_subac_session_screen.dart';
 import 'group_subac_strings.dart';
 
-/// Where a group Subac begins: start one over a Surah, or join one by its
-/// code. Either way the person gives the name the others will see.
+/// Where a group Subac begins: start one over a range — from one ayah to
+/// another, for as many people as chosen — or join one by its code. Either
+/// way the person gives the name the others will see.
 class GroupSubacStartScreen extends StatefulWidget {
   /// Null: the real server.
   final GroupSubacRoomsClient? rooms;
@@ -32,8 +35,12 @@ class _GroupSubacStartScreenState extends State<GroupSubacStartScreen> {
   final _name = TextEditingController();
   final _code = TextEditingController();
 
-  /// Al-Mulk: a common Subac, short enough for a first go.
-  int _surah = 67;
+  /// Al-Mulk, whole: a common Subac, short enough for a first go.
+  int _fromSurah = 67;
+  int _toSurah = 67;
+  final _fromAyah = TextEditingController(text: '1');
+  final _toAyah = TextEditingController(text: '30');
+  int _capacity = GroupSubacState.maxCapacity;
   bool _busy = false;
 
   @override
@@ -41,6 +48,8 @@ class _GroupSubacStartScreenState extends State<GroupSubacStartScreen> {
     if (widget.rooms == null) _rooms.close();
     _name.dispose();
     _code.dispose();
+    _fromAyah.dispose();
+    _toAyah.dispose();
     super.dispose();
   }
 
@@ -98,14 +107,98 @@ class _GroupSubacStartScreenState extends State<GroupSubacStartScreen> {
     }
   }
 
-  void _create(List<Surah> surahs) {
-    final surah = surahs.firstWhere((s) => s.number == _surah);
-    final ayahs = [
-      for (var a = 1; a <= surah.ayahCount; a++) AyahPosition(surah.number, a),
+  /// The ayahs from the chosen start to the chosen end, or null (and a
+  /// message) when the end comes first. Ayah numbers past a Surah's last
+  /// are taken as its last.
+  List<AyahPosition>? _range(List<Surah> surahs) {
+    Surah surah(int n) => surahs.firstWhere((s) => s.number == n);
+    int ayahOf(TextEditingController field, Surah s) =>
+        (int.tryParse(field.text) ?? 1).clamp(1, s.ayahCount);
+    final from = AyahPosition(_fromSurah, ayahOf(_fromAyah, surah(_fromSurah)));
+    final to = AyahPosition(_toSurah, ayahOf(_toAyah, surah(_toSurah)));
+    if (to.surah < from.surah ||
+        (to.surah == from.surah && to.ayah < from.ayah)) {
+      _say(GroupSubacStrings.of(context).badRange);
+      return null;
+    }
+    return [
+      for (var n = from.surah; n <= to.surah; n++)
+        for (
+          var a = n == from.surah ? from.ayah : 1;
+          a <= (n == to.surah ? to.ayah : surah(n).ayahCount);
+          a++
+        )
+          AyahPosition(n, a),
     ];
+  }
+
+  void _create(List<Surah> surahs) {
+    final ayahs = _range(surahs);
+    if (ayahs == null) return;
+    final capacity = _capacity;
     _enter(
-      _rooms.create,
-      (room, name) => GroupSubacController.host(room, name: name, ayahs: ayahs),
+      (name) => _rooms.create(name, maxMembers: capacity),
+      (room, name) => GroupSubacController.host(
+        room,
+        name: name,
+        ayahs: ayahs,
+        capacity: capacity,
+      ),
+    );
+  }
+
+  /// A Surah picked for one end: its ayah field follows — the first ayah
+  /// for the start, the last for the end.
+  void _pickSurah(List<Surah> surahs, int number, {required bool start}) {
+    final surah = surahs.firstWhere((s) => s.number == number);
+    setState(() {
+      if (start) {
+        _fromSurah = number;
+        _fromAyah.text = '1';
+      } else {
+        _toSurah = number;
+        _toAyah.text = '${surah.ayahCount}';
+      }
+    });
+  }
+
+  Widget _end(GroupSubacStrings t, List<Surah> surahs, {required bool start}) {
+    final l10n = context.l10n;
+    return Row(
+      children: [
+        Expanded(
+          flex: 3,
+          child: DropdownButtonFormField<int>(
+            initialValue: start ? _fromSurah : _toSurah,
+            isExpanded: true,
+            menuMaxHeight: 320,
+            decoration: InputDecoration(labelText: start ? t.from : t.to),
+            items: [
+              for (final s in surahs)
+                DropdownMenuItem(
+                  value: s.number,
+                  child: Text(
+                    '${s.number}. ${s.localizedName(l10n)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+            onChanged: (v) {
+              if (v != null) _pickSurah(surahs, v, start: start);
+            },
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: TextField(
+            controller: start ? _fromAyah : _toAyah,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: InputDecoration(labelText: t.ayahNumber),
+          ),
+        ),
+      ],
     );
   }
 
@@ -121,7 +214,6 @@ class _GroupSubacStartScreenState extends State<GroupSubacStartScreen> {
   @override
   Widget build(BuildContext context) {
     final t = GroupSubacStrings.of(context);
-    final l10n = context.l10n;
     final surahs = context.read<QuranMetadataRepository>().getSurahs();
     return Scaffold(
       appBar: AppBar(title: Text(t.title)),
@@ -144,23 +236,25 @@ class _GroupSubacStartScreenState extends State<GroupSubacStartScreen> {
               ],
               const SizedBox(height: 24),
               SectionHeader(t.startSection),
+              if (surahs.isNotEmpty) ...[
+                _end(t, surahs, start: true),
+                const SizedBox(height: 12),
+                _end(t, surahs, start: false),
+                const SizedBox(height: 12),
+              ],
               DropdownButtonFormField<int>(
-                initialValue: _surah,
-                isExpanded: true,
-                decoration: InputDecoration(labelText: t.surah),
+                initialValue: _capacity,
+                decoration: InputDecoration(labelText: t.howMany),
                 items: [
-                  for (final s in surahs)
-                    DropdownMenuItem(
-                      value: s.number,
-                      child: Text('${s.number}. ${s.localizedName(l10n)}'),
-                    ),
+                  for (var n = 2; n <= GroupSubacState.maxCapacity; n++)
+                    DropdownMenuItem(value: n, child: Text(t.people(n))),
                 ],
-                onChanged: (v) => setState(() => _surah = v ?? _surah),
+                onChanged: (v) => setState(() => _capacity = v ?? _capacity),
               ),
               const SizedBox(height: 12),
               FilledButton(
                 onPressed: surahs.isEmpty ? null : () => _create(surahs),
-                child: Text(t.create),
+                child: Text(t.start),
               ),
               const SizedBox(height: 32),
               SectionHeader(t.joinSection),

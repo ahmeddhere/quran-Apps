@@ -14,6 +14,7 @@ import '../../quran/domain/quran_metadata_repository.dart';
 import '../domain/subac_phase.dart';
 import '../domain/subac_recall.dart';
 import '../domain/subac_setup.dart';
+import '../domain/subac_view.dart';
 
 /// Drives one Subac (alternating recitation) session as a deterministic state
 /// machine — `reciterPlaying → userReading → reciterPlaying → … → completed`
@@ -46,7 +47,7 @@ import '../domain/subac_setup.dart';
 /// Owned by the reader screen (it is a reading activity, and ends when the
 /// reader is closed), which provides it to its own subtree — see
 /// `QuranReaderScreen`.
-class SubacController extends ChangeNotifier {
+class SubacController extends ChangeNotifier implements SubacView {
   /// The one audio stack, shared with the reciter bar — Subac never builds a
   /// second player or timer of its own.
   final AudioPlaybackService playback;
@@ -105,6 +106,7 @@ class SubacController extends ChangeNotifier {
   /// a session that is already over is recognised and dropped.
   int _epoch = 0;
 
+  @override
   bool get isActive => _session != null;
 
   /// True while the range's audio is downloading ahead of [start], or the
@@ -119,6 +121,7 @@ class SubacController extends ChangeNotifier {
   double? _modelProgress;
 
   /// Whether this session listens on the reader's turns.
+  @override
   bool get aiActive => _session?.ai ?? false;
 
   /// The mic is open on the reader's turn.
@@ -158,6 +161,7 @@ class SubacController extends ChangeNotifier {
   /// Every coloured word of a listened session, keyed by
   /// `(surah, ayah, wordPosition)` — green shown, or the yellow / red cover
   /// of a word still hidden.
+  @override
   Map<(int, int, int), HifzWordStatus> get marks {
     final session = _session;
     if (session == null) return const {};
@@ -169,6 +173,7 @@ class SubacController extends ChangeNotifier {
   }
 
   /// The ring round each listened ayah the session is done with.
+  @override
   Map<(int, int), HifzAyahGrade> get grades {
     final session = _session;
     if (session == null) return const {};
@@ -182,6 +187,7 @@ class SubacController extends ChangeNotifier {
   /// it — the curtain lifts word by word. Null when the ayah is not being
   /// listened to word by word (it is wholly hidden or shown — see
   /// [isRevealed]).
+  @override
   Set<int>? hiddenWordsOf(int surah, int ayah) {
     final session = _session;
     if (session == null || !session.ai) return null;
@@ -240,6 +246,7 @@ class SubacController extends ChangeNotifier {
   /// The ayah currently in play — the reciter's during
   /// [SubacPhase.reciterPlaying], the user's during [SubacPhase.userReading].
   /// Null when no session is running.
+  @override
   AyahPosition? get currentAyah => _session?.current;
 
   /// Whether it is the reciter's turn on the current ayah (as opposed to the
@@ -274,6 +281,7 @@ class SubacController extends ChangeNotifier {
   }
 
   /// Whether [surah]/[ayah] falls inside the running session's range.
+  @override
   bool isInRange(int surah, int ayah) =>
       _session?.indexByAyah.containsKey((surah, ayah)) ?? false;
 
@@ -281,6 +289,7 @@ class SubacController extends ChangeNotifier {
   /// running session or its range reads normally, so this is true there;
   /// inside the range it is true only once that ayah's turn has begun — a
   /// completed ayah never goes back to hidden.
+  @override
   bool isRevealed(int surah, int ayah) {
     final session = _session;
     if (session == null) return true;

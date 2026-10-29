@@ -44,10 +44,10 @@ class FakeLiveKit:
             raise sr.LiveKitError("down")
         return self.rooms.get(code)
 
-    def create_room(self, code):
+    def create_room(self, code, max_members):
         if self.fail:
             raise sr.LiveKitError("down")
-        self.rooms[code] = {"name": code}
+        self.rooms[code] = {"name": code, "max_participants": max_members}
 
 
 class TokenTest(unittest.TestCase):
@@ -102,6 +102,27 @@ class ServiceTest(unittest.TestCase):
         self.lk.rooms["ABCDEF"] = {"name": "ABCDEF", "numParticipants": 10}
         r = self.client.post("/rooms/ABCDEF/join", json={"name": "Cali"})
         self.assertEqual(r.status_code, 409)
+
+    def test_the_creator_caps_the_session(self):
+        code = self.client.post(
+            "/rooms", json={"name": "Axmed", "max_members": 3}
+        ).json()["code"]
+        self.assertEqual(self.lk.rooms[code]["max_participants"], 3)
+        self.lk.rooms[code]["num_participants"] = 2
+        r = self.client.post(f"/rooms/{code}/join", json={"name": "Cali"})
+        self.assertEqual(r.status_code, 200)
+        self.lk.rooms[code]["num_participants"] = 3
+        r = self.client.post(f"/rooms/{code}/join", json={"name": "Faadumo"})
+        self.assertEqual(r.status_code, 409)
+
+    def test_no_cap_given_is_the_most_allowed(self):
+        code = self.client.post("/rooms", json={"name": "Axmed"}).json()["code"]
+        self.assertEqual(self.lk.rooms[code]["max_participants"], 10)
+
+    def test_cap_out_of_range_is_422(self):
+        for cap in [0, 1, 11]:
+            r = self.client.post("/rooms", json={"name": "Axmed", "max_members": cap})
+            self.assertEqual(r.status_code, 422, cap)
 
     def test_bad_names_are_422(self):
         for name in ["", "   ", "x" * 41]:
@@ -193,11 +214,11 @@ class LiveKitApiTest(unittest.TestCase):
         self.assertIsNone(self.api.room("ZZZZZZ"))
 
     def test_create_room_sets_the_cap_and_timeouts(self):
-        self.api.create_room("K7M2QX")
+        self.api.create_room("K7M2QX", 4)
         path, auth, body = self.seen[-1]
         self.assertEqual(path, "/twirp/livekit.RoomService/CreateRoom")
         self.assertEqual(body["name"], "K7M2QX")
-        self.assertEqual(body["max_participants"], 10)
+        self.assertEqual(body["max_participants"], 4)
         self.assertEqual(body["departure_timeout"], 120)
         grant = decode(auth.removeprefix("Bearer "))["video"]
         self.assertEqual(grant, {"roomCreate": True})

@@ -58,6 +58,7 @@ void main() {
             controller: axmed,
             mic: mic,
             code: 'K7M2QX',
+            opensMushaf: false,
           ),
         ),
       ),
@@ -100,7 +101,7 @@ void main() {
     expect(find.text('Al-Mulk, ayah 1'), findsOneWidget);
     expect(mic.isMicrophoneEnabled, isTrue);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Done'));
     await settle(tester);
     expect(find.text("Cali's turn"), findsOneWidget);
     expect(find.text('Al-Mulk, ayah 2'), findsOneWidget);
@@ -112,7 +113,7 @@ void main() {
     expect(find.text('Your turn'), findsOneWidget);
     expect(find.text('Al-Mulk, ayah 3'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Done'));
     await settle(tester);
     expect(find.text('Finished'), findsOneWidget);
     expect(mic.calls.last, isFalse);

@@ -19,8 +19,11 @@ class GroupSubacHost {
   GroupSubacHost(this._state);
 
   /// A new session in the lobby, [host] its first member.
-  GroupSubacHost.lobby(GroupMember host, List<AyahPosition> ayahs)
-    : _state = GroupSubacState.lobby(host, ayahs);
+  GroupSubacHost.lobby(
+    GroupMember host,
+    List<AyahPosition> ayahs, {
+    int capacity = GroupSubacState.maxCapacity,
+  }) : _state = GroupSubacState.lobby(host, ayahs, capacity: capacity);
 
   /// [selfId] takes over from a host who dropped, carrying on from [last] —
   /// the state every phone already holds. Anyone in it who is no longer

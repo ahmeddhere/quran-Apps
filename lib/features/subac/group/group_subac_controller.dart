@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../audio/domain/ayah_position.dart';
+import '../../hifz/domain/hifz_lesson.dart';
 import '../../hifz/domain/hifz_word.dart';
 import '../domain/subac_recall.dart';
+import '../domain/subac_view.dart';
 import 'group_subac_host.dart';
 import 'group_subac_message.dart';
 import 'group_subac_state.dart';
@@ -14,7 +16,7 @@ import 'group_subac_transport.dart';
 /// last [GroupSubacState] says, so all screens agree; this controller keeps
 /// that state, the words of the ayah being recited, and the reading rules
 /// the page asks about ([isRevealed], [hiddenWordsOf], [marks], [grades]) —
-/// the same questions it asks of `SubacController`.
+/// the same questions it asks of `SubacController` (see [SubacView]).
 ///
 /// On the host's phone it also runs the [GroupSubacHost] and publishes what
 /// it decides. Should the host drop, the next member in the rotation (see
@@ -25,7 +27,7 @@ import 'group_subac_transport.dart';
 /// When it is this phone's turn ([isMyTurn]) the reciting side —
 /// listening, or a timer — reports through [publishWords] and
 /// [finishMyTurn]. Owns [transport], and closes it on [dispose].
-class GroupSubacController extends ChangeNotifier {
+class GroupSubacController extends ChangeNotifier implements SubacView {
   final GroupSubacTransport transport;
 
   GroupSubacHost? _host;
@@ -44,8 +46,13 @@ class GroupSubacController extends ChangeNotifier {
     this.transport, {
     required String name,
     required List<AyahPosition> ayahs,
+    int capacity = GroupSubacState.maxCapacity,
   }) {
-    _host = GroupSubacHost.lobby(GroupMember(transport.selfId, name), ayahs);
+    _host = GroupSubacHost.lobby(
+      GroupMember(transport.selfId, name),
+      ayahs,
+      capacity: capacity,
+    );
     _listen();
     _publish(_host!.sync(transport.connected) ?? _host!.state);
   }
@@ -69,6 +76,7 @@ class GroupSubacController extends ChangeNotifier {
   GroupSubacPhase? get phase => _state?.phase;
 
   /// A session is under way: turns are being taken.
+  @override
   bool get isActive => _state?.phase == GroupSubacPhase.reciting;
 
   bool get isMyTurn => isActive && _state!.turnOf == selfId;
@@ -76,14 +84,21 @@ class GroupSubacController extends ChangeNotifier {
   /// Who is reciting now, or null outside a turn.
   GroupMember? get turnMember => _state?.memberById(_state?.turnOf);
 
+  /// Every turn's words are shown as its reciter reports them.
+  @override
+  bool get aiActive => true;
+
+  @override
   AyahPosition? get currentAyah => isActive ? _state!.currentAyah : null;
 
+  @override
   bool isInRange(int surah, int ayah) =>
       _indexOf(surah, ayah) != null && _state!.phase != GroupSubacPhase.lobby;
 
   /// Whether [surah]/[ayah]'s text shows. Outside the range, in the lobby,
   /// and once done, everything reads normally; during the session an ayah
   /// shows once its turn is over, for good.
+  @override
   bool isRevealed(int surah, int ayah) {
     final s = _state;
     if (s == null || s.phase != GroupSubacPhase.reciting) return true;
@@ -95,6 +110,7 @@ class GroupSubacController extends ChangeNotifier {
   /// Word positions of [surah]/[ayah] still hidden while it is recited —
   /// the curtain lifting word by word. Null when its words are not being
   /// reported (it is wholly hidden or shown — see [isRevealed]).
+  @override
   Set<int>? hiddenWordsOf(int surah, int ayah) {
     if (_words.isEmpty || !_isCurrent(surah, ayah)) return null;
     return {
@@ -105,6 +121,7 @@ class GroupSubacController extends ChangeNotifier {
 
   /// The coloured words of the ayah being recited, keyed by
   /// `(surah, ayah, wordPosition)`.
+  @override
   Map<(int, int, int), HifzWordStatus> get marks {
     final ayah = currentAyah;
     if (ayah == null) return const {};
@@ -115,7 +132,7 @@ class GroupSubacController extends ChangeNotifier {
   }
 
   /// How each listened ayah went, keyed by `(surah, ayah)`.
-  Map<(int, int), SubacRecallGrade> get grades {
+  Map<(int, int), SubacRecallGrade> get recallGrades {
     final s = _state;
     if (s == null) return const {};
     return {
@@ -124,6 +141,17 @@ class GroupSubacController extends ChangeNotifier {
           (s.ayahs[e.key].surah, s.ayahs[e.key].ayah): e.value,
     };
   }
+
+  /// The ring round each ayah done with, in the colours solo Subac uses.
+  @override
+  Map<(int, int), HifzAyahGrade> get grades => {
+    for (final e in recallGrades.entries)
+      e.key: switch (e.value) {
+        SubacRecallGrade.good => HifzAyahGrade.good,
+        SubacRecallGrade.fixed => HifzAyahGrade.retried,
+        SubacRecallGrade.hinted => HifzAyahGrade.weak,
+      },
+  };
 
   // ---- what this phone does --------------------------------------------
 

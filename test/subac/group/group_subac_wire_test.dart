@@ -26,6 +26,7 @@ void main() {
     turnOf: 'c',
     revealedThrough: 2,
     grades: const {0: SubacRecallGrade.good, 2: SubacRecallGrade.fixed},
+    capacity: 4,
   );
 
   void expectSameState(GroupSubacState a, GroupSubacState b) {
@@ -38,6 +39,7 @@ void main() {
     expect(a.turnOf, b.turnOf);
     expect(a.revealedThrough, b.revealedThrough);
     expect(a.grades, b.grades);
+    expect(a.capacity, b.capacity);
   }
 
   test('a state survives the round trip', () {

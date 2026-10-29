@@ -49,6 +49,10 @@ import '../../subac/data/subac_controller.dart';
 import '../../subac/domain/subac_phase.dart';
 import '../../subac/domain/subac_range_resolver.dart';
 import '../../subac/domain/subac_setup.dart';
+import '../../subac/domain/subac_view.dart';
+import '../../subac/group/group_subac_controller.dart';
+import '../../subac/group/group_subac_reciter.dart';
+import '../../subac/group/presentation/group_subac_reader_card.dart';
 import '../../subac/presentation/subac_range_download.dart';
 import '../../subac/presentation/widgets/subac_turn_banner.dart';
 import '../../tasmee/data/tasmee_controller.dart';
@@ -110,10 +114,17 @@ class QuranReaderScreen extends StatefulWidget {
   /// `_toggleSubacFromNav`). Null for every ordinary reader launch.
   final SubacSetup? initialSubacSetup;
 
+  /// When set, the page follows this group Subac instead of a solo one: its
+  /// curtain, its words and its turn card, with this phone's ear listening
+  /// on its turns (see [GroupSubacReciter]). Owned by the session screen
+  /// that opened the reader, which outlives it.
+  final GroupSubacController? groupSubac;
+
   const QuranReaderScreen({
     super.key,
     required this.initialPage,
     this.initialSubacSetup,
+    this.groupSubac,
   });
 
   @override
@@ -599,6 +610,12 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
   /// Created once, on the first [didChangeDependencies].
   SubacController? _subac;
 
+  /// This phone's ear in [QuranReaderScreen.groupSubac], when there is one.
+  GroupSubacReciter? _groupReciter;
+
+  /// The Subac the page shows: the group one when there is one.
+  SubacView get _subacView => widget.groupSubac ?? _subac!;
+
   /// The reader's own Hifz (teacher-led recite-and-check) lesson — like
   /// [_subac], a reading activity that lives and ends with this screen, and
   /// is provided to its subtree so [AyahHighlightLayer] can mark words.
@@ -840,11 +857,15 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
   /// double tap on the edges still works. [_onSubacChanged] rebuilds on
   /// every start and stop, so reading this at build time tracks the session
   /// live.
-  bool get _subacActive => _subac?.isActive ?? false;
+  bool get _subacActive =>
+      (_subac?.isActive ?? false) || (widget.groupSubac?.isActive ?? false);
 
   /// Running, or downloading its range ahead of starting — either way the
   /// Subac pill owns the bottom of the screen.
-  bool get _subacBusy => _subacActive || (_subac?.isPreparing ?? false);
+  bool get _subacBusy =>
+      _subacActive ||
+      (_subac?.isPreparing ?? false) ||
+      widget.groupSubac != null;
 
   /// Manual page turning (swipe and edge taps) is locked while a Subac session
   /// owns the page — it turns leaves itself to follow the reciter, and a hand
@@ -1252,6 +1273,12 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
       words: words,
     )..addListener(_onSubacChanged);
 
+    final group = widget.groupSubac;
+    if (group != null && _groupReciter == null) {
+      _groupReciter = GroupSubacReciter(session: group, ear: ear, words: words);
+      group.addListener(_onGroupSubacChanged);
+    }
+
     _hifz ??= HifzController(
       teacher: AppReciterTeacher(
         context.read<AudioDownloadController>(),
@@ -1290,7 +1317,7 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
       _tracker =
           AyahTrackerPresenter(
             playbackState: _playbackState,
-            subac: _subac!,
+            subac: _subacView,
             metadata: context.read<QuranMetadataRepository>(),
           )..bind(<AyahTrackerItem>[
             _singlePageItem!,
@@ -1357,6 +1384,18 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
     // differently-placed) page in whichever view is up.
     if (rotated) _tracker?.redispatch();
   }
+
+  /// A group Subac moved on: the page lock and the card follow it, and this
+  /// phone buzzes when its turn comes.
+  void _onGroupSubacChanged() {
+    if (!mounted) return;
+    final mine = widget.groupSubac!.isMyTurn;
+    if (mine && !_lastGroupMine) _notifyYourTurn();
+    _lastGroupMine = mine;
+    setState(() {});
+  }
+
+  bool _lastGroupMine = false;
 
   /// Subac's own notifications — ending a clashing Auto Scroll session, and a
   /// finished session's toast and tidy-up. Following the current ayah onto its
@@ -1507,6 +1546,8 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
     _subac
       ?..removeListener(_onSubacChanged)
       ..dispose();
+    widget.groupSubac?.removeListener(_onGroupSubacChanged);
+    _groupReciter?.dispose();
     _hifz
       ?..removeListener(_onHifzChanged)
       ..dispose();
@@ -2868,6 +2909,8 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
   /// current page. The whole of the old button's [_SubacButtonState._onTap],
   /// unchanged but for where it keeps [_subacPreparing].
   Future<void> _toggleSubacFromNav() async {
+    // A group Subac owns this page; a solo one would clash with it.
+    if (widget.groupSubac != null) return;
     // `_subac` directly, not `context.read<SubacController>()`: that
     // provider is registered by this screen's own `build()`, as a *child*
     // of the element this method's `context` refers to — so reading it
@@ -2930,6 +2973,13 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
     return MultiProvider(
       providers: [
         ChangeNotifierProvider<SubacController>.value(value: _subac!),
+        ListenableProvider<SubacView>.value(value: _subacView),
+        if (widget.groupSubac case final group?) ...[
+          ChangeNotifierProvider<GroupSubacController>.value(value: group),
+          ChangeNotifierProvider<GroupSubacReciter>.value(
+            value: _groupReciter!,
+          ),
+        ],
         ChangeNotifierProvider<HifzController>.value(value: _hifz!),
         ChangeNotifierProvider<TasmeeController>.value(value: _tasmee!),
       ],
@@ -3361,7 +3411,18 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
         // regardless of the chrome, so the reader always sees whose turn it
         // is and can stop the session. Draggable, so it can be moved off the
         // page's closing ayahs it would otherwise sit on.
-        if (_subacBusy)
+        // A group Subac's card, in the same slot, for as long as the reader
+        // shows one.
+        if (widget.groupSubac != null)
+          Positioned.fill(
+            left: ReaderChromeSizes.capsuleMargin,
+            right: ReaderChromeSizes.capsuleMargin,
+            child: SubacFloatingBanner(
+              bottomInset: _navInset + AppSpacing.sm,
+              child: const GroupSubacReaderCard(),
+            ),
+          )
+        else if (_subacBusy)
           Positioned.fill(
             left: ReaderChromeSizes.capsuleMargin,
             right: ReaderChromeSizes.capsuleMargin,

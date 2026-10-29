@@ -36,8 +36,6 @@ class GroupSubacStrings {
     'أدخل اسمك أولًا.',
   );
   String get startSection => _t('Start a session', 'Bilow Subac', 'ابدأ جلسة');
-  String get surah => _t('Surah', 'Suurad', 'السورة');
-  String get create => _t('Create', 'Samee', 'أنشئ');
   String get joinSection =>
       _t('Join a session', 'Ku biir Subac', 'انضم إلى جلسة');
   String get code => _t('Code', 'Code-ka', 'الرمز');
@@ -88,10 +86,20 @@ class GroupSubacStrings {
     'انضم إلى سُبعي في تطبيق القرآن بالرمز $code',
   );
 
-  String members(int n) => _t(
-    'People ($n/${GroupSubacRoomsClient.maxMembers})',
-    'Dadka ($n/${GroupSubacRoomsClient.maxMembers})',
-    'المشاركون ($n/${GroupSubacRoomsClient.maxMembers})',
+  String members(int n, int capacity) => _t(
+    'People ($n/$capacity)',
+    'Dadka ($n/$capacity)',
+    'المشاركون ($n/$capacity)',
+  );
+  String get from => _t('From', 'Laga bilaabo', 'من');
+  String get to => _t('To', 'Ilaa', 'إلى');
+  String get ayahNumber => _t('Ayah', 'Aayad', 'الآية');
+  String get howMany => _t('How many people', 'Immisa qof', 'عدد المشاركين');
+  String people(int n) => _t('$n people', '$n qof', '$n أشخاص');
+  String get badRange => _t(
+    'The start must come before the end.',
+    'Bilowgu waa inuu ka horreeyaa dhammaadka.',
+    'يجب أن تكون البداية قبل النهاية.',
   );
   String get host => _t('Host', 'Host', 'المضيف');
   String get you => _t('you', 'adiga', 'أنت');
@@ -113,6 +121,10 @@ class GroupSubacStrings {
   String ayah(String surah, int ayah) =>
       _t('$surah, ayah $ayah', '$surah, aayadda $ayah', '$surah، الآية $ayah');
   String get done => _t('Done', 'Dhammeeyay', 'انتهيت');
+  String get listening =>
+      _t('Listening…', 'Waa la dhageysanayaa…', 'جارٍ الاستماع…');
+  String get sayAgain => _t('Say it again', 'Mar kale dheh', 'أعِدها مرة أخرى');
+  String get openMushaf => _t('Open the Mushaf', 'Fur Mushafka', 'افتح المصحف');
   String get skip => _t('Skip', 'Ka bood', 'تخطَّ');
   String get micOn => _t('Mute microphone', 'Xidh mic-ka', 'أغلق الميكروفون');
   String get micOff => _t('Unmute microphone', 'Fur mic-ka', 'افتح الميكروفون');

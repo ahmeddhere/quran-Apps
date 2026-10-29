@@ -12,6 +12,7 @@ import '../../../../l10n/l10n.dart';
 import '../../../audio/domain/ayah_position.dart';
 import '../../../quran/domain/quran_metadata_repository.dart';
 import '../../../quran/presentation/quran_labels.dart';
+import '../../../quran/presentation/quran_reader_screen.dart';
 import '../../domain/subac_recall.dart';
 import '../group_subac_controller.dart';
 import '../group_subac_room.dart';
@@ -20,7 +21,10 @@ import 'group_subac_strings.dart';
 import 'group_subac_turn_banner.dart';
 
 /// A group Subac from the lobby to the end: the code to share and who is
-/// in, then whose turn it is, then how it went.
+/// in, then whose turn it is, then how it went. Once the host starts, the
+/// Mushaf opens over it (see `QuranReaderScreen.groupSubac`), where the
+/// turns are taken; backing out of the Mushaf lands here, still in the
+/// session.
 ///
 /// Owns [controller] (and through it the room): leaving this screen leaves
 /// the session. The microphone opens on this phone's turn and closes after
@@ -33,11 +37,16 @@ class GroupSubacSessionScreen extends StatefulWidget {
   /// The session's code, to share.
   final String code;
 
+  /// Whether the Mushaf opens by itself once the session starts. Off only
+  /// where there is no reader to open (tests).
+  final bool opensMushaf;
+
   const GroupSubacSessionScreen({
     super.key,
     required this.controller,
     required this.mic,
     required this.code,
+    this.opensMushaf = true,
   });
 
   @override
@@ -51,6 +60,10 @@ class _GroupSubacSessionScreenState extends State<GroupSubacSessionScreen> {
   /// The turn the microphone was last set for, so it is set once per turn
   /// and a manual change holds until the next one.
   String? _micTurn;
+
+  /// Whether the Mushaf has been opened for this session, so it opens by
+  /// itself only once.
+  bool _openedMushaf = false;
 
   @override
   void initState() {
@@ -75,7 +88,29 @@ class _GroupSubacSessionScreenState extends State<GroupSubacSessionScreen> {
       unawaited(_setMic(_session.isMyTurn));
       if (_session.isMyTurn) unawaited(HapticFeedback.mediumImpact());
     }
+    if (widget.opensMushaf && _session.isActive && !_openedMushaf) {
+      _openedMushaf = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_openMushaf());
+      });
+    }
     if (mounted) setState(() {});
+  }
+
+  /// The Mushaf at the current ayah's page, following the session.
+  Future<void> _openMushaf() async {
+    final ayah = _session.currentAyah ?? _session.state?.ayahs.firstOrNull;
+    if (ayah == null) return;
+    final page = context.read<QuranMetadataRepository>().pageForAyah(
+      ayah.surah,
+      ayah.ayah,
+    );
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            QuranReaderScreen(initialPage: page, groupSubac: _session),
+      ),
+    );
   }
 
   Future<void> _setMic(bool on) async {
@@ -157,7 +192,7 @@ class _GroupSubacSessionScreenState extends State<GroupSubacSessionScreen> {
       children: [
         _CodeCard(code: widget.code),
         const SizedBox(height: 16),
-        SectionHeader(t.members(s.members.length)),
+        SectionHeader(t.members(s.members.length, s.capacity)),
         _MemberList(state: s, selfId: _session.selfId),
         const SizedBox(height: 24),
         if (_session.isHost) ...[
@@ -187,17 +222,24 @@ class _GroupSubacSessionScreenState extends State<GroupSubacSessionScreen> {
           isMine: mine,
         ),
         const SizedBox(height: 16),
-        if (mine)
-          FilledButton(
-            // Until the page and the AI ear are joined to the session, the
-            // reciter says when they are done.
+        FilledButton.icon(
+          icon: const Icon(Icons.menu_book),
+          label: Text(t.openMushaf),
+          onPressed: () => unawaited(_openMushaf()),
+        ),
+        // Away from the Mushaf, where the ear listens, the reciter says
+        // when they are done.
+        if (mine) ...[
+          const SizedBox(height: 8),
+          OutlinedButton(
             onPressed: () => _session.finishMyTurn(null),
             child: Text(t.done),
           ),
+        ],
         if (_session.isHost && !mine)
           OutlinedButton(onPressed: _session.skip, child: Text(t.skip)),
         const SizedBox(height: 16),
-        SectionHeader(t.members(s.members.length)),
+        SectionHeader(t.members(s.members.length, s.capacity)),
         _MemberList(state: s, selfId: _session.selfId),
       ],
     );

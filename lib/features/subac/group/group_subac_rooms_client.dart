@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'group_subac_state.dart';
+
 /// Why creating or joining a group Subac failed, for the message the
 /// person sees.
 enum GroupSubacRoomsError {
@@ -35,7 +37,7 @@ typedef GroupSubacTicket = ({String code, String url, String token});
 /// and LiveKit tokens (the LiveKit secret never leaves the server):
 ///
 /// ```
-/// POST <base>/rooms                {"name": "Axmed"}
+/// POST <base>/rooms                {"name": "Axmed", "max_members": 5}
 ///   201 → {"code": "K7M2QX", "url": "wss://…", "token": "…"}
 /// POST <base>/rooms/<code>/join    {"name": "Cali"}
 ///   200 → {"code": "K7M2QX", "url": "wss://…", "token": "…"}
@@ -52,7 +54,7 @@ class GroupSubacRoomsClient {
   );
 
   /// Most people in one session: everyone's voice goes to everyone.
-  static const int maxMembers = 10;
+  static const int maxMembers = GroupSubacState.maxCapacity;
 
   static const Duration _timeout = Duration(seconds: 15);
 
@@ -63,9 +65,10 @@ class GroupSubacRoomsClient {
     : _http = client ?? http.Client(),
       baseUrl = Uri.parse(baseUrl ?? defaultBaseUrl);
 
-  /// Opens a new session with [name] as its host.
-  Future<GroupSubacTicket> create(String name) =>
-      _post('rooms', {'name': name});
+  /// Opens a new session with [name] as its host, for at most [maxMembers]
+  /// people (the server's most when null).
+  Future<GroupSubacTicket> create(String name, {int? maxMembers}) =>
+      _post('rooms', {'name': name, 'max_members': ?maxMembers});
 
   /// Joins the session [code] as [name].
   Future<GroupSubacTicket> join(String code, String name) => _post(

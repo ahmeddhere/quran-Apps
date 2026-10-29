@@ -64,7 +64,7 @@ void main() {
       expect(c.turnMember?.name, 'Cali');
       expect(c.isRevealed(67, 1), isTrue);
       expect(c.isRevealed(67, 2), isFalse);
-      expect(c.grades[(67, 1)], SubacRecallGrade.good);
+      expect(c.recallGrades[(67, 1)], SubacRecallGrade.good);
     }
   });
 
@@ -79,7 +79,7 @@ void main() {
       await pumpEventQueue();
       for (final c in all()) {
         expect(c.turnMember?.name, 'Faadumo');
-        expect(c.grades[(67, 2)], SubacRecallGrade.fixed);
+        expect(c.recallGrades[(67, 2)], SubacRecallGrade.fixed);
       }
     },
   );
@@ -141,7 +141,7 @@ void main() {
       for (final a in _mulk) {
         expect(c.isRevealed(a.surah, a.ayah), isTrue);
       }
-      expect(c.grades.length, _mulk.length);
+      expect(c.recallGrades.length, _mulk.length);
     }
   });
 
@@ -184,7 +184,7 @@ void main() {
         expect(c.state!.hostId, 'c');
         expect(c.state!.members.map((m) => m.id), ['c', 'f']);
         expect(c.turnMember?.name, 'Cali');
-        expect(c.grades[(67, 1)], SubacRecallGrade.good);
+        expect(c.recallGrades[(67, 1)], SubacRecallGrade.good);
       }
 
       cali.finishMyTurn(null);
