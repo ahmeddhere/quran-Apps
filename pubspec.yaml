@@ -90,6 +90,7 @@ dependencies:
   crypto: ^3.0.7
   record: ^7.1.2
   onnxruntime: ^1.4.1
+  livekit_client: ^2.13.2
 
 dev_dependencies:
   flutter_test:

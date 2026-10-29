@@ -117,6 +117,22 @@ WebRTC capture to the ear, `setSamplesReadyCallback` on Android).
 4. **LiveKit transport + UI** — add `livekit_client`; `GroupSubacRoom`;
    create/join sheet (code, name), lobby (member list, host's Start), turn
    banner ("Cali's turn", "Your turn"), share link.
+
+   *Done 2026-10-29:* `GroupSubacRoom` (LiveKit, topic `subac`),
+   `GroupSubacRoomsClient` (`SUBAC_ROOMS_URL`, default
+   `https://212.47.78.160/subac`), `GroupSubacStartScreen` (name, Surah,
+   create / join by code) and `GroupSubacSessionScreen` (lobby with code,
+   copy and share; turn banner; Done for the reciter, Skip for the host;
+   summary). The microphone opens on this phone's turn and closes after it;
+   the app-bar button overrides until the next turn. Until Phase 3, the
+   reciter taps Done instead of the AI ending the turn. Left over:
+   * No entry point yet — it goes in with Phase 3, since the reader and the
+     Tools screen both carry other uncommitted work.
+   * UI text lives in `group_subac_strings.dart` (en/so/ar) while the ARB
+     files carry other uncommitted work; move it to `app_*.arb` after.
+   * `BLUETOOTH_CONNECT` is not in the merged manifest; add it if Bluetooth
+     headsets misroute on Android 12+.
+   * Untested against a real server — needs Phase 2.
 5. **Mic** — feed the call's capture to the ear; keep the timed fallback.
 
 Each phase ends with `flutter analyze` and `flutter test` green.
