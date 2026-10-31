@@ -1,14 +1,19 @@
-// The ear in a group Subac: on a phone's own turn it listens as solo Subac
-// does, every other phone sees the words as they come right, and the turn
-// ends by itself with its grade. Without the ear, the turn ends by hand.
+// The ear in a group Subac: on a phone's own turn it listens with solo
+// Subac's tries, every other phone sees the words as they come right, and
+// the mic stays open — through any pause — until every word has come right
+// or the reciter taps ✓, which ends the turn with its grade. Without the
+// ear, the turn ends by hand.
 //
 // Two phones over the in-memory room, each with a scripted ear
 // (hifz_fakes.dart): the reciter "speaks" one second into a try.
+import 'dart:async';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quran_app/features/audio/domain/ayah_position.dart';
 import 'package:quran_app/features/hifz/domain/hifz_lesson.dart';
 import 'package:quran_app/features/hifz/domain/hifz_word.dart';
+import 'package:quran_app/features/subac/data/subac_controller.dart';
 import 'package:quran_app/features/subac/domain/subac_recall.dart';
 import 'package:quran_app/features/subac/group/group_subac_controller.dart';
 import 'package:quran_app/features/subac/group/group_subac_reciter.dart';
@@ -43,7 +48,7 @@ void main() {
     async.flushMicrotasks();
   }
 
-  test('a turn listened through: words show on the other phone, then the '
+  test('all right: the turn ends by itself, the other phone sees words and '
       'grade, and the next member is up', () {
     fakeAsync((async) {
       setUpPhones(async, FakeEar(script: [Try.good]), FakeEar());
@@ -59,7 +64,8 @@ void main() {
       expect(cali.hiddenWordsOf(1, 1), isEmpty);
       expect(cali.marks[(1, 1, 1)], HifzWordStatus.correct);
 
-      async.elapse(const Duration(seconds: 1));
+      async.elapse(SubacController.endGrace);
+      async.flushMicrotasks();
       expect(cali.recallGrades[(1, 1)], SubacRecallGrade.good);
       expect(cali.grades[(1, 1)], HifzAyahGrade.good);
       expect(cali.isRevealed(1, 1), isTrue);
@@ -70,22 +76,32 @@ void main() {
     });
   });
 
-  test('words to fix earn a second try; fixed then is yellow', () {
+  test('words left to fix keep the mic open through any pause until ✓; '
+      'fixed on the next try is yellow', () {
     fakeAsync((async) {
       setUpPhones(async, FakeEar(script: [Try.bad, Try.good]), FakeEar());
       axmed.start();
       async.flushMicrotasks();
 
       async.elapse(const Duration(seconds: 1));
-      // Only the first word came; the rest hide until a pause ends the try.
+      // Only the first word came; the rest hide, and the mic waits.
       expect(cali.hiddenWordsOf(1, 1), {2, 3});
-      async.elapse(const Duration(seconds: 4));
+      async.elapse(const Duration(minutes: 1));
+      expect(axmedEar.isListening, isTrue);
+      expect(axmed.isMyTurn, isTrue);
+
+      unawaited(axmedEar.finishTry());
+      async.flushMicrotasks();
       expect(axmedEar.recallTry, 2);
       expect(axmed.isMyTurn, isTrue);
 
-      // The second try speaks at ~5.6s and ends 0.7s later; Cali's ear
-      // would answer a second after that.
-      async.elapse(const Duration(seconds: 2));
+      // The mic opens again after a beat; all right, the try ends itself.
+      async.elapse(
+        SubacController.betweenTries +
+            const Duration(seconds: 1) +
+            SubacController.endGrace,
+      );
+      async.flushMicrotasks();
       expect(cali.recallGrades[(1, 1)], SubacRecallGrade.fixed);
       expect(cali.isMyTurn, isTrue);
 

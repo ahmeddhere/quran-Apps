@@ -12,7 +12,9 @@ import 'group_subac_state.dart';
 ///
 /// Turns go round [GroupSubacState.members] in order, one ayah each. A
 /// member who leaves is dropped from the rotation; if it was their turn, the
-/// same ayah passes to the next member so no ayah goes unrecited.
+/// same ayah passes to the next member so no ayah goes unrecited. Once
+/// fewer than two are left, or the host stops it ([end]), the session is
+/// over for everyone.
 class GroupSubacHost {
   GroupSubacState _state;
 
@@ -87,6 +89,24 @@ class GroupSubacHost {
     return _advance(null);
   }
 
+  /// The host stops the session for everyone.
+  GroupSubacState? end() {
+    if (_state.phase == GroupSubacPhase.completed) return null;
+    return _state = _finished(_state);
+  }
+
+  /// [s] over: no one's turn, and every ayah reached so far shows.
+  static GroupSubacState _finished(
+    GroupSubacState s, {
+    String? hostId,
+    List<GroupMember>? members,
+  }) => s.next(
+    hostId: hostId,
+    members: members,
+    phase: GroupSubacPhase.completed,
+    turnOf: null,
+  );
+
   GroupSubacState _advance(SubacRecallGrade? grade) {
     final s = _state;
     final grades = grade == null ? null : {...s.grades, s.index: grade};
@@ -128,6 +148,10 @@ class GroupSubacHost {
     final members = [...kept, ...joined];
     if (members.isEmpty) return null;
 
+    if (s.phase == GroupSubacPhase.reciting && members.length < 2) {
+      // Subac takes two: with one left, it is over for them too.
+      return _state = _finished(s, hostId: newHostId, members: members);
+    }
     var turnOf = s.turnOf;
     if (turnOf != null && !keptIds.contains(turnOf)) {
       // Their ayah passes on, unrecited, to whoever was next.

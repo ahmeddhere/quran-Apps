@@ -140,7 +140,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     for (var t = 0; t < 3; t++) {
       await tester.pump(const Duration(seconds: 1));
-      await tester.pump(SubacController.silenceToFinish);
+      // Words left to fix keep the mic open: the reader taps ✓.
+      unawaited(subac.finishTurn());
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump(SubacController.betweenTries);
     }

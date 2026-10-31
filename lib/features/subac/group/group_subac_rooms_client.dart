@@ -76,6 +76,18 @@ class GroupSubacRoomsClient {
     {'name': name},
   );
 
+  /// Opens the connection to the server ahead of [create] or [join], so the
+  /// secure handshake — several round trips on a slow line — is done while
+  /// the person is still choosing. Kept open a short while by [_http]; any
+  /// failure is left for the real request to report.
+  Future<void> warmUp() async {
+    try {
+      await _http.get(_endpoint('healthz')).timeout(_timeout);
+    } on Exception {
+      // Nothing to report yet.
+    }
+  }
+
   /// Codes are shown in capitals without gaps; people type them however.
   static String normalizeCode(String code) =>
       code.replaceAll(RegExp(r'[\s-]'), '').toUpperCase();

@@ -3,10 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../../core/theme/app_colors.dart';
-import '../../../../l10n/l10n.dart';
-import '../../../quran/domain/quran_metadata_repository.dart';
-import '../../../quran/presentation/quran_labels.dart';
+import '../../../../core/theme/app_tokens.dart';
+import '../../../hifz/presentation/widgets/macalin_card.dart';
 import '../../domain/subac_recall.dart';
 import '../group_subac_controller.dart';
 import '../group_subac_reciter.dart';
@@ -15,111 +13,150 @@ import 'group_subac_strings.dart';
 
 /// A group Subac's card on the Mushaf page: whose turn it is and on which
 /// ayah; on this phone's turn, the ear's state and ✓; for the host, Skip;
-/// at the end, how it went. Floats where solo Subac's pill does.
+/// ✕ to stop; at the end, how it went. Floats where solo Subac's pill does.
+///
+/// Leaving the Mushaf from here (✕, or Close at the end) pops it with
+/// `true`, which tells the session screen under it to leave as well.
 class GroupSubacReaderCard extends StatelessWidget {
   const GroupSubacReaderCard({super.key});
+
+  /// ✕: asks first. The host's stop ends the session for everyone; anyone
+  /// else leaves it, which ends it too once fewer than two are left.
+  static Future<void> _stop(
+    BuildContext context,
+    GroupSubacController session,
+  ) async {
+    final t = GroupSubacStrings.of(context);
+    final navigator = Navigator.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(session.isHost ? t.stopTitle : t.leaveTitle),
+        content: Text(
+          session.isHost
+              ? t.stopBody
+              : (session.state?.members.length ?? 0) <= 2
+              ? t.leaveTwoBody
+              : t.leaveBody,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(t.stay),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(session.isHost ? t.stop : t.leave),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    if (session.isHost) session.end();
+    navigator.pop(true);
+  }
 
   @override
   Widget build(BuildContext context) {
     final session = context.watch<GroupSubacController>();
     final reciter = context.watch<GroupSubacReciter>();
     final t = GroupSubacStrings.of(context);
-    final colors = AppColors.of(context);
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final mine = session.isMyTurn;
-    final background = mine ? colors.actionFill : theme.colorScheme.surface;
-    final ink = mine ? colors.onActionFill : theme.colorScheme.onSurface;
 
-    final String title;
-    String? subtitle;
-    Widget? action;
+    // One short line — who, and which ayah — then icons, so the pill hides
+    // as little of the page as solo Subac's does.
+    final String line;
+    Widget? mic;
+    final children = <Widget>[];
     switch (session.phase) {
       case null || GroupSubacPhase.lobby:
-        title = t.waitingForHost;
+        line = t.waitingForHost;
       case GroupSubacPhase.completed:
-        title = t.finished;
         final grades = session.recallGrades.values;
         int count(SubacRecallGrade g) => grades.where((x) => x == g).length;
-        if (grades.isNotEmpty) {
-          subtitle = t.summary(
-            count(SubacRecallGrade.good),
-            count(SubacRecallGrade.fixed),
-            count(SubacRecallGrade.hinted),
-          );
-        }
-        action = TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(t.close),
+        line = grades.isEmpty
+            ? t.finished
+            : t.summary(
+                count(SubacRecallGrade.good),
+                count(SubacRecallGrade.fixed),
+                count(SubacRecallGrade.hinted),
+              );
+        children.add(
+          MacalinRoundButton(
+            icon: Icons.check,
+            tooltip: t.close,
+            onPressed: () => Navigator.of(context).pop(true),
+          ),
         );
       case GroupSubacPhase.reciting:
-        final ayah = session.currentAyah!;
-        final surahs = context.read<QuranMetadataRepository>().getSurahs();
-        final surah = surahs.where((s) => s.number == ayah.surah).firstOrNull;
-        subtitle = t.ayah(
-          surah?.localizedName(context.l10n) ?? '${ayah.surah}',
-          ayah.ayah,
-        );
+        final number = session.currentAyah!.ayah;
         if (!mine) {
-          title = t.turnOf(session.turnMember?.name ?? '');
+          line = '${session.turnMember?.name ?? ''} · $number';
           if (session.isHost) {
-            action = TextButton(onPressed: session.skip, child: Text(t.skip));
+            children.add(
+              IconButton(
+                tooltip: t.skip,
+                onPressed: session.skip,
+                icon: const Icon(Icons.skip_next),
+              ),
+            );
           }
-        } else if (reciter.manual) {
-          title = t.yourTurn;
-          action = FilledButton.tonal(
-            onPressed: reciter.finishByHand,
-            child: Text(t.done),
-          );
-        } else if (reciter.isBetweenTries) {
-          title = t.sayAgain;
         } else {
-          title = reciter.recallTry > 1 ? t.sayAgain : t.yourTurn;
-          if (reciter.isListening) {
-            subtitle = '${t.listening}  ·  $subtitle';
-            action = IconButton.filledTonal(
-              tooltip: t.done,
-              icon: const Icon(Icons.check),
-              onPressed: () => unawaited(reciter.finishTry()),
+          final again = reciter.isBetweenTries || reciter.recallTry > 1;
+          line = '${again ? t.sayAgain : t.yourTurn} · $number';
+          if (reciter.manual) {
+            children.add(
+              MacalinRoundButton(
+                icon: Icons.check,
+                tooltip: t.done,
+                onPressed: reciter.finishByHand,
+              ),
+            );
+          } else if (reciter.isListening) {
+            mic = MacalinListeningMic(
+              level: reciter.voiceLevel,
+              label: t.listening,
+            );
+            children.add(
+              MacalinRoundButton(
+                icon: Icons.check,
+                tooltip: t.done,
+                onPressed: () => unawaited(reciter.finishTry()),
+              ),
             );
           }
         }
     }
 
-    return Semantics(
-      liveRegion: true,
-      child: Material(
-        color: background,
-        elevation: 3,
-        borderRadius: BorderRadius.circular(24),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 10, 10, 10),
-          child: Row(
-            children: [
-              if (mine && reciter.isListening) ...[
-                Icon(Icons.mic, color: ink),
-                const SizedBox(width: 12),
-              ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      title,
-                      style: theme.textTheme.titleMedium?.copyWith(color: ink),
-                    ),
-                    if (subtitle != null)
-                      Text(
-                        subtitle,
-                        style: theme.textTheme.bodySmall?.copyWith(color: ink),
-                      ),
-                  ],
-                ),
-              ),
-              ?action,
-            ],
+    final text = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 200),
+        child: Text(
+          line,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleSmall?.copyWith(
+            color: mine ? scheme.primary : scheme.onSurface,
+            fontWeight: FontWeight.w600,
           ),
         ),
+      ),
+    );
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      label: line,
+      child: MacalinPillShell(
+        children: [
+          ?mic,
+          text,
+          ...children,
+          if (session.phase != GroupSubacPhase.completed)
+            MacalinStopButton(onStop: () => unawaited(_stop(context, session))),
+        ],
       ),
     );
   }

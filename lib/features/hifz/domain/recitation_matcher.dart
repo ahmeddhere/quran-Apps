@@ -16,8 +16,15 @@ import 'hifz_word.dart';
 /// well into it, the words behind them are committed and the window slides
 /// forward, so a whole Surah costs no more memory than one window.
 ///
-/// This is the Dart port of `matching/matcher.py` in the quran-Asr folder;
-/// `test/hifz/recitation_matcher_test.dart` checks it against that reference.
+/// A reader who slips goes back and says it again — the word, the phrase,
+/// or the ayah from its start. The alignment may jump back to the start of
+/// any word already passed, for one letter's cost ([_WindowAligner.jumpCost]),
+/// and what is said after the jump replaces what came before it: the slip
+/// is forgotten, the correction counts. Without the jump the repeated
+/// letters would be read as the words that follow.
+///
+/// This is the Dart port of `matching/matcher.py` in the quran-Asr folder,
+/// the jump back being this port's own.
 class RecitationMatcher {
   final List<HifzWord> words;
   final int windowWords;
@@ -108,10 +115,20 @@ class _WindowAligner {
   final double acceptRatio;
   final double unclearRatio;
 
+  /// What going back to say a word again costs: one letter's worth, so a
+  /// reader reciting straight on never takes it, while a correction beats
+  /// reading the repeated letters as the words after.
+  static const int jumpCost = 1;
+
   late final Int32List _expected; // letter codes
   late final Int32List _wordOf; // word index of each letter
   late final Int32List _skipCost; // 0 for optional words' letters, else 1
+  late final List<bool> _wordStart; // whether a letter opens its word
   final List<Int32List> _rows = [];
+
+  /// Per row, the column each cell jumped back from, or -1; null for a row
+  /// with no jump in it.
+  final List<Int32List?> _jumps = [];
   final List<int> _fed = [];
 
   _WindowAligner(
@@ -131,11 +148,15 @@ class _WindowAligner {
     _expected = Int32List.fromList(codes);
     _wordOf = Int32List.fromList(owner);
     _skipCost = Int32List.fromList(skip);
+    _wordStart = [
+      for (var j = 0; j < owner.length; j++) j == 0 || owner[j - 1] != owner[j],
+    ];
     final row0 = Int32List(codes.length + 1);
     for (var j = 1; j <= codes.length; j++) {
       row0[j] = row0[j - 1] + _skipCost[j - 1];
     }
     _rows.add(row0);
+    _jumps.add(null);
   }
 
   int get letterCount => _expected.length;
@@ -145,6 +166,18 @@ class _WindowAligner {
     final prev = _rows.last;
     final n = _expected.length;
     final d = Int32List(n + 1);
+    Int32List? jumps;
+
+    // The best place already reached at or past each column, for a jump
+    // back from there.
+    final aheadCost = Int32List(n + 2)..[n + 1] = 1 << 30;
+    final aheadAt = Int32List(n + 2)..[n + 1] = -1;
+    for (var j = n; j >= 0; j--) {
+      final takeThis = prev[j] < aheadCost[j + 1];
+      aheadCost[j] = takeThis ? prev[j] : aheadCost[j + 1];
+      aheadAt[j] = takeThis ? j : aheadAt[j + 1];
+    }
+
     d[0] = prev[0] + 1; // an extra letter before the first expected one
     for (var j = 1; j <= n; j++) {
       final sub = _expected[j - 1] == ch ? 0 : 1;
@@ -153,9 +186,20 @@ class _WindowAligner {
       if (extra < best) best = extra;
       final skip = d[j - 1] + _skipCost[j - 1]; // expected letter skipped
       if (skip < best) best = skip;
+      // Back to the start of a word already passed, saying it again — its
+      // first letter said right, as going back to fix a slip is.
+      if (_wordStart[j - 1] && sub == 0 && aheadAt[j] >= 0) {
+        final again = aheadCost[j] + jumpCost;
+        if (again < best) {
+          best = again;
+          jumps ??= Int32List(n + 1)..fillRange(0, n + 1, -1);
+          jumps[j] = aheadAt[j];
+        }
+      }
       d[j] = best;
     }
     _rows.add(d);
+    _jumps.add(jumps);
     _fed.add(ch);
   }
 
@@ -171,10 +215,20 @@ class _WindowAligner {
 
   /// Per expected letter: 0 untouched, 1 matched, 2 substituted, 3 skipped;
   /// plus how many recited letters were consumed through each one.
+  ///
+  /// Walked from the end, so after a jump back the letters said last are
+  /// met first: a letter keeps that later state, and what came before the
+  /// jump cannot overwrite it.
   (int, Int8List, Int32List) _traceback() {
     final n = _expected.length;
     final state = Int8List(n);
     final through = Int32List(n);
+    void mark(int col, int value, int consumed) {
+      if (state[col] != 0) return;
+      state[col] = value;
+      through[col] = consumed;
+    }
+
     var i = _fed.length;
     var j = _bestEnd();
     final endJ = j;
@@ -182,22 +236,24 @@ class _WindowAligner {
       final cur = _rows[i][j];
       final ch = _fed[i - 1];
       final same = _expected[j - 1] == ch;
-      if (cur == _rows[i - 1][j - 1] + (same ? 0 : 1)) {
-        state[j - 1] = same ? 1 : 2;
-        through[j - 1] = i;
+      final from = _jumps[i]?[j] ?? -1;
+      if (from >= 0 && same && cur == _rows[i - 1][from] + jumpCost) {
+        mark(j - 1, 1, i);
+        i--;
+        j = from;
+      } else if (cur == _rows[i - 1][j - 1] + (same ? 0 : 1)) {
+        mark(j - 1, same ? 1 : 2, i);
         i--;
         j--;
       } else if (cur == _rows[i - 1][j] + 1) {
         i--;
       } else {
-        state[j - 1] = 3;
-        through[j - 1] = i;
+        mark(j - 1, 3, i);
         j--;
       }
     }
     while (j > 0) {
-      state[j - 1] = 3;
-      through[j - 1] = 0;
+      mark(j - 1, 3, 0);
       j--;
     }
     return (endJ, state, through);

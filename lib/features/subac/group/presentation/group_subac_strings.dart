@@ -22,22 +22,12 @@ class GroupSubacStrings {
   };
 
   String get title => _t('Subac together', 'Subac wadajir', 'السُّبع جماعةً');
-  String get intro => _t(
-    'Recite from memory with others wherever they are, one ayah each, '
-        'hearing one another.',
-    'Xifdi kula akhri dad meel kasta jooga, qof walba hal aayad, '
-        'idinkoo isku maqlaya.',
-    'اقرأ من حفظك مع غيرك أينما كانوا، آيةً آية، يسمع بعضكم بعضًا.',
-  );
   String get yourName => _t('Your name', 'Magacaaga', 'اسمك');
   String get nameNeeded => _t(
     'Enter your name first.',
     'Marka hore magacaaga geli.',
     'أدخل اسمك أولًا.',
   );
-  String get startSection => _t('Start a session', 'Bilow Subac', 'ابدأ جلسة');
-  String get joinSection =>
-      _t('Join a session', 'Ku biir Subac', 'انضم إلى جلسة');
   String get code => _t('Code', 'Code-ka', 'الرمز');
   String get join => _t('Join', 'Gal', 'انضم');
   String get joining => _t('Joining…', 'Waa la galayaa…', 'جارٍ الانضمام…');
@@ -65,6 +55,16 @@ class GroupSubacStrings {
     ),
   };
 
+  String get creating => _t(
+    'Creating the room…',
+    'Qolka waa la samaynayaa…',
+    'جارٍ إنشاء الغرفة…',
+  );
+  String get connecting => _t(
+    'Joining the call…',
+    'Wicitaanka waa la galayaa…',
+    'جارٍ الانضمام إلى المكالمة…',
+  );
   String get callFailed => _t(
     'Could not join the call. Try again.',
     'Wicitaanka lama gelin. Isku day mar kale.',
@@ -91,16 +91,26 @@ class GroupSubacStrings {
     'Dadka ($n/$capacity)',
     'المشاركون ($n/$capacity)',
   );
+  String get aloneHint => _t(
+    'Just you and the reciter, taking turns.',
+    'Adiga iyo qaariga oo kaliya, idinkoo isku beddelaya.',
+    'أنت والقارئ وحدكما، بالتناوب.',
+  );
+  String togetherHint(int n) => _t(
+    'A room for $n people in different places, hearing one another.',
+    'Qol $n qof ah oo meelo kala duwan jooga, isna maqlaya.',
+    'غرفة لـ$n أشخاص في أماكن مختلفة، يسمع بعضهم بعضًا.',
+  );
+  String get next => _t('Continue', 'Sii wad', 'متابعة');
+  String get haveCode =>
+      _t('Have a code? Join', 'Code ma haysaa? Gal', 'لديك رمز؟ انضم');
+  String get createRoom => _t('Create a room', 'Samee qol', 'أنشئ غرفة');
+  String get byJuz => _t('Juz', 'Juz', 'الجزء');
+  String get bySurah => _t('Surah', 'Suurad', 'السورة');
   String get from => _t('From', 'Laga bilaabo', 'من');
   String get to => _t('To', 'Ilaa', 'إلى');
-  String get ayahNumber => _t('Ayah', 'Aayad', 'الآية');
   String get howMany => _t('How many people', 'Immisa qof', 'عدد المشاركين');
   String people(int n) => _t('$n people', '$n qof', '$n أشخاص');
-  String get badRange => _t(
-    'The start must come before the end.',
-    'Bilowgu waa inuu ka horreeyaa dhammaadka.',
-    'يجب أن تكون البداية قبل النهاية.',
-  );
   String get host => _t('Host', 'Host', 'المضيف');
   String get you => _t('you', 'adiga', 'أنت');
   String get start => _t('Start', 'Bilow', 'ابدأ');
@@ -145,5 +155,18 @@ class GroupSubacStrings {
     'سيكمل الآخرون دونك.',
   );
   String get leave => _t('Leave', 'Ka bax', 'مغادرة');
+  String get stop => _t('Stop Subac', 'Jooji Subac-ka', 'أوقف السُّبع');
+  String get stopTitle =>
+      _t('Stop the Subac?', 'Ma joojinaysaa Subac-ka?', 'إيقاف السُّبع؟');
+  String get stopBody => _t(
+    'It ends for everyone in the room.',
+    'Qof kasta oo qolka ku jira wuu u dhammaanayaa.',
+    'ينتهي لكل من في الغرفة.',
+  );
+  String get leaveTwoBody => _t(
+    'With fewer than two left, the Subac ends for the other too.',
+    'Haddii laba qof ka yaraadaan, Subac-ku qofka kalena wuu u dhammaanayaa.',
+    'إذا بقي أقل من اثنين، ينتهي السُّبع للآخر أيضًا.',
+  );
   String get stay => _t('Stay', 'Joog', 'البقاء');
 }

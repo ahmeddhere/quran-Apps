@@ -28,6 +28,8 @@ import '../../../subac/data/subac_controller.dart';
 import '../../../subac/domain/subac_range_resolver.dart';
 import '../../../subac/domain/subac_setup.dart';
 import '../../../subac/domain/subac_view.dart';
+import '../../../subac/group/presentation/group_subac_start_screen.dart';
+import '../../../subac/group/presentation/subac_people_sheet.dart';
 import '../../../subac/presentation/subac_range_download.dart';
 import '../../../subac/presentation/widgets/subac_curtain.dart';
 import '../../../tags/domain/tag_repository.dart';
@@ -417,12 +419,36 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
   /// Ends a session already running first, the same "Memorize toggles off"
   /// rule the nav destination follows, since starting a second session over
   /// [ayah] on top of a running one would leave two clashing at once.
+  ///
+  /// First asks how many people (see [SubacPeopleSheet]): one is this, the
+  /// reader with the reciter; more, or a code, opens a group Subac instead
+  /// (see [GroupSubacStartScreen]), its range starting at this page's Juz'.
   Future<void> _startSubacFromAyah(SelectedAyah ayah) async {
     // A group Subac owns this page; a solo one would clash with it.
     if (!identical(
       context.read<SubacView>(),
       context.read<SubacController>(),
     )) {
+      return;
+    }
+    final choice = await SubacPeopleSheet.show(context);
+    if (choice == null || !mounted) return;
+    if (choice is! SubacAlone) {
+      final juz = context
+          .read<QuranMetadataRepository>()
+          .getPage(widget.pageNumber)
+          .juzNumber;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => switch (choice) {
+            SubacTogether(:final people) => GroupSubacStartScreen.create(
+              people: people,
+              juz: juz,
+            ),
+            _ => const GroupSubacStartScreen.join(),
+          },
+        ),
+      );
       return;
     }
     final subac = context.read<SubacController>();

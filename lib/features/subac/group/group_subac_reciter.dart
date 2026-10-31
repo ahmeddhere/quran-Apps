@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../hifz/data/hifz_block_repository.dart';
@@ -13,10 +12,14 @@ import 'group_subac_controller.dart';
 import 'group_subac_message.dart';
 
 /// This phone's ear in a group Subac: on its turn it listens to the ayah
-/// being recited from memory, exactly as solo Subac does (see
-/// [SubacRecall] for the tries and hints), shows every phone the words as
-/// they come right ([GroupSubacController.publishWords]), and ends the turn
-/// with its grade ([GroupSubacController.finishMyTurn]).
+/// being recited from memory, with solo Subac's tries and hints (see
+/// [SubacRecall]), shows every phone the words as they come right
+/// ([GroupSubacController.publishWords]), and ends the turn with its grade
+/// ([GroupSubacController.finishMyTurn]).
+///
+/// The mic stays open until every word has come right or the reciter taps
+/// ✓ ([finishTry]) — a pause to recall, or a slip said again right, never
+/// cuts them off.
 ///
 /// Should the mic or the speech model not be had, [manual] turns true and
 /// the reciter ends each turn by hand instead — a session never waits on
@@ -43,9 +46,12 @@ class GroupSubacReciter extends ChangeNotifier {
   int _epoch = 0;
 
   SubacRecall? _recall;
-  Timer? _listenTimer;
+
+  /// The beat between one try and the next.
+  Timer? _nextTry;
+
+  /// Once every word has come right, the short wait for the last one's tail.
   Timer? _endTimer;
-  DateTime? _tryStartedAt;
   bool _ready = false;
   bool _disposed = false;
 
@@ -125,7 +131,9 @@ class GroupSubacReciter extends ChangeNotifier {
         if (epoch != _epoch) return;
         recall.hear(results);
         _publish();
-        if (_endTimer == null && HifzLessonRules.reachedEnd(results)) {
+        if (_endTimer == null &&
+            HifzLessonRules.reachedEnd(results) &&
+            recall.heardAllRight) {
           _endTimer = Timer(SubacController.endGrace, () {
             if (epoch == _epoch) unawaited(finishTry());
           });
@@ -136,26 +144,6 @@ class GroupSubacReciter extends ChangeNotifier {
       _listening = false;
       if (epoch == _epoch) _setManual();
       return;
-    }
-    if (epoch != _epoch) return;
-    _tryStartedAt = clock.now();
-    _listenTimer = Timer.periodic(const Duration(milliseconds: 200), (_) {
-      if (epoch == _epoch) _checkListenEnd();
-    });
-  }
-
-  /// Ends the try on a pause in the reciter's voice, or when they never
-  /// started.
-  void _checkListenEnd() {
-    if (!_listening || _endTimer != null) return;
-    final now = clock.now();
-    final lastVoice = ear.lastVoice;
-    final started = _tryStartedAt ?? now;
-    if ((lastVoice != null &&
-            now.difference(lastVoice) >= SubacController.silenceToFinish) ||
-        (lastVoice == null &&
-            now.difference(started) >= SubacController.noVoiceTimeout)) {
-      unawaited(finishTry());
     }
   }
 
@@ -181,7 +169,7 @@ class GroupSubacReciter extends ChangeNotifier {
     if (again) {
       _betweenTries = true;
       _publish();
-      _listenTimer = Timer(SubacController.betweenTries, () {
+      _nextTry = Timer(SubacController.betweenTries, () {
         if (epoch == _epoch) unawaited(_listen(epoch));
       });
       return;
@@ -210,8 +198,8 @@ class GroupSubacReciter extends ChangeNotifier {
   }
 
   void _cancelTimers() {
-    _listenTimer?.cancel();
-    _listenTimer = null;
+    _nextTry?.cancel();
+    _nextTry = null;
     _endTimer?.cancel();
     _endTimer = null;
   }

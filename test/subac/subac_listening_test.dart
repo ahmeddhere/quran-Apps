@@ -110,12 +110,12 @@ void main() {
   /// One try: the reader speaks after a second; then silence ends the turn
   /// (or, all words reached, the end grace does). Steps forward until the
   /// try has ended — the controller is between tries, or the ayah is done.
+  /// The reader speaks, then — with words still to fix, the mic staying
+  /// open — taps ✓. A try with everything right ends by itself first.
   void oneTry(FakeAsync async, SubacController c) {
-    async.elapse(const Duration(seconds: 1));
-    for (var i = 0; i < 100 && c.isListening; i++) {
-      async.elapse(const Duration(milliseconds: 100));
-      async.flushMicrotasks();
-    }
+    async.elapse(const Duration(seconds: 1) + SubacController.endGrace);
+    async.flushMicrotasks();
+    if (c.isListening) c.finishTurn();
     async.flushMicrotasks();
   }
 
@@ -270,18 +270,14 @@ void main() {
       final c = build(ear);
       toFirstTurn(async, c);
 
-      async.elapse(const Duration(seconds: 1) + SubacController.endGrace);
-      async.flushMicrotasks();
+      oneTry(async, c);
       expect(c.isBetweenTries, isTrue, reason: 'close words need fixing');
       expect(c.marks[(1, 2, 2)], HifzWordStatus.unclear);
       expect(c.hiddenWordsOf(1, 2), {2, 3}, reason: 'close words stay hidden');
 
-      async.elapse(
-        SubacController.betweenTries +
-            const Duration(seconds: 1) +
-            SubacController.endGrace,
-      );
+      async.elapse(SubacController.betweenTries);
       async.flushMicrotasks();
+      oneTry(async, c);
       expect(c.currentAyah, const AyahPosition(1, 3));
       expect(c.grades[(1, 2)], HifzAyahGrade.retried);
 
@@ -309,31 +305,34 @@ void main() {
     });
   });
 
-  test('pause drops the try and closes the mic; resume and a tap open it again', () {
-    fakeAsync((async) {
-      final ear = FakeEar(script: [Try.silent, Try.good]);
-      final c = build(ear);
-      toFirstTurn(async, c);
+  test(
+    'pause drops the try and closes the mic; resume and a tap open it again',
+    () {
+      fakeAsync((async) {
+        final ear = FakeEar(script: [Try.silent, Try.good]);
+        final c = build(ear);
+        toFirstTurn(async, c);
 
-      c.pause();
-      async.flushMicrotasks();
-      expect(c.isListening, isFalse);
-      expect(c.ownsMic, isFalse);
-      async.elapse(const Duration(seconds: 30));
-      expect(c.phase, SubacPhase.userReading, reason: 'paused means paused');
+        c.pause();
+        async.flushMicrotasks();
+        expect(c.isListening, isFalse);
+        expect(c.ownsMic, isFalse);
+        async.elapse(const Duration(seconds: 30));
+        expect(c.phase, SubacPhase.userReading, reason: 'paused means paused');
 
-      c.resume();
-      async.flushMicrotasks();
-      expect(c.isListening, isTrue);
-      expect(c.recallTry, 1, reason: 'the dropped try does not count');
-      async.elapse(const Duration(seconds: 1) + SubacController.endGrace);
-      async.flushMicrotasks();
-      expect(c.grades[(1, 2)], HifzAyahGrade.good);
+        c.resume();
+        async.flushMicrotasks();
+        expect(c.isListening, isTrue);
+        expect(c.recallTry, 1, reason: 'the dropped try does not count');
+        async.elapse(const Duration(seconds: 1) + SubacController.endGrace);
+        async.flushMicrotasks();
+        expect(c.grades[(1, 2)], HifzAyahGrade.good);
 
-      c.stop();
-      async.flushMicrotasks();
-    });
-  });
+        c.stop();
+        async.flushMicrotasks();
+      });
+    },
+  );
 
   test(
     'a session that ends with weak ayahs: ↻ goes over just them, after their ayah before',

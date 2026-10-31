@@ -9,13 +9,11 @@ import '../../../l10n/l10n.dart';
 import '../../adkar/presentation/adkar_categories_screen.dart';
 import '../../hijri_calendar/presentation/hijri_calendar_screen.dart';
 import '../../qibla/presentation/qibla_screen.dart';
-import '../../subac/group/presentation/group_subac_start_screen.dart';
-import '../../subac/group/presentation/group_subac_strings.dart';
 import '../../tasbih/presentation/tasbih_screen.dart';
 import 'widgets/tool_card.dart';
 
 /// Adawaat — the reader's standalone tools: Tasbih, Adkar (Hisnul Muslim),
-/// the Hijri calendar, Qibla direction and group Subac. Reached from the Library's
+/// the Hijri calendar and Qibla direction. Reached from the Library's
 /// Adawaat card (see `ToolsScreen`), which is where this grid used to sit
 /// directly.
 ///
@@ -84,15 +82,6 @@ class AdawaatScreen extends StatelessWidget {
                     icon: FlutterRemix.compass_3_line,
                     label: context.l10n.qiblaLabel,
                     onTap: () => QiblaScreen.show(context),
-                  ),
-                  ToolCard(
-                    icon: FlutterRemix.group_line,
-                    label: GroupSubacStrings.of(context).title,
-                    onTap: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute(
-                        builder: (_) => const GroupSubacStartScreen(),
-                      ),
-                    ),
                   ),
                 ],
               ),

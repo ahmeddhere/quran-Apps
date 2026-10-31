@@ -161,6 +161,9 @@ class GroupSubacController extends ChangeNotifier implements SubacView {
   /// The host ends the current turn — a member gone quiet.
   void skip() => _publish(_host?.skip());
 
+  /// The host stops the session for everyone.
+  void end() => _publish(_host?.end());
+
   /// While it is this phone's turn: how its words stand so far.
   void publishWords(List<GroupWordMark> words) {
     if (!isMyTurn) return;

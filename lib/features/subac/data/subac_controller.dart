@@ -39,8 +39,9 @@ import '../domain/subac_view.dart';
 /// With the speech model and the mic at hand,
 /// the reader's turn is listened to instead of timed: when the reciter stops
 /// the turn waits for the reader to tap the mic ([startListening]), each
-/// word appears as the reader says it right, and the turn ends on a pause in
-/// their voice or the ✓ — see [SubacRecall] for the
+/// word appears as the reader says it right, and the mic stays open — a
+/// pause to recall, or a slip said again right, never cuts them off — until
+/// every word has come right or they tap ✓; see [SubacRecall] for the
 /// tries and hints. The page shows it through [marks], [grades] and
 /// [hiddenWordsOf].
 ///
@@ -65,14 +66,8 @@ class SubacController extends ChangeNotifier implements SubacView {
   /// The words of an ayah, numbered as the page's word boxes are.
   final HifzLessonSource? _words;
 
-  /// Pause in the reader's voice that ends a listened turn, once they have
-  /// spoken.
-  static const Duration silenceToFinish = Duration(seconds: 3);
-
-  /// How long a listened turn waits for the reader to start.
-  static const Duration noVoiceTimeout = Duration(seconds: 12);
-
-  /// After the last word is reached, how long to let its tail come through.
+  /// Once every word has come right, how long to let the last one's tail
+  /// come through before the try ends by itself.
   static const Duration endGrace = Duration(milliseconds: 700);
 
   /// The beat between one try and the next, showing what is left to fix —
@@ -625,7 +620,11 @@ class SubacController extends ChangeNotifier implements SubacView {
         if (turn != _turnEpoch) return;
         recall!.hear(results);
         notifyListeners();
-        if (session.endTimer == null && HifzLessonRules.reachedEnd(results)) {
+        // Ends by itself only with nothing left to fix: a word still wrong
+        // keeps the mic open for the reader to say it again.
+        if (session.endTimer == null &&
+            HifzLessonRules.reachedEnd(results) &&
+            recall.heardAllRight) {
           session.endTimer = Timer(endGrace, () {
             if (turn == _turnEpoch) unawaited(finishTurn());
           });
@@ -640,13 +639,6 @@ class SubacController extends ChangeNotifier implements SubacView {
       session.ai = false;
       return _timedTurn(index);
     }
-    if (turn != _turnEpoch || _session != session) return;
-    session.turnStartedAt = clock.now();
-    session.listenTimer = Timer.periodic(const Duration(milliseconds: 200), (
-      _,
-    ) {
-      if (turn == _turnEpoch) _checkListenEnd();
-    });
   }
 
   /// A turn on [index] as it was before listening: a silent timer.
@@ -659,22 +651,6 @@ class SubacController extends ChangeNotifier implements SubacView {
       await _beginUserReading(index);
     } finally {
       session.ai = ai;
-    }
-  }
-
-  /// Ends a listened try on a pause in the reader's voice, or when they never
-  /// started.
-  void _checkListenEnd() {
-    final session = _session;
-    if (session == null || !session.listening || session.endTimer != null) {
-      return;
-    }
-    final now = clock.now();
-    final lastVoice = _ear!.lastVoice;
-    final started = session.turnStartedAt ?? now;
-    if ((lastVoice != null && now.difference(lastVoice) >= silenceToFinish) ||
-        (lastVoice == null && now.difference(started) >= noVoiceTimeout)) {
-      unawaited(finishTurn());
     }
   }
 
@@ -890,7 +866,6 @@ class _SubacSession {
   bool listening = false;
   bool betweenTries = false;
   bool awaitingTap = false;
-  DateTime? turnStartedAt;
   Timer? listenTimer;
   Timer? endTimer;
 

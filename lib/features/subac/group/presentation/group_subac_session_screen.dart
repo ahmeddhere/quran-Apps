@@ -65,6 +65,10 @@ class _GroupSubacSessionScreenState extends State<GroupSubacSessionScreen> {
   /// itself only once.
   bool _openedMushaf = false;
 
+  /// Set once the Mushaf was left with ✕ or Close: this screen goes too,
+  /// without asking again.
+  bool _leaving = false;
+
   @override
   void initState() {
     super.initState();
@@ -105,12 +109,17 @@ class _GroupSubacSessionScreenState extends State<GroupSubacSessionScreen> {
       ayah.surah,
       ayah.ayah,
     );
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
+    final leave = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
         builder: (_) =>
             QuranReaderScreen(initialPage: page, groupSubac: _session),
       ),
     );
+    if (leave != true || !mounted) return;
+    setState(() => _leaving = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.of(context).pop();
+    });
   }
 
   Future<void> _setMic(bool on) async {
@@ -154,7 +163,7 @@ class _GroupSubacSessionScreenState extends State<GroupSubacSessionScreen> {
     final finished = _session.phase == GroupSubacPhase.completed;
     final micOn = widget.mic.isMicrophoneEnabled;
     return PopScope(
-      canPop: finished,
+      canPop: finished || _leaving,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
         final navigator = Navigator.of(context);

@@ -112,6 +112,27 @@ void main() {
     expect(host.state.turnOf, 'a', reason: 'Faadumo is gone');
   });
 
+  test('with one left the session is over for them too', () {
+    final host = GroupSubacHost.lobby(_axmed, _mulk)..sync([_axmed, _cali]);
+    host.start();
+    final s = host.sync([_axmed])!;
+    expect(s.phase, GroupSubacPhase.completed);
+    expect(s.turnOf, isNull);
+  });
+
+  test('one left in the lobby just waits for others', () {
+    final host = GroupSubacHost.lobby(_axmed, _mulk)..sync([_axmed, _cali]);
+    expect(host.sync([_axmed])!.phase, GroupSubacPhase.lobby);
+  });
+
+  test('the host stops it for everyone', () {
+    final host = _threeOf(_mulk)..start();
+    final s = host.end()!;
+    expect(s.phase, GroupSubacPhase.completed);
+    expect(s.turnOf, isNull);
+    expect(host.end(), isNull, reason: 'already over');
+  });
+
   test('sync with no change publishes nothing', () {
     final host = _threeOf(_mulk);
     expect(host.sync([_axmed, _cali, _faadumo]), isNull);

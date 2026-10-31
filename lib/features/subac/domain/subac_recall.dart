@@ -111,6 +111,19 @@ class SubacRecall {
     _ => 0,
   };
 
+  /// Every word to be said has come right, this try or before — nothing is
+  /// left to fix. A slip said again right counts: the ear takes the
+  /// correction as the word.
+  bool get heardAllRight =>
+      [
+        for (var i = 0; i < words.length; i++)
+          if (_scored(i)) i,
+      ].every(
+        (i) =>
+            _live[i] == HifzWordStatus.correct ||
+            (_best[i] == HifzWordStatus.correct && !hinted.contains(i)),
+      );
+
   /// Whether word [i] can be read on the page.
   bool isShown(int i) =>
       settled ||
