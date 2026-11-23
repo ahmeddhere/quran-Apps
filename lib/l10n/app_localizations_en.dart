@@ -457,7 +457,59 @@ class AppLocalizationsEn extends AppLocalizations {
   String get downloadAmountJuz => 'Juz\'';
 
   @override
-  String get mushafPageTypeStandard => 'Standard';
+  String get mushafPageTypeClassic => 'Classic Mushaf';
+
+  @override
+  String get mushafPageTypeMadani => 'Madani Mushaf';
+
+  @override
+  String get mushafPageTypeClassicDetail => 'Line by line, comes with the app';
+
+  @override
+  String get mushafPageTypeMadaniDetail => 'King Fahd Complex print, 1441 AH';
+
+  @override
+  String get mushafPageTypeIntro =>
+      'Choose the Mushaf your pages come from. Your place, bookmarks and notes stay the same.';
+
+  @override
+  String get mushafPageTypeInUse => 'In use';
+
+  @override
+  String get mushafPageTypeUse => 'Use this Mushaf';
+
+  @override
+  String get mushafPageTypeDownload => 'Download';
+
+  @override
+  String mushafPageTypeDownloadSize(String size) {
+    return 'Download ($size)';
+  }
+
+  @override
+  String mushafPageTypeDownloading(int percent) {
+    return 'Downloading $percent%';
+  }
+
+  @override
+  String get mushafPageTypeChecking => 'Checking pages…';
+
+  @override
+  String get mushafPageTypeFailed => 'Download stopped. Tap to try again.';
+
+  @override
+  String get mushafPageTypeCancel => 'Cancel download';
+
+  @override
+  String get mushafPageTypePreviewUnavailable => 'Preview needs a connection';
+
+  @override
+  String mushafPageTypeUpdating(int percent) {
+    return 'Getting the new print $percent% — keep reading';
+  }
+
+  @override
+  String get mushafPageTypeUpdateFailed => 'The new print stopped downloading.';
 
   @override
   String get subacRangePage => 'Page';
@@ -599,6 +651,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get audioDownloadSurah => 'Download surah';
+
+  @override
+  String get audioDownloadQueued => 'Waiting to download — tap to cancel';
+
+  @override
+  String get audioDownloadTapToRetry => 'Download stopped — tap to retry';
 
   @override
   String get audioPreviousAyah => 'Previous ayah';
@@ -916,6 +974,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hadithNoLongerAvailable => 'This hadith is no longer available';
 
   @override
+  String get hadithBookmarksEmptyTitle => 'No saved hadiths yet';
+
+  @override
+  String get hadithBookmarksEmptyHint =>
+      'Tap the bookmark button while reading a hadith to save it here.';
+
+  @override
+  String get hadithRecentSearches => 'Recent searches';
+
+  @override
+  String get hadithNavSaved => 'Saved';
+
+  @override
+  String get hadithSavedTitle => 'Saved hadiths';
+
+  @override
+  String get hadithClearAllSavedQuestion => 'Clear all saved hadiths?';
+
+  @override
+  String hadithClearAllBookmarksBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count saved hadiths',
+      one: '1 saved hadith',
+    );
+    return 'This removes $_temp0. You can undo it straight after.';
+  }
+
+  @override
   String get commonCopied => 'Copied';
 
   @override
@@ -950,6 +1038,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hadithNavHome => 'Home';
+
+  @override
+  String get hadithStartOver => 'Start from the beginning';
+
+  @override
+  String get hadithStartOverMessage =>
+      'Forget the hadith you were reading? Hadith will open on the books list until you read another.';
+
+  @override
+  String get hadithStartOverConfirm => 'Start over';
+
+  @override
+  String get hadithStartOverDone => 'Reading position cleared.';
 
   @override
   String get hadithNavBooks => 'Books';
@@ -1104,7 +1205,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hadithAudioListen => 'Listen to this hadith';
 
   @override
-  String hadithAudioTrackTitle(String book, int number) {
+  String hadithAudioTrackTitle(String book, String number) {
     return '$book, hadith $number';
   }
 
@@ -1140,7 +1241,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String hadithAudioNumber(int number) {
+  String hadithAudioNumber(String number) {
     return 'Hadith $number';
   }
 
@@ -1517,6 +1618,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tasbihHint => 'Tap the circle to count · hold to undo';
 
   @override
+  String get tasbihMilestones => 'Milestones';
+
+  @override
+  String get tasbihLifetimeTotal => 'Lifetime dhikr';
+
+  @override
+  String tasbihMilestoneNext(String remaining, String milestone) {
+    return '$remaining more to reach $milestone';
+  }
+
+  @override
+  String tasbihMilestoneReached(String count) {
+    return 'Milestone reached: $count dhikr';
+  }
+
+  @override
   String tasbihLoopComplete(String dhikr, int target) {
     return '$dhikr × $target complete';
   }
@@ -1538,10 +1655,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tasbihAddCustom => 'Add custom dhikr';
 
   @override
-  String get tasbihVibrateOnTap => 'Vibrate on tap';
+  String get tasbihVibrateOnTap => 'Vibrate when goal is reached';
 
   @override
-  String get tasbihSoundOnTap => 'Sound on tap';
+  String get tasbihSoundOnTap => 'Sound when goal is reached';
 
   @override
   String get tasbihTargetForDhikr => 'Target for this dhikr';
@@ -1688,6 +1805,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mushafDownloadReady => 'Ready.';
 
   @override
+  String get mushafPageLoadFailed => 'This page couldn\'t be loaded.';
+
+  @override
   String mushafPagesProgress(int done, int total) {
     return '$done / $total pages';
   }
@@ -1806,6 +1926,21 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String indexHizbLine(int hizb, String surah, int ayah) {
     return 'Hizb $hizb · $surah: $ayah';
+  }
+
+  @override
+  String readerSectionHizb(int hizb) {
+    return 'Hizb $hizb';
+  }
+
+  @override
+  String readerSectionHizbQuarter(String fraction, int hizb) {
+    return '$fraction Hizb $hizb';
+  }
+
+  @override
+  String readerSectionSemantics(String section, String juz) {
+    return 'Current section: $section, $juz';
   }
 
   @override
@@ -2039,6 +2174,74 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tafsirAllDownloaded => 'All Tafsiir parts downloaded';
+
+  @override
+  String tafsirSurahsLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Surahs left',
+      one: '$count Surah left',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tafsirAllSurahsDownloaded => 'All Tafsiir Surahs downloaded';
+
+  @override
+  String tafsirConfirmSurahsBody(int count) {
+    return 'This downloads $count Surahs, one file for every ayah, so it can be large. Use Wi-Fi if you can, and keep the app open until it finishes. Ayahs you already have are skipped.';
+  }
+
+  @override
+  String get audioRecitationsTitle => 'Quran recitation';
+
+  @override
+  String audioRecitersCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reciters',
+      one: '$count reciter',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tafsirSheikhsTitle => 'Tafsiir';
+
+  @override
+  String tafsirSheikhsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sheikhs',
+      one: '$count sheikh',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tafsirAyahsDownloaded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ayahs downloaded',
+      one: '$count ayah downloaded',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tafsirSurahAyahsDownloaded(int downloaded, int total) {
+    return '$downloaded of $total ayahs downloaded';
+  }
+
+  @override
+  String tafsirDeleteSurahConfirm(String surah) {
+    return 'Delete the downloaded Tafsiir of $surah?';
+  }
 
   @override
   String tafsirDownloadingPart(int part, int total, int percent) {
@@ -2545,5 +2748,343 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String tasmeeProgress(int current, int total) {
     return 'Ayah $current of $total';
+  }
+
+  @override
+  String get tasbihPeriodNone => 'No reset';
+
+  @override
+  String get tasbihPeriodDaily => 'Daily';
+
+  @override
+  String get tasbihPeriodWeekly => 'Weekly';
+
+  @override
+  String get tasbihPeriodMonthly => 'Monthly';
+
+  @override
+  String get tasbihResetSchedule => 'Reset schedule';
+
+  @override
+  String get tasbihResetsTonight => 'Resets tonight';
+
+  @override
+  String tasbihResetsInDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Resets in $count days',
+      one: 'Resets tomorrow night',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tasbihMyAdhkar => 'Your adhkar';
+
+  @override
+  String get tasbihEditDhikr => 'Edit dhikr';
+
+  @override
+  String get tasbihDeleteDhikr => 'Delete dhikr';
+
+  @override
+  String tasbihDeleteDhikrBody(String dhikr) {
+    return '$dhikr will be removed. Its past days stay in your reports.';
+  }
+
+  @override
+  String get tasbihPeriodNoneHint => 'Only when you reset it';
+
+  @override
+  String get tasbihPeriodDailyHint => 'Starts over every night at midnight';
+
+  @override
+  String get tasbihPeriodWeeklyHint => 'Starts over every Friday night';
+
+  @override
+  String get tasbihPeriodMonthlyHint => 'Starts over at the end of each month';
+
+  @override
+  String tasbihDoneTimes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Completed $count times',
+      one: 'Completed once',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tasbihPickerHint => 'Tap to choose · hold to edit';
+
+  @override
+  String get libraryReports => 'Reports';
+
+  @override
+  String get toolsReport => 'Report';
+
+  @override
+  String get activityTitle => 'Activity report';
+
+  @override
+  String get activityTabOverview => 'Overview';
+
+  @override
+  String get activityTabQuran => 'Quran';
+
+  @override
+  String get activityTabKhatma => 'Khatma';
+
+  @override
+  String get activityTabRoutines => 'Morning & evening';
+
+  @override
+  String get activityTabHadith => 'Hadith';
+
+  @override
+  String get activityTabAdkar => 'Adkar';
+
+  @override
+  String get activityTabTasbih => 'Tasbih';
+
+  @override
+  String get activityPeriodDay => 'Day';
+
+  @override
+  String get activityPeriodWeek => 'Week';
+
+  @override
+  String get activityPeriodMonth => 'Month';
+
+  @override
+  String get activityToday => 'Today';
+
+  @override
+  String get activityThisWeek => 'This week';
+
+  @override
+  String get activityThisMonth => 'This month';
+
+  @override
+  String get activityPrevious => 'Previous';
+
+  @override
+  String get activityNext => 'Next';
+
+  @override
+  String get activityCurrentStreak => 'Current streak';
+
+  @override
+  String get activityBestStreak => 'Best streak';
+
+  @override
+  String get activityConsistency => 'Consistency';
+
+  @override
+  String get activityActiveDays => 'Active days';
+
+  @override
+  String get activityAllTime => 'All time';
+
+  @override
+  String get activityPages => 'Pages';
+
+  @override
+  String get activityAyahs => 'Ayahs';
+
+  @override
+  String get activitySurahs => 'Surahs';
+
+  @override
+  String get activityJuz => 'Juz';
+
+  @override
+  String get activityDailyAverage => 'Daily average';
+
+  @override
+  String get activityTopSurahs => 'Most read surahs';
+
+  @override
+  String get activityHadithRead => 'Hadith read';
+
+  @override
+  String get activityBooks => 'Books';
+
+  @override
+  String get activityByBook => 'By book';
+
+  @override
+  String get activityRepetitions => 'Repetitions';
+
+  @override
+  String get activityDuasCompleted => 'Duas completed';
+
+  @override
+  String get activityDuasPractised => 'Duas recited';
+
+  @override
+  String get activityTodayProgress => 'Today\'s progress';
+
+  @override
+  String get activityMostRecited => 'Most recited';
+
+  @override
+  String get activityMorning => 'Morning';
+
+  @override
+  String get activityEvening => 'Evening';
+
+  @override
+  String get activityBothDone => 'Both done';
+
+  @override
+  String get activityCompletionRate => 'Completion rate';
+
+  @override
+  String get activityDone => 'Done';
+
+  @override
+  String get activityNotYet => 'Not yet';
+
+  @override
+  String get activityTargetsReached => 'Targets reached';
+
+  @override
+  String get activityDhikrCounted => 'Dhikr counted';
+
+  @override
+  String get activityByDhikr => 'By dhikr';
+
+  @override
+  String get activityCurrentTarget => 'Current target';
+
+  @override
+  String get activityKhatmaCurrent => 'Current Khatma';
+
+  @override
+  String get activityKhatmaStarted => 'Started';
+
+  @override
+  String get activityKhatmaPace => 'Pace';
+
+  @override
+  String get activityKhatmaForecast => 'Expected finish';
+
+  @override
+  String get activityKhatmaCompleted => 'Completed Khatmas';
+
+  @override
+  String get activityKhatmaSurahsDone => 'Surahs finished';
+
+  @override
+  String get activityKhatmaByJuz => 'By juz';
+
+  @override
+  String get activityKhatmaNotStarted =>
+      'Your Khatma starts with the next page you read.';
+
+  @override
+  String get activityKhatmaRestart => 'Start a new Khatma';
+
+  @override
+  String get activityKhatmaRestartConfirm =>
+      'The pages read in this Khatma will be cleared. Finished Khatmas are kept.';
+
+  @override
+  String get activityKhatmaNone => 'No Khatma finished yet.';
+
+  @override
+  String get activityLastRead => 'Last page read';
+
+  @override
+  String get activityEmptyTitle => 'Nothing recorded yet';
+
+  @override
+  String get activityEmptyPeriod => 'No activity in this period.';
+
+  @override
+  String get activityEmptyHint =>
+      'Read the Quran or a hadith, say your adkar or count tasbih, and it shows here.';
+
+  @override
+  String get activityAcrossApp => 'Across the app';
+
+  @override
+  String get activityCalendar => 'Calendar';
+
+  @override
+  String get activityAchievements => 'Achievements';
+
+  @override
+  String get activityAchFirstPage => 'First page read';
+
+  @override
+  String get activityAchPages100 => '100 pages';
+
+  @override
+  String get activityAchFirstKhatma => 'First Khatma';
+
+  @override
+  String get activityAchStreak7 => '7 days in a row';
+
+  @override
+  String get activityAchStreak30 => '30 days in a row';
+
+  @override
+  String get activityAchRoutines7 => 'A week of morning and evening adkar';
+
+  @override
+  String get activityAchHadith100 => '100 hadith';
+
+  @override
+  String get activityAchTasbih1000 => '1,000 tasbih';
+
+  @override
+  String get activityLess => 'Less';
+
+  @override
+  String get activityMore => 'More';
+
+  @override
+  String get activityCountingNote =>
+      'A page counts as read after 40 seconds on screen, a hadith after 20. Days before this report was added aren\'t included.';
+
+  @override
+  String activityDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String activityPagesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pages',
+      one: '1 page',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String activityOfTotal(String value, String total) {
+    return '$value of $total';
+  }
+
+  @override
+  String activityPerDay(String value) {
+    return '$value a day';
+  }
+
+  @override
+  String activityPageNumber(String page) {
+    return 'Page $page';
   }
 }

@@ -1,10 +1,11 @@
-/// The reading page layout the Mushaf is shown in.
+/// The printed Mushaf the reader's pages come from.
 ///
-/// Marked experimental in the UI: [standard] is the only layout the
-/// `quran-image` server renders today (a single Madani/QCF glyph set), so this
-/// exists to give the setting a stable place to persist a choice for whenever
-/// a second layout is added, not because there is one to switch to yet.
+/// [classic] is the set every install downloads on first run, line by line;
+/// [madani] is the Madani 1441 print, one image per page, downloaded only
+/// when the reader picks it (see `MushafEditionDownloader`). Stored by name;
+/// a value from before these existed ("standard") reads as [classic].
 enum MushafPageType {
-  standard,
+  classic,
+  madani,
   // Labels are UI text: see `MushafPageTypeText` in settings_labels.dart.
 }

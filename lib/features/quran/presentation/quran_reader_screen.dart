@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:audio_session/audio_session.dart';
@@ -8,17 +9,20 @@ import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/mushaf.dart';
+import '../../../core/platform/phone_call_state.dart';
 import '../../../core/platform/turn_cue_player.dart';
 import '../../../core/platform/volume_key_navigation.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/app_transitions.dart';
 import '../../../core/theme/mushaf_colors.dart';
 import '../../../core/theme/reader_chrome_tokens.dart';
-import '../../../core/utils/keep_screen_awake.dart';
+import '../../../core/widgets/app_menu_sheet.dart';
 import '../../../core/widgets/speed_dial.dart';
 import '../../../l10n/l10n.dart';
+import '../../activity/presentation/activity_provider.dart';
 import '../../audio/data/audio_download_controller.dart';
 import '../../audio/data/playback_state_repository.dart';
+import '../../audio/data/quran_audio_handler.dart';
 import '../../audio/data/tafsir_playback_controller.dart';
 import '../../audio/domain/ayah_position.dart';
 import '../../audio/domain/playback_state.dart';
@@ -27,12 +31,12 @@ import '../../audio/presentation/widgets/audio_mini_player_bar.dart';
 import '../../audio/presentation/widgets/now_playing_top_bar.dart';
 import '../../bookmarks/domain/page_bookmark_factory.dart';
 import '../../bookmarks/presentation/bookmark_provider.dart';
-import '../../fiqh/presentation/fiqh_screen.dart';
 import '../../hadith/presentation/hadith_screen.dart';
 import '../../help/presentation/help_screen.dart';
 import '../../hifz/data/hifz_block_repository.dart';
 import '../../hifz/data/hifz_controller.dart';
 import '../../hifz/data/hifz_ear.dart';
+import '../../hifz/data/hifz_model_store.dart';
 import '../../hifz/data/hifz_teacher.dart';
 import '../../hifz/presentation/widgets/macalin_card.dart';
 import '../../notes/presentation/widgets/word_notes_layer.dart';
@@ -40,6 +44,7 @@ import '../../reading_progress/presentation/reading_progress_provider.dart';
 import '../../sessions/presentation/reading_session_provider.dart';
 import '../../sessions/presentation/reading_sessions_screen.dart';
 import '../../settings/data/app_settings.dart';
+import '../../settings/domain/mushaf_page_type.dart';
 import '../../settings/domain/scrolling_mode.dart';
 import '../../settings/presentation/reading_preferences_provider.dart';
 import '../../settings/presentation/settings_labels.dart';
@@ -57,6 +62,7 @@ import '../../subac/presentation/subac_range_download.dart';
 import '../../subac/presentation/widgets/subac_turn_banner.dart';
 import '../../tasmee/data/tasmee_controller.dart';
 import '../../tasmee/presentation/widgets/tasmee_card.dart';
+import '../../tools/presentation/adawaat_screen.dart';
 import '../../tools/presentation/tools_screen.dart';
 import '../../translation/domain/reader_content_mode.dart';
 import '../../translation/presentation/translation_provider.dart';
@@ -65,8 +71,8 @@ import '../data/mushaf_page_store.dart';
 import '../domain/ayah.dart';
 import '../domain/page_layout.dart';
 import '../domain/quran_metadata_repository.dart';
+import '../domain/quran_section.dart';
 import '../domain/reading_segments.dart';
-import 'reader_marker_popup.dart';
 import 'tracking/ayah_tracker_item.dart';
 import 'tracking/ayah_tracker_presenter.dart';
 import 'tracking/scrollable_ayah_tracker_item.dart';
@@ -81,6 +87,7 @@ import 'widgets/quran_search_results.dart';
 import 'widgets/reader_bottom_nav.dart';
 import 'widgets/reader_chrome_controller.dart';
 import 'widgets/reader_index_sheet.dart';
+import 'widgets/reader_section_badge.dart';
 import 'widgets/reader_top_bar.dart';
 
 /// Full-screen Mushaf reader with right-to-left page turning.
@@ -270,9 +277,6 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
   /// [AudioDownloadController.progress] already shows on that Play button
   /// as a loading indicator while this runs.
   Future<void> _startPlayingCurrentPage() async {
-    // Starting audio is asking to see its controls, whatever an earlier tap
-    // put away.
-    _chromeHiddenByReader = false;
     setState(() => _isPlayerVisible = true);
     try {
       await context.read<AudioDownloadController>().playCurrentPage(
@@ -286,6 +290,69 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
     }
   }
 
+  /// What the headphone quick action calls: one menu for every way to listen
+  /// or recite. Tilawa is the headphone's own old tap
+  /// ([_startPlayingCurrentPage]); the rest are the ayah action sheet's
+  /// tiles, run by this page's [AyahHighlightLayer] from its first ayah — see
+  /// [AyahHighlightLayerState.runPageAction] — so each opens and works just
+  /// as it does from a held ayah.
+  void _openListenMenu() {
+    final l10n = context.l10n;
+    void run(AyahPageAction action) =>
+        _ayahLayerKeys[_currentPage]?.currentState?.runPageAction(action);
+    unawaited(
+      showAppMenu(
+        context,
+        sectionsBuilder: (_) => [
+          AppMenuSection(
+            entries: [
+              AppMenuEntry(
+                icon: FlutterRemix.play_circle_line,
+                svgGlyph: 'assets/ayah-actions/tilawa',
+                label: l10n.ayahActionTilawa,
+                onSelected: () => unawaited(_startPlayingCurrentPage()),
+              ),
+              AppMenuEntry(
+                icon: FlutterRemix.book_open_line,
+                svgGlyph: 'assets/ayah-actions/tafsir',
+                label: l10n.ayahActionTafsir,
+                onSelected: () => run(AyahPageAction.tafsir),
+              ),
+              AppMenuEntry(
+                icon: FlutterRemix.translate_2,
+                svgGlyph: 'assets/ayah-actions/tarjuma',
+                label: l10n.ayahActionTarjuma,
+                onSelected: () => run(AyahPageAction.tarjuma),
+              ),
+            ],
+          ),
+          AppMenuSection(
+            entries: [
+              AppMenuEntry(
+                icon: FlutterRemix.swap_line,
+                svgGlyph: 'assets/ayah-actions/subac',
+                label: l10n.subacName,
+                onSelected: () => run(AyahPageAction.subac),
+              ),
+              AppMenuEntry(
+                icon: FlutterRemix.voice_recognition_line,
+                svgGlyph: 'assets/ayah-actions/macalin',
+                label: l10n.ayahActionHifz,
+                onSelected: () => run(AyahPageAction.macalin),
+              ),
+              AppMenuEntry(
+                icon: FlutterRemix.user_voice_line,
+                svgGlyph: 'assets/ayah-actions/memorization',
+                label: l10n.tasmeeName,
+                onSelected: () => run(AyahPageAction.memorization),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   /// What the ayah action sheet's Listen button calls, the moment it is
   /// pressed — see [AyahHighlightLayer.onAyahPlayRequested]. Surfaces
   /// [AudioMiniPlayerBar] exactly like the headphone quick action does
@@ -294,9 +361,6 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
   /// toggling playback state with no visible player to show for it. Never
   /// hides it — only [AudioMiniPlayerBar.onClose] does that.
   void _showPlayerForAyahAction() {
-    // Listen or Tafsiir pressed on a held ayah: new audio the reader asked
-    // for, so its controls come back even if a tap had hidden them.
-    _chromeHiddenByReader = false;
     // Up now, on the tap itself — the player rides the chrome, and waiting for
     // playback to bring the chrome up would leave nothing on screen for as
     // long as a Tafsiir download takes.
@@ -595,6 +659,13 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
   /// next unit with their own swipe rather than being moved there.
   ReadingSegment? _unlockedSegment;
 
+  /// Whether the standing "Next …" offer in Auto Scroll's view was raised by
+  /// the reader's own drag reaching the unit's end while the session was
+  /// paused, rather than by the ticker reading it out. Tapping it then
+  /// carries them into the next unit without restarting a session they had
+  /// themselves stopped.
+  bool _offerRaisedByHand = false;
+
   /// Where the reader has dragged the "Next …" button to, top-left in the
   /// body's own coordinates — null until they first move it, when it floats
   /// bottom-centre. Kept for as long as the reader is open.
@@ -633,6 +704,10 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
   /// after all three.
   HifzEar? _ear;
 
+  /// The deferred speech-model warm-up and download — see where each is set.
+  Timer? _earWarmUpTimer;
+  Timer? _modelPrefetchTimer;
+
   /// Routes the ayah in focus — recited, or moved to by a Subac silent phase —
   /// onto the page that shows it, in whichever view (paginated leaf, continuous
   /// list) is up. Created once alongside [_subac], and rebuilt if the app ever
@@ -656,9 +731,10 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
   // ---- phone-call interruption -------------------------------------------
   //
   // A phone call arriving mid-session must freeze exactly what is on screen —
-  // recitation audio, Auto Scroll's travel, a running Subac turn — and leave
-  // it frozen until the reader deliberately resumes it, never on its own the
-  // moment the call ends.
+  // recitation audio, Auto Scroll's travel, a running Subac turn. Plain
+  // recitation and tafsir are resumed by `QuranAudioHandler` when the call
+  // ends; a Subac session, a lesson and Auto Scroll stay frozen until the
+  // reader deliberately resumes them.
 
   /// Fires on an incoming call (or any other app taking audio focus). The
   /// focus is held from the first ayah played until the app exits — pausing
@@ -670,7 +746,9 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
   Future<void> _listenForCallInterruptions() async {
     try {
       final session = await AudioSession.instance;
-      _callInterruptionSub = session.interruptionEventStream.listen((event) {
+      _callInterruptionSub = PhoneCallState.interruptions(session).listen((
+        event,
+      ) {
         if (event.begin) _pauseForPhoneCall();
       });
     } catch (_) {
@@ -690,7 +768,12 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
       // through it, rather than pausing [_playbackState] directly, is what
       // keeps its `isPaused` flag (and so its own resume button) in sync.
       // Not when the "call" is Subac's own mic taking audio focus.
-      if (!subac.ownsMic) unawaited(subac.pause());
+      // A Subac session stays paused after the call — its own resume button
+      // picks it up — so the handler must not resume the audio under it.
+      if (!subac.ownsMic) {
+        QuranAudioHandler.keepPausedAfterInterruption();
+        unawaited(subac.pause());
+      }
     } else {
       unawaited(_playbackState.pause());
     }
@@ -699,10 +782,14 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
     // the "call" is the lesson's own microphone taking audio focus, which
     // reaches here as an interruption too.
     final hifz = _hifz;
-    if (hifz != null && hifz.isActive && !hifz.ownsMic) unawaited(hifz.stop());
+    if (hifz != null && hifz.isActive && !hifz.ownsMic) {
+      QuranAudioHandler.keepPausedAfterInterruption();
+      unawaited(hifz.stop());
+    }
     // Tasmee' too stops rather than pauses mid-try; not over its own mic.
     final tasmee = _tasmee;
     if (tasmee != null && tasmee.isActive && !tasmee.ownsMic) {
+      QuranAudioHandler.keepPausedAfterInterruption();
       unawaited(tasmee.stop());
     }
     if (_isAutoScrolling) _pauseAutoScroll();
@@ -847,6 +934,18 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
     return state == PlaybackState.playing || state == PlaybackState.preparing;
   }
 
+  /// True while audio is downloading and nothing is playing yet — recitation,
+  /// Tafsiir or a Subac range. The chrome may not idle out then (see
+  /// [initState]): the reader must see the download running. A background
+  /// fetch while audio already plays does not count, so playback still hides
+  /// the bars as usual.
+  bool get _isAudioDownloadPending {
+    if (_playbackState.value.state == PlaybackState.playing) return false;
+    return context.read<AudioDownloadController>().progress != null ||
+        _tafsirListenedTo?.downloadProgress != null ||
+        _subacPreparing;
+  }
+
   /// True while a Subac (alternating recitation) session is running. Manual
   /// page navigation stands down for its duration — the edge-tap page turns
   /// and the [PageView]'s own swipe are both locked (see [build]) — because
@@ -886,18 +985,6 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
   /// same change happens to call `setState` of its own accord.
   bool _wasAudioActivelyPlaying = false;
 
-  /// True once the reader has tapped the page to put the chrome — mini player
-  /// included — away while audio plays, and until they tap it back or start
-  /// new audio themselves.
-  ///
-  /// What stops [_syncReciterBarWithPlayback] from bringing it straight back:
-  /// that runs on every playback update, several a second while audio plays,
-  /// so without this a tap hid the player for a fraction of a second only.
-  /// A flag rather than showing once as playback starts, because tafsir
-  /// passes through a brief stop between every ayah, which would otherwise
-  /// read as a fresh start and put the player back at each one.
-  bool _chromeHiddenByReader = false;
-
   /// Keeps the shared overlay bar on screen for as long as audio is actually
   /// playing — ordinary reading and Auto Scroll's own view alike, both now
   /// riding the one [_isTopBarVisible] flag (see [_bottomBar]) — so a reader
@@ -910,11 +997,10 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
     final keepVisible =
         state == PlaybackState.playing || state == PlaybackState.preparing;
 
-    // holdOpen suspends the countdown only. The reader can still put the
-    // chrome away by hand mid-recitation; what must not happen is it timing
-    // out from under someone reaching for the pause button.
+    // Only flags playback now. Visibility is the idle timer's job: pressing
+    // play is itself a touch, and this runs several times a second, so a
+    // show() here would pin the bars up for the whole recitation.
     _chrome.holdOpen = keepVisible;
-    if (keepVisible && !_chromeHiddenByReader) _chrome.show();
   }
 
   /// How long [_followPlaybackInAutoScroll]'s glide onto a newly-recited ayah
@@ -1141,6 +1227,18 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _chrome.addListener(_onChromeChanged);
+    // Bars fade after 5s idle; every touch shows them and restarts the
+    // countdown. See [ReaderChromeController].
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // An open search field keeps its bar; everything else (audio, Auto
+      // Scroll, Translation) hides on idle — a touch brings it all back.
+      // A download on its way to playback keeps it all up too, so its
+      // progress stays in sight; once audio plays the timer hides as before.
+      _chrome.enableAutoHide(
+        canHide: () => mounted && !_searchActive && !_isAudioDownloadPending,
+      );
+    });
     _currentPage = Mushaf.clampPage(widget.initialPage);
     _pageController = PageController(initialPage: _currentPage - 1);
     _continuousScrollController = ScrollController()
@@ -1162,6 +1260,16 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
       if (mounted) _scheduleBarHide();
     });
     unawaited(_listenForCallInterruptions());
+    // The speech model Hifz, Subac and Tasmee' listen with: fetched now, in
+    // the background, so none of them has to wait on 132 MB when first opened.
+    // The reader only opens once the first-run page download is done, so the
+    // two never share the connection. On a phone only (tests run on the host).
+    // A few seconds in, so it never competes with the first page.
+    if (Platform.isAndroid || Platform.isIOS) {
+      _modelPrefetchTimer = Timer(const Duration(seconds: 6), () {
+        if (mounted) unawaited(HifzModelStore().prefetch());
+      });
+    }
   }
 
   /// The reader never hides the system bars: the Mushaf page paints edge to
@@ -1190,8 +1298,19 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
       _initialPrefetchScheduled = true;
       // The page the reader opened on gets no [_onPageChanged] of its own —
       // that only fires on a later turn — so its neighbours are prefetched
-      // here, once, instead.
-      _prefetchAround(_currentPage);
+      // here, once, instead — but only once the opening page itself is
+      // decoded. Started together, the ten neighbours' 150 line images
+      // queued ahead of it and held the first page back by seconds.
+      final opening = _currentPage;
+      // The Activity Report counts a page once it has been on screen for a
+      // few seconds; the opening page gets no page change to start that.
+      ActivityProvider.maybeOf(context)
+        ?..quranVisible = (() =>
+            mounted && (ModalRoute.of(context)?.isCurrent ?? true))
+        ..quranPageShown(opening);
+      _pageStore.render(opening).whenComplete(() {
+        if (mounted) _prefetchAround(opening);
+      }).ignore();
       // Likewise the active session's position: a reader who opens the
       // Mushaf and leaves immediately (to search, say) without ever turning
       // a page should still have that opening page recorded. Deferred a
@@ -1260,10 +1379,14 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
     // only one of them runs at a time, and the model is too big to open
     // twice.
     final ear = _ear ??= OnDeviceEar();
-    // Open the speech model in the background as the reader opens (only if it
-    // is already downloaded), so Memorization, Subac AI and Macalin AI are
-    // ready by the time one is started instead of making the reader wait.
-    ear.warmUp();
+    // Open the speech model in the background (only if it is already
+    // downloaded), so Memorization, Subac AI and Macalin AI are ready by the
+    // time one is started instead of making the reader wait. Not at once:
+    // opening it reads a large file and holds a lot of memory, which on a
+    // low-end phone held up the first Mushaf page at launch.
+    _earWarmUpTimer ??= Timer(const Duration(seconds: 6), () {
+      if (mounted) ear.warmUp();
+    });
     final words = HifzBlockRepository(context.read<QuranMetadataRepository>());
     _subac ??= SubacController(
       playback: context.read<AudioDownloadController>().playback,
@@ -1555,6 +1678,8 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
       ?..removeListener(_onTasmeeChanged)
       ..dispose();
     _turnCue.dispose();
+    _earWarmUpTimer?.cancel();
+    _modelPrefetchTimer?.cancel();
     _ear?.dispose();
     _readingProgress?.commitCurrentPage(_currentPage);
     if (_quranMetadata?.getPage(_currentPage) case final page?) {
@@ -1757,55 +1882,16 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
       return;
     }
 
+    // No slide: the reader carries on scrolling through the old boundary
+    // themselves (see [_limitingSegment]). A session the ticker was running
+    // picks its pace back up from where it stands.
+    final resume = !_offerRaisedByHand;
     setState(() {
       _finishedSegment = null;
-      // Pinned outright rather than left for [_resolveAutoScrollSegment] to
-      // work out: the unit the reader is being carried into is known here,
-      // and its opening page can be one the unit before it also ends on.
-      _autoScrollSegment = next;
+      _offerRaisedByHand = false;
+      _unlockedSegment = finished;
     });
-
-    // Auto Scroll has no swipe to hand over, so it slides there, the same
-    // as a page turn, and reads on from it.
-    _slideContinuousToPage(next.startPage).then((_) {
-      if (mounted) _resumeAutoScroll();
-    });
-  }
-
-  /// Slides Auto Scroll's continuous list to [page], centred the way a
-  /// session opens on it (see [_continuousLeadFor]) — a slide rather than a
-  /// jump, so the move into the next unit reads as the page carrying on, the
-  /// same as a page turn. Reduced motion takes the jump.
-  ///
-  /// The ticker is re-aimed at the same offset once the list arrives —
-  /// otherwise the very next tick would drag the list straight back to where
-  /// the slide took it from.
-  Future<void> _slideContinuousToPage(int page) async {
-    if (!_continuousScrollController.hasClients) return;
-
-    final position = _continuousScrollController.position;
-    final extent =
-        _continuousItemExtent ??
-        _continuousLayoutFor(MediaQuery.sizeOf(context)).extent;
-    final target = ((page - 1) * extent - _continuousLeadFor(extent)).clamp(
-      0.0,
-      position.maxScrollExtent,
-    );
-
-    _autoScrollFollowGliding = false;
-    _autoScrollFollowSuspended = false;
-    _lastFollowedAyah = null;
-    final duration = AppMotion.duration(context, AppMotion.slow);
-    if (duration == Duration.zero) {
-      _continuousScrollController.jumpTo(target);
-    } else {
-      await _continuousScrollController.animateTo(
-        target,
-        duration: duration,
-        curve: AppMotion.enter,
-      );
-    }
-    _autoScrollTicker.value = target;
+    if (resume) _resumeAutoScroll();
   }
 
   /// A page turn is confirmed by the page itself moving, but the edge zones are
@@ -1854,7 +1940,6 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
     }
     context.read<ReadingProgressProvider>().updateCurrentPage(pageNumber);
     _updateActiveSessionPosition(pageNumber);
-    _maybeShowMarkerPopup(pageNumber);
     // After [_currentPage] has moved, so the offer is judged against the page
     // actually arrived at.
     _syncSegmentOffer();
@@ -1874,33 +1959,6 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
       surah: page.startSurahId,
       ayah: page.startAyahNumber,
     );
-  }
-
-  /// Shows a brief popup once when [pageNumber] opens a Juz' or a Maqra' —
-  /// see [readerMarkerLabelFor] — and the reader's own "Display marker
-  /// popups" preference is on. Called only from the two places the page
-  /// actually *changes* ([_onPageChanged] and [_onContinuousScrollChanged]),
-  /// never from a rebuild, so a page is never announced more than once for
-  /// having been turned to, however many times the reader lingers on it.
-  void _maybeShowMarkerPopup(int pageNumber) {
-    if (!context.read<ReadingPreferencesProvider>().displayMarkerPopups) {
-      return;
-    }
-    final label = readerMarkerLabelFor(
-      context.l10n,
-      context.read<QuranMetadataRepository>(),
-      pageNumber,
-    );
-    if (label == null) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(label),
-          duration: const Duration(seconds: 2),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
   }
 
   // ---- Auto Scroll's view ---------------------------------------------
@@ -2283,7 +2341,10 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
         // and does something about it, and a toast over the top of it would
         // only be one more thing covering the page it is offering to leave.
         HapticFeedback.lightImpact();
-        setState(() => _finishedSegment = _autoScrollSegment);
+        setState(() {
+          _finishedSegment = _autoScrollSegment;
+          _offerRaisedByHand = false;
+        });
       case _AutoScrollStop.endOfMushaf:
         HapticFeedback.lightImpact();
         ScaffoldMessenger.of(context).showSnackBar(
@@ -2394,14 +2455,69 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
   /// page unread. Recomputed from the live [extent], [viewport] and
   /// [maxExtent] on every call, so a rotation's differently-shaped page is
   /// measured under its new shape rather than a remembered one.
+  /// The unit whose end currently limits Auto Scroll's list: the one being
+  /// read, or — once the reader has tapped "Next …" at its end — the one
+  /// after it, so scrolling simply carries on through the old boundary.
+  ReadingSegment? _limitingSegment() {
+    final segment = _resolveCurrentSegment();
+    if (segment != null && identical(segment, _unlockedSegment)) {
+      return _segments.after(segment);
+    }
+    return segment;
+  }
+
   double? _segmentTravelLimit({
     required double extent,
     required double viewport,
     required double maxExtent,
   }) {
-    final segment = _resolveCurrentSegment();
+    final segment = _limitingSegment();
     if (segment == null) return null;
     return ((segment.endPage * extent) - viewport).clamp(0.0, maxExtent);
+  }
+
+  /// How far down the reader's own hand may carry Auto Scroll's list — the
+  /// same unit's end the ticker stops at ([_segmentTravelLimit]) — or null
+  /// when nothing holds it: no drag in progress, free-scroll mode, or a unit
+  /// that runs to the end of the Mushaf.
+  ///
+  /// Applied only while the reader is dragging or flinging
+  /// ([_autoScrollHeld]): programmatic moves — the "Next …" slide, a
+  /// recitation's follow, search and index jumps — were asked for by name
+  /// and pass straight through, as in the paginated view's
+  /// [_segmentBoundaryPage].
+  double? _continuousDragLimit(ScrollMetrics position) {
+    if (!_autoScrollHeld || !_autoScrollViewActive) return null;
+    final extent = _continuousItemExtent;
+    if (extent == null || extent <= 0) return null;
+    final segment = _limitingSegment();
+    if (segment == null || _segments.after(segment) == null) return null;
+    return _segmentTravelLimit(
+      extent: extent,
+      viewport: position.viewportDimension,
+      maxExtent: position.maxScrollExtent,
+    );
+  }
+
+  /// The unit whose end Auto Scroll's list is resting on — its last page
+  /// read to the foot of the window — or null when the list is anywhere
+  /// else, or the unit has no next one to offer.
+  ReadingSegment? _continuousSegmentAtEnd() {
+    if (!_autoScrollViewActive || !_continuousScrollController.hasClients) {
+      return null;
+    }
+    final extent = _continuousItemExtent;
+    if (extent == null || extent <= 0) return null;
+    final segment = _limitingSegment();
+    if (segment == null || _segments.after(segment) == null) return null;
+    final position = _continuousScrollController.position;
+    final limit = _segmentTravelLimit(
+      extent: extent,
+      viewport: position.viewportDimension,
+      maxExtent: position.maxScrollExtent,
+    );
+    if (limit == null || position.pixels < limit - 0.5) return null;
+    return segment;
   }
 
   void _resumeAutoScrollTicker() {
@@ -2514,7 +2630,6 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
     _prefetchAround(page);
     context.read<ReadingProgressProvider>().updateCurrentPage(page);
     _updateActiveSessionPosition(page);
-    _maybeShowMarkerPopup(page);
   }
 
   /// The reader's own hand on the list — a real drag, distinguished from a
@@ -2528,11 +2643,11 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
       // call jumpTo on its very next frame and rip the position out from
       // under the finger that just took hold of it.
       if (_isAutoScrolling) _autoScrollTicker.stop(canceled: false);
-      // A reader scrolling on by hand has answered the "Next …" offer for
-      // themselves; [_resolveAutoScrollSegment] picks up whichever unit they
-      // land in.
-      if (_finishedSegment != null) setState(() => _finishedSegment = null);
-      _revealBar();
+      // The "Next …" offer is left standing: a drag can no longer carry the
+      // reader past the unit's end (see [_continuousDragLimit]), so the
+      // button is still their only way on. Drag end re-decides it.
+      // No [_revealBar] here: a drag is a swipe, and a swipe never brings
+      // hidden chrome back — only a tap does.
     } else if (notification is ScrollEndNotification) {
       // Guarded on the hold rather than fired unconditionally: a
       // programmatic end (Auto-Scroll's own jumps included) never set the
@@ -2550,6 +2665,21 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
         // — and picks the pace back up from there.
         if (_continuousScrollController.hasClients) {
           _autoScrollTicker.value = _continuousScrollController.offset;
+        }
+        // Held at the unit's end, the drag stops there and the offer goes
+        // up, whether or not a session is running; let go anywhere else and
+        // it comes down. A running session at the end pauses itself in
+        // [_resumeAutoScrollTicker] and raises the same offer.
+        final atEnd = _continuousSegmentAtEnd();
+        if (!identical(atEnd, _finishedSegment)) {
+          // A running session gives its own buzz as it pauses below.
+          if (atEnd != null && !_isAutoScrolling) {
+            HapticFeedback.lightImpact();
+          }
+          setState(() {
+            _finishedSegment = atEnd;
+            _offerRaisedByHand = atEnd != null && !_isAutoScrolling;
+          });
         }
         _resumeAutoScrollTicker();
       }
@@ -2673,11 +2803,9 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
       _deactivateSearch();
       return;
     }
-    _holdChromeOpenIfBusy();
+    // Every tap flips the chrome: visible → hidden, hidden → visible (which
+    // also restarts the idle countdown, see [ReaderChromeController]).
     _chrome.toggle();
-    // The reader's own choice, which playback updates must now respect — see
-    // [_chromeHiddenByReader]. A tap that brings the chrome back clears it.
-    _chromeHiddenByReader = !_chrome.visible;
   }
 
   /// A plain tap on a paginated page. A tap that has a selection to clear
@@ -2965,6 +3093,9 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
   @override
   Widget build(BuildContext context) {
     final colors = MushafColors.of(context);
+    // Each Mushaf has its own page shape: a switch on the Page Type screen
+    // rebuilds the reader so every page box reads the new one.
+    context.select<MushafPageStore, MushafPageType>((store) => store.pageType);
 
     // Provided here rather than app-wide: Subac is a reading activity that
     // belongs to this screen and ends when it closes. Everything below —
@@ -2989,33 +3120,35 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
   }
 
   Widget _buildReader(MushafColors colors) {
-    // Reading is minutes of looking at a page without touching it, which is
-    // what the system's idle timer reads as an idle device. The wakelock is
-    // held for exactly as long as the reader is on screen — in either
-    // orientation, since a rotation does not remount this — and dropped the
-    // moment it is popped or the app is backgrounded.
-    return KeepScreenAwake(
-      child: VolumeKeyNavigation(
-        // Off outside the paginated view: Auto Scroll travels the Mushaf on
-        // its own ticker, and search is a moment for typing, not for turning
-        // pages — the same pair of conditions the edge tap zones are shown
-        // under.
-        enabled:
-            context.watch<ReadingPreferencesProvider>().volumeKeyNavigation &&
-            !_autoScrollViewActive &&
-            !_translationViewActive,
-        onVolumeUp: _goToNextPage,
-        onVolumeDown: _goToPreviousPage,
-        child: PopScope(
-          // Search used to make this conditional: back meant "leave search"
-          // while the field was open in the bar. Search is a route of its own
-          // now, so it pops itself and back here only ever means "leave the
-          // reader".
-          onPopInvokedWithResult: (didPop, _) {
-            context.read<ReadingProgressProvider>().commitCurrentPage(
-              _currentPage,
-            );
-          },
+    return VolumeKeyNavigation(
+      // Off outside the paginated view: Auto Scroll travels the Mushaf on
+      // its own ticker, and search is a moment for typing, not for turning
+      // pages — the same pair of conditions the edge tap zones are shown
+      // under.
+      enabled:
+          context.watch<ReadingPreferencesProvider>().volumeKeyNavigation &&
+          !_autoScrollViewActive &&
+          !_translationViewActive,
+      onVolumeUp: _goToNextPage,
+      onVolumeDown: _goToPreviousPage,
+      child: PopScope(
+        // Search used to make this conditional: back meant "leave search"
+        // while the field was open in the bar. Search is a route of its own
+        // now, so it pops itself and back here only ever means "leave the
+        // reader".
+        onPopInvokedWithResult: (didPop, _) {
+          context.read<ReadingProgressProvider>().commitCurrentPage(
+            _currentPage,
+          );
+        },
+        // Any finger on the screen shows the bars and holds them while it is
+        // down; lifting it starts the 5s idle countdown. Translucent, so it
+        // only observes and never steals a scroll, tap or long press.
+        child: Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (_) => _chrome.onPointerDown(),
+          onPointerUp: (_) => _chrome.onPointerUp(),
+          onPointerCancel: (_) => _chrome.onPointerUp(),
           child: Scaffold(
             backgroundColor: colors.pageBackground,
             // The soft keyboard must overlay the reader, never resize it:
@@ -3130,9 +3263,8 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
 
   Widget _body(MushafColors colors) {
     final repository = context.read<QuranMetadataRepository>();
-    final showPageInfo = context
-        .watch<ReadingPreferencesProvider>()
-        .showPageInfo;
+    final preferences = context.watch<ReadingPreferencesProvider>();
+    final showPageInfo = preferences.showPageInfo;
 
     // bottom: false — when the keyboard appears the system inset collapses
     // MediaQuery.padding.bottom to zero, and a bottom-aware SafeArea would grow
@@ -3159,7 +3291,7 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
           !_tasmeeActive &&
           !_translationViewActive,
       showAudioButton: !_isLandscape,
-      onAudioTap: _startPlayingCurrentPage,
+      onAudioTap: _openListenMenu,
       onAutoScrollTap: _toggleAutoScroll,
       autoScrollActive: _autoScrollViewActive,
       trailing: _autoScrollViewActive
@@ -3506,6 +3638,42 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
                 bottom: _navInset + AppSpacing.md,
                 child: quickActions,
               ),
+        // Where the reader is — Hizb quarter and Juz' — read off the
+        // database's own Maqra'/Hizb rows for [_currentPage], so it follows
+        // every page change (swipe, Auto Scroll, a jump) on the next build.
+        // Hidden except for a few seconds when a new Maqra' is reached.
+        // Centred at the foot of the page in portrait, above the bottom nav
+        // and mini player while they show — and above the quick-action pair's
+        // row too while the chrome shows, as the pill is too wide to sit
+        // beside its two buttons on a narrow phone. Landscape's
+        // foot belongs to the centred Auto Scroll button, so there it sits at
+        // the top. Pointer-free: see [ReaderSectionBadge].
+        if (!_translationViewActive && !_searchActive)
+          AnimatedPositioned(
+            duration: AppMotion.duration(context, ReaderChromeMotion.slide),
+            curve: ReaderChromeMotion.slideCurve,
+            left: ReaderChromeSizes.capsuleMargin,
+            right: ReaderChromeSizes.capsuleMargin,
+            top: _isLandscape
+                ? safeArea.top + ReaderChromeSizes.capsuleGap
+                : null,
+            bottom: _isLandscape
+                ? null
+                : _bottomDockInset +
+                      AppSpacing.md +
+                      // Clear of the 48dp quick-action buttons' row.
+                      (_isTopBarVisible ? 48 + AppSpacing.sm : 0),
+            child: Center(
+              child: ReaderSectionBadge(
+                section: sectionForPage(repository, _currentPage),
+                pageNumber: _currentPage,
+                opensMaqra:
+                    repository.maqraForPage(_currentPage)?.startPage ==
+                    _currentPage,
+                announceChanges: preferences.displayMarkerPopups,
+              ),
+            ),
+          ),
         // The overlay stand-in for the Scaffold's top bar — see
         // [_immersiveChrome]. Same widget, same actions; it just floats
         // over the head of the page and fades with the bottom nav instead
@@ -3640,8 +3808,13 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
     switch (destination) {
       case ReaderDestination.quran:
         break;
-      case ReaderDestination.fiqh:
-        unawaited(_openFiqh());
+      case ReaderDestination.adawaat:
+        unawaited(
+          AdawaatScreen.show(
+            context,
+            onSwitchDestination: _switchDestinationFromElsewhere,
+          ),
+        );
       case ReaderDestination.sessions:
         unawaited(_openSessions());
       case ReaderDestination.tools:
@@ -3679,14 +3852,9 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
     );
   }
 
-  /// Opens Fiqh al-Shafi'i's levels — see [ReaderDestination.fiqh].
-  Future<void> _openFiqh() => FiqhScreen.show(
-    context,
-    onSwitchDestination: _switchDestinationFromElsewhere,
-  );
-
-  /// Opens the Hadith placeholder — see [ReaderDestination.hadith].
-  Future<void> _openHadith() => HadithScreen.show(
+  /// Opens the Hadith tab where the reader left it — the last hadith read,
+  /// or the Nine Books on a first visit; see [HadithScreen.open].
+  Future<void> _openHadith() => HadithScreen.open(
     context,
     onSwitchDestination: _switchDestinationFromElsewhere,
   );
@@ -3940,6 +4108,15 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
                     removeBottom: true,
                     child: ListView.builder(
                       controller: _continuousScrollController,
+                      // A drag stops at the end of the unit being read by,
+                      // the same place the ticker stops; the "Next …" offer
+                      // is what carries the reader on from there.
+                      physics: _ContinuousSegmentLimitPhysics(
+                        limit: _continuousDragLimit,
+                        parent: ScrollConfiguration.of(
+                          context,
+                        ).getScrollPhysics(context),
+                      ),
                       itemExtent: extent,
                       itemCount: Mushaf.pageCount,
                       itemBuilder: (context, index) {
@@ -4375,6 +4552,34 @@ class _SegmentBoundaryPhysics extends ScrollPhysics {
     // lock, not a stop.
     if (limit != null && value > limit && position.pixels <= limit) {
       return value - limit;
+    }
+    return super.applyBoundaryConditions(position, value);
+  }
+}
+
+/// Holds Auto Scroll's continuous list inside the unit being read by — the
+/// vertical counterpart to [_SegmentBoundaryPhysics]. Forward only, and the
+/// limit is read live through [limit] for the same reason given there.
+class _ContinuousSegmentLimitPhysics extends ScrollPhysics {
+  const _ContinuousSegmentLimitPhysics({required this.limit, super.parent});
+
+  /// The furthest pixel offset a drag may reach, or null when none holds it.
+  final double? Function(ScrollMetrics position) limit;
+
+  @override
+  _ContinuousSegmentLimitPhysics applyTo(ScrollPhysics? ancestor) =>
+      _ContinuousSegmentLimitPhysics(
+        limit: limit,
+        parent: buildParent(ancestor),
+      );
+
+  @override
+  double applyBoundaryConditions(ScrollMetrics position, double value) {
+    final max = limit(position);
+    // As in [_SegmentBoundaryPhysics]: a reader already past the limit (it
+    // moved under them) is never stranded against a boundary behind them.
+    if (max != null && value > max && position.pixels <= max + 0.5) {
+      return value - max;
     }
     return super.applyBoundaryConditions(position, value);
   }

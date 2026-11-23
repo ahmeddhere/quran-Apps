@@ -36,6 +36,7 @@ import 'package:quran_app/features/quran/data/mushaf_page_store.dart';
 import 'package:quran_app/features/quran/data/mushaf_width.dart';
 import 'package:quran_app/features/quran/data/mushaf_zip.dart';
 import 'package:quran_app/features/quran/data/page_asset_cache.dart';
+import 'package:quran_app/features/quran/data/page_raster.dart';
 import 'package:quran_app/features/quran/data/quran_image_client.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -159,8 +160,30 @@ class _Host {
   /// Every path answers 404.
   bool missingEverything = false;
 
+  /// `Last-Modified` per path, answered to a HEAD — which is kept apart in
+  /// [heads], so [requests] stays what was downloaded.
+  final Map<String, DateTime> lastModified = {};
+  final List<String> heads = [];
+
   http.Client get client => MockClient.streaming((request, _) async {
     final path = request.url.path;
+    if (request.method == 'HEAD') {
+      heads.add(path);
+      if (offline) throw const SocketException('offline');
+      final bytes = missingEverything ? null : files[path];
+      if (bytes == null) {
+        return http.StreamedResponse(const Stream.empty(), 404);
+      }
+      final date = lastModified[path];
+      return http.StreamedResponse(
+        const Stream.empty(),
+        200,
+        headers: {
+          'content-length': '${bytes.length}',
+          if (date != null) 'last-modified': HttpDate.format(date),
+        },
+      );
+    }
     requests.add(path);
     final range = request.headers['Range'];
     ranges.add(range);
@@ -227,10 +250,10 @@ void main() {
     Uint8List? lineInfo,
   }) async {
     final host = _Host();
-    host.files['/data/zips/lines_$_width.zip'] = lines == null
+    host.files['/data/1441/zips/lines_$_width.zip'] = lines == null
         ? (_defaultZip ??= _zip(_lineFiles()))
         : _zip(lines);
-    host.files['/data/databases/lineinfo/lineinfo_$_width.zip'] = _zip({
+    host.files['/data/1441/databases/lineinfo/lineinfo_$_width.zip'] = _zip({
       'lineinfo_$_width.db': lineInfo ?? await _lineInfoDb(scratch),
     });
     return host;
@@ -361,29 +384,29 @@ void main() {
   group('QuranImageClient URLs', () {
     test('are the layout Quran Android downloads from', () {
       final c = QuranImageClient(baseUrl: Uri.parse('https://h/data'));
-      expect(c.zipUrl(1080).toString(), 'https://h/data/zips/lines_1080.zip');
+      expect(c.zipUrl(1080).toString(), 'https://h/data/1441/zips/lines_1080.zip');
       expect(
         c.lineInfoUrl(1080).toString(),
-        'https://h/data/databases/lineinfo/lineinfo_1080.zip',
+        'https://h/data/1441/databases/lineinfo/lineinfo_1080.zip',
       );
       expect(
         c.patchUrl(1080, 8).toString(),
-        'https://h/data/patches/v8/patch_lines_1080_v8.zip',
+        'https://h/data/1441/patches/v8/patch_lines_1080_v8.zip',
       );
       expect(
         c.lineUrl(1080, 6, 3).toString(),
-        'https://h/data/lines_1080/6/3.png',
+        'https://h/data/1441/lines_1080/6/3.png',
       );
     });
 
     test('keep the path prefix of the base, with or without a slash', () {
       for (final base in ['https://h/a/b', 'https://h/a/b/']) {
         final c = QuranImageClient(baseUrl: Uri.parse(base));
-        expect(c.zipUrl(480).path, '/a/b/zips/lines_480.zip');
+        expect(c.zipUrl(480).path, '/a/b/1441/zips/lines_480.zip');
       }
       expect(
         QuranImageClient(baseUrl: Uri.parse('https://h')).zipUrl(480).path,
-        '/zips/lines_480.zip',
+        '/1441/zips/lines_480.zip',
       );
     });
   });
@@ -699,8 +722,8 @@ void main() {
       expect(
         host.requests,
         containsAll([
-          '/data/zips/lines_$_width.zip',
-          '/data/databases/lineinfo/lineinfo_$_width.zip',
+          '/data/1441/zips/lines_$_width.zip',
+          '/data/1441/databases/lineinfo/lineinfo_$_width.zip',
         ]),
       );
       controller.dispose();
@@ -726,9 +749,61 @@ void main() {
       },
     );
 
+    test('a set the host republishes replaces the one on the device, '
+        'behind the reader', () async {
+      final zipPath = '/data/1441/zips/lines_$_width.zip';
+      final host = await fullHost();
+      host.lastModified[zipPath] = DateTime.utc(2026, 1, 5);
+      var controller = controllerFor(host);
+      await settle(() => controller.isComplete);
+      controller.dispose();
+      expect(cache.recordedPublishedAt, DateTime.utc(2026, 1, 5));
+
+      // Same host date: the next launch downloads nothing.
+      host.requests.clear();
+      controller = controllerFor(host);
+      await settle(() => controller.isComplete);
+      await controller.checkForUpdate();
+      expect(host.requests, isEmpty);
+      controller.dispose();
+
+      // A fixed set at the same address, newer.
+      host.files[zipPath] = _zip(_lineFiles());
+      host.lastModified[zipPath] = DateTime.utc(2026, 2, 5);
+      host.requests.clear();
+      controller = controllerFor(host);
+      await settle(() => controller.isComplete);
+      await controller.checkForUpdate();
+      expect(host.requests, contains(zipPath));
+      expect(cache.recordedPublishedAt, DateTime.utc(2026, 2, 5));
+      expect(cache.hasEveryLineFile, isTrue);
+      expect(await cache.findProblems(), isEmpty);
+      expect(cache.staging.root.existsSync(), isFalse);
+      controller.dispose();
+    });
+
+    test('a newer set that does not arrive leaves the old one', () async {
+      final zipPath = '/data/1441/zips/lines_$_width.zip';
+      final host = await fullHost();
+      host.lastModified[zipPath] = DateTime.utc(2026, 1, 5);
+      var controller = controllerFor(host);
+      await settle(() => controller.isComplete);
+      controller.dispose();
+
+      host.lastModified[zipPath] = DateTime.utc(2026, 2, 5);
+      host.files[zipPath] = Uint8List.fromList(List.filled(64, 7));
+      controller = controllerFor(host);
+      await settle(() => controller.isComplete);
+      await controller.checkForUpdate();
+      expect(cache.recordedPublishedAt, DateTime.utc(2026, 1, 5));
+      expect(cache.hasEveryLineFile, isTrue);
+      expect(await cache.findProblems(), isEmpty);
+      controller.dispose();
+    });
+
     test('a download that drops resumes and still finishes', () async {
       final host = await fullHost()
-        ..dropAfter['/data/zips/lines_$_width.zip'] = 3000;
+        ..dropAfter['/data/1441/zips/lines_$_width.zip'] = 3000;
       final controller = controllerFor(host);
       await settle(() => controller.isComplete);
       expect(
@@ -746,7 +821,7 @@ void main() {
         lines: _lineFiles(damaged: bad, skip: gone),
       );
       for (final (page, line) in {...bad, ...gone}) {
-        host.files['/data/lines_$_width/$page/$line.png'] = _wholeLine(
+        host.files['/data/1441/lines_$_width/$page/$line.png'] = _wholeLine(
           seed: page,
         );
       }
@@ -755,7 +830,7 @@ void main() {
 
       expect(await cache.findProblems(), isEmpty);
       for (final (page, line) in {...bad, ...gone}) {
-        expect(host.requests, contains('/data/lines_$_width/$page/$line.png'));
+        expect(host.requests, contains('/data/1441/lines_$_width/$page/$line.png'));
       }
       controller.dispose();
     });
@@ -849,7 +924,7 @@ void main() {
       'a zip that will not unpack is deleted, and the next run works',
       () async {
         final host = await fullHost();
-        host.files['/data/zips/lines_$_width.zip'] = Uint8List.fromList(
+        host.files['/data/1441/zips/lines_$_width.zip'] = Uint8List.fromList(
           List.filled(500, 7),
         );
         final controller = controllerFor(host);
@@ -857,7 +932,7 @@ void main() {
         expect(cache.zipFile.existsSync(), isFalse);
         expect(File('${cache.zipFile.path}.part').existsSync(), isFalse);
 
-        host.files['/data/zips/lines_$_width.zip'] = _zip(_lineFiles());
+        host.files['/data/1441/zips/lines_$_width.zip'] = _zip(_lineFiles());
         await controller.start();
         expect(controller.isComplete, isTrue);
         controller.dispose();
@@ -931,7 +1006,10 @@ void main() {
           pageRatio: 1.8,
         );
         final page = await store.render(1);
-        expect(page.raster.lines, hasLength(MushafWidth.linesPerPage));
+        expect(
+          (page.raster as LinePageRaster).lines,
+          hasLength(MushafWidth.linesPerPage),
+        );
         expect(page.raster.width, _width);
         expect(page.raster.height, _grid.height);
         expect(page.layout.wordBboxes, hasLength(3));
@@ -959,20 +1037,23 @@ void main() {
         for (var line = 1; line <= MushafWidth.linesPerPage; line++) {
           if (line != 9) await cache.writeLine(9, line, png);
         }
-        final host = _Host()..files['/data/lines_$_width/9/9.png'] = png;
+        final host = _Host()..files['/data/1441/lines_$_width/9/9.png'] = png;
         final store = MushafPageStore.test(
           client: _clientFor(host),
           cache: cache,
         );
         final page = await store.render(9);
-        expect(page.raster.lines, hasLength(MushafWidth.linesPerPage));
+        expect(
+          (page.raster as LinePageRaster).lines,
+          hasLength(MushafWidth.linesPerPage),
+        );
         expect(
           cache.hasLine(9, 9),
           isTrue,
           reason: 'written where the zip would',
         );
         expect(await cache.lineProblem(9, 9), isNull);
-        expect(host.requests, ['/data/lines_$_width/9/9.png']);
+        expect(host.requests, ['/data/1441/lines_$_width/9/9.png']);
 
         // Drawn without word boxes rather than not at all when the word
         // database is not there.
@@ -992,7 +1073,7 @@ void main() {
             line == 6 ? Uint8List.fromList(List.filled(80, 1)) : png,
           );
         }
-        final host = _Host()..files['/data/lines_$_width/4/6.png'] = png;
+        final host = _Host()..files['/data/1441/lines_$_width/4/6.png'] = png;
         final store = MushafPageStore.test(
           client: _clientFor(host),
           cache: cache,
@@ -1011,7 +1092,7 @@ void main() {
     ) async {
       await tester.runAsync(() async {
         final host = _Host()
-          ..files['/data/lines_$_width/2/1.png'] = _wholeLine(width: 720);
+          ..files['/data/1441/lines_$_width/2/1.png'] = _wholeLine(width: 720);
         final store = MushafPageStore.test(
           client: _clientFor(host),
           cache: cache,

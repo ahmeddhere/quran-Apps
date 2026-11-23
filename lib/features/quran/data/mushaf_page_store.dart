@@ -7,10 +7,13 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../../core/constants/mushaf.dart';
+import '../../settings/domain/mushaf_page_type.dart';
 import '../domain/page_layout.dart';
+import 'ayah_info_database.dart';
 import 'line_info_database.dart';
 import 'mushaf_width.dart';
 import 'page_asset_cache.dart';
+import 'page_image_set.dart';
 import 'page_raster.dart';
 import 'quran_image_client.dart';
 
@@ -24,7 +27,7 @@ import 'quran_image_client.dart';
 /// value makes that impossible to get wrong.
 @immutable
 class RenderedMushafPage {
-  final LinePageRaster raster;
+  final PageRaster raster;
   final PageLayout layout;
 
   const RenderedMushafPage({required this.raster, required this.layout});
@@ -83,6 +86,15 @@ class MushafPageStore extends ChangeNotifier {
       <int, Future<RenderedMushafPage>>{};
 
   Future<LineInfoDatabase?>? _lineInfo;
+
+  /// Which printed Mushaf the pages are read from — see [usePageType].
+  MushafPageType _pageType = MushafPageType.classic;
+
+  /// The Madani set's word database, opened once while it is in use.
+  Future<AyahInfoDatabase?>? _ayahInfo;
+
+  /// Width ÷ height of a Madani page, read from the set once it is chosen.
+  double? _madaniAspect;
 
   MushafPageStore._({
     required QuranImageClient client,
@@ -186,7 +198,135 @@ class MushafPageStore extends ChangeNotifier {
 
   /// Width ÷ height of [pageNumber]. Every page on a device is the same shape
   /// (the grid's), so this does not depend on what has been read.
-  double aspectRatioOf(int pageNumber) => grid.width / grid.height;
+  double aspectRatioOf(int pageNumber) =>
+      _pageType == MushafPageType.madani && _madaniAspect != null
+      ? _madaniAspect!
+      : grid.width / grid.height;
+
+  // ---- page type ---------------------------------------------------------- #
+
+  /// The printed Mushaf the pages are read from now.
+  MushafPageType get pageType => _pageType;
+
+  /// The Madani 1441 set for this device — the width it already downloaded,
+  /// else the one its screen calls for. Null for an unconfigured store.
+  PageImageSet? get madaniSet {
+    final supportDir = _supportDir;
+    if (supportDir == null) return null;
+    final root = Directory(p.join(supportDir.path, 'mushaf_1441'));
+    final pinned = PageImageSet.pinnedWidth(root);
+    if (pinned != null) {
+      final set = PageImageSet(root: root, width: pinned);
+      // A retired width is read while it is here, never downloaded again.
+      if (set.isCurrent || set.isInstalled) return set;
+    }
+    return PageImageSet(root: root, width: madaniWidthForScreen);
+  }
+
+  /// The current Madani width this device's screen calls for.
+  int get madaniWidthForScreen {
+    final shortest = MushafWidth.displayShortestSide();
+    return shortest == null
+        ? PageImageSet.widths.last
+        : PageImageSet.forShortestSide(shortest);
+  }
+
+  /// Reads the pages from [type] from now on. False — and nothing changes —
+  /// when that Mushaf is not on this device yet (see
+  /// `PageImageSet.isInstalled`): the reader keeps the pages it has rather
+  /// than showing none.
+  Future<bool> usePageType(MushafPageType type) async {
+    if (type == _pageType) return true;
+    double? aspect;
+    if (type == MushafPageType.madani) {
+      final set = madaniSet;
+      if (set == null || !set.isInstalled) return false;
+      final height = await set.pageHeight();
+      if (height == null || height <= 0) return false;
+      aspect = set.width / height;
+    }
+    _pageType = type;
+    _madaniAspect = aspect;
+    await _closeAyahInfo();
+    _memory.clear();
+    notifyListeners();
+    return true;
+  }
+
+  /// Puts [next] — a newer Madani set the host published, downloaded whole
+  /// beside the one on this device — in its place, and reads the new pages
+  /// from now on: the reader redraws the page it is on in the new print.
+  Future<void> replaceMadaniSet(PageImageSet next) async {
+    final set = madaniSet;
+    if (set == null) return;
+    await _closeAyahInfo();
+    await set.replaceWith(next);
+    _previews.remove(MushafPageType.madani);
+    // The width may have changed with it (a retired set replaced).
+    final placed = madaniSet ?? set;
+    if (_pageType == MushafPageType.madani) {
+      final height = await placed.pageHeight();
+      if (height != null && height > 0) _madaniAspect = placed.width / height;
+      _memory.clear();
+    }
+    notifyListeners();
+  }
+
+  /// Width of the Madani page the Page Type screen previews before the set is
+  /// downloaded: enough for a phone-sized card, a fraction of a full page.
+  static const int _previewWidth = 479;
+
+  final Map<MushafPageType, PageRaster> _previews = {};
+
+  /// [page] as [type] draws it, whichever Mushaf is in use — for the Page Type
+  /// screen to show the two side by side. The classic page and an installed
+  /// Madani page come from disk; a Madani page not yet downloaded is fetched
+  /// on its own, small. Kept for the session once read, never written to
+  /// disk; a failed read (offline) is tried again next time.
+  Future<PageRaster> previewPage(MushafPageType type, int page) async {
+    final cached = _previews[type];
+    if (cached != null) return cached;
+    final cache = _cache;
+    final client = _client;
+    if (cache == null || client == null) {
+      throw const QuranImageException('the Mushaf pages are not configured');
+    }
+    final PageRaster raster;
+    switch (type) {
+      case MushafPageType.classic:
+        final lines = await Future.wait([
+          for (var line = 1; line <= MushafWidth.linesPerPage; line++)
+            _decodeLine(cache, page, line),
+        ]);
+        raster = LinePageRaster(grid: grid, lines: lines);
+      case MushafPageType.madani:
+        final set = madaniSet;
+        raster = WholePageRaster(
+          set != null && set.isInstalled
+              ? await _decodeWholePage(set, page)
+              : await _decode(await client.fetchPageImage(_previewWidth, page)),
+        );
+    }
+    return _previews[type] = raster;
+  }
+
+  Future<void> _closeAyahInfo() async {
+    final open = _ayahInfo;
+    _ayahInfo = null;
+    if (open != null) await (await open)?.close();
+  }
+
+  Future<AyahInfoDatabase?> _openAyahInfo(PageImageSet set) {
+    return _ayahInfo ??= () async {
+      if (!set.hasAyahInfo) return null;
+      try {
+        return await AyahInfoDatabase.open(set.ayahInfoFile);
+      } on Object catch (error) {
+        debugPrint('MushafPageStore: ayahinfo unreadable ($error)');
+        return null;
+      }
+    }();
+  }
 
   /// The shape Auto Scroll's list gives every leaf: the set's one shape.
   double get narrowestAspectRatio => aspectRatioOf(Mushaf.firstPage);
@@ -230,6 +370,7 @@ class MushafPageStore extends ChangeNotifier {
       final db = await open;
       await db?.close();
     }
+    await _closeAyahInfo();
     notifyListeners();
   }
 
@@ -279,18 +420,86 @@ class MushafPageStore extends ChangeNotifier {
     if (cache == null || _client == null) {
       throw const QuranImageException('the Mushaf pages are not configured');
     }
+    if (_pageType == MushafPageType.madani) {
+      final set = madaniSet;
+      if (set != null) return _loadWholePage(set, pageNumber);
+    }
 
+    // The word boxes are read alongside the line images rather than after
+    // them: opening the word database is its own wait on the first page.
+    final layoutFuture = _layoutFor(cache, pageNumber);
     final lines = await Future.wait([
       for (var line = 1; line <= MushafWidth.linesPerPage; line++)
         _decodeLine(cache, pageNumber, line),
     ]);
-    final layout = await _layoutFor(cache, pageNumber);
+    final layout = await layoutFuture;
     final rendered = RenderedMushafPage(
       raster: LinePageRaster(grid: grid, lines: lines),
       layout: layout,
     );
     _remember(pageNumber, rendered);
     return rendered;
+  }
+
+  /// A Madani page: its image from disk (or, when it is missing or will not
+  /// decode, fetched on its own and put back), and its words from
+  /// `ayahinfo_<W>.db`.
+  Future<RenderedMushafPage> _loadWholePage(PageImageSet set, int page) async {
+    final type = _pageType;
+    final image = await _decodeWholePage(set, page);
+    final width = image.width.toDouble();
+    final height = image.height.toDouble();
+    PageLayout? layout;
+    final db = await _openAyahInfo(set);
+    if (db != null) {
+      try {
+        layout = await db.layoutFor(page, width: width, height: height);
+      } on Object catch (error) {
+        debugPrint('MushafPageStore: no word boxes for page $page ($error)');
+      }
+    }
+    final rendered = RenderedMushafPage(
+      raster: WholePageRaster(image),
+      layout:
+          layout ??
+          PageLayout(
+            pageNumber: page,
+            width: width,
+            height: height,
+            wordBboxes: const [],
+          ),
+    );
+    // Switched back to the classic set while this page was loading: keep it
+    // out of a memory that now belongs to the other set.
+    if (type == _pageType) _remember(page, rendered);
+    return rendered;
+  }
+
+  Future<ui.Image> _decodeWholePage(PageImageSet set, int page) async {
+    final file = set.pageFile(page);
+    if (await file.exists()) {
+      try {
+        return await _decode(await file.readAsBytes());
+      } on Object catch (error) {
+        debugPrint('MushafPageStore: Madani page $page unreadable ($error)');
+        await file.delete();
+      }
+    }
+    final bytes = await _client!.fetchPageImage(set.width, page);
+    final size = PageAssetCache.pngSize(bytes);
+    if (size == null || size.$1 != set.width) {
+      throw QuranImageException('Madani page $page from the host is unusable');
+    }
+    final image = await _decode(bytes);
+    try {
+      await file.parent.create(recursive: true);
+      final tmp = File('${file.path}.tmp');
+      await tmp.writeAsBytes(bytes, flush: true);
+      await tmp.rename(file.path);
+    } on Object catch (error) {
+      debugPrint('MushafPageStore: could not keep Madani page $page ($error)');
+    }
+    return image;
   }
 
   /// One line's image: from disk, or — if it is missing, or is there but will
@@ -384,6 +593,7 @@ class MushafPageStore extends ChangeNotifier {
   void dispose() {
     if (_ownsClient) _client?.close();
     unawaited(_lineInfo?.then((db) => db?.close()) ?? Future<void>.value());
+    unawaited(_closeAyahInfo());
     super.dispose();
   }
 }

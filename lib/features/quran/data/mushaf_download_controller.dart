@@ -184,6 +184,11 @@ class MushafDownloadController extends ChangeNotifier {
       final needsDownload =
           !wasWhole || !cache.hasVersion(QuranImageConfig.imageVersion);
       final needsLineInfo = !cache.hasLineInfo;
+      // Asked before the download, so a set the host republishes while it
+      // arrives is still seen as newer by the next [checkForUpdate].
+      final published = needsDownload
+          ? await _hostPublished(client, cache.width)
+          : null;
 
       if (needsDownload || needsLineInfo) {
         // Held as a foreground service so the download goes on with the app
@@ -223,6 +228,7 @@ class MushafDownloadController extends ChangeNotifier {
         }
         await cache.markVerified(QuranImageConfig.imageVersion);
       }
+      if (published != null) await cache.recordPublished(published);
       await cache.pinWidth();
       // Whole and verified: stamp it if the zip came without the marker, and
       // make the store read what is now on disk.
@@ -232,6 +238,9 @@ class MushafDownloadController extends ChangeNotifier {
       await _store.reloadFromDisk();
       unawaited(_store.removeLegacyPages());
       _finish();
+      // A set that was already here may be older than the host's: look, and
+      // bring a newer one in behind the reader.
+      if (!needsDownload) unawaited(checkForUpdate());
     } on QuranImageException catch (error) {
       debugPrint('MushafDownloadController: $error');
       _fail();
@@ -240,6 +249,96 @@ class MushafDownloadController extends ChangeNotifier {
       // network problem, but the same answer — try again from what is on disk.
       debugPrint('MushafDownloadController: $error\n$stack');
       _fail();
+    }
+  }
+
+  // ---- a newer set -------------------------------------------------------- #
+
+  /// When the host published the set of [width]: the later of its line zip
+  /// and its word database. Null when it cannot be asked.
+  Future<DateTime?> _hostPublished(QuranImageClient client, int width) async {
+    final dates = await Future.wait([
+      client.lastModifiedOf(client.zipUrl(width)),
+      client.lastModifiedOf(client.lineInfoUrl(width)),
+    ]);
+    final known = dates.whereType<DateTime>();
+    if (known.isEmpty) return null;
+    return known.reduce((a, b) => a.isAfter(b) ? a : b);
+  }
+
+  /// Asks the host whether it has republished the set (a fixed line) since
+  /// the one on this device, and if so downloads it beside the lines being
+  /// read and puts it in their place once every line checks out. Nothing
+  /// changes when offline, when the host has nothing newer, or when the new
+  /// set does not arrive whole — the reader keeps the set it has.
+  Future<void> checkForUpdate() {
+    if (!isComplete || !_store.isConfigured) return Future.value();
+    return _updateRun ??= _update().whenComplete(() => _updateRun = null);
+  }
+
+  Future<void>? _updateRun;
+
+  Future<void> _update() async {
+    final cache = _store.cache;
+    final client = _store.client;
+    if (cache == null || client == null) return;
+    try {
+      final published = await _hostPublished(client, cache.width);
+      final installed = cache.publishedAt(QuranImageConfig.imageVersion);
+      if (published == null ||
+          (installed != null && !published.isAfter(installed))) {
+        return;
+      }
+      debugPrint('MushafDownloadController: host set of $published is newer');
+
+      final next = cache.staging;
+      // What an earlier, stopped update left is kept only if it is this one.
+      if (next.recordedPublishedAt != published) await next.clear();
+      await next.recordPublished(published);
+
+      var whole = false;
+      await DownloadKeepAlive.instance.track('Updating the Mushaf', (_) async {
+        if (!next.hasEveryLineFile) {
+          await _fetchZip(client.zipUrl(next.width), next.zipFile, next.root);
+        }
+        if (_disposed) return;
+        if (!next.hasLineInfo) {
+          await _fetchZip(
+            client.lineInfoUrl(next.width),
+            next.lineInfoZipFile,
+            next.databasesDir,
+          );
+        }
+        if (_disposed) return;
+        final problems = await next.findProblems();
+        // Mostly wrong is the wrong set, not a few lines to fill in.
+        if (problems.length >
+            Mushaf.pageCount * MushafWidth.linesPerPage ~/ 4) {
+          await next.clear();
+          return;
+        }
+        for (final (page, line) in problems.keys) {
+          if (_disposed) return;
+          await _repairLine(next, client, page, line);
+        }
+        for (final (page, line) in problems.keys) {
+          if (await next.lineProblem(page, line) != null) return;
+        }
+        whole = true;
+      });
+      if (!whole || _disposed) return;
+
+      await next.markVerified(QuranImageConfig.imageVersion);
+      if (!next.hasVersion(QuranImageConfig.imageVersion)) {
+        await next.markVersion(QuranImageConfig.imageVersion);
+      }
+      await cache.replaceWith(next);
+      await _store.reloadFromDisk();
+      debugPrint('MushafDownloadController: updated to the set of $published');
+    } on Object catch (error) {
+      // The old set is untouched; the next launch tries again from what
+      // had arrived.
+      debugPrint('MushafDownloadController: update: $error');
     }
   }
 

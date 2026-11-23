@@ -452,7 +452,59 @@ class AppLocalizationsAr extends AppLocalizations {
   String get downloadAmountJuz => 'جزء';
 
   @override
-  String get mushafPageTypeStandard => 'قياسي';
+  String get mushafPageTypeClassic => 'المصحف الكلاسيكي';
+
+  @override
+  String get mushafPageTypeMadani => 'مصحف المدينة';
+
+  @override
+  String get mushafPageTypeClassicDetail => 'سطرًا بسطر، مثبّت مع التطبيق';
+
+  @override
+  String get mushafPageTypeMadaniDetail => 'طبعة مجمع الملك فهد، 1441هـ';
+
+  @override
+  String get mushafPageTypeIntro =>
+      'اختر المصحف الذي تُعرض منه صفحاتك. يبقى موضعك وعلاماتك وملاحظاتك كما هي.';
+
+  @override
+  String get mushafPageTypeInUse => 'قيد الاستخدام';
+
+  @override
+  String get mushafPageTypeUse => 'استخدم هذا المصحف';
+
+  @override
+  String get mushafPageTypeDownload => 'تنزيل';
+
+  @override
+  String mushafPageTypeDownloadSize(String size) {
+    return 'تنزيل ($size)';
+  }
+
+  @override
+  String mushafPageTypeDownloading(int percent) {
+    return 'جارٍ التنزيل $percent٪';
+  }
+
+  @override
+  String get mushafPageTypeChecking => 'جارٍ فحص الصفحات…';
+
+  @override
+  String get mushafPageTypeFailed => 'توقف التنزيل. اضغط للمحاولة مجددًا.';
+
+  @override
+  String get mushafPageTypeCancel => 'إلغاء التنزيل';
+
+  @override
+  String get mushafPageTypePreviewUnavailable => 'المعاينة تحتاج إلى اتصال';
+
+  @override
+  String mushafPageTypeUpdating(int percent) {
+    return 'جارٍ تنزيل الطبعة الجديدة $percent٪ — تابع القراءة';
+  }
+
+  @override
+  String get mushafPageTypeUpdateFailed => 'توقف تنزيل الطبعة الجديدة.';
 
   @override
   String get subacRangePage => 'صفحة';
@@ -600,6 +652,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get audioDownloadSurah => 'تنزيل السورة';
+
+  @override
+  String get audioDownloadQueued => 'في انتظار التنزيل — اضغط للإلغاء';
+
+  @override
+  String get audioDownloadTapToRetry => 'توقّف التنزيل — اضغط لإعادة المحاولة';
 
   @override
   String get audioPreviousAyah => 'الآية السابقة';
@@ -922,6 +980,36 @@ class AppLocalizationsAr extends AppLocalizations {
   String get hadithNoLongerAvailable => 'هذا الحديث لم يعد متاحًا';
 
   @override
+  String get hadithBookmarksEmptyTitle => 'لا توجد أحاديث محفوظة بعد';
+
+  @override
+  String get hadithBookmarksEmptyHint =>
+      'اضغط زر العلامة المرجعية أثناء قراءة حديث لحفظه هنا.';
+
+  @override
+  String get hadithRecentSearches => 'عمليات البحث الأخيرة';
+
+  @override
+  String get hadithNavSaved => 'المحفوظة';
+
+  @override
+  String get hadithSavedTitle => 'الأحاديث المحفوظة';
+
+  @override
+  String get hadithClearAllSavedQuestion => 'مسح كل الأحاديث المحفوظة؟';
+
+  @override
+  String hadithClearAllBookmarksBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count من الأحاديث المحفوظة',
+      one: 'حديث محفوظ واحد',
+    );
+    return 'سيؤدي هذا إلى حذف $_temp0. يمكنك التراجع مباشرة بعد ذلك.';
+  }
+
+  @override
   String get commonCopied => 'تم النسخ';
 
   @override
@@ -955,6 +1043,19 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get hadithNavHome => 'الرئيسية';
+
+  @override
+  String get hadithStartOver => 'البدء من البداية';
+
+  @override
+  String get hadithStartOverMessage =>
+      'هل تريد نسيان الحديث الذي كنت تقرؤه؟ سيفتح قسم الحديث على قائمة الكتب حتى تقرأ حديثًا آخر.';
+
+  @override
+  String get hadithStartOverConfirm => 'ابدأ من جديد';
+
+  @override
+  String get hadithStartOverDone => 'تم مسح موضع القراءة.';
 
   @override
   String get hadithNavBooks => 'الكتب';
@@ -1107,7 +1208,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get hadithAudioListen => 'استمع إلى هذا الحديث';
 
   @override
-  String hadithAudioTrackTitle(String book, int number) {
+  String hadithAudioTrackTitle(String book, String number) {
     return '$book، الحديث $number';
   }
 
@@ -1143,7 +1244,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String hadithAudioNumber(int number) {
+  String hadithAudioNumber(String number) {
     return 'حديث رقم $number';
   }
 
@@ -1514,6 +1615,22 @@ class AppLocalizationsAr extends AppLocalizations {
   String get tasbihHint => 'اضغط على الدائرة للعدّ · اضغط مطولًا للتراجع';
 
   @override
+  String get tasbihMilestones => 'المحطات';
+
+  @override
+  String get tasbihLifetimeTotal => 'إجمالي الأذكار';
+
+  @override
+  String tasbihMilestoneNext(String remaining, String milestone) {
+    return 'تبقّى $remaining للوصول إلى $milestone';
+  }
+
+  @override
+  String tasbihMilestoneReached(String count) {
+    return 'بلغتَ $count ذكر';
+  }
+
+  @override
   String tasbihLoopComplete(String dhikr, int target) {
     return 'اكتمل $dhikr × $target';
   }
@@ -1535,10 +1652,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get tasbihAddCustom => 'إضافة ذكر مخصص';
 
   @override
-  String get tasbihVibrateOnTap => 'الاهتزاز عند الضغط';
+  String get tasbihVibrateOnTap => 'الاهتزاز عند بلوغ الهدف';
 
   @override
-  String get tasbihSoundOnTap => 'الصوت عند الضغط';
+  String get tasbihSoundOnTap => 'الصوت عند بلوغ الهدف';
 
   @override
   String get tasbihTargetForDhikr => 'الهدف لهذا الذكر';
@@ -1687,6 +1804,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get mushafDownloadReady => 'جاهز.';
 
   @override
+  String get mushafPageLoadFailed => 'تعذّر تحميل هذه الصفحة.';
+
+  @override
   String mushafPagesProgress(int done, int total) {
     return '$done / $total صفحة';
   }
@@ -1804,6 +1924,21 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String indexHizbLine(int hizb, String surah, int ayah) {
     return 'الحزب $hizb · $surah: $ayah';
+  }
+
+  @override
+  String readerSectionHizb(int hizb) {
+    return 'الحزب $hizb';
+  }
+
+  @override
+  String readerSectionHizbQuarter(String fraction, int hizb) {
+    return '$fraction الحزب $hizb';
+  }
+
+  @override
+  String readerSectionSemantics(String section, String juz) {
+    return 'الموضع الحالي: $section، $juz';
   }
 
   @override
@@ -2036,6 +2171,83 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get tafsirAllDownloaded => 'تم تنزيل جميع أجزاء التفسير';
+
+  @override
+  String tafsirSurahsLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'بقيت $count سورة',
+      few: 'بقيت $count سور',
+      two: 'بقيت سورتان',
+      one: 'بقيت سورة واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tafsirAllSurahsDownloaded => 'تم تنزيل جميع سور التفسير';
+
+  @override
+  String tafsirConfirmSurahsBody(int count) {
+    return 'سيتم تنزيل $count سورة، بملف لكل آية، لذا قد يكون الحجم كبيرًا. استخدم شبكة Wi-Fi إن أمكن، وأبقِ التطبيق مفتوحًا حتى ينتهي التنزيل. تُتخطّى الآيات المنزَّلة مسبقًا.';
+  }
+
+  @override
+  String get audioRecitationsTitle => 'تلاوة القرآن';
+
+  @override
+  String audioRecitersCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count قارئ',
+      few: '$count قراء',
+      two: 'قارئان',
+      one: 'قارئ واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tafsirSheikhsTitle => 'التفسير';
+
+  @override
+  String tafsirSheikhsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count شيخ',
+      few: '$count شيوخ',
+      two: 'شيخان',
+      one: 'شيخ واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tafsirAyahsDownloaded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count آية منزَّلة',
+      few: '$count آيات منزَّلة',
+      two: 'آيتان منزَّلتان',
+      one: 'آية واحدة منزَّلة',
+      zero: 'لم تُنزَّل أي آية',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tafsirSurahAyahsDownloaded(int downloaded, int total) {
+    return 'تم تنزيل $downloaded من $total آية';
+  }
+
+  @override
+  String tafsirDeleteSurahConfirm(String surah) {
+    return 'حذف التفسير المنزَّل لسورة $surah؟';
+  }
 
   @override
   String tafsirDownloadingPart(int part, int total, int percent) {
@@ -2540,5 +2752,347 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String tasmeeProgress(int current, int total) {
     return 'الآية $current من $total';
+  }
+
+  @override
+  String get tasbihPeriodNone => 'بدون إعادة';
+
+  @override
+  String get tasbihPeriodDaily => 'يومي';
+
+  @override
+  String get tasbihPeriodWeekly => 'أسبوعي';
+
+  @override
+  String get tasbihPeriodMonthly => 'شهري';
+
+  @override
+  String get tasbihResetSchedule => 'جدول إعادة العدّ';
+
+  @override
+  String get tasbihResetsTonight => 'يُعاد الليلة';
+
+  @override
+  String tasbihResetsInDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'يُعاد بعد $count أيام',
+      one: 'يُعاد ليلة الغد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tasbihMyAdhkar => 'أذكارك';
+
+  @override
+  String get tasbihEditDhikr => 'تعديل الذكر';
+
+  @override
+  String get tasbihDeleteDhikr => 'حذف الذكر';
+
+  @override
+  String tasbihDeleteDhikrBody(String dhikr) {
+    return 'سيُحذف $dhikr. تبقى أيامه السابقة في تقاريرك.';
+  }
+
+  @override
+  String get tasbihPeriodNoneHint => 'فقط عندما تعيده بنفسك';
+
+  @override
+  String get tasbihPeriodDailyHint => 'يبدأ من جديد كل ليلة عند منتصف الليل';
+
+  @override
+  String get tasbihPeriodWeeklyHint => 'يبدأ من جديد كل ليلة جمعة';
+
+  @override
+  String get tasbihPeriodMonthlyHint => 'يبدأ من جديد في نهاية كل شهر';
+
+  @override
+  String tasbihDoneTimes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'اكتمل $count مرات',
+      one: 'اكتمل مرة واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tasbihPickerHint => 'انقر للاختيار · اضغط مطولًا للتعديل';
+
+  @override
+  String get libraryReports => 'التقارير';
+
+  @override
+  String get toolsReport => 'التقرير';
+
+  @override
+  String get activityTitle => 'تقرير النشاط';
+
+  @override
+  String get activityTabOverview => 'نظرة عامة';
+
+  @override
+  String get activityTabQuran => 'القرآن';
+
+  @override
+  String get activityTabKhatma => 'الختمة';
+
+  @override
+  String get activityTabRoutines => 'الصباح والمساء';
+
+  @override
+  String get activityTabHadith => 'الحديث';
+
+  @override
+  String get activityTabAdkar => 'الأذكار';
+
+  @override
+  String get activityTabTasbih => 'التسبيح';
+
+  @override
+  String get activityPeriodDay => 'يوم';
+
+  @override
+  String get activityPeriodWeek => 'أسبوع';
+
+  @override
+  String get activityPeriodMonth => 'شهر';
+
+  @override
+  String get activityToday => 'اليوم';
+
+  @override
+  String get activityThisWeek => 'هذا الأسبوع';
+
+  @override
+  String get activityThisMonth => 'هذا الشهر';
+
+  @override
+  String get activityPrevious => 'السابق';
+
+  @override
+  String get activityNext => 'التالي';
+
+  @override
+  String get activityCurrentStreak => 'السلسلة الحالية';
+
+  @override
+  String get activityBestStreak => 'أطول سلسلة';
+
+  @override
+  String get activityConsistency => 'الانتظام';
+
+  @override
+  String get activityActiveDays => 'أيام النشاط';
+
+  @override
+  String get activityAllTime => 'منذ البداية';
+
+  @override
+  String get activityPages => 'الصفحات';
+
+  @override
+  String get activityAyahs => 'الآيات';
+
+  @override
+  String get activitySurahs => 'السور';
+
+  @override
+  String get activityJuz => 'الأجزاء';
+
+  @override
+  String get activityDailyAverage => 'المعدل اليومي';
+
+  @override
+  String get activityTopSurahs => 'السور الأكثر قراءة';
+
+  @override
+  String get activityHadithRead => 'الأحاديث المقروءة';
+
+  @override
+  String get activityBooks => 'الكتب';
+
+  @override
+  String get activityByBook => 'حسب الكتاب';
+
+  @override
+  String get activityRepetitions => 'التكرارات';
+
+  @override
+  String get activityDuasCompleted => 'الأدعية المكتملة';
+
+  @override
+  String get activityDuasPractised => 'الأدعية المقروءة';
+
+  @override
+  String get activityTodayProgress => 'تقدم اليوم';
+
+  @override
+  String get activityMostRecited => 'الأكثر ترديدًا';
+
+  @override
+  String get activityMorning => 'الصباح';
+
+  @override
+  String get activityEvening => 'المساء';
+
+  @override
+  String get activityBothDone => 'اكتمل الاثنان';
+
+  @override
+  String get activityCompletionRate => 'نسبة الإكمال';
+
+  @override
+  String get activityDone => 'مكتمل';
+
+  @override
+  String get activityNotYet => 'لم يكتمل بعد';
+
+  @override
+  String get activityTargetsReached => 'الأهداف المحققة';
+
+  @override
+  String get activityDhikrCounted => 'الأذكار المعدودة';
+
+  @override
+  String get activityByDhikr => 'حسب الذكر';
+
+  @override
+  String get activityCurrentTarget => 'الهدف الحالي';
+
+  @override
+  String get activityKhatmaCurrent => 'الختمة الحالية';
+
+  @override
+  String get activityKhatmaStarted => 'بدأت';
+
+  @override
+  String get activityKhatmaPace => 'الوتيرة';
+
+  @override
+  String get activityKhatmaForecast => 'الإتمام المتوقع';
+
+  @override
+  String get activityKhatmaCompleted => 'الختمات المكتملة';
+
+  @override
+  String get activityKhatmaSurahsDone => 'السور المكتملة';
+
+  @override
+  String get activityKhatmaByJuz => 'حسب الجزء';
+
+  @override
+  String get activityKhatmaNotStarted =>
+      'تبدأ ختمتك من الصفحة التالية التي تقرؤها.';
+
+  @override
+  String get activityKhatmaRestart => 'ابدأ ختمة جديدة';
+
+  @override
+  String get activityKhatmaRestartConfirm =>
+      'ستُمسح صفحات هذه الختمة المقروءة، وتبقى الختمات المكتملة.';
+
+  @override
+  String get activityKhatmaNone => 'لم تكتمل أي ختمة بعد.';
+
+  @override
+  String get activityLastRead => 'آخر صفحة مقروءة';
+
+  @override
+  String get activityEmptyTitle => 'لم يُسجَّل شيء بعد';
+
+  @override
+  String get activityEmptyPeriod => 'لا يوجد نشاط في هذه الفترة.';
+
+  @override
+  String get activityEmptyHint =>
+      'اقرأ القرآن أو حديثًا، أو قل أذكارك أو سبّح، وسيظهر ذلك هنا.';
+
+  @override
+  String get activityAcrossApp => 'في التطبيق كله';
+
+  @override
+  String get activityCalendar => 'التقويم';
+
+  @override
+  String get activityAchievements => 'الإنجازات';
+
+  @override
+  String get activityAchFirstPage => 'الصفحة الأولى';
+
+  @override
+  String get activityAchPages100 => 'مئة صفحة';
+
+  @override
+  String get activityAchFirstKhatma => 'الختمة الأولى';
+
+  @override
+  String get activityAchStreak7 => 'سبعة أيام متتالية';
+
+  @override
+  String get activityAchStreak30 => 'ثلاثون يومًا متتالية';
+
+  @override
+  String get activityAchRoutines7 => 'أسبوع من أذكار الصباح والمساء';
+
+  @override
+  String get activityAchHadith100 => 'مئة حديث';
+
+  @override
+  String get activityAchTasbih1000 => 'ألف تسبيحة';
+
+  @override
+  String get activityLess => 'أقل';
+
+  @override
+  String get activityMore => 'أكثر';
+
+  @override
+  String get activityCountingNote =>
+      'تُحسب الصفحة مقروءة بعد ٤٠ ثانية على الشاشة، والحديث بعد ٢٠ ثانية. الأيام السابقة لإضافة هذا التقرير غير مشمولة.';
+
+  @override
+  String activityDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count يومًا',
+      few: '$count أيام',
+      two: 'يومان',
+      one: 'يوم واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String activityPagesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count صفحة',
+      few: '$count صفحات',
+      two: 'صفحتان',
+      one: 'صفحة واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String activityOfTotal(String value, String total) {
+    return '$value من $total';
+  }
+
+  @override
+  String activityPerDay(String value) {
+    return '$value يوميًا';
+  }
+
+  @override
+  String activityPageNumber(String page) {
+    return 'صفحة $page';
   }
 }

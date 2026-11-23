@@ -13,9 +13,9 @@ import '../../subac/presentation/subac_labels.dart';
 import '../data/app_settings.dart';
 import '../domain/app_language.dart';
 import '../domain/download_amount.dart';
-import '../domain/mushaf_page_type.dart';
 import '../domain/scrolling_mode.dart';
 import 'locale_provider.dart';
+import 'mushaf_page_type_screen.dart';
 import 'reading_preferences_provider.dart';
 import 'settings_labels.dart';
 import 'theme_provider.dart';
@@ -191,43 +191,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await _appSettings.setDownloadAmount(selected);
   }
 
-  Future<void> _pickPageType(ReadingPreferencesProvider preferences) async {
-    final selected = await showDialog<MushafPageType>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.l10n.settingsPageType),
-        content: RadioGroup<MushafPageType>(
-          groupValue: preferences.pageType,
-          onChanged: (value) => Navigator.of(context).pop(value),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final type in MushafPageType.values)
-                RadioListTile<MushafPageType>(
-                  title: Text(type.label(context.l10n)),
-                  value: type,
-                  // With a single page type today, the row shown is always
-                  // already selected, and a plain (non-toggleable) radio
-                  // does not call onChanged for a tap that does not change
-                  // the value — so without this, tapping the only row in
-                  // the list would do nothing at all rather than close the
-                  // dialog.
-                  toggleable: true,
-                ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(context.l10n.commonCancelUpper),
-          ),
-        ],
-      ),
-    );
-    if (selected == null || selected == preferences.pageType) return;
-    await preferences.setPageType(selected);
-  }
+  /// The Page Type screen: the two Mushafs side by side, and the download of
+  /// the one this device does not have yet.
+  Future<void> _openPageType() => Navigator.of(context).push(
+    MaterialPageRoute<void>(builder: (_) => const MushafPageTypeScreen()),
+  );
 
   Future<void> _pickScrollingMode(
     ReadingPreferencesProvider preferences,
@@ -394,10 +362,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 FlutterRemix.book_open_line,
                 size: AppIconSize.listInline,
               ),
-              title: Text(l10n.settingsPageTypeExperimental),
+              title: Text(l10n.settingsPageType),
               subtitle: Text(l10n.settingsPageTypeSubtitle),
               trailing: Text(readingPreferences.pageType.label(l10n)),
-              onTap: () => _pickPageType(readingPreferences),
+              onTap: _openPageType,
             ),
             ListTile(
               leading: const Icon(

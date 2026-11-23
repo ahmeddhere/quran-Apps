@@ -44,8 +44,15 @@ extension DownloadAmountText on DownloadAmount {
 }
 
 extension MushafPageTypeText on MushafPageType {
-  /// Label shown in the page-type picker.
+  /// The Mushaf's name, in settings and on its card.
   String label(AppLocalizations l10n) => switch (this) {
-    MushafPageType.standard => l10n.mushafPageTypeStandard,
+    MushafPageType.classic => l10n.mushafPageTypeClassic,
+    MushafPageType.madani => l10n.mushafPageTypeMadani,
+  };
+
+  /// One line under the name: what this Mushaf is.
+  String detail(AppLocalizations l10n) => switch (this) {
+    MushafPageType.classic => l10n.mushafPageTypeClassicDetail,
+    MushafPageType.madani => l10n.mushafPageTypeMadaniDetail,
   };
 }

@@ -255,7 +255,43 @@
   "downloadAmountPage": "Page",
   "downloadAmountSurahs": "Surahs",
   "downloadAmountJuz": "Juz'",
-  "mushafPageTypeStandard": "Standard",
+  "mushafPageTypeClassic": "Classic Mushaf",
+  "mushafPageTypeMadani": "Madani Mushaf",
+  "mushafPageTypeClassicDetail": "Line by line, comes with the app",
+  "mushafPageTypeMadaniDetail": "King Fahd Complex print, 1441 AH",
+  "mushafPageTypeIntro": "Choose the Mushaf your pages come from. Your place, bookmarks and notes stay the same.",
+  "mushafPageTypeInUse": "In use",
+  "mushafPageTypeUse": "Use this Mushaf",
+  "mushafPageTypeDownload": "Download",
+  "mushafPageTypeDownloadSize": "Download ({size})",
+  "@mushafPageTypeDownloadSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "mushafPageTypeDownloading": "Downloading {percent}%",
+  "@mushafPageTypeDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "mushafPageTypeChecking": "Checking pages…",
+  "mushafPageTypeFailed": "Download stopped. Tap to try again.",
+  "mushafPageTypeCancel": "Cancel download",
+  "mushafPageTypePreviewUnavailable": "Preview needs a connection",
+  "mushafPageTypeUpdating": "Getting the new print {percent}% — keep reading",
+  "@mushafPageTypeUpdating": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "mushafPageTypeUpdateFailed": "The new print stopped downloading.",
   "subacRangePage": "Page",
   "subacRangeSurah": "Surah",
   "subacRangeJuz": "Juz",
@@ -350,6 +386,8 @@
   "audioDatabase": "Audio Database",
   "audioDeleteSurah": "Delete surah",
   "audioDownloadSurah": "Download surah",
+  "audioDownloadQueued": "Waiting to download — tap to cancel",
+  "audioDownloadTapToRetry": "Download stopped — tap to retry",
   "audioPreviousAyah": "Previous ayah",
   "audioNextAyah": "Next ayah",
   "audioRepeatInfinite": "Repeat ayah (∞) — tap for 1×",
@@ -542,6 +580,20 @@
   "hadithNoSavedFiles": "No saved files yet",
   "hadithNoSavedFilesHint": "Save hadiths into folders from the reader menu.",
   "hadithNoLongerAvailable": "This hadith is no longer available",
+  "hadithBookmarksEmptyTitle": "No saved hadiths yet",
+  "hadithBookmarksEmptyHint": "Tap the bookmark button while reading a hadith to save it here.",
+  "hadithRecentSearches": "Recent searches",
+  "hadithNavSaved": "Saved",
+  "hadithSavedTitle": "Saved hadiths",
+  "hadithClearAllSavedQuestion": "Clear all saved hadiths?",
+  "hadithClearAllBookmarksBody": "This removes {count, plural, =1{1 saved hadith} other{{count} saved hadiths}}. You can undo it straight after.",
+  "@hadithClearAllBookmarksBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "commonCopied": "Copied",
   "commonFeatureNotAvailable": "This feature is not available yet",
   "hadithTableOfContents": "Table of contents",
@@ -560,6 +612,10 @@
   "commonNoResults": "No results",
   "hadithNoResultsHint": "Try another word, or the hadith number directly.",
   "hadithNavHome": "Home",
+  "hadithStartOver": "Start from the beginning",
+  "hadithStartOverMessage": "Forget the hadith you were reading? Hadith will open on the books list until you read another.",
+  "hadithStartOverConfirm": "Start over",
+  "hadithStartOverDone": "Reading position cleared.",
   "hadithNavBooks": "Books",
   "hadithNavSearch": "Search",
   "hadithNavHomeSemantic": "The Nine Books",
@@ -634,7 +690,7 @@
         "type": "String"
       },
       "number": {
-        "type": "int"
+        "type": "String"
       }
     }
   },
@@ -664,7 +720,7 @@
   "@hadithAudioNumber": {
     "placeholders": {
       "number": {
-        "type": "int"
+        "type": "String"
       }
     }
   },
@@ -898,6 +954,27 @@
   "tasbihVibrate": "Vibrate",
   "tasbihSound": "Sound",
   "tasbihHint": "Tap the circle to count · hold to undo",
+  "tasbihMilestones": "Milestones",
+  "tasbihLifetimeTotal": "Lifetime dhikr",
+  "tasbihMilestoneNext": "{remaining} more to reach {milestone}",
+  "@tasbihMilestoneNext": {
+    "placeholders": {
+      "remaining": {
+        "type": "String"
+      },
+      "milestone": {
+        "type": "String"
+      }
+    }
+  },
+  "tasbihMilestoneReached": "Milestone reached: {count} dhikr",
+  "@tasbihMilestoneReached": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "tasbihLoopComplete": "{dhikr} × {target} complete",
   "@tasbihLoopComplete": {
     "placeholders": {
@@ -927,8 +1004,8 @@
     }
   },
   "tasbihAddCustom": "Add custom dhikr",
-  "tasbihVibrateOnTap": "Vibrate on tap",
-  "tasbihSoundOnTap": "Sound on tap",
+  "tasbihVibrateOnTap": "Vibrate when goal is reached",
+  "tasbihSoundOnTap": "Sound when goal is reached",
   "tasbihTargetForDhikr": "Target for this dhikr",
   "tasbihPhrase": "Phrase",
   "tasbihArabicOptional": "Arabic (optional)",
@@ -1011,6 +1088,7 @@
   "mushafDownloadProcessing": "Processing…",
   "mushafDownloadFailed": "The connection dropped. Your progress is saved.",
   "mushafDownloadReady": "Ready.",
+  "mushafPageLoadFailed": "This page couldn't be loaded.",
   "mushafPagesProgress": "{done} / {total} pages",
   "@mushafPagesProgress": {
     "placeholders": {
@@ -1107,6 +1185,39 @@
       },
       "ayah": {
         "type": "int"
+      }
+    }
+  },
+  "readerSectionHizb": "Hizb {hizb}",
+  "@readerSectionHizb": {
+    "description": "Floating section badge on the Mushaf: the page opens a Hizb.",
+    "placeholders": {
+      "hizb": {
+        "type": "int"
+      }
+    }
+  },
+  "readerSectionHizbQuarter": "{fraction} Hizb {hizb}",
+  "@readerSectionHizbQuarter": {
+    "description": "Floating section badge on the Mushaf: a quarter mark (Maqra') inside a Hizb. fraction is ¼, ½ or ¾.",
+    "placeholders": {
+      "fraction": {
+        "type": "String"
+      },
+      "hizb": {
+        "type": "int"
+      }
+    }
+  },
+  "readerSectionSemantics": "Current section: {section}, {juz}",
+  "@readerSectionSemantics": {
+    "description": "Screen-reader label for the Mushaf's floating section badge.",
+    "placeholders": {
+      "section": {
+        "type": "String"
+      },
+      "juz": {
+        "type": "String"
       }
     }
   },
@@ -1268,6 +1379,68 @@
     }
   },
   "tafsirAllDownloaded": "All Tafsiir parts downloaded",
+  "tafsirSurahsLeft": "{count, plural, =1{{count} Surah left} other{{count} Surahs left}}",
+  "@tafsirSurahsLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tafsirAllSurahsDownloaded": "All Tafsiir Surahs downloaded",
+  "tafsirConfirmSurahsBody": "This downloads {count} Surahs, one file for every ayah, so it can be large. Use Wi-Fi if you can, and keep the app open until it finishes. Ayahs you already have are skipped.",
+  "@tafsirConfirmSurahsBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "audioRecitationsTitle": "Quran recitation",
+  "audioRecitersCount": "{count, plural, =1{{count} reciter} other{{count} reciters}}",
+  "@audioRecitersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tafsirSheikhsTitle": "Tafsiir",
+  "tafsirSheikhsCount": "{count, plural, =1{{count} sheikh} other{{count} sheikhs}}",
+  "@tafsirSheikhsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tafsirAyahsDownloaded": "{count, plural, =1{{count} ayah downloaded} other{{count} ayahs downloaded}}",
+  "@tafsirAyahsDownloaded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tafsirSurahAyahsDownloaded": "{downloaded} of {total} ayahs downloaded",
+  "@tafsirSurahAyahsDownloaded": {
+    "placeholders": {
+      "downloaded": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "tafsirDeleteSurahConfirm": "Delete the downloaded Tafsiir of {surah}?",
+  "@tafsirDeleteSurahConfirm": {
+    "placeholders": {
+      "surah": {
+        "type": "String"
+      }
+    }
+  },
   "tafsirDownloadingPart": "Downloading part {part} of {total}… {percent}%",
   "@tafsirDownloadingPart": {
     "placeholders": {
@@ -1429,7 +1602,13 @@
   "helpGroupMore": "More in the app",
   "helpSearchHint": "Search help",
   "helpNoMatch": "Nothing in help matches “{query}”",
-  "@helpNoMatch": {"placeholders": {"query": {"type": "String"}}},
+  "@helpNoMatch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "helpNoMatchHint": "Try a shorter or different word.",
   "helpReadingAbout": "The Mushaf is the main screen of the app: the Quran shown page by page, just like a printed copy, right to left.",
   "helpFindAbout": "Ways to reach any part of the Quran quickly — by Surah, by Juz' or Hizb, by page number, or by searching for words.",
@@ -1485,6 +1664,163 @@
       },
       "total": {
         "type": "int"
+      }
+    }
+  },
+  "tasbihPeriodNone": "No reset",
+  "tasbihPeriodDaily": "Daily",
+  "tasbihPeriodWeekly": "Weekly",
+  "tasbihPeriodMonthly": "Monthly",
+  "tasbihResetSchedule": "Reset schedule",
+  "tasbihResetsTonight": "Resets tonight",
+  "tasbihResetsInDays": "{count, plural, =1{Resets tomorrow night} other{Resets in {count} days}}",
+  "@tasbihResetsInDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tasbihMyAdhkar": "Your adhkar",
+  "tasbihEditDhikr": "Edit dhikr",
+  "tasbihDeleteDhikr": "Delete dhikr",
+  "tasbihDeleteDhikrBody": "{dhikr} will be removed. Its past days stay in your reports.",
+  "@tasbihDeleteDhikrBody": {
+    "placeholders": {
+      "dhikr": {
+        "type": "String"
+      }
+    }
+  },
+  "tasbihPeriodNoneHint": "Only when you reset it",
+  "tasbihPeriodDailyHint": "Starts over every night at midnight",
+  "tasbihPeriodWeeklyHint": "Starts over every Friday night",
+  "tasbihPeriodMonthlyHint": "Starts over at the end of each month",
+  "tasbihDoneTimes": "{count, plural, =1{Completed once} other{Completed {count} times}}",
+  "@tasbihDoneTimes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tasbihPickerHint": "Tap to choose · hold to edit",
+  "libraryReports": "Reports",
+  "toolsReport": "Report",
+  "activityTitle": "Activity report",
+  "activityTabOverview": "Overview",
+  "activityTabQuran": "Quran",
+  "activityTabKhatma": "Khatma",
+  "activityTabRoutines": "Morning & evening",
+  "activityTabHadith": "Hadith",
+  "activityTabAdkar": "Adkar",
+  "activityTabTasbih": "Tasbih",
+  "activityPeriodDay": "Day",
+  "activityPeriodWeek": "Week",
+  "activityPeriodMonth": "Month",
+  "activityToday": "Today",
+  "activityThisWeek": "This week",
+  "activityThisMonth": "This month",
+  "activityPrevious": "Previous",
+  "activityNext": "Next",
+  "activityCurrentStreak": "Current streak",
+  "activityBestStreak": "Best streak",
+  "activityConsistency": "Consistency",
+  "activityActiveDays": "Active days",
+  "activityAllTime": "All time",
+  "activityPages": "Pages",
+  "activityAyahs": "Ayahs",
+  "activitySurahs": "Surahs",
+  "activityJuz": "Juz",
+  "activityDailyAverage": "Daily average",
+  "activityTopSurahs": "Most read surahs",
+  "activityHadithRead": "Hadith read",
+  "activityBooks": "Books",
+  "activityByBook": "By book",
+  "activityRepetitions": "Repetitions",
+  "activityDuasCompleted": "Duas completed",
+  "activityDuasPractised": "Duas recited",
+  "activityTodayProgress": "Today's progress",
+  "activityMostRecited": "Most recited",
+  "activityMorning": "Morning",
+  "activityEvening": "Evening",
+  "activityBothDone": "Both done",
+  "activityCompletionRate": "Completion rate",
+  "activityDone": "Done",
+  "activityNotYet": "Not yet",
+  "activityTargetsReached": "Targets reached",
+  "activityDhikrCounted": "Dhikr counted",
+  "activityByDhikr": "By dhikr",
+  "activityCurrentTarget": "Current target",
+  "activityKhatmaCurrent": "Current Khatma",
+  "activityKhatmaStarted": "Started",
+  "activityKhatmaPace": "Pace",
+  "activityKhatmaForecast": "Expected finish",
+  "activityKhatmaCompleted": "Completed Khatmas",
+  "activityKhatmaSurahsDone": "Surahs finished",
+  "activityKhatmaByJuz": "By juz",
+  "activityKhatmaNotStarted": "Your Khatma starts with the next page you read.",
+  "activityKhatmaRestart": "Start a new Khatma",
+  "activityKhatmaRestartConfirm": "The pages read in this Khatma will be cleared. Finished Khatmas are kept.",
+  "activityKhatmaNone": "No Khatma finished yet.",
+  "activityLastRead": "Last page read",
+  "activityEmptyTitle": "Nothing recorded yet",
+  "activityEmptyPeriod": "No activity in this period.",
+  "activityEmptyHint": "Read the Quran or a hadith, say your adkar or count tasbih, and it shows here.",
+  "activityAcrossApp": "Across the app",
+  "activityCalendar": "Calendar",
+  "activityAchievements": "Achievements",
+  "activityAchFirstPage": "First page read",
+  "activityAchPages100": "100 pages",
+  "activityAchFirstKhatma": "First Khatma",
+  "activityAchStreak7": "7 days in a row",
+  "activityAchStreak30": "30 days in a row",
+  "activityAchRoutines7": "A week of morning and evening adkar",
+  "activityAchHadith100": "100 hadith",
+  "activityAchTasbih1000": "1,000 tasbih",
+  "activityLess": "Less",
+  "activityMore": "More",
+  "activityCountingNote": "A page counts as read after 40 seconds on screen, a hadith after 20. Days before this report was added aren't included.",
+  "activityDays": "{count, plural, =1{1 day} other{{count} days}}",
+  "@activityDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "activityPagesCount": "{count, plural, =1{1 page} other{{count} pages}}",
+  "@activityPagesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "activityOfTotal": "{value} of {total}",
+  "@activityOfTotal": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "activityPerDay": "{value} a day",
+  "@activityPerDay": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "activityPageNumber": "Page {page}",
+  "@activityPageNumber": {
+    "placeholders": {
+      "page": {
+        "type": "String"
       }
     }
   }

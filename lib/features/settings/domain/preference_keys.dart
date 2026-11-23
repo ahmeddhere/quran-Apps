@@ -9,6 +9,13 @@ class PreferenceKeys {
   static const String downloadAmount = 'audio_download_amount';
   static const String lastReciterKey = 'audio_last_reciter_key';
   static const String lastTafsirReciterId = 'tafsir_last_reciter_id';
+  static const String tafsirLineup = 'tafsir_lineup';
+
+  /// The Hadith player's speed and per-hadith repeat count, kept so the
+  /// next session plays as the last one was left — see
+  /// `HadithAudioController`.
+  static const String hadithAudioSpeed = 'hadith_audio_speed';
+  static const String hadithAudioRepeat = 'hadith_audio_repeat';
 
   /// Subac (alternating recitation) defaults, set from the Settings screen
   /// and read when the Subac icon starts a session. Stored as

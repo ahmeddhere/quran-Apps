@@ -17,9 +17,9 @@ import 'package:quran_app/features/reading_progress/data/reading_progress_reposi
 import 'package:quran_app/features/settings/data/app_settings.dart';
 import 'package:quran_app/features/settings/data/reading_preferences_repository_impl.dart';
 import 'package:quran_app/features/settings/data/settings_repository_impl.dart';
-import 'package:quran_app/features/settings/domain/mushaf_page_type.dart';
 import 'package:quran_app/features/settings/domain/preference_keys.dart';
 import 'package:quran_app/features/settings/domain/scrolling_mode.dart';
+import 'package:quran_app/features/settings/presentation/mushaf_page_type_screen.dart';
 import 'package:quran_app/features/settings/presentation/settings_labels.dart';
 import 'package:quran_app/features/settings/presentation/settings_screen.dart';
 import 'package:quran_app/features/tasbih/data/tasbih_repository_impl.dart';
@@ -384,12 +384,9 @@ void main() {
       // The settings ListView only keeps rows near the viewport built, so
       // scroll to each one before reading it rather than assuming they all
       // stay mounted once the list has been scrolled past them.
-      await scrollSettingsUntilVisible(
-        tester,
-        find.text('Page Type (experimental)'),
-      );
-      expect(find.text('Page Type (experimental)'), findsOneWidget);
-      expect(find.text('Standard'), findsOneWidget);
+      await scrollSettingsUntilVisible(tester, find.text('Page Type'));
+      expect(find.text('Page Type'), findsOneWidget);
+      expect(find.text('Classic Mushaf'), findsOneWidget);
 
       for (final (label, expected) in [
         ('Show page info', true),
@@ -462,40 +459,21 @@ void main() {
   });
 
   testWidgets(
-    'the Page Type picker offers only Standard, already selected — the placeholder this experimental setting is today',
+    'the Page Type row opens the Page Type screen, with the classic Mushaf '
+    'in use',
     (tester) async {
       await pumpApp(tester);
       await openSettings(tester);
-      final pageTypeRow = find.text('Page Type (experimental)');
+      final pageTypeRow = find.text('Page Type');
       await scrollSettingsUntilVisible(tester, pageTypeRow);
 
       await tester.tap(pageTypeRow);
       await tester.pumpAndSettle();
 
-      final dialogOption = find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.byType(RadioListTile<MushafPageType>),
-      );
-      expect(dialogOption, findsOneWidget);
-      expect(
-        tester.widget<RadioListTile<MushafPageType>>(dialogOption).value,
-        MushafPageType.standard,
-      );
-
-      // Choosing the only option is a no-op — there is nothing else to
-      // persist a change to yet — so the dialog simply closes and the row
-      // still reads "Standard".
-      await tester.tap(
-        find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.text('Standard'),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.byType(AlertDialog), findsNothing);
-      expect(pageTypeRow, findsOneWidget);
-      expect(find.text('Standard'), findsOneWidget);
+      expect(find.byType(MushafPageTypeScreen), findsOneWidget);
+      expect(find.text('Madani Mushaf'), findsOneWidget);
+      // On the classic card's status line and its button alike.
+      expect(find.text('In use'), findsWidgets);
     },
   );
 

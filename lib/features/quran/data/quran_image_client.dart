@@ -4,6 +4,9 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import 'page_asset_cache.dart';
+import 'page_image_set.dart';
+
 /// Raised when the host could not be reached or returned something unusable.
 /// `MushafDownloadController` catches it to retry; `MushafPageStore` to fall
 /// back to the cache.
@@ -79,32 +82,85 @@ class QuranImageClient {
   }
 
   /// Every line of every page of the set of width [width], in one zip.
-  Uri zipUrl(int width) => _endpoint('zips/lines_$width.zip');
+  Uri zipUrl(int width) =>
+      _endpoint('${PageAssetCache.hostPrefix}/zips/lines_$width.zip');
 
   /// Where the words are, for the set of width [width].
-  Uri lineInfoUrl(int width) =>
-      _endpoint('databases/lineinfo/lineinfo_$width.zip');
+  Uri lineInfoUrl(int width) => _endpoint(
+    '${PageAssetCache.hostPrefix}/databases/lineinfo/lineinfo_$width.zip',
+  );
 
   /// Only the lines that changed in image version [version].
-  Uri patchUrl(int width, int version) =>
-      _endpoint('patches/v$version/patch_lines_${width}_v$version.zip');
+  Uri patchUrl(int width, int version) => _endpoint(
+    '${PageAssetCache.hostPrefix}/patches/v$version/'
+    'patch_lines_${width}_v$version.zip',
+  );
 
   /// One line image — the repair path for a line that is missing or damaged.
   /// [line] is its grid row, 1 … 15 (the file's own name).
   Uri lineUrl(int width, int page, int line) =>
-      _endpoint('lines_$width/$page/$line.png');
+      _endpoint('${PageAssetCache.hostPrefix}/lines_$width/$page/$line.png');
 
-  // ---- one line ---------------------------------------------------------- #
+  /// The whole-page Madani set of width [width], in one zip.
+  Uri imagesZipUrl(int width) =>
+      _endpoint('${PageImageSet.hostPrefix}/zips/images_$width.zip');
+
+  /// Where the words are, for that set.
+  Uri ayahInfoUrl(int width) => _endpoint(
+    '${PageImageSet.hostPrefix}/databases/ayahinfo/ayahinfo_$width.zip',
+  );
+
+  /// One page of that set — a preview, or the repair of one damaged page.
+  Uri pageImageUrl(int width, int page) => _endpoint(
+    '${PageImageSet.hostPrefix}/$width/'
+    'page${page.toString().padLeft(3, '0')}.png',
+  );
+
+  // ---- one file ---------------------------------------------------------- #
 
   /// The bytes of one line image, or throws [QuranImageException].
-  Future<Uint8List> fetchLine(int width, int page, int line) async {
-    final url = lineUrl(width, page, line);
+  Future<Uint8List> fetchLine(int width, int page, int line) =>
+      _fetchBytes(lineUrl(width, page, line));
+
+  /// The bytes of one page of the whole-page set, or throws
+  /// [QuranImageException].
+  Future<Uint8List> fetchPageImage(int width, int page) =>
+      _fetchBytes(pageImageUrl(width, page));
+
+  Future<Uint8List> _fetchBytes(Uri url) async {
     final response = await _get(url);
     if (response.statusCode != 200) throw _statusException(url, response);
     if (response.bodyBytes.isEmpty) {
-      throw QuranImageException('empty line from $url');
+      throw QuranImageException('empty file from $url');
     }
     return response.bodyBytes;
+  }
+
+  /// The size in bytes of the file at [url], as the host declares it, or null
+  /// when it does not say or cannot be reached — what a download offers to
+  /// cost before it starts.
+  Future<int?> sizeOf(Uri url) async {
+    try {
+      final response = await _client.head(url).timeout(_timeout);
+      if (response.statusCode != 200) return null;
+      return int.tryParse(response.headers['content-length'] ?? '');
+    } on Object {
+      return null;
+    }
+  }
+
+  /// When the host last changed the file at [url] (its `Last-Modified`), or
+  /// null when it does not say or cannot be reached — how a set on the device
+  /// learns the host has published a new one at the same address.
+  Future<DateTime?> lastModifiedOf(Uri url) async {
+    try {
+      final response = await _client.head(url).timeout(_timeout);
+      if (response.statusCode != 200) return null;
+      final header = response.headers['last-modified'];
+      return header == null ? null : HttpDate.parse(header);
+    } on Object {
+      return null;
+    }
   }
 
   // ---- a file, resumable -------------------------------------------------- #

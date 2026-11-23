@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/mushaf_colors.dart';
+import '../../../settings/domain/mushaf_page_type.dart';
 import '../../data/mushaf_page_store.dart';
 import '../../data/page_raster.dart';
 import '../page_fit.dart';
@@ -59,6 +60,11 @@ class QuranPageImage extends StatefulWidget {
 class _QuranPageImageState extends State<QuranPageImage> {
   RenderedMushafPage? _page;
 
+  /// The Mushaf [_page] was read from. When the reader picks another on the
+  /// Page Type screen, the store's [MushafPageStore.pageType] changes and
+  /// this leaf reads its page again from the new set.
+  MushafPageType? _pageType;
+
   /// Bumped every time a new page is asked for, so a decode that completes
   /// after the reader has already swiped on cannot paint itself over the page
   /// that replaced it.
@@ -110,6 +116,13 @@ class _QuranPageImageState extends State<QuranPageImage> {
 
   @override
   Widget build(BuildContext context) {
+    final pageType = context.select<MushafPageStore, MushafPageType>(
+      (store) => store.pageType,
+    );
+    if (_pageType != pageType) {
+      if (_pageType != null) _load();
+      _pageType = pageType;
+    }
     final colors = MushafColors.of(context);
     final page = _page;
 
@@ -159,7 +172,7 @@ class _QuranPageImageState extends State<QuranPageImage> {
 /// Subac curtain place themselves with the same function, so the page and
 /// everything drawn over it stay in one coordinate space either way.
 class _PagePainter extends CustomPainter {
-  final LinePageRaster raster;
+  final PageRaster raster;
 
   /// What the rendered glyphs are painted as. The lines are black on
   /// transparent; this recolours the ink and leaves the ground alone.
@@ -172,7 +185,7 @@ class _PagePainter extends CustomPainter {
     if (size.isEmpty) return;
     final paint = Paint()
       ..filterQuality = FilterQuality.high
-      ..colorFilter = ColorFilter.mode(ink, BlendMode.srcIn);
+      ..colorFilter = inkFilter(raster, ink);
     raster.paint(canvas, fitPageRect(size, raster.width, raster.height), paint);
   }
 

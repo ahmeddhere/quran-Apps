@@ -465,7 +465,64 @@ class AppLocalizationsSo extends AppLocalizations {
   String get downloadAmountJuz => 'Juz\'';
 
   @override
-  String get mushafPageTypeStandard => 'Caadi';
+  String get mushafPageTypeClassic => 'Mushafka Caadiga ah';
+
+  @override
+  String get mushafPageTypeMadani => 'Mushafka Madiina';
+
+  @override
+  String get mushafPageTypeClassicDetail =>
+      'Sadar sadar, wuxuu la socdaa app-ka';
+
+  @override
+  String get mushafPageTypeMadaniDetail =>
+      'Daabacaadda Majmaca Malik Fahad, 1441 H';
+
+  @override
+  String get mushafPageTypeIntro =>
+      'Dooro Mushafka bogaggaagu ka yimaadaan. Meeshaada, calaamadahaaga iyo qoraaladaadu sidooda ayay ahaanayaan.';
+
+  @override
+  String get mushafPageTypeInUse => 'Waa la isticmaalayaa';
+
+  @override
+  String get mushafPageTypeUse => 'Isticmaal Mushafkan';
+
+  @override
+  String get mushafPageTypeDownload => 'Soo deji';
+
+  @override
+  String mushafPageTypeDownloadSize(String size) {
+    return 'Soo deji ($size)';
+  }
+
+  @override
+  String mushafPageTypeDownloading(int percent) {
+    return 'Waa la soo dejinayaa $percent%';
+  }
+
+  @override
+  String get mushafPageTypeChecking => 'Bogagga ayaa la hubinayaa…';
+
+  @override
+  String get mushafPageTypeFailed =>
+      'Soo dejintu way istaagtay. Taabo si aad isku daydo.';
+
+  @override
+  String get mushafPageTypeCancel => 'Jooji soo dejinta';
+
+  @override
+  String get mushafPageTypePreviewUnavailable =>
+      'Muuqaalku wuxuu u baahan yahay internet';
+
+  @override
+  String mushafPageTypeUpdating(int percent) {
+    return 'Daabacaadda cusub ayaa la soo dejinayaa $percent% — sii akhri';
+  }
+
+  @override
+  String get mushafPageTypeUpdateFailed =>
+      'Soo dejinta daabacaadda cusub way istaagtay.';
 
   @override
   String get subacRangePage => 'Bog';
@@ -608,6 +665,13 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get audioDownloadSurah => 'Soo deji suuradda';
+
+  @override
+  String get audioDownloadQueued => 'Waa la sugayaa — taabo si aad u joojiso';
+
+  @override
+  String get audioDownloadTapToRetry =>
+      'Soo dejintu way istaagtay — taabo si aad isku daydo';
 
   @override
   String get audioPreviousAyah => 'Aayadda hore';
@@ -927,6 +991,37 @@ class AppLocalizationsSo extends AppLocalizations {
   String get hadithNoLongerAvailable => 'Xadiiskan hadda lama heli karo';
 
   @override
+  String get hadithBookmarksEmptyTitle => 'Weli xadiis lama kaydin';
+
+  @override
+  String get hadithBookmarksEmptyHint =>
+      'Riix badhanka calaamadda markaad akhrinayso xadiis si aad halkan ugu kaydiso.';
+
+  @override
+  String get hadithRecentSearches => 'Raadintii u dambaysay';
+
+  @override
+  String get hadithNavSaved => 'Kaydsan';
+
+  @override
+  String get hadithSavedTitle => 'Xadiisyada kaydsan';
+
+  @override
+  String get hadithClearAllSavedQuestion =>
+      'Ma tirtirtaa dhammaan xadiisyada kaydsan?';
+
+  @override
+  String hadithClearAllBookmarksBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count xadiis oo la kaydiyay',
+      one: '1 xadiis oo la kaydiyay',
+    );
+    return 'Tani waxay tirtiraysaa $_temp0. Isla markiiba waad soo celin kartaa.';
+  }
+
+  @override
   String get commonCopied => 'Waa la koobiyeeyay';
 
   @override
@@ -961,6 +1056,19 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get hadithNavHome => 'Hoyga';
+
+  @override
+  String get hadithStartOver => 'Ka bilow bilowga';
+
+  @override
+  String get hadithStartOverMessage =>
+      'Ma iloobaysaa xadiiskii aad akhrinaysay? Qaybta Xadiiska waxay ka furmi doontaa liiska kutubta ilaa aad mid kale akhrido.';
+
+  @override
+  String get hadithStartOverConfirm => 'Dib u bilow';
+
+  @override
+  String get hadithStartOverDone => 'Meeshii akhriska waa la tirtiray.';
 
   @override
   String get hadithNavBooks => 'Kutubta';
@@ -1115,7 +1223,7 @@ class AppLocalizationsSo extends AppLocalizations {
   String get hadithAudioListen => 'Dhageyso xadiiskan';
 
   @override
-  String hadithAudioTrackTitle(String book, int number) {
+  String hadithAudioTrackTitle(String book, String number) {
     return '$book, xadiiska $number';
   }
 
@@ -1151,7 +1259,7 @@ class AppLocalizationsSo extends AppLocalizations {
   }
 
   @override
-  String hadithAudioNumber(int number) {
+  String hadithAudioNumber(String number) {
     return 'Xadiis $number';
   }
 
@@ -1527,6 +1635,22 @@ class AppLocalizationsSo extends AppLocalizations {
       'Taabo goobada si aad u tiriso · hay si aad uga noqoto';
 
   @override
+  String get tasbihMilestones => 'Heerarka';
+
+  @override
+  String get tasbihLifetimeTotal => 'Dhikrigaaga guud';
+
+  @override
+  String tasbihMilestoneNext(String remaining, String milestone) {
+    return 'Waxaa kuu hadhay $remaining si aad u gaarto $milestone';
+  }
+
+  @override
+  String tasbihMilestoneReached(String count) {
+    return 'Waxaad gaartay $count dhikri';
+  }
+
+  @override
   String tasbihLoopComplete(String dhikr, int target) {
     return '$dhikr × $target waa dhammaaday';
   }
@@ -1548,10 +1672,10 @@ class AppLocalizationsSo extends AppLocalizations {
   String get tasbihAddCustom => 'Ku dar dhikri gaar ah';
 
   @override
-  String get tasbihVibrateOnTap => 'Gariir marka la taabto';
+  String get tasbihVibrateOnTap => 'Gariir marka hadafka la gaaro';
 
   @override
-  String get tasbihSoundOnTap => 'Cod marka la taabto';
+  String get tasbihSoundOnTap => 'Cod marka hadafka la gaaro';
 
   @override
   String get tasbihTargetForDhikr => 'Hadafka dhikrigan';
@@ -1698,6 +1822,9 @@ class AppLocalizationsSo extends AppLocalizations {
   String get mushafDownloadReady => 'Diyaar.';
 
   @override
+  String get mushafPageLoadFailed => 'Boggan lama soo dejin karo.';
+
+  @override
   String mushafPagesProgress(int done, int total) {
     return '$done / $total bog';
   }
@@ -1821,6 +1948,21 @@ class AppLocalizationsSo extends AppLocalizations {
   @override
   String indexHizbLine(int hizb, String surah, int ayah) {
     return 'Xisbi $hizb · $surah: $ayah';
+  }
+
+  @override
+  String readerSectionHizb(int hizb) {
+    return 'Xisbi $hizb';
+  }
+
+  @override
+  String readerSectionHizbQuarter(String fraction, int hizb) {
+    return '$fraction Xisbi $hizb';
+  }
+
+  @override
+  String readerSectionSemantics(String section, String juz) {
+    return 'Qaybta hadda: $section, $juz';
   }
 
   @override
@@ -2056,6 +2198,75 @@ class AppLocalizationsSo extends AppLocalizations {
   @override
   String get tafsirAllDownloaded =>
       'Dhammaan qaybaha Tafsiirka waa la soo dejiyay';
+
+  @override
+  String tafsirSurahsLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count suuro ayaa haray',
+      one: '$count suuro ayaa haray',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tafsirAllSurahsDownloaded =>
+      'Dhammaan suuradaha Tafsiirka waa la soo dejiyay';
+
+  @override
+  String tafsirConfirmSurahsBody(int count) {
+    return 'Tani waxay soo dejinaysaa $count suuro, fayl aayad kasta, sidaa darteed waxay noqon kartaa mid weyn. Isticmaal Wi-Fi haddii aad awooddo, oo app-ka hay furan ilaa uu dhammaado. Aayadaha aad horey u haysatay waa laga boodayaa.';
+  }
+
+  @override
+  String get audioRecitationsTitle => 'Akhriska Qur\'aanka';
+
+  @override
+  String audioRecitersCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count qaari',
+      one: '$count qaari',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tafsirSheikhsTitle => 'Tafsiir';
+
+  @override
+  String tafsirSheikhsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sheekh',
+      one: '$count sheekh',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tafsirAyahsDownloaded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count aayadood ayaa la soo dejiyay',
+      one: '$count aayad ayaa la soo dejiyay',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tafsirSurahAyahsDownloaded(int downloaded, int total) {
+    return '$downloaded ka mid ah $total aayadood ayaa la soo dejiyay';
+  }
+
+  @override
+  String tafsirDeleteSurahConfirm(String surah) {
+    return 'Ma tirtiraysaa Tafsiirka la soo dejiyay ee $surah?';
+  }
 
   @override
   String tafsirDownloadingPart(int part, int total, int percent) {
@@ -2566,5 +2777,347 @@ class AppLocalizationsSo extends AppLocalizations {
   @override
   String tasmeeProgress(int current, int total) {
     return 'Aayadda $current ee $total';
+  }
+
+  @override
+  String get tasbihPeriodNone => 'Dib uma bilaabanayo';
+
+  @override
+  String get tasbihPeriodDaily => 'Maalinle';
+
+  @override
+  String get tasbihPeriodWeekly => 'Toddobaadle';
+
+  @override
+  String get tasbihPeriodMonthly => 'Bille';
+
+  @override
+  String get tasbihResetSchedule => 'Jadwalka dib-u-bilaabidda';
+
+  @override
+  String get tasbihResetsTonight => 'Caawa ayuu dib u bilaabmayaa';
+
+  @override
+  String tasbihResetsInDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count maalmood kadib ayuu dib u bilaabmayaa',
+      one: 'Berri habeen ayuu dib u bilaabmayaa',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tasbihMyAdhkar => 'Adkaartaada';
+
+  @override
+  String get tasbihEditDhikr => 'Wax ka beddel dhikriga';
+
+  @override
+  String get tasbihDeleteDhikr => 'Tirtir dhikriga';
+
+  @override
+  String tasbihDeleteDhikrBody(String dhikr) {
+    return '$dhikr waa la tirtiri doonaa. Maalmihii hore waxay ku jiri doonaan warbixinnadaada.';
+  }
+
+  @override
+  String get tasbihPeriodNoneHint => 'Kaliya marka aad dib u bilowdo';
+
+  @override
+  String get tasbihPeriodDailyHint =>
+      'Habeen kasta saqda dhexe ayuu dib u bilaabmaa';
+
+  @override
+  String get tasbihPeriodWeeklyHint =>
+      'Habeen kasta oo Jimce ah ayuu dib u bilaabmaa';
+
+  @override
+  String get tasbihPeriodMonthlyHint =>
+      'Dhammaadka bil kasta ayuu dib u bilaabmaa';
+
+  @override
+  String tasbihDoneTimes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count jeer la dhammeeyey',
+      one: 'Hal mar la dhammeeyey',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tasbihPickerHint =>
+      'Taabo si aad u doorato · hay si aad wax uga beddesho';
+
+  @override
+  String get libraryReports => 'Warbixin';
+
+  @override
+  String get toolsReport => 'Warbixin';
+
+  @override
+  String get activityTitle => 'Warbixinta dhaqdhaqaaqa';
+
+  @override
+  String get activityTabOverview => 'Guud';
+
+  @override
+  String get activityTabQuran => 'Quraan';
+
+  @override
+  String get activityTabKhatma => 'Khatmada';
+
+  @override
+  String get activityTabRoutines => 'Subax & fiid';
+
+  @override
+  String get activityTabHadith => 'Xadiis';
+
+  @override
+  String get activityTabAdkar => 'Adkaarta';
+
+  @override
+  String get activityTabTasbih => 'Tasbiixa';
+
+  @override
+  String get activityPeriodDay => 'Maalin';
+
+  @override
+  String get activityPeriodWeek => 'Toddobaad';
+
+  @override
+  String get activityPeriodMonth => 'Bil';
+
+  @override
+  String get activityToday => 'Maanta';
+
+  @override
+  String get activityThisWeek => 'Toddobaadkan';
+
+  @override
+  String get activityThisMonth => 'Bishan';
+
+  @override
+  String get activityPrevious => 'Kii hore';
+
+  @override
+  String get activityNext => 'Kan xiga';
+
+  @override
+  String get activityCurrentStreak => 'Isdabajoogga hadda';
+
+  @override
+  String get activityBestStreak => 'Isdabajoogga ugu dheer';
+
+  @override
+  String get activityConsistency => 'Joogtaynta';
+
+  @override
+  String get activityActiveDays => 'Maalmaha firfircoon';
+
+  @override
+  String get activityAllTime => 'Wadarta guud';
+
+  @override
+  String get activityPages => 'Bogag';
+
+  @override
+  String get activityAyahs => 'Aayado';
+
+  @override
+  String get activitySurahs => 'Suurado';
+
+  @override
+  String get activityJuz => 'Juz';
+
+  @override
+  String get activityDailyAverage => 'Celceliska maalintii';
+
+  @override
+  String get activityTopSurahs => 'Suuradaha ugu badan ee la akhriyey';
+
+  @override
+  String get activityHadithRead => 'Xadiisyada la akhriyey';
+
+  @override
+  String get activityBooks => 'Kutubta';
+
+  @override
+  String get activityByBook => 'Kitaab kasta';
+
+  @override
+  String get activityRepetitions => 'Ku celin';
+
+  @override
+  String get activityDuasCompleted => 'Ducooyinka la dhammeeyey';
+
+  @override
+  String get activityDuasPractised => 'Ducooyinka la akhriyey';
+
+  @override
+  String get activityTodayProgress => 'Horumarka maanta';
+
+  @override
+  String get activityMostRecited => 'Kuwa ugu badan ee la akhriyey';
+
+  @override
+  String get activityMorning => 'Subaxa';
+
+  @override
+  String get activityEvening => 'Fiidka';
+
+  @override
+  String get activityBothDone => 'Labadaba waa la dhammeeyey';
+
+  @override
+  String get activityCompletionRate => 'Heerka dhammaystirka';
+
+  @override
+  String get activityDone => 'Waa la dhammeeyey';
+
+  @override
+  String get activityNotYet => 'Weli';
+
+  @override
+  String get activityTargetsReached => 'Hadafyada la gaadhay';
+
+  @override
+  String get activityDhikrCounted => 'Dhikriga la tiriyey';
+
+  @override
+  String get activityByDhikr => 'Dhikri kasta';
+
+  @override
+  String get activityCurrentTarget => 'Hadafka hadda';
+
+  @override
+  String get activityKhatmaCurrent => 'Khatmada hadda';
+
+  @override
+  String get activityKhatmaStarted => 'La bilaabay';
+
+  @override
+  String get activityKhatmaPace => 'Xawaaraha';
+
+  @override
+  String get activityKhatmaForecast => 'Dhammaadka la filayo';
+
+  @override
+  String get activityKhatmaCompleted => 'Khatmooyinka la dhammeeyey';
+
+  @override
+  String get activityKhatmaSurahsDone => 'Suuradaha la dhammeeyey';
+
+  @override
+  String get activityKhatmaByJuz => 'Juz kasta';
+
+  @override
+  String get activityKhatmaNotStarted =>
+      'Khatmadaadu waxay ka bilaabmaysaa bogga xiga ee aad akhrido.';
+
+  @override
+  String get activityKhatmaRestart => 'Bilow Khatmo cusub';
+
+  @override
+  String get activityKhatmaRestartConfirm =>
+      'Bogagga Khatmadan lagu akhriyey waa la tirtirayaa. Khatmooyinka la dhammeeyey waa la hayaa.';
+
+  @override
+  String get activityKhatmaNone => 'Weli Khatmo lama dhammayn.';
+
+  @override
+  String get activityLastRead => 'Boggii ugu dambeeyey';
+
+  @override
+  String get activityEmptyTitle => 'Weli waxba lama diiwaangelin';
+
+  @override
+  String get activityEmptyPeriod => 'Muddadan wax dhaqdhaqaaq ah kuma jiro.';
+
+  @override
+  String get activityEmptyHint =>
+      'Akhri Quraanka ama xadiis, akhri adkaartaada ama tiri tasbiix, halkan ayuu ka muuqanayaa.';
+
+  @override
+  String get activityAcrossApp => 'Guud ahaan app-ka';
+
+  @override
+  String get activityCalendar => 'Jadwalka';
+
+  @override
+  String get activityAchievements => 'Guulaha';
+
+  @override
+  String get activityAchFirstPage => 'Boggii ugu horreeyey';
+
+  @override
+  String get activityAchPages100 => '100 bog';
+
+  @override
+  String get activityAchFirstKhatma => 'Khatmadii ugu horreysay';
+
+  @override
+  String get activityAchStreak7 => '7 maalmood oo isdaba joog ah';
+
+  @override
+  String get activityAchStreak30 => '30 maalmood oo isdaba joog ah';
+
+  @override
+  String get activityAchRoutines7 => 'Toddobaad adkaarta subaxa iyo fiidka';
+
+  @override
+  String get activityAchHadith100 => '100 xadiis';
+
+  @override
+  String get activityAchTasbih1000 => '1,000 tasbiix';
+
+  @override
+  String get activityLess => 'Yar';
+
+  @override
+  String get activityMore => 'Badan';
+
+  @override
+  String get activityCountingNote =>
+      'Bog waxaa loo tiriyaa la akhriyey marka uu shaashadda ku jiro 40 ilbiriqsi, xadiis marka uu 20 ku jiro. Maalmihii ka horreeyey warbixintan kuma jiraan.';
+
+  @override
+  String activityDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count maalmood',
+      one: '1 maalin',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String activityPagesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count bogag',
+      one: '1 bog',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String activityOfTotal(String value, String total) {
+    return '$value ka mid ah $total';
+  }
+
+  @override
+  String activityPerDay(String value) {
+    return '$value maalintii';
+  }
+
+  @override
+  String activityPageNumber(String page) {
+    return 'Bogga $page';
   }
 }

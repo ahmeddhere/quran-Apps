@@ -7,7 +7,7 @@ import '../domain/scrolling_mode.dart';
 
 /// Stores the reader's display preferences in [SharedPreferences].
 class ReadingPreferencesRepositoryImpl implements ReadingPreferencesRepository {
-  static const MushafPageType _defaultPageType = MushafPageType.standard;
+  static const MushafPageType _defaultPageType = MushafPageType.classic;
   static const ScrollingMode _defaultScrollingMode = ScrollingMode.juz;
   static const int _defaultKhatmaNotifyMinutes = 20 * 60; // 8:00 PM.
 

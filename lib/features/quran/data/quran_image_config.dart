@@ -6,19 +6,23 @@
 /// laid out like this:
 ///
 /// ```
-/// <base>/zips/lines_<W>.zip                      lines_<W>/<page>/<1..15>.png, .v<N>
-/// <base>/databases/lineinfo/lineinfo_<W>.zip     lineinfo_<W>.db
-/// <base>/patches/v<N>/patch_lines_<W>_v<N>.zip   lines that changed in version N
-/// <base>/lines_<W>/<page>/<1..15>.png            one line (the repair path)
+/// <base>/1441/zips/lines_<W>.zip                     lines_<W>/<page>/<1..15>.png, .v<N>
+/// <base>/1441/databases/lineinfo/lineinfo_<W>.zip    lineinfo_<W>.db
+/// <base>/1441/patches/v<N>/patch_lines_<W>_v<N>.zip  lines that changed in version N
+/// <base>/1441/lines_<W>/<page>/<1..15>.png           one line (the repair path)
+///
+/// <base>/1439/zips/images_<W>.zip                    the Madani set (PageImageSet)
+/// <base>/1439/databases/ayahinfo/ayahinfo_<W>.zip
+/// <base>/1439/<W>/pageNNN.png                        one page (the repair path)
 /// ```
 ///
-/// `W` is one of [MushafWidth.buckets] (378, 483, 546, 735, 903, 1092, 1449).
-/// The `dist/` folder
-/// written by the page server's `scripts/build_line_sets.py` is that layout;
-/// upload `zips/` and `databases/lineinfo/` (and `lines_<W>/` if you want the
-/// repair path) as they are. Anything else in `dist/` (`images_*.zip`,
-/// `databases/ayahinfo/`, `width_*/`) is from an earlier whole-page design the
-/// app no longer reads.
+/// Line `W` is one of `MushafWidth.buckets` (378, 483, 546, 735, 903, 1092,
+/// 1449); Madani `W` is one of `PageImageSet.widths`.
+///
+/// Both sets update themselves: a device compares the host's `Last-Modified`
+/// for its zip with the date of the set it holds, and fetches a newer one in
+/// the background. So a fixed set is published by uploading it over the same
+/// paths — and touching a file needlessly makes every device download it.
 ///
 /// To point somewhere else, pass the URL at build time:
 ///

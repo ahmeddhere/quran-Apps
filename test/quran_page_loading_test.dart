@@ -3,8 +3,9 @@
 // Pages are fetched from the quran-image server, so a page reached for the
 // first time is not instantaneous — it has to be downloaded and decoded.
 // Either the page is already in memory, in which case it is painted on the
-// first frame with no loading state at any point, or the leaf shows blank
-// paper until the page replaces it.
+// first frame with no loading state at any point, or the leaf shows a
+// spinner (after a short grace period) until the page fades in — or an
+// error with Retry if it cannot be made.
 
 import 'dart:async';
 import 'dart:ui' as ui;
@@ -145,80 +146,110 @@ void main() {
     expect(store.requested, isEmpty);
   });
 
-  testWidgets('a page that is not in memory shows blank paper first', (
+  Finder spinner() => find.descendant(
+    of: find.byType(QuranPageImage),
+    matching: find.byType(CircularProgressIndicator),
+  );
+
+  double inkOpacity(WidgetTester tester) => tester
+      .widget<FadeTransition>(
+        find.descendant(
+          of: find.byType(QuranPageImage),
+          matching: find.byType(FadeTransition),
+        ),
+      )
+      .opacity
+      .value;
+
+  ColoredBox sheetOf(WidgetTester tester) => tester.widget<ColoredBox>(
+    find
+        .descendant(
+          of: find.byType(QuranPageImage),
+          matching: find.byType(ColoredBox),
+        )
+        .first,
+  );
+
+  testWidgets('a page already in memory is at full opacity on its first '
+      'frame — no fade, no spinner', (tester) async {
+    final store = _FakePageStore()..inMemory[5] = pageFor(5);
+
+    await pumpLeaves(tester, store, [5]);
+
+    expect(inkOpacity(tester), 1);
+    expect(spinner(), findsNothing);
+  });
+
+  testWidgets('a page that is not in memory shows a centred spinner once '
+      'the read outlasts the grace period', (tester) async {
+    final store = _FakePageStore();
+
+    await pumpLeaves(tester, store, [5]);
+    expect(store.requested, [5]);
+    expect(paintedPages(), findsNothing);
+    // Not yet: a decode that lands within the grace period never flashes one.
+    expect(spinner(), findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 160));
+    expect(spinner(), findsOneWidget);
+    expect(
+      find.ancestor(of: spinner(), matching: find.byType(Center)),
+      findsWidgets,
+    );
+  });
+
+  testWidgets('a read that lands inside the grace period never shows the '
+      'spinner', (tester) async {
+    final store = _FakePageStore();
+
+    await pumpLeaves(tester, store, [5]);
+    await tester.pump(const Duration(milliseconds: 50));
+    store.finish(5, pageFor(5));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(spinner(), findsNothing);
+    expect(paintedPages(), findsOneWidget);
+  });
+
+  testWidgets('the page replaces the spinner and fades its ink in', (
     tester,
   ) async {
     final store = _FakePageStore();
 
     await pumpLeaves(tester, store, [5]);
-    expect(store.requested, [5]);
-
-    // Nothing to paint yet — no spinner, no label, just the sheet.
-    expect(paintedPages(), findsNothing);
-  });
-
-  testWidgets('the page replaces the blank leaf on its own', (tester) async {
-    final store = _FakePageStore();
-
-    await pumpLeaves(tester, store, [5]);
-    expect(paintedPages(), findsNothing);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(spinner(), findsOneWidget);
 
     store.finish(5, pageFor(5));
     await tester.pump();
 
+    expect(spinner(), findsNothing);
     expect(paintedPages(), findsOneWidget);
+    expect(inkOpacity(tester), lessThan(0.1));
+
+    await tester.pump(const Duration(milliseconds: 125));
+    expect(inkOpacity(tester), allOf(greaterThan(0.1), lessThan(1)));
+
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(inkOpacity(tester), 1);
   });
 
-  testWidgets('the sheet under a page being made is the light page, not a '
-      'dark one', (tester) async {
+  testWidgets('the paper is the theme page in every state, so it never '
+      'changes colour while a page arrives', (tester) async {
     final store = _FakePageStore();
 
-    await pumpLeaves(tester, store, [5]);
+    await pumpLeaves(tester, store, [5], theme: AppTheme.dark);
+    expect(sheetOf(tester).color, MushafColors.dark.pageBackground);
 
-    final sheet = tester.widget<ColoredBox>(
-      find
-          .descendant(
-            of: find.byType(QuranPageImage),
-            matching: find.byType(ColoredBox),
-          )
-          .first,
-    );
-    expect(sheet.color, MushafColors.light.pageBackground);
-    expect(
-      sheet.color.computeLuminance(),
-      greaterThan(0.8),
-      reason: 'a Mushaf leaf is paper, including while it is being made',
-    );
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(sheetOf(tester).color, MushafColors.dark.pageBackground);
+
+    store.finish(5, pageFor(5));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(sheetOf(tester).color, MushafColors.dark.pageBackground);
   });
-
-  testWidgets(
-    'the sheet stays light while loading even under the dark theme, and '
-    'switches to the dark page once the render lands',
-    (tester) async {
-      final store = _FakePageStore();
-
-      await pumpLeaves(tester, store, [5], theme: AppTheme.dark);
-
-      ColoredBox sheet() => tester.widget<ColoredBox>(
-        find
-            .descendant(
-              of: find.byType(QuranPageImage),
-              matching: find.byType(ColoredBox),
-            )
-            .first,
-      );
-
-      // Still being made — the dark theme's own near-black page colour would
-      // read as a hole in the screen where there is nothing to paint on yet.
-      expect(sheet().color, MushafColors.light.pageBackground);
-
-      store.finish(5, pageFor(5));
-      await tester.pump();
-
-      // Rendered — now it is the dark theme's own paper underneath the ink.
-      expect(sheet().color, MushafColors.dark.pageBackground);
-    },
-  );
 
   testWidgets('only the leaf that is waiting renders nothing', (tester) async {
     final store = _FakePageStore()..inMemory[5] = pageFor(5);
@@ -234,25 +265,30 @@ void main() {
     expect(paintedPages(), findsNWidgets(2));
   });
 
-  testWidgets(
-    'a page that fails to load stays blank paper — no message, no Retry '
-    'button',
-    (tester) async {
-      // Post first-run download this should never happen; if a cache entry
-      // is corrupt and the server is unreachable, the leaf is just paper.
-      // There is deliberately nothing for the reader to tap.
-      final store = _FakePageStore();
+  testWidgets('a page that fails to load says so and offers Retry, which '
+      'asks again and shows the page', (tester) async {
+    final store = _FakePageStore();
 
-      await pumpLeaves(tester, store, [5]);
-      store.fail(5);
-      await tester.pump();
+    await pumpLeaves(tester, store, [5]);
+    await tester.pump(const Duration(milliseconds: 200));
+    store.fail(5);
+    await tester.pump();
 
-      expect(paintedPages(), findsNothing);
-      expect(find.textContaining('unavailable'), findsNothing);
-      expect(find.widgetWithText(FilledButton, 'Retry'), findsNothing);
-      expect(find.byType(FilledButton), findsNothing);
-    },
-  );
+    expect(paintedPages(), findsNothing);
+    expect(spinner(), findsNothing);
+    expect(find.text("This page couldn't be loaded."), findsOneWidget);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    expect(store.requested, [5, 5]);
+    expect(find.text('Retry'), findsNothing);
+
+    store.finish(5, pageFor(5));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(paintedPages(), findsOneWidget);
+    expect(inkOpacity(tester), 1);
+  });
 
   testWidgets("one leaf's failure never leaks onto another", (tester) async {
     final store = _FakePageStore()..inMemory[5] = pageFor(5);
@@ -263,7 +299,21 @@ void main() {
     store.pending.remove(6)!.completeError(const OutOfMemoryError());
     await tester.pump();
 
-    // Page 5 keeps painting; page 6 falls back to blank, not to page 5.
+    // Page 5 keeps painting; page 6 shows its own error, not page 5.
     expect(paintedPages(), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+  });
+
+  testWidgets('a leaf disposed mid-read ignores the late result and leaves '
+      'no timer behind', (tester) async {
+    final store = _FakePageStore();
+
+    await pumpLeaves(tester, store, [5]);
+    await tester.pumpWidget(const SizedBox());
+
+    // Landing after the leaf is gone must neither throw nor setState.
+    store.finish(5, pageFor(5));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.takeException(), isNull);
   });
 }

@@ -24,6 +24,9 @@ import 'mushaf_width.dart';
 /// identity beyond it: no version directories, no pointers, nothing to prune. A
 /// new image version is the same files replaced in place.
 class PageAssetCache {
+  /// Where the host keeps the line set, under its base URL.
+  static const String hostPrefix = '1441';
+
   /// Where the set lives, e.g. `<support>/mushaf`.
   final Directory root;
 
@@ -76,6 +79,72 @@ class PageAssetCache {
   Future<void> markVerified(int version) async {
     await linesDir.create(recursive: true);
     await File(p.join(linesDir.path, '.verified_v$version')).create();
+  }
+
+  // ---- a newer set from the host ----------------------------------------- #
+
+  /// The host republishes the set at the same addresses (a fixed line), so
+  /// `.source` — when the host published the lines on disk — is what tells the
+  /// set on a device from the one the host has now.
+  File get _sourceFile => File(p.join(linesDir.path, '.source'));
+
+  /// When the host published the lines on disk, as [recordPublished] wrote it.
+  DateTime? get recordedPublishedAt {
+    try {
+      if (!_sourceFile.existsSync()) return null;
+      return DateTime.tryParse(_sourceFile.readAsStringSync().trim());
+    } on FileSystemException {
+      return null;
+    }
+  }
+
+  /// [recordedPublishedAt], or — for a set downloaded before that was kept —
+  /// the moment image version [version] was checked whole, which can only be
+  /// later. Null when neither is here.
+  DateTime? publishedAt(int version) {
+    final recorded = recordedPublishedAt;
+    if (recorded != null) return recorded;
+    try {
+      final marker = File(p.join(linesDir.path, '.verified_v$version'));
+      if (marker.existsSync()) return marker.lastModifiedSync();
+    } on FileSystemException {
+      // Unknown, as for a set that is not here.
+    }
+    return null;
+  }
+
+  Future<void> recordPublished(DateTime at) async {
+    await linesDir.create(recursive: true);
+    await _sourceFile.writeAsString(at.toUtc().toIso8601String(), flush: true);
+  }
+
+  /// Where a newer set of this width is downloaded while this one is still
+  /// read, until [replaceWith] puts it in place.
+  PageAssetCache get staging =>
+      PageAssetCache(root: Directory(p.join(root.path, 'update')), width: width);
+
+  /// Puts [next] — a whole set of this width, downloaded at [staging] — in
+  /// this one's place, and removes the lines it replaces.
+  Future<void> replaceWith(PageAssetCache next) async {
+    final retired = Directory(p.join(root.path, 'retired'));
+    if (await retired.exists()) await retired.delete(recursive: true);
+    await retired.create(recursive: true);
+    if (await linesDir.exists()) {
+      await linesDir.rename(p.join(retired.path, 'lines_$width'));
+    }
+    if (await lineInfoFile.exists()) {
+      await lineInfoFile.rename(p.join(retired.path, 'lineinfo_$width.db'));
+    }
+    await databasesDir.create(recursive: true);
+    await next.linesDir.rename(linesDir.path);
+    await next.lineInfoFile.rename(lineInfoFile.path);
+    for (final leftover in [retired, next.root]) {
+      try {
+        await leftover.delete(recursive: true);
+      } on FileSystemException {
+        // Cleared by the next update.
+      }
+    }
   }
 
   Future<void> clearVerified() async {

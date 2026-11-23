@@ -24,6 +24,7 @@ import '../../../notes/domain/word_note_repository.dart';
 import '../../../notes/presentation/widgets/word_note_dialog.dart';
 import '../../../notes/presentation/widgets/word_notes_layer.dart';
 import '../../../settings/data/app_settings.dart';
+import '../../../settings/domain/mushaf_page_type.dart';
 import '../../../subac/data/subac_controller.dart';
 import '../../../subac/domain/subac_range_resolver.dart';
 import '../../../subac/domain/subac_setup.dart';
@@ -67,6 +68,10 @@ class SelectedAyah {
   @override
   int get hashCode => Object.hash(surahId, ayahNumber);
 }
+
+/// The action-sheet tiles the headphone menu also offers, run for a page
+/// rather than a held ayah — see [AyahHighlightLayerState.runPageAction].
+enum AyahPageAction { tafsir, tarjuma, subac, macalin, memorization }
 
 /// Resolves the exact word on a Mushaf page the reader is touching and
 /// holding, and opens the action sheet — Listen, Tag, Note — for its ayah
@@ -158,6 +163,10 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
   /// already in [MushafPageStore]'s cache and this is a map lookup.
   PageLayout? _layout;
 
+  /// The Mushaf [_layout] belongs to — its word boxes are that set's pixels,
+  /// so a switch on the Page Type screen drops them and reads the new set's.
+  MushafPageType? _layoutType;
+
   SelectedAyah? _selected;
 
   /// The exact word box the current touch-and-hold resolved to — kept
@@ -165,6 +174,11 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
   /// whole ayah. Null when nothing is selected or the press missed every
   /// word. See [_openNoteDialog].
   WordBbox? _selectedWord;
+
+  /// The noted word whose note is open right now — its popup is up, or its
+  /// dialog is being edited. Only this word is washed then, in place of its
+  /// ayah's general wash (see [build]).
+  WordBbox? _noteFocus;
 
   /// Every note pinned to a word on this page, loaded once when the page is
   /// built and kept in step afterward by [_openNoteDialog] — the only place a
@@ -205,7 +219,7 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
         widget.pageNumber,
       );
       if (!mounted) return;
-      setState(() => _layout ??= rendered.layout);
+      setState(() => _layout = rendered.layout);
     } on Object {
       // A page that fails to load has no highlights to place; QuranPageImage
       // owns surfacing the failure.
@@ -338,6 +352,27 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
       }
     }
     return null;
+  }
+
+  /// The headphone menu's way in to the action sheet's own handlers — see
+  /// `_openListenMenu` in `QuranReaderScreen`. Each starts from this page's
+  /// first ayah, through exactly the method the sheet's tile calls: same
+  /// checks, same sheets, same session.
+  void runPageAction(AyahPageAction action) {
+    final page = context.read<QuranMetadataRepository>().getPage(
+      widget.pageNumber,
+    );
+    final ayah = SelectedAyah(
+      surahId: page.startSurahId,
+      ayahNumber: page.startAyahNumber,
+    );
+    unawaited(switch (action) {
+      AyahPageAction.tafsir => _playTafsir(ayah),
+      AyahPageAction.tarjuma => _openTranslationPicker(ayah),
+      AyahPageAction.subac => _startSubacFromAyah(ayah),
+      AyahPageAction.macalin => _startHifzCheck(ayah),
+      AyahPageAction.memorization => _startTasmee(ayah),
+    });
   }
 
   // ---- toolbar actions ------------------------------------------------
@@ -520,10 +555,11 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
     if (!mounted) return;
     await provider.refreshDownloadStatuses();
     if (!mounted) return;
-    final key = provider.selectedEditionKey;
-    if (key == null || !provider.isDownloaded(key)) {
-      final chosen = await TranslationLanguageScreen.show(context);
-      if (chosen == null || !mounted) return;
+    if (!provider.selectedKeys.any(provider.isDownloaded)) {
+      await TranslationLanguageScreen.show(context);
+      if (!mounted) return;
+      await provider.refreshDownloadStatuses();
+      if (!mounted || !provider.selectedKeys.any(provider.isDownloaded)) return;
     }
     if (!mounted) return;
     await AyahTranslationScreen.show(
@@ -606,6 +642,16 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
   /// overlay updates without a page reload. Clearing the text (or the
   /// dialog's Delete) removes the note.
   Future<void> _openNoteDialog(WordBbox word) async {
+    // While the note is open for editing, only its word is marked.
+    setState(() => _noteFocus = word);
+    try {
+      await _editNote(word);
+    } finally {
+      if (mounted) setState(() => _noteFocus = null);
+    }
+  }
+
+  Future<void> _editNote(WordBbox word) async {
     final surah = word.suraNumber;
     final ayah = word.ayahNumber;
     final wordIndex = word.wordPosition;
@@ -668,13 +714,10 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
     }
   }
 
-  /// The ayah EveryAyah playback is currently sounding, if it is on this
-  /// page — null unless playback is actually [PlaybackState.playing], even
-  /// though `AudioPlaybackService` keeps reporting the last ayah it played
-  /// once paused or stopped: nothing is actually being recited for this
-  /// highlight to track once the session isn't audibly playing, so it
-  /// disappears the instant playback pauses or stops, and returns the
-  /// moment it resumes.
+  /// The ayah EveryAyah playback is currently on, if it is on this page —
+  /// shown while [PlaybackState.playing] and also while
+  /// [PlaybackState.paused], so a paused reader keeps its place marked on the
+  /// page. Null once playback stops (or while it is still preparing).
   ///
   /// Gapped audio makes this exact rather than inferred: the file itself
   /// *is* one ayah, so this is never anything computed from playback
@@ -684,11 +727,25 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
   /// change of its own.
   SelectedAyah? _playingAyah(BuildContext context) {
     final status = context.watch<PlaybackStateRepository>().value;
-    if (status.state != PlaybackState.playing) return null;
+    final state = status.state;
     final ayah = status.currentAyah;
-    if (ayah == null) return null;
+    if (state == PlaybackState.stopped || ayah == null) {
+      _wasHighlighting = false;
+      return null;
+    }
+    // Preparing is the hop a resume (or the move to the next ayah) passes
+    // through while the clip reloads. Dropping the highlight there made it
+    // vanish and flicker back; it is kept when it was already showing, and
+    // simply moves when playback reaches another ayah. A fresh start from
+    // stopped has nothing showing yet, so it stays blank until playing.
+    if (state == PlaybackState.preparing && !_wasHighlighting) return null;
+    _wasHighlighting = true;
     return SelectedAyah(surahId: ayah.surah, ayahNumber: ayah.ayah);
   }
+
+  /// Whether the previous build painted the playing-ayah highlight — see
+  /// [_playingAyah].
+  bool _wasHighlighting = false;
 
   /// One line strip per ayah on this page that sits inside a Subac (or
   /// Tasmee') session's range but whose turn has not yet come: the page reads as clean paper where a
@@ -789,6 +846,19 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
     // A running Subac session (solo or group — see [SubacView]) hides every
     // ayah in its range whose turn has not come, and marks the one being
     // recited. Both read straight off the same layout the highlights use.
+    final pageType = context.select<MushafPageStore, MushafPageType>(
+      (store) => store.pageType,
+    );
+    if (_layoutType != pageType) {
+      if (_layoutType != null) {
+        _layout = null;
+        _selected = null;
+        _selectedWord = null;
+        unawaited(_loadLayout());
+      }
+      _layoutType = pageType;
+    }
+
     final subac = context.watch<SubacView>();
     final subacActive = subac.isActive;
 
@@ -826,6 +896,7 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
 
     final layout = _layout;
     final selected = _selected;
+    final noteFocus = _noteFocus;
 
     final hiddenAyahs = layout == null
         ? const <Object, List<Rect>>{}
@@ -876,6 +947,15 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
           playing.surahId,
           playing.ayahNumber,
           AyahHighlightStyle.playing,
+        ),
+      // Outranks the ayah's wash above, which [MushafHighlightLayer] drops
+      // for this ayah: just the one word shows while its note is open.
+      if (noteFocus != null)
+        AyahHighlight(
+          noteFocus.suraNumber,
+          noteFocus.ayahNumber,
+          AyahHighlightStyle.noteFocus,
+          word: noteFocus.wordPosition,
         ),
     ];
 
@@ -947,6 +1027,11 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
                 layout: layout,
                 renderedSize: constraints.biggest,
                 onEditNote: _openNoteDialog,
+                onOpenWordChanged: (word) {
+                  if (mounted && _noteFocus != word) {
+                    setState(() => _noteFocus = word);
+                  }
+                },
               ),
           ],
         );

@@ -892,11 +892,101 @@ abstract class AppLocalizations {
   /// **'Juz\''**
   String get downloadAmountJuz;
 
-  /// No description provided for @mushafPageTypeStandard.
+  /// No description provided for @mushafPageTypeClassic.
   ///
   /// In en, this message translates to:
-  /// **'Standard'**
-  String get mushafPageTypeStandard;
+  /// **'Classic Mushaf'**
+  String get mushafPageTypeClassic;
+
+  /// No description provided for @mushafPageTypeMadani.
+  ///
+  /// In en, this message translates to:
+  /// **'Madani Mushaf'**
+  String get mushafPageTypeMadani;
+
+  /// No description provided for @mushafPageTypeClassicDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Line by line, comes with the app'**
+  String get mushafPageTypeClassicDetail;
+
+  /// No description provided for @mushafPageTypeMadaniDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'King Fahd Complex print, 1441 AH'**
+  String get mushafPageTypeMadaniDetail;
+
+  /// No description provided for @mushafPageTypeIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the Mushaf your pages come from. Your place, bookmarks and notes stay the same.'**
+  String get mushafPageTypeIntro;
+
+  /// No description provided for @mushafPageTypeInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'In use'**
+  String get mushafPageTypeInUse;
+
+  /// No description provided for @mushafPageTypeUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this Mushaf'**
+  String get mushafPageTypeUse;
+
+  /// No description provided for @mushafPageTypeDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get mushafPageTypeDownload;
+
+  /// No description provided for @mushafPageTypeDownloadSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Download ({size})'**
+  String mushafPageTypeDownloadSize(String size);
+
+  /// No description provided for @mushafPageTypeDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading {percent}%'**
+  String mushafPageTypeDownloading(int percent);
+
+  /// No description provided for @mushafPageTypeChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking pages…'**
+  String get mushafPageTypeChecking;
+
+  /// No description provided for @mushafPageTypeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Download stopped. Tap to try again.'**
+  String get mushafPageTypeFailed;
+
+  /// No description provided for @mushafPageTypeCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel download'**
+  String get mushafPageTypeCancel;
+
+  /// No description provided for @mushafPageTypePreviewUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview needs a connection'**
+  String get mushafPageTypePreviewUnavailable;
+
+  /// No description provided for @mushafPageTypeUpdating.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting the new print {percent}% — keep reading'**
+  String mushafPageTypeUpdating(int percent);
+
+  /// No description provided for @mushafPageTypeUpdateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The new print stopped downloading.'**
+  String get mushafPageTypeUpdateFailed;
 
   /// No description provided for @subacRangePage.
   ///
@@ -1125,6 +1215,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Download surah'**
   String get audioDownloadSurah;
+
+  /// No description provided for @audioDownloadQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting to download — tap to cancel'**
+  String get audioDownloadQueued;
+
+  /// No description provided for @audioDownloadTapToRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Download stopped — tap to retry'**
+  String get audioDownloadTapToRetry;
 
   /// No description provided for @audioPreviousAyah.
   ///
@@ -1630,6 +1732,48 @@ abstract class AppLocalizations {
   /// **'This hadith is no longer available'**
   String get hadithNoLongerAvailable;
 
+  /// No description provided for @hadithBookmarksEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved hadiths yet'**
+  String get hadithBookmarksEmptyTitle;
+
+  /// No description provided for @hadithBookmarksEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the bookmark button while reading a hadith to save it here.'**
+  String get hadithBookmarksEmptyHint;
+
+  /// No description provided for @hadithRecentSearches.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent searches'**
+  String get hadithRecentSearches;
+
+  /// No description provided for @hadithNavSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get hadithNavSaved;
+
+  /// No description provided for @hadithSavedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved hadiths'**
+  String get hadithSavedTitle;
+
+  /// No description provided for @hadithClearAllSavedQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all saved hadiths?'**
+  String get hadithClearAllSavedQuestion;
+
+  /// No description provided for @hadithClearAllBookmarksBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This removes {count, plural, =1{1 saved hadith} other{{count} saved hadiths}}. You can undo it straight after.'**
+  String hadithClearAllBookmarksBody(int count);
+
   /// No description provided for @commonCopied.
   ///
   /// In en, this message translates to:
@@ -1695,6 +1839,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Home'**
   String get hadithNavHome;
+
+  /// No description provided for @hadithStartOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Start from the beginning'**
+  String get hadithStartOver;
+
+  /// No description provided for @hadithStartOverMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Forget the hadith you were reading? Hadith will open on the books list until you read another.'**
+  String get hadithStartOverMessage;
+
+  /// No description provided for @hadithStartOverConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Start over'**
+  String get hadithStartOverConfirm;
+
+  /// No description provided for @hadithStartOverDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading position cleared.'**
+  String get hadithStartOverDone;
 
   /// No description provided for @hadithNavBooks.
   ///
@@ -1976,7 +2144,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{book}, hadith {number}'**
-  String hadithAudioTrackTitle(String book, int number);
+  String hadithAudioTrackTitle(String book, String number);
 
   /// No description provided for @hadithAudioPlayThis.
   ///
@@ -2030,7 +2198,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Hadith {number}'**
-  String hadithAudioNumber(int number);
+  String hadithAudioNumber(String number);
 
   /// No description provided for @hadithAudioPrevious.
   ///
@@ -2691,6 +2859,30 @@ abstract class AppLocalizations {
   /// **'Tap the circle to count · hold to undo'**
   String get tasbihHint;
 
+  /// No description provided for @tasbihMilestones.
+  ///
+  /// In en, this message translates to:
+  /// **'Milestones'**
+  String get tasbihMilestones;
+
+  /// No description provided for @tasbihLifetimeTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Lifetime dhikr'**
+  String get tasbihLifetimeTotal;
+
+  /// No description provided for @tasbihMilestoneNext.
+  ///
+  /// In en, this message translates to:
+  /// **'{remaining} more to reach {milestone}'**
+  String tasbihMilestoneNext(String remaining, String milestone);
+
+  /// No description provided for @tasbihMilestoneReached.
+  ///
+  /// In en, this message translates to:
+  /// **'Milestone reached: {count} dhikr'**
+  String tasbihMilestoneReached(String count);
+
   /// No description provided for @tasbihLoopComplete.
   ///
   /// In en, this message translates to:
@@ -2724,13 +2916,13 @@ abstract class AppLocalizations {
   /// No description provided for @tasbihVibrateOnTap.
   ///
   /// In en, this message translates to:
-  /// **'Vibrate on tap'**
+  /// **'Vibrate when goal is reached'**
   String get tasbihVibrateOnTap;
 
   /// No description provided for @tasbihSoundOnTap.
   ///
   /// In en, this message translates to:
-  /// **'Sound on tap'**
+  /// **'Sound when goal is reached'**
   String get tasbihSoundOnTap;
 
   /// No description provided for @tasbihTargetForDhikr.
@@ -2979,6 +3171,12 @@ abstract class AppLocalizations {
   /// **'Ready.'**
   String get mushafDownloadReady;
 
+  /// No description provided for @mushafPageLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'This page couldn\'t be loaded.'**
+  String get mushafPageLoadFailed;
+
   /// No description provided for @mushafPagesProgress.
   ///
   /// In en, this message translates to:
@@ -3194,6 +3392,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hizb {hizb} · {surah}: {ayah}'**
   String indexHizbLine(int hizb, String surah, int ayah);
+
+  /// Floating section badge on the Mushaf: the page opens a Hizb.
+  ///
+  /// In en, this message translates to:
+  /// **'Hizb {hizb}'**
+  String readerSectionHizb(int hizb);
+
+  /// Floating section badge on the Mushaf: a quarter mark (Maqra') inside a Hizb. fraction is ¼, ½ or ¾.
+  ///
+  /// In en, this message translates to:
+  /// **'{fraction} Hizb {hizb}'**
+  String readerSectionHizbQuarter(String fraction, int hizb);
+
+  /// Screen-reader label for the Mushaf's floating section badge.
+  ///
+  /// In en, this message translates to:
+  /// **'Current section: {section}, {juz}'**
+  String readerSectionSemantics(String section, String juz);
 
   /// No description provided for @topBarCloseSearch.
   ///
@@ -3614,6 +3830,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'All Tafsiir parts downloaded'**
   String get tafsirAllDownloaded;
+
+  /// No description provided for @tafsirSurahsLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{count} Surah left} other{{count} Surahs left}}'**
+  String tafsirSurahsLeft(int count);
+
+  /// No description provided for @tafsirAllSurahsDownloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'All Tafsiir Surahs downloaded'**
+  String get tafsirAllSurahsDownloaded;
+
+  /// No description provided for @tafsirConfirmSurahsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This downloads {count} Surahs, one file for every ayah, so it can be large. Use Wi-Fi if you can, and keep the app open until it finishes. Ayahs you already have are skipped.'**
+  String tafsirConfirmSurahsBody(int count);
+
+  /// No description provided for @audioRecitationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quran recitation'**
+  String get audioRecitationsTitle;
+
+  /// No description provided for @audioRecitersCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{count} reciter} other{{count} reciters}}'**
+  String audioRecitersCount(int count);
+
+  /// No description provided for @tafsirSheikhsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tafsiir'**
+  String get tafsirSheikhsTitle;
+
+  /// No description provided for @tafsirSheikhsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{count} sheikh} other{{count} sheikhs}}'**
+  String tafsirSheikhsCount(int count);
+
+  /// No description provided for @tafsirAyahsDownloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{count} ayah downloaded} other{{count} ayahs downloaded}}'**
+  String tafsirAyahsDownloaded(int count);
+
+  /// No description provided for @tafsirSurahAyahsDownloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'{downloaded} of {total} ayahs downloaded'**
+  String tafsirSurahAyahsDownloaded(int downloaded, int total);
+
+  /// No description provided for @tafsirDeleteSurahConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the downloaded Tafsiir of {surah}?'**
+  String tafsirDeleteSurahConfirm(String surah);
 
   /// No description provided for @tafsirDownloadingPart.
   ///
@@ -4436,6 +4712,594 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ayah {current} of {total}'**
   String tasmeeProgress(int current, int total);
+
+  /// No description provided for @tasbihPeriodNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No reset'**
+  String get tasbihPeriodNone;
+
+  /// No description provided for @tasbihPeriodDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily'**
+  String get tasbihPeriodDaily;
+
+  /// No description provided for @tasbihPeriodWeekly.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly'**
+  String get tasbihPeriodWeekly;
+
+  /// No description provided for @tasbihPeriodMonthly.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly'**
+  String get tasbihPeriodMonthly;
+
+  /// No description provided for @tasbihResetSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset schedule'**
+  String get tasbihResetSchedule;
+
+  /// No description provided for @tasbihResetsTonight.
+  ///
+  /// In en, this message translates to:
+  /// **'Resets tonight'**
+  String get tasbihResetsTonight;
+
+  /// No description provided for @tasbihResetsInDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Resets tomorrow night} other{Resets in {count} days}}'**
+  String tasbihResetsInDays(int count);
+
+  /// No description provided for @tasbihMyAdhkar.
+  ///
+  /// In en, this message translates to:
+  /// **'Your adhkar'**
+  String get tasbihMyAdhkar;
+
+  /// No description provided for @tasbihEditDhikr.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit dhikr'**
+  String get tasbihEditDhikr;
+
+  /// No description provided for @tasbihDeleteDhikr.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete dhikr'**
+  String get tasbihDeleteDhikr;
+
+  /// No description provided for @tasbihDeleteDhikrBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{dhikr} will be removed. Its past days stay in your reports.'**
+  String tasbihDeleteDhikrBody(String dhikr);
+
+  /// No description provided for @tasbihPeriodNoneHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only when you reset it'**
+  String get tasbihPeriodNoneHint;
+
+  /// No description provided for @tasbihPeriodDailyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts over every night at midnight'**
+  String get tasbihPeriodDailyHint;
+
+  /// No description provided for @tasbihPeriodWeeklyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts over every Friday night'**
+  String get tasbihPeriodWeeklyHint;
+
+  /// No description provided for @tasbihPeriodMonthlyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts over at the end of each month'**
+  String get tasbihPeriodMonthlyHint;
+
+  /// No description provided for @tasbihDoneTimes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Completed once} other{Completed {count} times}}'**
+  String tasbihDoneTimes(int count);
+
+  /// No description provided for @tasbihPickerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to choose · hold to edit'**
+  String get tasbihPickerHint;
+
+  /// No description provided for @libraryReports.
+  ///
+  /// In en, this message translates to:
+  /// **'Reports'**
+  String get libraryReports;
+
+  /// No description provided for @toolsReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Report'**
+  String get toolsReport;
+
+  /// No description provided for @activityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity report'**
+  String get activityTitle;
+
+  /// No description provided for @activityTabOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Overview'**
+  String get activityTabOverview;
+
+  /// No description provided for @activityTabQuran.
+  ///
+  /// In en, this message translates to:
+  /// **'Quran'**
+  String get activityTabQuran;
+
+  /// No description provided for @activityTabKhatma.
+  ///
+  /// In en, this message translates to:
+  /// **'Khatma'**
+  String get activityTabKhatma;
+
+  /// No description provided for @activityTabRoutines.
+  ///
+  /// In en, this message translates to:
+  /// **'Morning & evening'**
+  String get activityTabRoutines;
+
+  /// No description provided for @activityTabHadith.
+  ///
+  /// In en, this message translates to:
+  /// **'Hadith'**
+  String get activityTabHadith;
+
+  /// No description provided for @activityTabAdkar.
+  ///
+  /// In en, this message translates to:
+  /// **'Adkar'**
+  String get activityTabAdkar;
+
+  /// No description provided for @activityTabTasbih.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasbih'**
+  String get activityTabTasbih;
+
+  /// No description provided for @activityPeriodDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Day'**
+  String get activityPeriodDay;
+
+  /// No description provided for @activityPeriodWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Week'**
+  String get activityPeriodWeek;
+
+  /// No description provided for @activityPeriodMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get activityPeriodMonth;
+
+  /// No description provided for @activityToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get activityToday;
+
+  /// No description provided for @activityThisWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'This week'**
+  String get activityThisWeek;
+
+  /// No description provided for @activityThisMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'This month'**
+  String get activityThisMonth;
+
+  /// No description provided for @activityPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous'**
+  String get activityPrevious;
+
+  /// No description provided for @activityNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get activityNext;
+
+  /// No description provided for @activityCurrentStreak.
+  ///
+  /// In en, this message translates to:
+  /// **'Current streak'**
+  String get activityCurrentStreak;
+
+  /// No description provided for @activityBestStreak.
+  ///
+  /// In en, this message translates to:
+  /// **'Best streak'**
+  String get activityBestStreak;
+
+  /// No description provided for @activityConsistency.
+  ///
+  /// In en, this message translates to:
+  /// **'Consistency'**
+  String get activityConsistency;
+
+  /// No description provided for @activityActiveDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Active days'**
+  String get activityActiveDays;
+
+  /// No description provided for @activityAllTime.
+  ///
+  /// In en, this message translates to:
+  /// **'All time'**
+  String get activityAllTime;
+
+  /// No description provided for @activityPages.
+  ///
+  /// In en, this message translates to:
+  /// **'Pages'**
+  String get activityPages;
+
+  /// No description provided for @activityAyahs.
+  ///
+  /// In en, this message translates to:
+  /// **'Ayahs'**
+  String get activityAyahs;
+
+  /// No description provided for @activitySurahs.
+  ///
+  /// In en, this message translates to:
+  /// **'Surahs'**
+  String get activitySurahs;
+
+  /// No description provided for @activityJuz.
+  ///
+  /// In en, this message translates to:
+  /// **'Juz'**
+  String get activityJuz;
+
+  /// No description provided for @activityDailyAverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily average'**
+  String get activityDailyAverage;
+
+  /// No description provided for @activityTopSurahs.
+  ///
+  /// In en, this message translates to:
+  /// **'Most read surahs'**
+  String get activityTopSurahs;
+
+  /// No description provided for @activityHadithRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Hadith read'**
+  String get activityHadithRead;
+
+  /// No description provided for @activityBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Books'**
+  String get activityBooks;
+
+  /// No description provided for @activityByBook.
+  ///
+  /// In en, this message translates to:
+  /// **'By book'**
+  String get activityByBook;
+
+  /// No description provided for @activityRepetitions.
+  ///
+  /// In en, this message translates to:
+  /// **'Repetitions'**
+  String get activityRepetitions;
+
+  /// No description provided for @activityDuasCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Duas completed'**
+  String get activityDuasCompleted;
+
+  /// No description provided for @activityDuasPractised.
+  ///
+  /// In en, this message translates to:
+  /// **'Duas recited'**
+  String get activityDuasPractised;
+
+  /// No description provided for @activityTodayProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s progress'**
+  String get activityTodayProgress;
+
+  /// No description provided for @activityMostRecited.
+  ///
+  /// In en, this message translates to:
+  /// **'Most recited'**
+  String get activityMostRecited;
+
+  /// No description provided for @activityMorning.
+  ///
+  /// In en, this message translates to:
+  /// **'Morning'**
+  String get activityMorning;
+
+  /// No description provided for @activityEvening.
+  ///
+  /// In en, this message translates to:
+  /// **'Evening'**
+  String get activityEvening;
+
+  /// No description provided for @activityBothDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Both done'**
+  String get activityBothDone;
+
+  /// No description provided for @activityCompletionRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Completion rate'**
+  String get activityCompletionRate;
+
+  /// No description provided for @activityDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get activityDone;
+
+  /// No description provided for @activityNotYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not yet'**
+  String get activityNotYet;
+
+  /// No description provided for @activityTargetsReached.
+  ///
+  /// In en, this message translates to:
+  /// **'Targets reached'**
+  String get activityTargetsReached;
+
+  /// No description provided for @activityDhikrCounted.
+  ///
+  /// In en, this message translates to:
+  /// **'Dhikr counted'**
+  String get activityDhikrCounted;
+
+  /// No description provided for @activityByDhikr.
+  ///
+  /// In en, this message translates to:
+  /// **'By dhikr'**
+  String get activityByDhikr;
+
+  /// No description provided for @activityCurrentTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Current target'**
+  String get activityCurrentTarget;
+
+  /// No description provided for @activityKhatmaCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current Khatma'**
+  String get activityKhatmaCurrent;
+
+  /// No description provided for @activityKhatmaStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Started'**
+  String get activityKhatmaStarted;
+
+  /// No description provided for @activityKhatmaPace.
+  ///
+  /// In en, this message translates to:
+  /// **'Pace'**
+  String get activityKhatmaPace;
+
+  /// No description provided for @activityKhatmaForecast.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected finish'**
+  String get activityKhatmaForecast;
+
+  /// No description provided for @activityKhatmaCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed Khatmas'**
+  String get activityKhatmaCompleted;
+
+  /// No description provided for @activityKhatmaSurahsDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Surahs finished'**
+  String get activityKhatmaSurahsDone;
+
+  /// No description provided for @activityKhatmaByJuz.
+  ///
+  /// In en, this message translates to:
+  /// **'By juz'**
+  String get activityKhatmaByJuz;
+
+  /// No description provided for @activityKhatmaNotStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Khatma starts with the next page you read.'**
+  String get activityKhatmaNotStarted;
+
+  /// No description provided for @activityKhatmaRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a new Khatma'**
+  String get activityKhatmaRestart;
+
+  /// No description provided for @activityKhatmaRestartConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'The pages read in this Khatma will be cleared. Finished Khatmas are kept.'**
+  String get activityKhatmaRestartConfirm;
+
+  /// No description provided for @activityKhatmaNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No Khatma finished yet.'**
+  String get activityKhatmaNone;
+
+  /// No description provided for @activityLastRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Last page read'**
+  String get activityLastRead;
+
+  /// No description provided for @activityEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing recorded yet'**
+  String get activityEmptyTitle;
+
+  /// No description provided for @activityEmptyPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'No activity in this period.'**
+  String get activityEmptyPeriod;
+
+  /// No description provided for @activityEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the Quran or a hadith, say your adkar or count tasbih, and it shows here.'**
+  String get activityEmptyHint;
+
+  /// No description provided for @activityAcrossApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Across the app'**
+  String get activityAcrossApp;
+
+  /// No description provided for @activityCalendar.
+  ///
+  /// In en, this message translates to:
+  /// **'Calendar'**
+  String get activityCalendar;
+
+  /// No description provided for @activityAchievements.
+  ///
+  /// In en, this message translates to:
+  /// **'Achievements'**
+  String get activityAchievements;
+
+  /// No description provided for @activityAchFirstPage.
+  ///
+  /// In en, this message translates to:
+  /// **'First page read'**
+  String get activityAchFirstPage;
+
+  /// No description provided for @activityAchPages100.
+  ///
+  /// In en, this message translates to:
+  /// **'100 pages'**
+  String get activityAchPages100;
+
+  /// No description provided for @activityAchFirstKhatma.
+  ///
+  /// In en, this message translates to:
+  /// **'First Khatma'**
+  String get activityAchFirstKhatma;
+
+  /// No description provided for @activityAchStreak7.
+  ///
+  /// In en, this message translates to:
+  /// **'7 days in a row'**
+  String get activityAchStreak7;
+
+  /// No description provided for @activityAchStreak30.
+  ///
+  /// In en, this message translates to:
+  /// **'30 days in a row'**
+  String get activityAchStreak30;
+
+  /// No description provided for @activityAchRoutines7.
+  ///
+  /// In en, this message translates to:
+  /// **'A week of morning and evening adkar'**
+  String get activityAchRoutines7;
+
+  /// No description provided for @activityAchHadith100.
+  ///
+  /// In en, this message translates to:
+  /// **'100 hadith'**
+  String get activityAchHadith100;
+
+  /// No description provided for @activityAchTasbih1000.
+  ///
+  /// In en, this message translates to:
+  /// **'1,000 tasbih'**
+  String get activityAchTasbih1000;
+
+  /// No description provided for @activityLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Less'**
+  String get activityLess;
+
+  /// No description provided for @activityMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get activityMore;
+
+  /// No description provided for @activityCountingNote.
+  ///
+  /// In en, this message translates to:
+  /// **'A page counts as read after 40 seconds on screen, a hadith after 20. Days before this report was added aren\'t included.'**
+  String get activityCountingNote;
+
+  /// No description provided for @activityDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day} other{{count} days}}'**
+  String activityDays(int count);
+
+  /// No description provided for @activityPagesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 page} other{{count} pages}}'**
+  String activityPagesCount(int count);
+
+  /// No description provided for @activityOfTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} of {total}'**
+  String activityOfTotal(String value, String total);
+
+  /// No description provided for @activityPerDay.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} a day'**
+  String activityPerDay(String value);
+
+  /// No description provided for @activityPageNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {page}'**
+  String activityPageNumber(String page);
 }
 
 class _AppLocalizationsDelegate
