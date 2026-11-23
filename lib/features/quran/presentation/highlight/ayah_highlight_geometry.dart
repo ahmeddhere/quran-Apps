@@ -53,8 +53,66 @@ abstract final class AyahHighlightGeometry {
 
   /// [lines] of just [surah]/[ayah]'s own words on [layout] — one strip per
   /// Mushaf line the verse occupies.
-  static List<Rect> ayahLines(PageLayout layout, int surah, int ayah) =>
-      lines(wordBoxes(layout, surah, ayah));
+  ///
+  /// Each strip is clipped so it never reaches into a word of another ayah on
+  /// the same line. A few ayah-end roundels in the line sets carry a box far
+  /// wider than the roundel (page 3 line 2: ayah 6's roundel spans 161 px and
+  /// covers ayah 7's first word), which would otherwise pull the neighbour's
+  /// word into the wash.
+  static List<Rect> ayahLines(PageLayout layout, int surah, int ayah) {
+    final strips = lines(wordBoxes(layout, surah, ayah));
+    if (strips.isEmpty) return strips;
+    // Only real words of other ayahs (word position 1…): a neighbour's
+    // roundel may be the very box that is too wide, and clipping against it
+    // would cut this ayah's own first word instead.
+    final others = [
+      for (final box in layout.wordBboxes)
+        if ((box.suraNumber != surah || box.ayahNumber != ayah) &&
+            box.wordPosition > 0)
+          box,
+    ];
+    return [for (final strip in strips) _clipToOwn(strip, others)];
+  }
+
+  /// Pulls [strip]'s left or right edge back to the edge of any word box in
+  /// [others] that it overlaps on its own line — the side the neighbour lies
+  /// on, judged by centres.
+  static Rect _clipToOwn(Rect strip, List<WordBbox> others) {
+    var left = strip.left;
+    var right = strip.right;
+    for (final box in others) {
+      final minX = box.minX.toDouble();
+      final maxX = box.maxX.toDouble();
+      final sameLine = box.minY < strip.bottom && box.maxY > strip.top;
+      if (!sameLine || minX >= right || maxX <= left) continue;
+      if ((minX + maxX) / 2 < (left + right) / 2) {
+        left = math.max(left, maxX);
+      } else {
+        right = math.min(right, minX);
+      }
+    }
+    // A neighbour box that swallows the whole strip leaves nothing sensible to
+    // clip to: keep the strip as the data gave it.
+    if (right <= left) return strip;
+    return Rect.fromLTRB(left, strip.top, right, strip.bottom);
+  }
+
+  /// The one word [wordPosition] of [surah]/[ayah] on [layout], as a [Rect].
+  static List<Rect> wordRect(
+    PageLayout layout,
+    int surah,
+    int ayah,
+    int wordPosition,
+  ) => [
+    for (final box in wordBoxes(layout, surah, ayah))
+      if (box.wordPosition == wordPosition)
+        Rect.fromLTRB(
+          box.minX.toDouble(),
+          box.minY.toDouble(),
+          box.maxX.toDouble(),
+          box.maxY.toDouble(),
+        ),
+  ];
 
   /// [surah]/[ayah]'s word boxes on [layout] as plain [Rect]s — for a wash that
   /// paints one rounded box per word.
