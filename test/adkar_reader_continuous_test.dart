@@ -6,6 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:quran_app/core/theme/app_theme.dart';
+import 'package:quran_app/features/activity/domain/activity_log.dart';
+import 'package:quran_app/features/activity/domain/activity_repository.dart';
+import 'package:quran_app/features/activity/presentation/activity_provider.dart';
 import 'package:quran_app/features/adkar/domain/adkar.dart';
 import 'package:quran_app/features/adkar/domain/adkar_repository.dart';
 import 'package:quran_app/features/adkar/presentation/adkar_provider.dart';
@@ -97,4 +100,40 @@ void main() {
     expect(find.byKey(const Key('adkar-audio-controller')), findsOneWidget);
     expect(find.byTooltip('تشغيل'), findsOneWidget);
   });
+
+  testWidgets('a dhikr left on screen is logged for the Activity Report', (
+    tester,
+  ) async {
+    final activity = ActivityProvider(
+      _MemoryActivityRepo(),
+      isForeground: () => true,
+    );
+    addTearDown(activity.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(value: activity, child: _app(_category)),
+    );
+    await tester.pump();
+    final today = activity.now;
+
+    // Not long enough yet.
+    await tester.pump(const Duration(seconds: 3));
+    expect(activity.dayOf(today)?.adkarTaps[_category.id], isNull);
+
+    await tester.pump(const Duration(seconds: 4));
+    final day = activity.dayOf(today)!;
+    expect(day.adkarTaps[_category.id], {1: 3, 2: 1, 3: 1});
+    expect(day.adkarCompleted, {_category.id});
+    await tester.pump(const Duration(seconds: 2));
+  });
+}
+
+class _MemoryActivityRepo implements ActivityRepository {
+  @override
+  Map<String, ActivityDay> loadDays() => {};
+  @override
+  KhatmaProgress loadKhatma() => KhatmaProgress();
+  @override
+  Future<void> saveDays(Map<String, ActivityDay> days) async {}
+  @override
+  Future<void> saveKhatma(KhatmaProgress k) async {}
 }

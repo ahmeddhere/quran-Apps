@@ -40,7 +40,7 @@ class ActivityReportScreen extends StatefulWidget {
 }
 
 class _ActivityReportScreenState extends State<ActivityReportScreen> {
-  ReportPeriod _period = ReportPeriod.week;
+  ReportPeriod _period = ReportPeriod.day;
   DateTime? _anchor;
   QuranPageFacts? _quran;
 

@@ -188,6 +188,35 @@ class ActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     _changed();
   }
 
+  /// Seconds a dhikr must stay on screen in the Adkar reader before it
+  /// counts as said.
+  static const int adkarDwellSeconds = 6;
+
+  /// The Adkar reader kept [dhikr] of [category] on screen long enough (see
+  /// [adkarDwellSeconds]): it counts as said today, its full repetitions.
+  /// The reader has no tap counter, so this is how its Duas — the Morning
+  /// and Evening lists among them — reach the log. Saying it again the same
+  /// day changes nothing.
+  void adkarRead(AdkarCategory category, AdkarDhikr dhikr) {
+    final today = _today();
+    final byDhikr = today.adkarTaps.putIfAbsent(
+      category.id,
+      () => <int, int>{},
+    );
+    final target = _targetOf(dhikr);
+    if ((byDhikr[dhikr.id] ?? 0) >= target) return;
+    byDhikr[dhikr.id] = target;
+    if (category.items.every((d) => (byDhikr[d.id] ?? 0) >= _targetOf(d))) {
+      today.adkarCompleted.add(category.id);
+    }
+    _changed();
+  }
+
+  static int _targetOf(AdkarDhikr dhikr) {
+    final n = dhikr.count ?? 1;
+    return n < 1 ? 1 : n;
+  }
+
   // ── Persistence ──────────────────────────────────────────────────────
 
   Timer? _writeTimer;

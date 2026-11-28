@@ -12,6 +12,7 @@ import '../../../core/theme/mushaf_colors.dart';
 import '../../../core/theme/reading_typography.dart';
 import '../../../core/widgets/sheet_body.dart';
 import '../../../l10n/l10n.dart';
+import '../../activity/presentation/activity_provider.dart';
 import '../../hadith/presentation/hadith_reader_colors.dart';
 import '../../quran/presentation/widgets/immersive_quick_actions.dart';
 import '../data/adkar_audio_config.dart';
@@ -136,6 +137,49 @@ class _AdkarReaderScreenState extends State<AdkarReaderScreen> {
       if (mounted && stopped != _stopped) setState(() => _stopped = stopped);
     });
     unawaited(_listenForCalls());
+    _activity = ActivityProvider.maybeOf(context);
+    if (_activity != null && _items.isNotEmpty) {
+      _dwellTicker = Timer.periodic(const Duration(seconds: 1), (_) {
+        _tickDwell();
+      });
+    }
+  }
+
+  // ── Activity Report ──────────────────────────────────────────────────
+  //
+  // The page has no counter, so a dhikr counts as said once it has been on
+  // screen — app in front, nothing covering the page — for
+  // [ActivityProvider.adkarDwellSeconds]. Scrolling past one doesn't.
+
+  ActivityProvider? _activity;
+  Timer? _dwellTicker;
+  final Map<int, int> _seenSeconds = {};
+  final Set<int> _credited = {};
+
+  void _tickDwell() {
+    final activity = _activity;
+    if (activity == null || !mounted) return;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (lifecycle != null && lifecycle != AppLifecycleState.resumed) return;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    final top = MediaQuery.paddingOf(context).top + kToolbarHeight;
+    final bottom = MediaQuery.sizeOf(context).height;
+    for (var i = 0; i < _items.length; i++) {
+      if (_credited.contains(i)) continue;
+      final box = _itemKeys[i].currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.attached || !box.hasSize) continue;
+      final y = box.localToGlobal(Offset.zero).dy;
+      if (y + box.size.height <= top || y >= bottom) continue;
+      final seen = (_seenSeconds[i] ?? 0) + 1;
+      _seenSeconds[i] = seen;
+      if (seen < ActivityProvider.adkarDwellSeconds) continue;
+      _credited.add(i);
+      activity.adkarRead(widget.category, _items[i]);
+    }
+    if (_credited.length == _items.length) {
+      _dwellTicker?.cancel();
+      _dwellTicker = null;
+    }
   }
 
   /// An incoming or outgoing call (or any other app taking audio) pauses the
@@ -156,6 +200,7 @@ class _AdkarReaderScreenState extends State<AdkarReaderScreen> {
 
   @override
   void dispose() {
+    _dwellTicker?.cancel();
     unawaited(_callSub?.cancel());
     unawaited(_currentIndexSub?.cancel());
     unawaited(_playerStateSub?.cancel());

@@ -243,6 +243,44 @@ void main() {
         p.dispose();
       });
     });
+
+    test('a dhikr read in the reader counts its full repetitions', () {
+      fakeAsync((async) {
+        withClock(Clock.fixed(DateTime(2026, 11, 21, 7)), () {
+          final repo = _MemoryRepo();
+          final p = ActivityProvider(repo, isForeground: () => true);
+          const cat = AdkarCategory(
+            id: -1,
+            name: 'morning',
+            items: [
+              AdkarDhikr(id: 1, text: 'a', count: 3),
+              AdkarDhikr(id: 2, text: 'b'),
+            ],
+          );
+          p.adkarRead(cat, cat.items.first);
+          p.adkarRead(cat, cat.items.first);
+          var day = p.dayOf(DateTime(2026, 11, 21))!;
+          expect(day.adkarTaps[-1], {1: 3});
+          expect(day.adkarCompleted, isEmpty);
+          p.adkarRead(cat, cat.items.last);
+          day = p.dayOf(DateTime(2026, 11, 21))!;
+          expect(day.adkarTaps[-1], {1: 3, 2: 1});
+          expect(day.adkarCompleted, {-1});
+          final report = ActivityReport(
+            days: p.days,
+            tasbihLog: const {},
+            khatma: p.khatma,
+            today: p.now,
+            morning: cat,
+          );
+          expect(report.morningDoneOn(report.today), isTrue);
+          expect(report.adkarTapsOn(report.today), 4);
+          async.elapse(const Duration(seconds: 2));
+          expect(repo.saved['2026-11-21']?.adkarCompleted, {-1});
+          p.dispose();
+        });
+      });
+    });
   });
 
   test('a day survives a JSON round trip', () {
