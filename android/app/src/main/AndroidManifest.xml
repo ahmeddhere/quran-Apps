@@ -86,6 +86,12 @@
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+        <!-- Android Auto lists the app as a media source and browses the
+             service above — see res/xml/automotive_app_desc.xml and
+             QuranAudioHandler.getChildren. -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
         <service android:name=".DownloadService"
             android:foregroundServiceType="dataSync"
             android:exported="false" />

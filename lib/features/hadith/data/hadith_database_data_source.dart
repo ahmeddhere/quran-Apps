@@ -6,13 +6,26 @@ import '../domain/hadith_book.dart';
 import '../domain/hadith_chapter.dart';
 import '../domain/hadith_grade_record.dart';
 import '../domain/hadith_scholarly.dart';
+import 'hadith_search_index.dart';
 
-/// Reads the Nine Books from the bundled `assets/hadith.db` — see
-/// `HadithDatabase` and `tool/build_hadith_db.py`.
+/// Reads the Nine Books from the bundled database — see `HadithDatabase`
+/// and `tool/build_hadith_db_books9.py`, which builds every `hadith*` table
+/// from the Books9 edition.
 class HadithDatabaseDataSource {
   final Database _db;
 
-  const HadithDatabaseDataSource(this._db);
+  /// Where search reads its normalized text — built on the phone, see
+  /// [HadithSearchIndex].
+  final HadithSearchIndex _search;
+
+  HadithDatabaseDataSource(this._db, {HadithSearchIndex? searchIndex})
+    : _search = searchIndex ?? HadithSearchIndex(_db);
+
+  /// Starts building the search index now, so the first search finds it
+  /// ready.
+  void warmSearch() {
+    _search.database().ignore();
+  }
 
   Future<List<HadithBook>> getBooks() async {
     final rows = await _db.query('hadith_books', orderBy: 'sort_order ASC');
@@ -76,22 +89,24 @@ class HadithDatabaseDataSource {
   /// Arabic text past its sanad — [_dailyMatnMinLength] to [_dailyMatnMaxLength] characters,
   /// so the reminder reads as a quote rather than a page; the sanad's own
   /// length is subtracted rather than the matn re-derived in SQL.
-  Future<Hadith?> getDailyHadith(int dayIndex) async {
-    const pool =
+  Future<Hadith?> getDailyHadith(int dayIndex, {int? bookId}) async {
+    final pool =
         '''
       FROM hadith
       WHERE sanad_text IS NOT NULL
         AND length(arabic_text) - length(sanad_text) BETWEEN $_dailyMatnMinLength AND $_dailyMatnMaxLength
-        AND book_id IN (
-          SELECT id FROM hadith_books WHERE slug IN ('bukhari', 'muslim')
-        )
+        ${bookId == null ? '' : 'AND book_id = ?'}
     ''';
+    final args = <Object>[?bookId];
     final count =
-        Sqflite.firstIntValue(await _db.rawQuery('SELECT COUNT(*) $pool')) ?? 0;
+        Sqflite.firstIntValue(
+          await _db.rawQuery('SELECT COUNT(*) $pool', args),
+        ) ??
+        0;
     if (count == 0) return null;
     final rows = await _db.rawQuery(
       'SELECT * $pool ORDER BY id ASC LIMIT 1 OFFSET ?',
-      [dayIndex % count],
+      [...args, dayIndex % count],
     );
     return rows.isEmpty ? null : _hadithFromRow(rows.first);
   }
@@ -120,7 +135,10 @@ class HadithDatabaseDataSource {
   }
 
   /// Every hadith whose `hadith_key` is in [keys], by key — keys not in the
-  /// database are simply absent from the result.
+  /// database are simply absent from the result. A key saved before the
+  /// Books9 rebuild that has since changed shape ("muslim:8a" is now
+  /// "muslim:8") resolves through `hadith_key_alias`, still under the key
+  /// it was asked for.
   Future<Map<String, Hadith>> getHadithsByKeys(Iterable<String> keys) async {
     final result = <String, Hadith>{};
     for (final chunk in _chunks(keys.toSet().toList())) {
@@ -132,6 +150,17 @@ class HadithDatabaseDataSource {
       for (final row in rows) {
         final hadith = _hadithFromRow(row);
         result[hadith.hadithKey!] = hadith;
+      }
+    }
+    final missing = keys.toSet().difference(result.keys.toSet()).toList();
+    for (final chunk in _chunks(missing)) {
+      final rows = await _db.rawQuery('''
+        SELECT h.*, a.old_key FROM hadith_key_alias a
+        JOIN hadith h ON h.hadith_key = a.hadith_key
+        WHERE a.old_key IN (${List.filled(chunk.length, '?').join(',')})
+        ''', chunk);
+      for (final row in rows) {
+        result[row['old_key']! as String] = _hadithFromRow(row);
       }
     }
     return result;
@@ -178,211 +207,118 @@ class HadithDatabaseDataSource {
     }
   }
 
-  /// [hadithKey]'s narrator chain in chain order, each link with its
-  /// narrator's profile where `sunnah_narrators` has one — empty when the
-  /// data has no chain for it, or in a database predating these tables.
-  Future<List<HadithChainLink>> getChain(String hadithKey) async {
-    try {
-      final rows = await _db.rawQuery(
-        '''
-        SELECT n.position, n.narrator_id, n.name_as_written, n.name_canonical,
-               p.narrator_id AS p_id, p.name, p.name_en, p.lineage, p.kunya,
-               p.generation, p.death_year, p.reliability_label,
-               p.reliability_label_en, p.residence, p.in_bukhari, p.in_muslim,
-               p.reliability_tier, p.nasab, p.epithet, p.alt_name
-        FROM sunnah_narrator_ahadith n
-        LEFT JOIN sunnah_narrators p ON p.narrator_id = n.narrator_id
-        WHERE n.hadith_key = ?
-        ORDER BY n.position
-        ''',
-        [hadithKey],
-      );
-      return [
-        for (final row in rows)
-          HadithChainLink(
-            position: row['position']! as int,
-            narratorId: row['narrator_id']! as int,
-            nameAsWritten: row['name_as_written'] as String?,
-            nameCanonical: row['name_canonical'] as String?,
-            profile: row['p_id'] == null ? null : _narratorFromRow(row),
-          ),
-      ];
-    } on DatabaseException {
-      return const [];
-    }
+  /// [hadithId]'s narrator chain in chain order, each link with its
+  /// narrator's profile where `hadith_narrators` has one — empty when its
+  /// text marks no narrator.
+  Future<List<HadithChainLink>> getChain(int hadithId) async {
+    final rows = await _db.rawQuery(
+      '''
+      SELECT p.*, p.narrator_id AS p_id, c.position,
+             c.narrator_id AS link_id, c.name_as_written
+      FROM hadith_chain c
+      LEFT JOIN hadith_narrators p ON p.narrator_id = c.narrator_id
+      WHERE c.hadith_id = ?
+      ORDER BY c.position
+      ''',
+      [hadithId],
+    );
+    return [
+      for (final row in rows)
+        HadithChainLink(
+          position: row['position']! as int,
+          narratorId: row['link_id']! as int,
+          nameAsWritten: row['name_as_written'] as String?,
+          nameCanonical: row['full_name'] as String?,
+          profile: row['p_id'] == null ? null : _narratorFromRow(row),
+        ),
+    ];
   }
 
   /// Narrator [narratorId]'s profile, or null when there is none.
   Future<NarratorProfile?> getNarrator(int narratorId) async {
-    try {
-      final rows = await _db.query(
-        'sunnah_narrators',
-        where: 'narrator_id = ?',
-        whereArgs: [narratorId],
-      );
-      return rows.isEmpty ? null : _narratorFromRow(rows.first);
-    } on DatabaseException {
-      return null;
-    }
+    final rows = await _db.query(
+      'hadith_narrators',
+      where: 'narrator_id = ?',
+      whereArgs: [narratorId],
+    );
+    return rows.isEmpty ? null : _narratorFromRow(rows.first);
   }
 
-  /// What the critics said of narrator [narratorId], in sunnah.com's order.
+  /// What the critics said of narrator [narratorId], in the edition's order.
   Future<List<NarratorCriticOpinion>> getCriticOpinions(int narratorId) async {
-    try {
-      final rows = await _db.query(
-        'sunnah_narrator_critic_opinions',
-        where: 'narrator_id = ?',
-        whereArgs: [narratorId],
-        orderBy: 'position',
-      );
-      return [
-        for (final row in rows)
-          NarratorCriticOpinion(
-            critic: row['critic_name'] as String?,
-            opinion: row['opinion'] as String?,
-          ),
-      ];
-    } on DatabaseException {
-      return const [];
-    }
+    final rows = await _db.query(
+      'hadith_narrator_opinions',
+      where: 'narrator_id = ?',
+      whereArgs: [narratorId],
+      orderBy: 'position',
+    );
+    return [
+      for (final row in rows)
+        NarratorCriticOpinion(
+          critic: row['critic'] as String?,
+          opinion: row['opinion'] as String?,
+        ),
+    ];
   }
 
-  /// [hadithKey]'s gradings as sunnah.com prints them, in page order.
-  Future<List<SunnahGrade>> getSunnahGrades(String hadithKey) async {
-    try {
-      final rows = await _db.query(
-        'sunnah_hadith_grades',
-        where: 'hadith_key = ?',
-        whereArgs: [hadithKey],
-        orderBy: 'arabicURN, position',
-      );
-      return [
-        for (final row in rows)
-          SunnahGrade(
-            gradeEn: row['grade_en'] as String?,
-            gradedByEn: row['graded_by_en'] as String?,
-            gradeAr: row['grade_ar'] as String?,
-            gradedByAr: row['graded_by_ar'] as String?,
-          ),
-      ];
-    } on DatabaseException {
-      return const [];
-    }
+  /// The hadiths the takhrij links with [hadithId], in reading order, each
+  /// with `hadith_related.kind` (1 mutaba'ah, 2 shahid, 0 unclassified).
+  Future<List<({Hadith hadith, int kind})>> getRelated(int hadithId) async {
+    final rows = await _db.rawQuery(
+      '''
+      SELECT h.*, r.kind AS related_kind
+      FROM hadith_related r
+      JOIN hadith h ON h.id = r.related_id
+      WHERE r.hadith_id = ?
+      ORDER BY h.book_id, h.id
+      ''',
+      [hadithId],
+    );
+    return [
+      for (final row in rows)
+        (hadith: _hadithFromRow(row), kind: row['related_kind']! as int),
+    ];
   }
 
-  /// What sunnah.com prints after [hadithKey]'s stored text, and its
-  /// English where the stored row has none — see [HadithFullText].
-  Future<HadithFullText> getHadithText(String hadithKey) async {
-    try {
-      final rows = await _db.query(
-        'sunnah_hadith_text',
-        columns: ['arabic_after', 'english_full'],
-        where: 'hadith_key = ?',
-        whereArgs: [hadithKey],
-        limit: 1,
-      );
-      if (rows.isEmpty) return HadithFullText.none;
-      return HadithFullText(
-        arabicAfter: rows.first['arabic_after'] as String?,
-        englishFull: rows.first['english_full'] as String?,
-      );
-    } on DatabaseException {
-      return HadithFullText.none;
-    }
-  }
+  /// [hadithId]'s `hadith_markup` JSON, or null.
+  Future<String?> getMarkup(int hadithId) =>
+      _text('SELECT segments FROM hadith_markup WHERE hadith_id = ?', hadithId);
 
-  /// Every narration sunnah.com groups with [hadithKey] — the members of
-  /// its clusters, itself excluded, each link once, in cluster order — as
-  /// (reference, hadith_key or null for a collection this app lacks).
-  Future<List<({String reference, String? hadithKey})>> getClusterMembers(
-    String hadithKey,
-  ) async {
-    try {
-      final rows = await _db.rawQuery(
-        '''
-        SELECT m.href, MIN(m.reference) AS reference, MIN(m.hadith_key) AS hadith_key,
-               MIN(m.rowid) AS first_row
-        FROM sunnah_cluster_hadith m
-        WHERE m.cluster_id IN (
-          SELECT cluster_id FROM sunnah_cluster_hadith WHERE hadith_key = ?
-        ) AND (m.hadith_key IS NULL OR m.hadith_key != ?)
-        GROUP BY m.href
-        ORDER BY first_row
-        ''',
-        [hadithKey, hadithKey],
-      );
-      return [
-        for (final row in rows)
-          (
-            reference:
-                (row['reference'] as String?) ?? (row['href']! as String),
-            hadithKey: row['hadith_key'] as String?,
-          ),
-      ];
-    } on DatabaseException {
-      return const [];
-    }
-  }
+  /// [hadithId]'s شرح, or null.
+  Future<String?> getSharh(int hadithId) =>
+      _text('SELECT text FROM hadith_sharh WHERE hadith_id = ?', hadithId);
 
-  /// For each of [hadithKeys], the Companions its chain names — narrators
-  /// of generation 1 carrying a [companionLabels] label. Keys with no
-  /// chain are absent.
-  Future<Map<String, Set<int>>> getCompanions(
-    Iterable<String> hadithKeys,
-  ) async {
-    final result = <String, Set<int>>{};
-    final labels = companionLabels.toList();
-    try {
-      for (final chunk in _chunks(hadithKeys.toSet().toList(), 400)) {
-        final rows = await _db.rawQuery(
-          '''
-          SELECT n.hadith_key,
-                 CASE WHEN p.generation = 1
-                       AND p.reliability_label IN (${List.filled(labels.length, '?').join(',')})
-                      THEN n.narrator_id END AS companion
-          FROM sunnah_narrator_ahadith n
-          LEFT JOIN sunnah_narrators p ON p.narrator_id = n.narrator_id
-          WHERE n.hadith_key IN (${List.filled(chunk.length, '?').join(',')})
-          ''',
-          [...labels, ...chunk],
-        );
-        for (final row in rows) {
-          final set = result.putIfAbsent(
-            row['hadith_key']! as String,
-            () => {},
-          );
-          if (row['companion'] case final int id) set.add(id);
-        }
-      }
-    } on DatabaseException {
-      return const {};
-    }
-    return result;
+  Future<String?> getGharibMeaning(int id) =>
+      _text('SELECT meaning FROM hadith_gharib WHERE id = ?', id);
+
+  Future<String?> getFootnote(int id) =>
+      _text('SELECT text FROM hadith_footnotes WHERE id = ?', id);
+
+  Future<String?> _text(String sql, int id) async {
+    final rows = await _db.rawQuery(sql, [id]);
+    return rows.isEmpty ? null : rows.first.values.first as String?;
   }
 
   static NarratorProfile _narratorFromRow(Map<String, Object?> row) =>
       NarratorProfile(
         narratorId: (row['p_id'] ?? row['narrator_id'])! as int,
         name: row['name'] as String?,
-        nameEn: row['name_en'] as String?,
-        lineage: row['lineage'] as String?,
+        nameEn: null,
+        lineage: row['full_name'] as String?,
         kunya: row['kunya'] as String?,
-        generation: row['generation'] as int?,
-        deathYear: row['death_year'] as String?,
-        reliabilityLabel: row['reliability_label'] as String?,
-        reliabilityLabelEn: row['reliability_label_en'] as String?,
+        generation: row['tabaka'] as int?,
+        deathYear: row['death'] as String?,
+        reliabilityLabel: row['verdict'] as String?,
+        reliabilityLabelEn: null,
         residence: row['residence'] as String?,
-        inBukhari: row['in_bukhari'] == 1,
-        inMuslim: row['in_muslim'] == 1,
-        reliabilityTier: int.tryParse(
-          ((row['reliability_tier'] as String?) ?? '').replaceFirst(
-            'grade-',
-            '',
-          ),
-        ),
+        inBukhari: false,
+        inMuslim: false,
+        reliabilityTier: row['tier'] as int?,
         nasab: row['nasab'] as String?,
-        epithet: row['epithet'] as String?,
-        altName: row['alt_name'] as String?,
+        epithet: row['laqab'] as String?,
+        birthYear: row['birth'] as String?,
+        deathPlace: row['death_place'] as String?,
+        notes: row['notes'] as String?,
       );
 
   /// SQLite's default bound-parameter limit is 999.
@@ -414,10 +350,15 @@ class HadithDatabaseDataSource {
   /// Hadiths whose displayed number is [number] — see
   /// `HadithRepository.searchByNumber`.
   Future<List<Hadith>> getByNumber(int number, {int limit = 50}) async {
+    // Also an entry's further numbers (`in_book_reference`, "3994" or
+    // "953,955" — see `Hadith.inBookReference`): 3994 finds the 3993 the
+    // edition joins it into.
     final rows = await _db.query(
       'hadith',
-      where: 'hadith_number = ?',
-      whereArgs: [number],
+      where:
+          'hadith_number = ? OR (in_book_reference IS NOT NULL AND '
+          "',' || REPLACE(in_book_reference, ' ', '') || ',' LIKE ?)",
+      whereArgs: [number, '%,$number,%'],
       orderBy: 'book_id ASC, id ASC',
       limit: limit,
     );
@@ -453,12 +394,31 @@ class HadithDatabaseDataSource {
         .toList(growable: false);
   }
 
-  /// Every hadith, for the search index — see `HadithRepositoryImpl.search`.
-  /// A lean column set rather than `SELECT *`: search only ever needs the
-  /// text to match against and enough of the row to build a [Hadith] once a
-  /// result is actually opened.
-  Future<List<Hadith>> getAllForSearch() async {
-    final rows = await _db.query('hadith', orderBy: 'id ASC');
+  /// The first [limit] hadiths, in reading order, whose `hadith_search`
+  /// [column] (`text` or `chain`, already normalized as
+  /// `ArabicText.normalize` normalizes) contains [needle] — a plain
+  /// substring, so a word is found under an attached prefix too.
+  Future<List<Hadith>> searchNormalized(
+    String needle, {
+    required String column,
+    required int limit,
+  }) async {
+    assert(column == 'text' || column == 'chain');
+    // The index lives in its own file, so this is two reads: the matching
+    // ids from it, then those hadiths from the content database.
+    final search = await _search.database();
+    final hits = await search.rawQuery(
+      'SELECT hadith_id FROM hadith_search '
+      'WHERE instr($column, ?) > 0 ORDER BY hadith_id LIMIT ?',
+      [needle, limit],
+    );
+    if (hits.isEmpty) return const [];
+    final ids = [for (final r in hits) r['hadith_id']! as int];
+    final rows = await _db.rawQuery(
+      'SELECT * FROM hadith WHERE id IN (${List.filled(ids.length, '?').join(',')}) '
+      'ORDER BY id',
+      ids,
+    );
     return rows.map(_hadithFromRow).toList(growable: false);
   }
 
@@ -478,6 +438,9 @@ class HadithDatabaseDataSource {
         sourceId: row['source_id'] as String?,
         titleAr: row['title_ar'] as String?,
         titleEn: row['title_en'] as String?,
+        // Absent from a database built before Kitabs kept their full
+        // wording — read as none.
+        introAr: row['intro_ar'] as String?,
       );
 
   static HadithBaab _baabFromRow(Map<String, Object?> row) => HadithBaab(
@@ -505,5 +468,7 @@ class HadithDatabaseDataSource {
     sanadText: row['sanad_text'] as String?,
     note: row['note'] as String?,
     hadithKey: row['hadith_key'] as String?,
+    volumePage: row['volume_page'] as String?,
+    hadithType: row['hadith_type'] as String?,
   );
 }

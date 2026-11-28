@@ -49,6 +49,20 @@ Future<void> pump() => Future<void>.delayed(Duration.zero);
 /// A server for constant-bitrate (128 kbps) surah files: a 100-byte ID3 tag
 /// and an Info frame, so audio starts at byte 527 and a millisecond is 16
 /// bytes. Records each range asked for.
+/// Hands every file over in two halves, reporting each as it "arrives".
+class _ProgressDownloader extends FakeAudioDownloader
+    implements ProgressAudioDownloader {
+  @override
+  Future<Uint8List> downloadWithProgress(
+    Uri url,
+    void Function(int received, int? total) onBytes,
+  ) async {
+    onBytes(50, 100);
+    onBytes(100, 100);
+    return download(url);
+  }
+}
+
 class _RangeServer extends FakeAudioDownloader implements AudioRangeDownloader {
   final List<String> ranges = [];
 
@@ -193,6 +207,27 @@ void main() {
       },
     );
 
+    test('a surah file reports its progress while it arrives', () async {
+      final downloader = _ProgressDownloader();
+      final fractions = <double>[];
+      final strategy = GappedDownloadStrategy(
+        startSurah: 2,
+        startAyah: 1,
+        endSurah: 3,
+        endAyah: 2,
+        reciter: _juhany,
+        destinationDirectory: tempDir,
+        downloader: downloader,
+        quranMetadata: metadata,
+        onFraction: fractions.add,
+      );
+
+      expect(await strategy.downloadFiles(), isTrue);
+      // Two files, each arriving in halves: never stuck at 0 until a whole
+      // file is in, and ending at 1.
+      expect(fractions, [0.25, 0.5, 0.5, 0.75, 1.0, 1.0]);
+    });
+
     test('part of a surah is cut out of its file, an ayah at a time', () async {
       final server = _RangeServer();
       final strategy = GappedDownloadStrategy(
@@ -305,8 +340,9 @@ void main() {
   });
 
   group('playback', () {
-    test('plays ayah after ayah as clips of one loaded file', () async {
+    test('plays the surah file straight through, ayah after ayah', () async {
       writeSurahFile(2);
+      writeSurahFile(3);
       final engine = FakeAudioPlayerEngine();
       final service = AudioPlaybackService(
         queue: makeQueue(start: const AyahPosition(2, 1)),
@@ -316,21 +352,134 @@ void main() {
       await service.play();
       expect(service.state, PlaybackState.playing);
       expect(engine.loadedPaths.single, endsWith('002.mp3'));
-      // Bismillah included: the clip runs from the file start.
-      expect(engine.clipCalls.last, (
+      // One clip for the whole surah, Bismillah included: from the file
+      // start to the last ayah's end, so the player never stops between.
+      expect(engine.clipCalls.single, (
         Duration.zero,
-        const Duration(seconds: 9),
+        const Duration(seconds: 20),
       ));
+      expect(service.currentAyah, 1);
       expect(service.duration, const Duration(seconds: 9));
 
+      // Ayah 1 ends at 9 s: the queue and highlight move on by themselves,
+      // with nothing reloaded or re-clipped.
+      engine.firePosition(const Duration(seconds: 10));
+      await pump();
+      expect(service.currentAyah, 2);
+      expect(service.position, const Duration(seconds: 1));
+      expect(service.duration, const Duration(seconds: 5));
+      engine.firePosition(const Duration(seconds: 15));
+      await pump();
+      expect(service.currentAyah, 3);
+      expect(engine.loadedPaths, hasLength(1));
+      expect(engine.clipCalls, hasLength(1));
+
+      // The run's end is the surah's: on into the next surah's file.
+      engine.fireCompleted();
+      await pump();
+      expect(service.currentSurah, 3);
+      expect(service.currentAyah, 1);
+      expect(engine.loadedPaths.last, endsWith('003.mp3'));
+
+      await service.close();
+    });
+
+    test('a completion before the last ticks still lands after the run', () async {
+      writeSurahFile(2);
+      writeSurahFile(3);
+      final engine = FakeAudioPlayerEngine();
+      final service = AudioPlaybackService(
+        queue: makeQueue(start: const AyahPosition(2, 2)),
+        engine: engine,
+      );
+
+      await service.play();
+      expect(engine.clipCalls.single, (
+        const Duration(seconds: 9),
+        const Duration(seconds: 20),
+      ));
+      // No position ever reported past 2:2's end.
+      engine.fireCompleted();
+      await pump();
+      expect(service.currentSurah, 3);
+      expect(service.currentAyah, 1);
+
+      await service.close();
+    });
+
+    test('a seek is into the ayah being heard', () async {
+      writeSurahFile(2);
+      final engine = FakeAudioPlayerEngine();
+      final service = AudioPlaybackService(
+        queue: makeQueue(start: const AyahPosition(2, 1)),
+        engine: engine,
+      );
+
+      await service.play();
+      engine.firePosition(const Duration(seconds: 10));
+      await pump();
+      expect(service.currentAyah, 2);
+      await service.seek(const Duration(seconds: 2));
+      // Ayah 2 starts 9 s into the run's clip, which starts at the file start.
+      expect(engine.seekCalls.last, const Duration(seconds: 11));
+
+      await service.close();
+    });
+
+    test('an ayah repeat plays each ayah as its own clip', () async {
+      writeSurahFile(2);
+      final engine = FakeAudioPlayerEngine();
+      final queue = makeQueue(start: const AyahPosition(2, 2))
+        ..setAyahRepeatCount(2);
+      final service = AudioPlaybackService(queue: queue, engine: engine);
+
+      await service.play();
+      expect(engine.clipCalls.single, (
+        const Duration(seconds: 9),
+        const Duration(seconds: 14),
+      ));
       engine.fireCompleted();
       await pump();
       expect(service.currentAyah, 2);
-      expect(engine.loadedPaths, hasLength(1));
       expect(engine.clipCalls.last, (
         const Duration(seconds: 9),
         const Duration(seconds: 14),
       ));
+
+      await service.close();
+    });
+
+    test('a repeat chosen mid-run replays the ayah being heard', () async {
+      writeSurahFile(2);
+      final engine = FakeAudioPlayerEngine();
+      final queue = makeQueue(start: const AyahPosition(2, 1));
+      final service = AudioPlaybackService(queue: queue, engine: engine);
+
+      await service.play();
+      queue.setAyahRepeatCount(2);
+      engine.firePosition(const Duration(seconds: 10));
+      await pump();
+      expect(service.currentAyah, 1);
+      expect(engine.clipCalls.last.$2, const Duration(seconds: 9));
+
+      await service.close();
+    });
+
+    test('a run stops at the end of the selected range', () async {
+      writeSurahFile(2);
+      final engine = FakeAudioPlayerEngine();
+      final queue = makeQueue(start: const AyahPosition(2, 1))
+        ..setRange(const AyahPosition(2, 1), const AyahPosition(2, 2));
+      final service = AudioPlaybackService(queue: queue, engine: engine);
+
+      await service.play();
+      expect(engine.clipCalls.single.$2, const Duration(seconds: 14));
+      engine.firePosition(const Duration(seconds: 10));
+      await pump();
+      expect(service.currentAyah, 2);
+      engine.fireCompleted();
+      await pump();
+      expect(service.state, PlaybackState.stopped);
 
       await service.close();
     });

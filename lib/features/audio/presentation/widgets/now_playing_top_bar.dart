@@ -15,6 +15,7 @@ import '../../../quran/presentation/quran_labels.dart';
 import '../../data/playback_state_repository.dart';
 import '../../data/tafsir_playback_controller.dart';
 import '../../domain/playback_state.dart';
+import '../../domain/reciter_names.dart';
 
 /// Which screens are on the navigator, and which of them already show a
 /// player of their own — what decides whether [NowPlayingFrame] puts its bar
@@ -260,10 +261,13 @@ class _NowPlayingSession {
     final isPlaying = status.state != PlaybackState.paused;
 
     return _NowPlayingSession(
-      title: '$surahName, ${l10n.commonAyahNumber(ayah.ayah)}',
+      title:
+          '$surahName, ${localizeDigits(l10n.commonAyahNumber(ayah.ayah), l10n)}',
       subtitle: tafsirName != null
-          ? '$tafsirName (${l10n.ayahActionTafsir})'
-          : status.reciter?.name,
+          ? '${reciterDisplayName(tafsirName, l10n)} (${l10n.ayahActionTafsir})'
+          : status.reciter == null
+          ? null
+          : reciterDisplayName(status.reciter!.name, l10n),
       isPlaying: isPlaying,
       isLoading: false,
       togglePlayPause: () async {

@@ -1,4 +1,4 @@
-// The eleven books of assets/quran_app.db open one section at a time, each
+// The twelve books of assets/quran_app.db open one section at a time, each
 // with a contents list and readable text — exercised against the real bundled
 // database, outside `testWidgets` because sqflite does real I/O.
 
@@ -31,6 +31,7 @@ void main() {
     '01_minhaj_al_talibin': 100,
     '01_tuhfat_al_muhtaj': 100,
     '02_al_yaqut_al_nafis': 50,
+    '02_kanz_al_raghibin': 300,
     '02_muqaddima_hadramiyya': 50,
     '02_rawdat_al_talibin': 100,
     '03_al_majmu_sharh_al_muhadhdhab': 100,

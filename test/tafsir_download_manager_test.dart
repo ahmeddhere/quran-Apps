@@ -103,13 +103,13 @@ void main() {
     );
     final timings = TafsirTimingDatabaseDataSource(db);
     await timings.ensureReciter(
-      id: TafsirReciterTable.aliMohamedSalahId,
-      name: TafsirReciterTable.aliMohamedSalahName,
+      id: TafsirReciterTable.abdiqaniCayniId,
+      name: TafsirReciterTable.abdiqaniCayniName,
     );
     Future<void> insert(String file, int surah, int ayah) =>
         db.insert(TafsirTimingTable.name, {
           TafsirTimingTable.columnReciterId:
-              TafsirReciterTable.aliMohamedSalahId,
+              TafsirReciterTable.abdiqaniCayniId,
           TafsirTimingTable.columnFileName: file,
           TafsirTimingTable.columnSurahNumber: surah,
           TafsirTimingTable.columnAyahNumber: ayah,
@@ -130,7 +130,7 @@ void main() {
       directory: Directory('${tempDir.path}/tafsir'),
       client: server,
       config: TafsirAudioConfig(
-        baseUrl: Uri.parse('https://example.test/Tafsiir/Sh_Ali_Mohamed_Salah'),
+        baseUrl: Uri.parse('https://example.test/Tafsiir/Sh_Abdiqani_Cayni'),
       ),
       retryBackoff: Duration.zero,
     );

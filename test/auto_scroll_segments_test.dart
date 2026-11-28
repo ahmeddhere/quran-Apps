@@ -309,9 +309,38 @@ void main() {
     await tester.pump();
     await tester.pump(barTransition);
 
-    // Landed on the first page of Juz' 2, and the offer is spent.
-    expect(find.text('page 22'), findsOneWidget);
+    // No jump: the offer is spent and the session just reads on through
+    // the old boundary into Juz' 2.
     expect(nextButton(ScrollingMode.juz), findsNothing);
+    await pumpUntilFound(tester, find.text('page 22'));
+    expect(find.text('page 22'), findsOneWidget);
+    await tapAutoScrollButton(tester);
+  });
+
+  testWidgets("a hand drag cannot scroll past the Juz' end until Next", (
+    tester,
+  ) async {
+    await pumpReader(tester, initialPage: 21, mode: ScrollingMode.juz);
+    await tapAutoScrollButton(tester);
+    await pumpUntilFound(tester, nextButton(ScrollingMode.juz));
+
+    // Pushing on past the end — a long drag and a fling — goes nowhere.
+    await tester.drag(find.byType(ListView), const Offset(0, -1500));
+    await tester.pump();
+    await tester.fling(find.byType(ListView), const Offset(0, -800), 4000);
+    await tester.pumpAndSettle();
+
+    expect(find.text('page 22'), findsNothing);
+    // The offer is still the way on.
+    expect(nextButton(ScrollingMode.juz), findsOneWidget);
+
+    await tester.tap(nextButton(ScrollingMode.juz));
+    await tester.pump();
+    await tester.pump(barTransition);
+    expect(nextButton(ScrollingMode.juz), findsNothing);
+    await pumpUntilFound(tester, find.text('page 22'));
+    expect(find.text('page 22'), findsOneWidget);
+    await tapAutoScrollButton(tester);
   });
 
   testWidgets('the Next button floats where it is dragged, and still works', (
@@ -343,11 +372,12 @@ void main() {
     expect(rect.left, greaterThanOrEqualTo(0));
     expect(rect.right, lessThanOrEqualTo(screen.width));
 
-    // A tap where it now floats still carries the reader on.
+    // A tap where it now floats still lets the reader on.
     await tester.tap(nextButton(ScrollingMode.juz));
     await tester.pump();
     await tester.pump(barTransition);
-    expect(find.text('page 22'), findsOneWidget);
+    expect(nextButton(ScrollingMode.juz), findsNothing);
+    await tapAutoScrollButton(tester);
   });
 
   testWidgets('resuming from the Next button reads on into the new unit', (
@@ -360,12 +390,9 @@ void main() {
     await tester.pump();
     await tester.pump(barTransition);
 
-    // The session picked its pace back up rather than landing and sitting
-    // still: a page and a half further on, it has moved off page 22.
-    for (var i = 0; i < 12; i++) {
-      await tester.pump(const Duration(seconds: 12));
-    }
-    expect(find.text('page 22'), findsNothing);
+    // The session picked its pace back up rather than sitting still.
+    await pumpUntilFound(tester, find.text('page 22'));
+    expect(find.text('page 22'), findsOneWidget);
     // ...and not so far that it left Juz' 2, which runs to page 41.
     expect(nextButton(ScrollingMode.juz), findsNothing);
   });
@@ -432,6 +459,8 @@ void main() {
     await tester.tap(nextButton(ScrollingMode.juz));
     await tester.pump();
     await tester.pump(barTransition);
+    expect(nextButton(ScrollingMode.juz), findsNothing);
+    await pumpUntilFound(tester, find.text('page 22'));
     expect(find.text('page 22'), findsOneWidget);
   });
 

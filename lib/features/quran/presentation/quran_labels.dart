@@ -9,6 +9,16 @@ extension RevelationTypeText on RevelationType {
   };
 }
 
+/// [text] with its digits in the interface language's numerals: Arabic-Indic
+/// (٠-٩) for an Arabic interface, untouched for Somali and English.
+String localizeDigits(String text, AppLocalizations l10n) {
+  if (l10n.localeName != 'ar') return text;
+  return text.replaceAllMapped(
+    RegExp('[0-9]'),
+    (m) => String.fromCharCode(0x0660 + m[0]!.codeUnitAt(0) - 0x30),
+  );
+}
+
 extension SurahText on Surah {
   /// Display title used in lists, e.g. "Surah Al-Faatiha" — the transliterated
   /// name itself is data and stays as stored.

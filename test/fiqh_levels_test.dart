@@ -95,13 +95,6 @@ void main() {
           expect(find.text(book), findsNothing);
         }
       }
-
-      // A book with no bundled text says so when tapped (Kanz al-Raghibin).
-      if (level.number == 3) {
-        await tester.tap(find.text('كنز الراغبين'));
-        await tester.pump();
-        expect(find.byType(SnackBar), findsOneWidget);
-      }
     });
   }
 

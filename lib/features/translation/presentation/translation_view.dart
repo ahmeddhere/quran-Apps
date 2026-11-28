@@ -175,9 +175,8 @@ class TranslationViewState extends State<TranslationView> {
   Widget build(BuildContext context) {
     final provider = context.watch<TranslationProvider>();
     final mushaf = MushafColors.of(context);
-    final edition = provider.selectedEdition;
-    final noEdition =
-        provider.selectedEditionKey == null && !provider.editionsLoading;
+    final selectedKeys = provider.selectedKeys;
+    final noEdition = selectedKeys.isEmpty && !provider.editionsLoading;
 
     return ColoredBox(
       color: mushaf.pageBackground,
@@ -200,24 +199,53 @@ class TranslationViewState extends State<TranslationView> {
                     ? arabicList[slot.ayah - 1].text
                     : '';
 
-                final translations = provider.suraTranslations(slot.surah);
-                final translated =
-                    translations != null && slot.ayah <= translations.length
-                    ? translations[slot.ayah - 1]
-                    : null;
-
-                final TranslationRowStatus status;
-                if (translations != null) {
-                  status = TranslationRowStatus.ready;
-                } else if (provider.selectedEditionKey == null &&
-                    !provider.editionsLoading) {
-                  // No edition to load — the list itself never arrived. Show
-                  // the Arabic alone; the banner above says why.
-                  status = TranslationRowStatus.unavailable;
-                } else if (provider.suraFailed(slot.surah)) {
-                  status = TranslationRowStatus.failed;
-                } else {
-                  status = TranslationRowStatus.loading;
+                // One block per selected edition; none selected leaves the
+                // Arabic alone (the banner above says why when the list
+                // itself never arrived).
+                final entries = <TranslationEntry>[];
+                for (final key in selectedKeys) {
+                  final edition = provider.editionFor(key);
+                  final translations = provider.suraTranslationsFor(
+                    key,
+                    slot.surah,
+                  );
+                  final translated =
+                      translations != null && slot.ayah <= translations.length
+                      ? translations[slot.ayah - 1]
+                      : null;
+                  final TranslationRowStatus status;
+                  if (translations != null) {
+                    status = TranslationRowStatus.ready;
+                  } else if (provider.suraFailedFor(key, slot.surah)) {
+                    status = TranslationRowStatus.failed;
+                  } else {
+                    status = TranslationRowStatus.loading;
+                  }
+                  // Skip an ayah the tafsir has no separate entry for.
+                  if (status == TranslationRowStatus.ready &&
+                      (translated?.translation.trim().isEmpty ?? true)) {
+                    continue;
+                  }
+                  final subtitle = edition?.subtitle;
+                  entries.add(
+                    TranslationEntry(
+                      label: selectedKeys.length > 1 && edition != null
+                          ? (subtitle ?? edition.name)
+                          : null,
+                      labelRtl:
+                          subtitle != null && (edition?.isRtl ?? false),
+                      status: status,
+                      text: translated?.translation,
+                      footnotes: translated?.footnotes,
+                      isRtl: edition?.isRtl ?? false,
+                      onRetry: status == TranslationRowStatus.failed
+                          ? () => provider.ensureSuraLoaded(
+                              slot.surah,
+                              retry: true,
+                            )
+                          : null,
+                    ),
+                  );
                 }
 
                 // A header opens every surah, and also the very first card
@@ -232,13 +260,7 @@ class TranslationViewState extends State<TranslationView> {
                   surah: slot.surah,
                   ayah: slot.ayah,
                   arabic: arabicText,
-                  translation: translated?.translation,
-                  footnotes: translated?.footnotes,
-                  status: status,
-                  isRtlTranslation: edition?.isRtl ?? false,
-                  onRetry: status == TranslationRowStatus.failed
-                      ? () => provider.ensureSuraLoaded(slot.surah, retry: true)
-                      : null,
+                  entries: entries,
                   surahHeader: showHeader ? _surahs[slot.surah] : null,
                 );
               },

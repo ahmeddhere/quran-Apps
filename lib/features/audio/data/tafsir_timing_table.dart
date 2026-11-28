@@ -15,12 +15,12 @@ class TafsirReciterTable {
   static const String columnId = 'id';
   static const String columnName = 'name';
 
-  /// Sheekh Ali Mohamed Salah, the first tafsir reciter shipped. Held as a
+  /// Sheekh Abdiqani Cayni, the first tafsir reciter shipped. Held as a
   /// constant because [TafsirTimingTable] rows reference it by id: an import
-  /// writes `reciterId: TafsirReciterTable.aliMohamedSalahId` rather than a
+  /// writes `reciterId: TafsirReciterTable.abdiqaniCayniId` rather than a
   /// bare `1` that means nothing at the call site.
-  static const int aliMohamedSalahId = 1;
-  static const String aliMohamedSalahName = 'Sheekh Ali Mohamed Salah';
+  static const int abdiqaniCayniId = 1;
+  static const String abdiqaniCayniName = 'Sheekh Abdiqani Cayni';
 
   static const List<SchemaMigration> migrations = [
     SchemaMigration(
@@ -49,7 +49,20 @@ class TafsirReciterTable {
         // batch — which would roll back every step in the run.
         '''
         INSERT OR IGNORE INTO $name ($columnId, $columnName)
-        VALUES ($aliMohamedSalahId, 'Sheekh Ali Mohamed Salah')
+        VALUES ($abdiqaniCayniId, 'Sheekh Abdiqani Cayni')
+        ''',
+      ],
+    ),
+    // The sheikh of these recordings was first published under another name
+    // (Sheekh Ali Mohamed Salah). A device seeded then keeps that row, and the
+    // timing sync only rewrites the name when his timings change, so it is
+    // put right here.
+    SchemaMigration(
+      version: 20,
+      statements: [
+        '''
+        UPDATE $name SET $columnName = '$abdiqaniCayniName'
+        WHERE $columnId = $abdiqaniCayniId
         ''',
       ],
     ),
@@ -106,7 +119,7 @@ class TafsirTimingTable {
         // the filter and the playback order [orderByPosition] asks for.
       ],
     ),
-    // Every timing for Sheekh Ali Mohamed Salah, straight into this table —
+    // Every timing for Sheekh Abdiqani Cayni, straight into this table —
     // there is no timing file in the app's assets. Generated from the edited
     // JSON by `tool/generate_tafsir_timing_seed.py`, the way `AdkarTable`
     // ships the Hisnul Muslim catalog.
@@ -123,7 +136,7 @@ class TafsirTimingTable {
       version: seedVersion,
       statements: [
         'DELETE FROM $name '
-            'WHERE $columnReciterId = ${TafsirReciterTable.aliMohamedSalahId}',
+            'WHERE $columnReciterId = ${TafsirReciterTable.abdiqaniCayniId}',
         ...tafsirTimingSeedStatements,
       ],
     ),
@@ -138,7 +151,7 @@ class TafsirTimingTable {
       statements: [
         'UPDATE $name '
             "SET $columnFileName = REPLACE($columnFileName, ' ', '_') "
-            'WHERE $columnReciterId = ${TafsirReciterTable.aliMohamedSalahId} '
+            'WHERE $columnReciterId = ${TafsirReciterTable.abdiqaniCayniId} '
             "AND $columnFileName LIKE '% %'",
       ],
     ),
@@ -151,7 +164,7 @@ class TafsirTimingTable {
       version: correctedTimingsVersion,
       statements: [
         'DELETE FROM $name '
-            'WHERE $columnReciterId = ${TafsirReciterTable.aliMohamedSalahId}',
+            'WHERE $columnReciterId = ${TafsirReciterTable.abdiqaniCayniId}',
         ...tafsirTimingSeedStatements,
       ],
     ),

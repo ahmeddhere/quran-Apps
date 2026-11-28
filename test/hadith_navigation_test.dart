@@ -112,7 +112,7 @@ void main() {
 
     // Chapters (فهرس الكتاب): that book's chapter, Arabic title shown under
     // its Kitab number.
-    expect(find.text('كتاب 1: بدء الوحى'), findsOneWidget);
+    expect(find.text('بدء الوحى'), findsOneWidget);
     expect(find.byType(ReaderBottomNav), findsOneWidget);
   });
 

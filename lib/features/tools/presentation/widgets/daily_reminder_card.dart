@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/reading_typography.dart';
@@ -12,18 +13,21 @@ import '../../../../l10n/l10n.dart';
 import '../../../adkar/domain/adkar.dart';
 import '../../../adkar/presentation/adkar_provider.dart';
 import '../../../adkar/presentation/adkar_reader_screen.dart';
+import '../../../hadith/domain/hadith.dart';
 import '../../../hadith/presentation/hadith_page.dart';
 import '../../../hadith/presentation/hadith_provider.dart';
 import '../../../hadith/presentation/isnad_parser.dart';
 import '../../../quran/presentation/widgets/reader_bottom_nav.dart';
 
 /// Thaakiratal Yowm — "Today's Reminder": one hadith or one dua, drawn
-/// from what the app already bundles (`assets/hadith.db`'s Sahih
-/// al-Bukhari/Muslim through [HadithProvider.dailyHadith], and the Hisnul
-/// Muslim catalog [AdkarProvider] already holds), never a list of its own.
+/// from what the app already bundles (every hadith book through
+/// [HadithProvider.dailyHadith], and the Hisnul Muslim catalog
+/// [AdkarProvider] already holds), never a list of its own.
 ///
-/// A fresh pick is made each time the screen is opened, and it stays put
-/// while that screen is showing. Only the Arabic text is shown.
+/// A fresh random pick is made each time the screen is opened, and it stays
+/// put while that screen is showing: each book and Hisnul Muslim are equally
+/// likely, and the last [_DailyReminderCardState._recentMax] picks are
+/// avoided. Only the Arabic text is shown.
 ///
 /// Fills whatever height its parent gives it; a reminder longer than that
 /// scrolls inside the card rather than pushing the page.
@@ -45,54 +49,126 @@ class DailyReminderCard extends StatefulWidget {
 class _DailyReminderCardState extends State<DailyReminderCard> {
   late Future<_Reminder?> _reminder;
 
+  /// The last picks, newest first, kept across launches so a reminder
+  /// doesn't come back soon after it was shown.
+  static const String _recentKey = 'daily_reminder_recent';
+  static const int _recentMax = 100;
+
+  /// How many random draws inside one source before settling for a
+  /// recently shown one (only likely in a very small pool).
+  static const int _drawsPerSource = 8;
+
+  /// Stand-in for [_recentKey] when SharedPreferences can't be reached.
+  static List<String> _memoryRecent = const [];
+
+  final Random _random = Random();
+
   @override
   void initState() {
     super.initState();
-    _reminder = _load(Random().nextInt(0x7fffffff));
+    _reminder = _load();
   }
 
-  Future<_Reminder?> _load(int seed) async {
-    final preferHadith = seed.isEven;
-    final index = seed >> 1;
-
+  /// Picks one source fairly — every hadith book and the Hisnul Muslim
+  /// catalog each count once, whatever their size, so a big book (Ahmad,
+  /// Bukhari) is no likelier than a small one — never the same source
+  /// twice running when another exists, then one item in it not among the
+  /// recent picks.
+  Future<_Reminder?> _load() async {
     final hadithProvider = context.read<HadithProvider>();
-    final dua = _duaFor(context.read<AdkarProvider>().categories, index);
+    final categories = context.read<AdkarProvider>().categories;
+    final recent = await _readRecent();
+    final recentSet = recent.toSet();
+    final lastSource = recent.isEmpty ? null : _sourceOfKey(recent.first);
 
-    if (!preferHadith && dua != null) return dua;
-    final hadith = await hadithProvider.dailyHadith(index);
-    if (hadith != null) {
-      final book = hadithProvider.books
-          .where((b) => b.id == hadith.bookId)
-          .firstOrNull;
-      return _Reminder(
-        isHadith: true,
-        arabic: matnTextOf(hadith),
-        source: hadith.reference,
-        onOpen: book == null
-            ? null
-            : (context) => HadithPage.show(
-                context,
-                book: book,
-                initialHadithId: hadith.id,
-                onSwitchDestination: widget.onSwitchDestination,
-              ),
-      );
+    final duaCategories = [
+      for (final category in categories)
+        if (category.items.isNotEmpty) category,
+    ];
+    final sources = <String>[
+      for (final book in hadithProvider.books) 'h:${book.id}',
+      if (duaCategories.isNotEmpty) 'd',
+    ]..shuffle(_random);
+    if (sources.length > 1 && sources.first == lastSource) {
+      final swap = 1 + _random.nextInt(sources.length - 1);
+      final first = sources[0];
+      sources[0] = sources[swap];
+      sources[swap] = first;
     }
-    return dua;
+
+    for (final source in sources) {
+      final reminder = source == 'd'
+          ? _pickDua(duaCategories, recentSet)
+          : await _pickHadith(
+              hadithProvider,
+              int.parse(source.substring(2)),
+              recentSet,
+            );
+      if (reminder != null) {
+        await _remember(reminder.key, recent);
+        return reminder;
+      }
+    }
+    return null;
   }
 
-  _Reminder? _duaFor(List<AdkarCategory> categories, int index) {
-    final all = [
-      for (final category in categories)
-        for (final dhikr in category.items) (category, dhikr),
-    ];
-    if (all.isEmpty) return null;
-    final short = all
-        .where((e) => e.$2.text.length <= DailyReminderCard._duaMaxLength)
-        .toList();
-    final pool = short.isEmpty ? all : short;
-    final (category, dhikr) = pool[index % pool.length];
+  Future<_Reminder?> _pickHadith(
+    HadithProvider provider,
+    int bookId,
+    Set<String> recent,
+  ) async {
+    final book = provider.books.where((b) => b.id == bookId).firstOrNull;
+    Hadith? hadith;
+    for (var draw = 0; draw < _drawsPerSource; draw++) {
+      final candidate = await provider.dailyHadith(
+        _random.nextInt(0x7fffffff),
+        bookId: bookId,
+      );
+      if (candidate == null) return null;
+      hadith = candidate;
+      if (!recent.contains(_hadithKey(candidate))) break;
+    }
+    final picked = hadith!;
     return _Reminder(
+      key: _hadithKey(picked),
+      isHadith: true,
+      arabic: matnTextOf(picked),
+      source: picked.citation,
+      onOpen: book == null
+          ? null
+          : (context) => HadithPage.show(
+              context,
+              book: book,
+              initialHadithId: picked.id,
+              onSwitchDestination: widget.onSwitchDestination,
+            ),
+    );
+  }
+
+  /// A random chapter first, then a random dua in it, so one long chapter
+  /// doesn't crowd the rest out. Short duas are preferred — see
+  /// [DailyReminderCard._duaMaxLength].
+  _Reminder? _pickDua(List<AdkarCategory> categories, Set<String> recent) {
+    bool isShort(AdkarDhikr d) =>
+        d.text.length <= DailyReminderCard._duaMaxLength;
+    List<AdkarDhikr> poolOf(AdkarCategory category) {
+      final short = category.items.where(isShort).toList();
+      return short.isEmpty ? category.items : short;
+    }
+
+    final withShort = categories.where((c) => c.items.any(isShort)).toList();
+    final chapters = withShort.isEmpty ? categories : withShort;
+
+    late AdkarCategory category;
+    late AdkarDhikr dhikr;
+    for (var draw = 0; draw < _drawsPerSource; draw++) {
+      category = chapters[_random.nextInt(chapters.length)];
+      final pool = poolOf(category);
+      dhikr = pool[_random.nextInt(pool.length)];
+      if (!recent.contains(_duaKey(category, dhikr))) break;
+    }
+    return _Reminder(
+      key: _duaKey(category, dhikr),
       isHadith: false,
       arabic: dhikr.text,
       source: category.name,
@@ -102,6 +178,38 @@ class _DailyReminderCardState extends State<DailyReminderCard> {
         initialDhikrId: dhikr.id,
       ),
     );
+  }
+
+  static String _hadithKey(Hadith h) => 'h:${h.bookId}:${h.id}';
+  static String _duaKey(AdkarCategory c, AdkarDhikr d) => 'd:${c.id}:${d.id}';
+
+  /// `h:<bookId>` for a hadith key, `d` for a dua key.
+  static String _sourceOfKey(String key) {
+    final parts = key.split(':');
+    return parts.first == 'h' && parts.length > 1 ? 'h:${parts[1]}' : 'd';
+  }
+
+  Future<List<String>> _readRecent() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getStringList(_recentKey) ?? _memoryRecent;
+    } catch (_) {
+      return _memoryRecent;
+    }
+  }
+
+  Future<void> _remember(String key, List<String> recent) async {
+    final next = [
+      key,
+      ...recent.where((k) => k != key),
+    ].take(_recentMax).toList(growable: false);
+    _memoryRecent = next;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_recentKey, next);
+    } catch (_) {
+      // Kept in memory only — variety still holds for this run.
+    }
   }
 
   @override
@@ -133,6 +241,9 @@ class _DailyReminderCardState extends State<DailyReminderCard> {
 
 /// The pick, already resolved to what the card shows.
 class _Reminder {
+  /// What the recent-picks history remembers it by — see `_hadithKey` and
+  /// `_duaKey`.
+  final String key;
   final bool isHadith;
   final String arabic;
 
@@ -145,6 +256,7 @@ class _Reminder {
   final void Function(BuildContext context)? onOpen;
 
   const _Reminder({
+    required this.key,
     required this.isHadith,
     required this.arabic,
     required this.source,

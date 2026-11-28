@@ -38,7 +38,8 @@ import '../domain/subac_view.dart';
 ///
 /// With the speech model and the mic at hand,
 /// the reader's turn is listened to instead of timed: when the reciter stops
-/// the turn waits for the reader to tap the mic ([startListening]), each
+/// the turn's beep plays and the mic opens by itself just after it
+/// ([cueLead]) — no tap, as in Tasmee' — each
 /// word appears as the reader says it right, and the mic stays open — a
 /// pause to recall, or a slip said again right, never cuts them off — until
 /// every word has come right or they tap ✓; see [SubacRecall] for the
@@ -73,6 +74,11 @@ class SubacController extends ChangeNotifier implements SubacView {
   /// The beat between one try and the next, showing what is left to fix —
   /// short, so the reader is not already speaking before the mic is open.
   static const Duration betweenTries = Duration(milliseconds: 600);
+
+  /// From the start of the reader's turn to the mic opening: room for the
+  /// reader screen's two-beep cue (`TurnCuePlayer`, about 0.3 s) to finish,
+  /// so the mic never hears it and opening the mic never cuts it short.
+  static const Duration cueLead = Duration(milliseconds: 450);
 
   SubacController({
     required this.playback,
@@ -125,17 +131,9 @@ class SubacController extends ChangeNotifier implements SubacView {
   /// A try just ended with words to fix; the next opens in a moment.
   bool get isBetweenTries => _session?.betweenTries ?? false;
 
-  /// The reader's listened turn is waiting for them to tap the mic.
-  bool get awaitingTap => _session?.awaitingTap ?? false;
-
-  /// Opens the mic on the reader's turn — the mic button they tap when
-  /// they are ready to recite.
-  Future<void> startListening() async {
-    final session = _session;
-    if (session == null || !session.awaitingTap || session.isPaused) return;
-    session.awaitingTap = false;
-    await _listen(session.index);
-  }
+  /// The reader's listened turn has begun and its beep is playing; the mic
+  /// opens by itself in a moment ([cueLead]).
+  bool get isStartingMic => _session?.startingMic ?? false;
 
   /// The current listened ayah's try, 1-based.
   int get recallTry {
@@ -408,9 +406,8 @@ class SubacController extends ChangeNotifier implements SubacView {
       await playback.pause();
     } else if (session.ai && session.phase == SubacPhase.userReading) {
       // A listened turn cannot hold mid-sentence: the try is dropped, and
-      // on resume the reader taps the mic to start it over.
+      // on resume the mic opens again to start it over.
       await _dropTry(session);
-      session.awaitingTap = true;
     } else if (session.timer != null) {
       final elapsed = clock.now().difference(session.timerStartedAt!);
       var remaining = session.timerTotal - elapsed;
@@ -429,7 +426,8 @@ class SubacController extends ChangeNotifier implements SubacView {
     if (session.phase == SubacPhase.reciterPlaying) {
       await playback.resume();
     } else if (session.ai && session.phase == SubacPhase.userReading) {
-      // Waits for the reader's tap on the mic (see [startListening]).
+      // The reader just tapped Resume: the mic opens straight away.
+      unawaited(_listen(session.index));
     } else if (session.onTimerDone != null) {
       _armTimer(session, session.pausedRemaining, session.onTimerDone!);
     }
@@ -534,7 +532,7 @@ class SubacController extends ChangeNotifier implements SubacView {
   Future<void> _beginUserReading(int index) async {
     final session = _session;
     if (session == null) return;
-    if (session.ai) return _awaitTap(index);
+    if (session.ai) return _cueThenListen(index);
     final epoch = _epoch;
     _cancelTimer(session);
     session.index = index;
@@ -567,19 +565,28 @@ class SubacController extends ChangeNotifier implements SubacView {
   /// so the mic's late callbacks and timers from it are ignored.
   int _turnEpoch = 0;
 
-  /// The reader's listened turn at [index]: the ayah stays hidden and the
-  /// mic stays closed until they tap it ([startListening]).
-  void _awaitTap(int index) {
+  /// The reader's listened turn at [index]: the ayah stays hidden, the
+  /// reader screen plays the turn's beep, and once it is done ([cueLead])
+  /// the mic opens by itself — the reader just recites.
+  void _cueThenListen(int index) {
     final session = _session;
     if (session == null) return;
-    _turnEpoch++;
+    final turn = ++_turnEpoch;
     _cancelTimer(session);
     _cancelListen(session);
     session.index = index;
     session.phase = SubacPhase.userReading;
     session.betweenTries = false;
-    session.awaitingTap = true;
+    session.startingMic = !session.isPaused;
     notifyListeners();
+    // Paused already (between the reciter's end and here): Resume opens it.
+    if (session.isPaused) return;
+    session.listenTimer = Timer(cueLead, () {
+      if (turn != _turnEpoch || _session != session || session.isPaused) {
+        return;
+      }
+      unawaited(_listen(index));
+    });
   }
 
   /// Opens the mic for a try at [index], the reader's ayah.
@@ -592,6 +599,7 @@ class SubacController extends ChangeNotifier implements SubacView {
     session.index = index;
     session.phase = SubacPhase.userReading;
     session.betweenTries = false;
+    session.startingMic = false;
     final pos = session.ayahs[index];
     var recall = session.recalls[index];
     if (recall == null) {
@@ -605,12 +613,8 @@ class SubacController extends ChangeNotifier implements SubacView {
     }
     recall.beginTry();
     notifyListeners();
-    if (session.isPaused) {
-      // Paused while the words loaded: the reader taps the mic on resume.
-      session.awaitingTap = true;
-      notifyListeners();
-      return;
-    }
+    // Paused while the words loaded: Resume opens the mic.
+    if (session.isPaused) return;
 
     _micOpen = true;
     session.listening = true;
@@ -697,6 +701,7 @@ class SubacController extends ChangeNotifier implements SubacView {
     _cancelListen(session);
     session.listening = false;
     session.betweenTries = false;
+    session.startingMic = false;
     session.recalls[session.index]?.beginTry();
     if (_micOpen) {
       _micOpen = false;
@@ -865,7 +870,7 @@ class _SubacSession {
 
   bool listening = false;
   bool betweenTries = false;
-  bool awaitingTap = false;
+  bool startingMic = false;
   Timer? listenTimer;
   Timer? endTimer;
 

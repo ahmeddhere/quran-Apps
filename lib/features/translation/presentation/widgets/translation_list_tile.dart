@@ -69,9 +69,12 @@ class TranslationListTile extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        edition.isRtl
-                            ? context.l10n.commonRightToLeft(edition.language)
-                            : edition.language,
+                        edition.subtitle ??
+                            (edition.isRtl
+                                ? context.l10n.commonRightToLeft(
+                                    edition.language,
+                                  )
+                                : edition.language),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),

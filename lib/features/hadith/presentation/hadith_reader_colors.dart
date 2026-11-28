@@ -28,6 +28,9 @@ class HadithReaderColors {
   /// The Companion the chain ends at — see [IsnadSegmentType.companion].
   final Color companion;
 
+  /// A rare word (غريب) in the hadith text — tappable for its meaning.
+  final Color gharib;
+
   /// A pill-shaped row on the فهرس الكتاب screen — a step off [surface] so
   /// each chapter reads as its own rounded card rather than a bare list row.
   final Color chipFill;
@@ -42,6 +45,7 @@ class HadithReaderColors {
     required this.accent,
     required this.narrator,
     required this.companion,
+    required this.gharib,
     required this.chipFill,
     required this.onChipFill,
   });
@@ -58,6 +62,7 @@ class HadithReaderColors {
     accent: AppPalette.navy,
     narrator: AppPalette.narrator,
     companion: AppPalette.companion,
+    gharib: AppPalette.gharib,
     chipFill: AppPalette.mist,
     onChipFill: AppPalette.ink,
   );
@@ -71,6 +76,7 @@ class HadithReaderColors {
     accent: AppPalette.gold,
     narrator: AppPalette.narratorNight,
     companion: AppPalette.companionNight,
+    gharib: AppPalette.gharibNight,
     chipFill: AppPalette.nightCard,
     onChipFill: AppPalette.inkNight,
   );

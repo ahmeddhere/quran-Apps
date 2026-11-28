@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/accent_tile.dart';
@@ -15,18 +16,27 @@ import '../../../../l10n/l10n.dart';
 /// scheme colour, which only told the reader that four tools were different
 /// from one another — something their icons and names already say.
 class ToolCard extends StatelessWidget {
-  final IconData icon;
+  final IconData? icon;
+
+  /// A pre-coloured glyph's base name under `assets/Tools_Icons/SVG/`, drawn
+  /// as-is (untinted) from the `light/` or `dark/` set to match the theme —
+  /// e.g. `ic_tasbih_filled`. Exactly one of [icon] and [svgName] is given.
+  final String? svgName;
   final String label;
   final bool active;
   final VoidCallback onTap;
 
   const ToolCard({
     super.key,
-    required this.icon,
+    this.icon,
+    this.svgName,
     required this.label,
     this.active = false,
     required this.onTap,
-  });
+  }) : assert(
+         (icon == null) != (svgName == null),
+         'Give exactly one of icon or svgName.',
+       );
 
   @override
   Widget build(BuildContext context) {
@@ -53,11 +63,19 @@ class ToolCard extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     AccentTile(
-                      child: Icon(
-                        icon,
-                        size: AppIconSize.listInline,
-                        color: scheme.primary,
-                      ),
+                      child: svgName != null
+                          ? SvgPicture.asset(
+                              'assets/Tools_Icons/SVG/'
+                              '${theme.brightness == Brightness.dark ? 'dark' : 'light'}'
+                              '/$svgName.svg',
+                              width: AppIconSize.appBar,
+                              height: AppIconSize.appBar,
+                            )
+                          : Icon(
+                              icon,
+                              size: AppIconSize.listInline,
+                              color: scheme.primary,
+                            ),
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Text(

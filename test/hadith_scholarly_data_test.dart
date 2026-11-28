@@ -1,6 +1,7 @@
 // The Hadith reading page's scholarly data — chain, narrator profiles,
-// sunnah.com gradings, related narrations — read through the real
-// repository from the real bundled assets/quran_app.db.
+// gradings, related narrations — read through the real repository from the
+// real bundled assets/quran_app.db, built from the Books9 edition by
+// tool/build_hadith_db_books9.py.
 //
 // Outside `testWidgets` on purpose, like hadith_metadata_test.dart: sqflite
 // does real I/O a FakeAsync zone would never let complete.
@@ -8,6 +9,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:quran_app/core/utils/arabic_text.dart';
 import 'package:quran_app/core/widgets/status_pill.dart';
 import 'package:quran_app/features/hadith/data/hadith_database_data_source.dart';
 import 'package:quran_app/features/hadith/data/hadith_repository_impl.dart';
@@ -44,67 +46,53 @@ void main() {
         final chain = await repository.getChain(await byKey('bukhari:21'));
 
         expect([for (final l in chain) l.position], [1, 2, 3, 4]);
-        expect(chain.first.nameCanonical, 'سليمان بن حرب الواشحي');
-        expect(chain.last.nameCanonical, 'أنس بن مالك الأنصاري');
+        expect(chain.first.nameAsWritten, 'سُلَيْمَانُ بْنُ حَرْبٍ');
+        expect(chain.first.displayName, 'سليمان بن حرب الواشحي');
+        expect(chain.last.displayName, 'أنس بن مالك الأنصاري');
         for (final link in chain) {
           expect(link.profile, isNotNull);
           expect(link.profile!.narratorId, link.narratorId);
         }
-        // Anas is a Companion: generation 1.
+        // Anas is a Companion: Ibn Hajar's first طبقة.
         expect(chain.last.profile!.generation, 1);
+        expect(chain.last.profile!.isCompanion, isTrue);
+        expect(chain.first.profile!.isCompanion, isFalse);
       },
     );
 
-    test('every chain is 1..n with no gap, across all books', () async {
-      final rows = await db.rawQuery(
-        'SELECT count(*) AS bad FROM (SELECT hadith_key FROM '
-        'sunnah_narrator_ahadith WHERE hadith_key IS NOT NULL '
-        'GROUP BY hadith_key HAVING min(position) != 1 '
-        'OR max(position) != count(*))',
-      );
-      expect(rows.first['bad'], 0);
-    });
-
-    test('a book sunnah.com gives no chain links has none', () async {
-      final malik = await db.rawQuery(
-        "SELECT hadith_key FROM hadith WHERE hadith_key LIKE 'malik:%' LIMIT 1",
-      );
-      final hadith = await byKey(malik.first['hadith_key']! as String);
-      expect(await repository.getChain(hadith), isEmpty);
-    });
-
-    test("a narrator's critics come back in sunnah.com's order", () async {
-      final opinions = await repository.getCriticOpinions(5085);
-      expect(opinions, isNotEmpty);
-      final profile = await repository.getNarrator(5085);
-      expect(profile!.name, 'عبد الله بن مسلمة الحارثي');
-      expect(profile.reliabilityLabel, 'ثقة');
-    });
-  });
-
-  group('grades', () {
     test(
-      'Sunan Abi Dawud 1: English and Arabic verdict, same grader',
+      'every chain is 1..n with no gap, and every link has a profile',
       () async {
-        final grades = await repository.getSunnahGrades(
-          await byKey('abudawud:1'),
+        final gaps = await db.rawQuery(
+          'SELECT count(*) AS bad FROM (SELECT hadith_id FROM hadith_chain '
+          'GROUP BY hadith_id HAVING min(position) != 1 '
+          'OR max(position) != count(*))',
         );
-        expect(grades, hasLength(1));
-        expect(grades.single.gradeEn, 'Hasan Sahih');
-        expect(grades.single.gradedByEn, 'Al-Albani');
-        expect(grades.single.gradeAr, 'حسن صحيح');
-        expect(grades.single.gradedByAr, 'الألباني');
+        expect(gaps.first['bad'], 0);
+        final orphans = await db.rawQuery(
+          'SELECT count(*) AS bad FROM hadith_chain c LEFT JOIN '
+          'hadith_narrators n USING (narrator_id) WHERE n.narrator_id IS NULL',
+        );
+        expect(orphans.first['bad'], 0);
       },
     );
 
-    test('Jami` at-Tirmidhi 2376 carries two graders', () async {
-      final grades = await repository.getSunnahGrades(
-        await byKey('tirmidhi:2376'),
-      );
-      expect(
-        {for (final g in grades) g.gradedByEn},
-        {'Al-Albani', 'Darussalam'},
-      );
+    test('Muwatta Malik and Musnad Ahmad now have chains too', () async {
+      for (final key in ['malik:1', 'ahmad:1']) {
+        expect(await repository.getChain(await byKey(key)), isNotEmpty);
+      }
+    });
+
+    test("a narrator's profile and critics, from the edition", () async {
+      final profile = await repository.getNarrator(5533);
+      expect(profile!.name, 'قتيبة بن سعيد الحافظ');
+      expect(profile.reliabilityLabel, 'ثقة ثبت');
+      expect(profile.reliabilityTier, 1);
+      expect(profile.generation, 10);
+      expect(profile.deathYear, '240');
+      final opinions = await repository.getCriticOpinions(5533);
+      expect(opinions, hasLength(13));
+      expect(opinions.first.critic, 'يحيى بن معين');
     });
   });
 
@@ -114,91 +102,66 @@ void main() {
       final related = await repository.getRelatedHadiths(hadith);
 
       expect(related, isNotEmpty);
-      final keys = <String>{};
+      final ids = <int>{};
       for (final r in related) {
-        final row = r.hadith;
-        if (row == null) {
-          // A collection this app doesn't hold: a reference, unclassified.
-          expect(r.kind, RelatedNarrationKind.unclassified);
-          expect(r.reference, isNotEmpty);
-          continue;
-        }
-        expect(row.hadithKey, isNot('bukhari:1'));
-        expect(keys.add(row.hadithKey!), isTrue, reason: 'listed once');
+        final row = r.hadith!;
+        expect(row.id, isNot(hadith.id));
+        expect(ids.add(row.id), isTrue, reason: 'listed once');
         expect((await byKey(row.hadithKey!)).id, row.id);
+        expect(r.reference, row.reference);
       }
     });
 
-    test('Companion split matches the chains it is read from', () async {
-      final hadith = await byKey('bukhari:1');
-      final own = await repository.getChain(hadith);
-      final ownCompanion = own.last.narratorId; // 'Umar ibn al-Khattab
+    test('the kind agrees with the Companions of both chains', () async {
+      final hadith = await byKey('nasai:1');
+      Set<int> companionsOf(List<HadithChainLink> chain) => {
+        for (final l in chain)
+          if (l.profile?.isCompanion ?? false) l.narratorId,
+      };
+      final own = companionsOf(await repository.getChain(hadith));
       final related = await repository.getRelatedHadiths(hadith);
-
-      for (final r in related) {
-        final row = r.hadith;
-        if (row == null || r.kind == RelatedNarrationKind.unclassified) {
-          continue;
-        }
-        final chain = await repository.getChain(row);
-        final companions = {
-          for (final l in chain)
-            if (l.profile?.generation == 1 &&
-                companionLabels.contains(l.profile?.reliabilityLabel))
-              l.narratorId,
-        };
-        expect(companions, hasLength(1));
+      expect(
+        related.map((r) => r.kind).toSet(),
+        containsAll([
+          RelatedNarrationKind.mutabaah,
+          RelatedNarrationKind.shahid,
+        ]),
+      );
+      for (final r in related.where(
+        (r) => r.kind == RelatedNarrationKind.mutabaah,
+      )) {
+        final theirs = companionsOf(await repository.getChain(r.hadith!));
         expect(
-          r.kind,
-          companions.single == ownCompanion
-              ? RelatedNarrationKind.mutabaah
-              : RelatedNarrationKind.shahid,
+          theirs.intersection(own),
+          isNotEmpty,
+          reason: '${r.reference} shares a Companion',
         );
       }
-      expect(
-        related.where((r) => r.kind == RelatedNarrationKind.mutabaah),
-        isNotEmpty,
-      );
-    });
-
-    test("Sahih Muslim 8a's own lettered variants are among them", () async {
-      final rows = await db.query(
-        'hadith',
-        columns: ['hadith_key'],
-        where: 'reference = ?',
-        whereArgs: ['Sahih Muslim 8a'],
-      );
-      final hadith = await byKey(rows.first['hadith_key']! as String);
-      final variants = await repository.getRelatedNarrations(hadith);
-      final related = {
-        for (final r in await repository.getRelatedHadiths(hadith))
-          ?r.hadith?.id,
-      };
-      for (final v in variants) {
-        expect(related, contains(v.id));
-      }
     });
   });
 
-  test('classifyRelated only classes one Companion on each side', () {
-    expect(classifyRelated({1}, {1}), RelatedNarrationKind.mutabaah);
-    expect(classifyRelated({1}, {2}), RelatedNarrationKind.shahid);
-    expect(classifyRelated({1, 2}, {1}), RelatedNarrationKind.unclassified);
-    expect(classifyRelated(<int>{}, {1}), RelatedNarrationKind.unclassified);
-    expect(classifyRelated(null, {1}), RelatedNarrationKind.unclassified);
-  });
-
-  test(
-    "Jami` at-Tirmidhi 1: the compiler's words the old scrape left out",
-    () async {
-      final text = await repository.getHadithText(await byKey('tirmidhi:1'));
-      expect(text.arabicAfter, contains('قَالَ أَبُو عِيسَى'));
+  group('markup', () {
+    test("Jami` at-Tirmidhi 1: the compiler's words follow the matn", () async {
+      final hadith = await byKey('tirmidhi:1');
+      final markup = (await repository.getMarkup(hadith))!;
+      final tail = markup.slice(markup.tail);
+      // Compared undiacritized: the edition orders shadda and vowel its own
+      // way.
+      String bare(String? s) => ArabicText.normalize(s ?? '');
+      expect(bare(tail), startsWith(bare('هذا الحديث أصح شيء في هذا الباب')));
+      expect(splitCompilerRemark(tail, 'tirmidhi').compilerRemark, tail);
       expect(
-        fiAlBabSentence(text.arabicAfter),
-        'وَفِي الْبَابِ عَنْ أَبِي الْمَلِيحِ عَنْ أَبِيهِ وَأَبِي هُرَيْرَةَ وَأَنَسٍ',
+        bare(fiAlBabSentence(tail)),
+        bare('وفي الباب عن أبي المليح عن أبيه، وأبي هريرة، وأنس'),
       );
-    },
-  );
+    });
+
+    test('the sharh is the one printed under the hadith', () async {
+      final sharh = await repository.getSharh(await byKey('nasai:1'));
+      expect(sharh, contains('وإذا استيقظ أحدكم من نومه'));
+      expect(await repository.getSharh(await byKey('darimi:1')), isNull);
+    });
+  });
 
   test('fiAlBabSentence takes the sentence word for word, or nothing', () {
     expect(fiAlBabSentence(null), isNull);

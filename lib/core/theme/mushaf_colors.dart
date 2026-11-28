@@ -106,7 +106,7 @@ class MushafColors extends ThemeExtension<MushafColors> {
     ayahHighlight: Color(0x40C89B3C),
     // A blue, clear of the selection's warm gold — the two hues this page's
     // highlight washes can ever be at once.
-    playingHighlight: Color(0x401E88E5),
+    playingHighlight: Color(0x4D2E9E5B),
     // Neutral grey, thinned well below the others (0x2E against their 0x40):
     // this one can cover many ayahs across a page at once and has to stay a
     // quiet backdrop rather than compete with them.
@@ -134,7 +134,7 @@ class MushafColors extends ThemeExtension<MushafColors> {
     ayahHighlight: Color(0x40D6B85A),
     // The ayah being recited: the active navy, clearly a different mark
     // from the gold selection when both land on one ayah.
-    playingHighlight: Color(0x8C4A568F),
+    playingHighlight: Color(0x802E9E5B),
     tagHighlight: Color(0x26B9BDCC),
     subacUserHighlight: Color(0x5566BB6A),
     // Stronger at night: the dark purple barely shows on a dark page.

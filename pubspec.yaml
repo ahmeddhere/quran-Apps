@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0+2
+version: 1.0.0+3
 
 environment:
   sdk: ^3.12.2
@@ -42,6 +42,9 @@ dependencies:
   sqflite: ^2.4.3
   path: ^1.9.1
   path_provider: ^2.1.6
+  # Its install time tells BundledDatabase when the bundled database may have
+  # changed, so launches after the first skip re-reading the asset.
+  package_info_plus: ^10.2.1
   # Keeps the display on while the reader is open — a Mushaf page is read for
   # minutes without being touched, which the system's idle timer would
   # otherwise read as an idle device. See lib/core/utils/keep_screen_awake.dart.
@@ -212,6 +215,42 @@ flutter:
     # cube, gold kiswah band), so it's drawn as-is rather than tinted the
     # way the single-colour glyphs above are. See QiblaCompassDial.
     - assets/icon/kaaba.svg
+    # The bottom nav's glyphs, pre-coloured per state and theme
+    # (<name>_<active|inactive>_<light|dark>.svg) — see ReaderDestination's
+    # glyphAsset in reader_bottom_nav.dart.
+    - assets/final-icons/svg/
+    # The ayah action sheet's tile glyphs, navy + gold, pre-coloured per
+    # theme (<name>_<light|dark>.svg) — see _SvgTileButton in
+    # ayah_action_sheet.dart. Knockouts are baked to AppColors.tint.
+    - assets/ayah-actions/
+    # The Adawaat grid's tool glyphs, pre-coloured per theme — see ToolCard's
+    # svgName param in tool_card.dart. Only the filled set is drawn.
+    - assets/Tools_Icons/SVG/light/ic_tasbih_filled.svg
+    - assets/Tools_Icons/SVG/light/ic_adkar_filled.svg
+    - assets/Tools_Icons/SVG/light/ic_hijri_calendar_filled.svg
+    - assets/Tools_Icons/SVG/light/ic_qibla_filled.svg
+    - assets/Tools_Icons/SVG/light/ic_prayer_times_filled.svg
+    - assets/Tools_Icons/SVG/dark/ic_tasbih_filled.svg
+    - assets/Tools_Icons/SVG/dark/ic_adkar_filled.svg
+    - assets/Tools_Icons/SVG/dark/ic_hijri_calendar_filled.svg
+    - assets/Tools_Icons/SVG/dark/ic_qibla_filled.svg
+    - assets/Tools_Icons/SVG/dark/ic_prayer_times_filled.svg
+    # The Library's own row (Duruus, Muxaadaraat, Fiqh), same style.
+    - assets/Tools_Icons/SVG/light/ic_lessons_filled.svg
+    - assets/Tools_Icons/SVG/light/ic_lectures_filled.svg
+    - assets/Tools_Icons/SVG/light/ic_tools_filled.svg
+    - assets/Tools_Icons/SVG/light/ic_fiqh_filled.svg
+    - assets/Tools_Icons/SVG/light/ic_activity_filled.svg
+    - assets/Tools_Icons/SVG/dark/ic_activity_filled.svg
+    - assets/Tools_Icons/SVG/dark/ic_lessons_filled.svg
+    - assets/Tools_Icons/SVG/dark/ic_lectures_filled.svg
+    - assets/Tools_Icons/SVG/dark/ic_tools_filled.svg
+    - assets/Tools_Icons/SVG/dark/ic_fiqh_filled.svg
+    # The Library's Morning / Evening adhkar cards — see adhkar_card.dart.
+    - assets/Tools_Icons/SVG/light/ic_morning_filled.svg
+    - assets/Tools_Icons/SVG/light/ic_evening_filled.svg
+    - assets/Tools_Icons/SVG/dark/ic_morning_filled.svg
+    - assets/Tools_Icons/SVG/dark/ic_evening_filled.svg
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

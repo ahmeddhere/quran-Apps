@@ -12,6 +12,7 @@ import '../../../core/widgets/pill_tab_bar.dart';
 import '../../../core/widgets/sheet_body.dart';
 import '../../../l10n/l10n.dart';
 import '../../quran/presentation/widgets/reader_bottom_nav.dart';
+import '../data/hadith_search_history.dart';
 import '../domain/hadith.dart';
 import '../domain/hadith_baab.dart';
 import '../domain/hadith_book.dart';
@@ -140,8 +141,23 @@ class _HadithSearchScreenState extends State<HadithSearchScreen>
     _debounce?.cancel();
     _focus.unfocus();
     if (_field.text.trim().isEmpty || _tooShort(_field.text)) return;
+    _remember();
     setState(() => _isSearching = true);
     unawaited(_run(_field.text));
+  }
+
+  /// Saves what is in the field to the recent searches — on a search run on
+  /// purpose, or a result opened; see [HadithSearchHistory].
+  void _remember() =>
+      HadithSearchHistory.maybeOf(context, listen: false)?.add(_field.text);
+
+  /// A recent search tapped: searched again, as typed then.
+  void _searchAgain(String query) {
+    _field.value = TextEditingValue(
+      text: query,
+      selection: TextSelection.collapsed(offset: query.length),
+    );
+    _submit();
   }
 
   Future<void> _run(String query) async {
@@ -183,6 +199,7 @@ class _HadithSearchScreenState extends State<HadithSearchScreen>
   void _openHadith(Hadith hadith) {
     final book = _book(hadith.bookId);
     if (book == null) return;
+    _remember();
     HadithPage.show(
       context,
       book: book,
@@ -194,6 +211,7 @@ class _HadithSearchScreenState extends State<HadithSearchScreen>
   void _openBaab(HadithBaabMatch match) {
     final book = _book(match.chapter.bookId);
     if (book == null) return;
+    _remember();
     HadithBaabListScreen.openSection(
       context,
       book: book,
@@ -267,6 +285,19 @@ class _HadithSearchScreenState extends State<HadithSearchScreen>
 
   Widget _body(BuildContext context) {
     final l10n = context.l10n;
+    // Nothing typed yet: the recent searches, if there are any.
+    final history = HadithSearchHistory.maybeOf(context);
+    if (_field.text.trim().isEmpty &&
+        history != null &&
+        history.entries.isNotEmpty) {
+      return _RecentSearches(
+        history: history,
+        onSelected: _searchAgain,
+        bottomPadding: widget.bottomNav == null
+            ? AppSpacing.sm
+            : HadithBottomNav.heightOf(context),
+      );
+    }
     if (_field.text.trim().isEmpty || _tooShort(_field.text)) {
       return switch (_kind) {
         _SearchKind.hadith => EmptyState(
@@ -346,6 +377,79 @@ class _HadithSearchScreenState extends State<HadithSearchScreen>
           hadith: hadith,
           bookName: _book(hadith.bookId)?.nameAr,
           onTap: () => _openHadith(hadith),
+        );
+      },
+    );
+  }
+}
+
+/// The reader's recent searches, newest first: tap one to search it again,
+/// ✕ to forget it, Clear all to forget them all.
+class _RecentSearches extends StatelessWidget {
+  final HadithSearchHistory history;
+  final ValueChanged<String> onSelected;
+  final double bottomPadding;
+
+  const _RecentSearches({
+    required this.history,
+    required this.onSelected,
+    required this.bottomPadding,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = HadithReaderColors.of(context);
+    final l10n = context.l10n;
+    final entries = history.entries;
+
+    return ListView.builder(
+      padding: EdgeInsets.only(bottom: bottomPadding),
+      itemCount: entries.length + 1,
+      itemBuilder: (context, index) {
+        if (index == 0) {
+          return Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              AppSpacing.xl,
+              0,
+              AppSpacing.sm,
+              0,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.hadithRecentSearches,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: colors.onSurfaceMuted,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: history.clear,
+                  child: Text(l10n.commonClearAll),
+                ),
+              ],
+            ),
+          );
+        }
+        final query = entries[index - 1];
+        return ListTile(
+          contentPadding: const EdgeInsetsDirectional.only(
+            start: AppSpacing.xl,
+            end: AppSpacing.sm,
+          ),
+          leading: Icon(
+            FlutterRemix.history_line,
+            color: colors.onSurfaceMuted,
+          ),
+          title: Text(query, maxLines: 1, overflow: TextOverflow.ellipsis),
+          trailing: IconButton(
+            icon: Icon(FlutterRemix.close_line, color: colors.onSurfaceMuted),
+            tooltip: l10n.commonRemove,
+            onPressed: () => history.remove(query),
+          ),
+          onTap: () => onSelected(query),
         );
       },
     );

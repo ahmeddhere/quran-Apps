@@ -1,8 +1,7 @@
-// The Hadith reader holds the screen wakelock while it's open, the same as
-// the Mushaf reader — see test/keep_screen_awake_test.dart for the widget's
-// own generic behaviour (taken on mount, dropped on pop/backgrounding,
-// untouched by rotation). This file only checks that HadithPage actually
-// wires KeepScreenAwake in.
+// The screen is held awake app-wide by one KeepScreenAwake above the
+// navigator — see test/keep_screen_awake_test.dart. The Hadith reader used to
+// hold and release it itself, and popping it released the lock out from under
+// the Mushaf beneath. This file checks it no longer touches the lock at all.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -98,15 +97,14 @@ void main() {
     );
   }
 
-  testWidgets('opening a hadith holds the screen awake', (tester) async {
+  testWidgets('opening a hadith leaves the lock alone', (tester) async {
     await tester.pumpWidget(buildApp());
     await tester.pumpAndSettle();
 
-    expect(platform.requests, [true]);
-    expect(await platform.enabled, isTrue);
+    expect(platform.requests, isEmpty);
   });
 
-  testWidgets('leaving the reader releases it', (tester) async {
+  testWidgets('leaving the reader does not release it', (tester) async {
     final navigator = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
       MaterialApp(
@@ -144,10 +142,8 @@ void main() {
 
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    expect(platform.requests, [true]);
-
     navigator.currentState!.pop();
     await tester.pumpAndSettle();
-    expect(platform.requests, [true, false]);
+    expect(platform.requests, isEmpty);
   });
 }

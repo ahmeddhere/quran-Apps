@@ -9,6 +9,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:quran_app/core/database/app_database.dart';
+import 'package:quran_app/features/hadith/data/hadith_bookmark_table.dart';
 import 'package:quran_app/features/hadith/data/hadith_note_table.dart';
 import 'package:quran_app/features/sessions/data/reading_session_table.dart';
 import 'package:quran_app/features/tags/data/hadith_tag_table.dart';
@@ -20,6 +21,7 @@ List<SchemaMigration> get _migrations => [
   ...ReadingSessionTable.migrations,
   ...HadithNoteTable.migrations,
   ...HadithTagTable.migrations,
+  ...HadithBookmarkTable.migrations,
 ];
 
 /// The version a full upgrade lands on — whatever step is newest.

@@ -42,14 +42,13 @@ class MushafHighlightLayer extends StatelessWidget {
     required this.highlights,
   });
 
-  /// A word-box wash — one rounded box per word — for a mark that means "this
-  /// verse, right now".
+  /// A single-word wash, for the word whose note is open.
   static const double _wordPadding = 6;
   static const double _wordRadius = 6;
 
-  /// A line-strip wash — one continuous strip per Mushaf line — for a quiet
-  /// whole-verse filing mark.
-  static const double _linePadding = 4;
+  /// A line-strip wash — one continuous strip per Mushaf line — covering a
+  /// whole verse: a tag, the held or recited ayah, a Subac turn.
+  static const double _linePadding = 5;
   static const double _lineRadius = 8;
 
   AyahHighlightRun? _run(AyahHighlight highlight, MushafColors colors) {
@@ -58,7 +57,20 @@ class MushafHighlightLayer extends StatelessWidget {
       double padding,
       double radius,
     ) = switch (highlight.style) {
-      AyahHighlightStyle.tag => (
+      // A single noted word, on its own — never the rest of its ayah.
+      AyahHighlightStyle.noteFocus => (
+        AyahHighlightGeometry.wordRect(
+          layout,
+          highlight.surah,
+          highlight.ayah,
+          highlight.word ?? -1,
+        ),
+        _wordPadding,
+        _wordRadius,
+      ),
+      // Every other mark covers the whole ayah as one continuous strip per
+      // Mushaf line, not a box per word.
+      _ => (
         AyahHighlightGeometry.ayahLines(
           layout,
           highlight.surah,
@@ -67,15 +79,6 @@ class MushafHighlightLayer extends StatelessWidget {
         _linePadding,
         _lineRadius,
       ),
-      _ => (
-        AyahHighlightGeometry.ayahWordRects(
-          layout,
-          highlight.surah,
-          highlight.ayah,
-        ),
-        _wordPadding,
-        _wordRadius,
-      ),
     };
     if (rects.isEmpty) return null;
     final color = switch (highlight.style) {
@@ -83,6 +86,7 @@ class MushafHighlightLayer extends StatelessWidget {
       AyahHighlightStyle.selection => colors.ayahHighlight,
       AyahHighlightStyle.playing => colors.playingHighlight,
       AyahHighlightStyle.subacUser => colors.subacUserHighlight,
+      AyahHighlightStyle.noteFocus => colors.noteHighlight,
     };
     return AyahHighlightRun(
       rects: rects,

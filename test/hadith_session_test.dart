@@ -11,7 +11,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_remix/flutter_remix.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
@@ -523,7 +523,16 @@ void main() {
         buildApp(HadithScreen(onSwitchDestination: (_) {})),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(FlutterRemix.stack_fill));
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) =>
+              w is SvgPicture &&
+              w.bytesLoader is SvgAssetLoader &&
+              (w.bytesLoader as SvgAssetLoader).assetName.contains(
+                'svg/sessions_',
+              ),
+        ),
+      );
       await tester.pumpAndSettle();
     }
 
@@ -539,7 +548,17 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byIcon(FlutterRemix.stack_fill), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is SvgPicture &&
+              w.bytesLoader is SvgAssetLoader &&
+              (w.bytesLoader as SvgAssetLoader).assetName.contains(
+                'svg/sessions_',
+              ),
+        ),
+        findsNothing,
+      );
     });
 
     testWidgets('the Hadith section nav opens the Hadith sessions, laid out '
@@ -641,17 +660,19 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // No position yet: book → Fahras → chapter (the reader opens at its
-      // first hadith) → swipe on to the next.
+      // No position yet: book → Fahras → chapter (the reader opens on its
+      // title page) → swipe to its first hadith → swipe on to the next.
       await tester.tap(find.text(bukhari.nameAr));
       await tester.pumpAndSettle();
       await tester.tap(find.textContaining(revelation.titleAr!).last);
       await tester.pumpAndSettle();
-      await tester.drag(
-        find.byKey(const Key('hadith-reader-page-view')),
-        const Offset(600, 0),
-      );
-      await tester.pumpAndSettle();
+      for (var i = 0; i < 2; i++) {
+        await tester.drag(
+          find.byKey(const Key('hadith-reader-page-view')),
+          const Offset(600, 0),
+        );
+        await tester.pumpAndSettle();
+      }
       await tester.pump(const Duration(seconds: 1));
 
       final active = sessions.activeHadithSession!;

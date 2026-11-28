@@ -158,6 +158,6 @@ void main() {
     await tester.pumpAndSettle();
     // Straight to the reader, at the Baab's first hadith.
     expect(find.byType(HadithPage), findsOneWidget);
-    expect(find.textContaining('حديث رقم 1'), findsWidgets);
+    expect(find.textContaining('حديث : 1', findRichText: true), findsWidgets);
   });
 }

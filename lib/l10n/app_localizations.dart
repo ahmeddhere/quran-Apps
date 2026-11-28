@@ -1426,6 +1426,18 @@ abstract class AppLocalizations {
   /// **'Saved'**
   String get audioSavedTag;
 
+  /// No description provided for @audioNewTag.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get audioNewTag;
+
+  /// No description provided for @audioNewReciters.
+  ///
+  /// In en, this message translates to:
+  /// **'New reciters'**
+  String get audioNewReciters;
+
   /// No description provided for @tafsirNotAvailableYet.
   ///
   /// In en, this message translates to:
@@ -2948,6 +2960,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Target count'**
   String get tasbihTargetCount;
+
+  /// No description provided for @tasbihCountPerTap.
+  ///
+  /// In en, this message translates to:
+  /// **'Count per tap'**
+  String get tasbihCountPerTap;
+
+  /// No description provided for @tasbihCountPerTapHint.
+  ///
+  /// In en, this message translates to:
+  /// **'How much each tap adds — e.g. 10 when counting on all ten fingers at once.'**
+  String get tasbihCountPerTapHint;
+
+  /// No description provided for @tasbihCustomStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get tasbihCustomStep;
 
   /// No description provided for @tasbihOfTarget.
   ///
@@ -5300,6 +5330,648 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Page {page}'**
   String activityPageNumber(String page);
+
+  /// No description provided for @prayerTimesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Prayer Times'**
+  String get prayerTimesTitle;
+
+  /// No description provided for @prayerFajr.
+  ///
+  /// In en, this message translates to:
+  /// **'Fajr'**
+  String get prayerFajr;
+
+  /// No description provided for @prayerSunrise.
+  ///
+  /// In en, this message translates to:
+  /// **'Sunrise'**
+  String get prayerSunrise;
+
+  /// No description provided for @prayerDhuhr.
+  ///
+  /// In en, this message translates to:
+  /// **'Dhuhr'**
+  String get prayerDhuhr;
+
+  /// No description provided for @prayerAsr.
+  ///
+  /// In en, this message translates to:
+  /// **'Asr'**
+  String get prayerAsr;
+
+  /// No description provided for @prayerMaghrib.
+  ///
+  /// In en, this message translates to:
+  /// **'Maghrib'**
+  String get prayerMaghrib;
+
+  /// No description provided for @prayerIsha.
+  ///
+  /// In en, this message translates to:
+  /// **'Isha'**
+  String get prayerIsha;
+
+  /// No description provided for @prayerTimesNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next prayer'**
+  String get prayerTimesNext;
+
+  /// No description provided for @prayerTimesIn.
+  ///
+  /// In en, this message translates to:
+  /// **'in {duration}'**
+  String prayerTimesIn(String duration);
+
+  /// No description provided for @prayerTimesHoursMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} h {minutes} min'**
+  String prayerTimesHoursMinutes(String hours, String minutes);
+
+  /// No description provided for @prayerTimesMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String prayerTimesMinutes(String minutes);
+
+  /// No description provided for @prayerTimesToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get prayerTimesToday;
+
+  /// No description provided for @prayerTimesMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Calculation method'**
+  String get prayerTimesMethod;
+
+  /// No description provided for @prayerAsrStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard (Shafi\'i, Maliki, Hanbali)'**
+  String get prayerAsrStandard;
+
+  /// No description provided for @prayerAsrHanafi.
+  ///
+  /// In en, this message translates to:
+  /// **'Hanafi'**
+  String get prayerAsrHanafi;
+
+  /// No description provided for @prayerMethodMwl.
+  ///
+  /// In en, this message translates to:
+  /// **'Muslim World League'**
+  String get prayerMethodMwl;
+
+  /// No description provided for @prayerMethodEgyptian.
+  ///
+  /// In en, this message translates to:
+  /// **'Egyptian General Authority of Survey'**
+  String get prayerMethodEgyptian;
+
+  /// No description provided for @prayerMethodUmmAlQura.
+  ///
+  /// In en, this message translates to:
+  /// **'Umm al-Qura, Makkah'**
+  String get prayerMethodUmmAlQura;
+
+  /// No description provided for @prayerMethodKarachi.
+  ///
+  /// In en, this message translates to:
+  /// **'University of Islamic Sciences, Karachi'**
+  String get prayerMethodKarachi;
+
+  /// No description provided for @prayerMethodIsna.
+  ///
+  /// In en, this message translates to:
+  /// **'Islamic Society of North America'**
+  String get prayerMethodIsna;
+
+  /// No description provided for @prayerMethodGulf.
+  ///
+  /// In en, this message translates to:
+  /// **'Gulf Region'**
+  String get prayerMethodGulf;
+
+  /// No description provided for @prayerMethodKuwait.
+  ///
+  /// In en, this message translates to:
+  /// **'Kuwait'**
+  String get prayerMethodKuwait;
+
+  /// No description provided for @prayerMethodQatar.
+  ///
+  /// In en, this message translates to:
+  /// **'Qatar'**
+  String get prayerMethodQatar;
+
+  /// No description provided for @prayerMethodSingapore.
+  ///
+  /// In en, this message translates to:
+  /// **'Singapore'**
+  String get prayerMethodSingapore;
+
+  /// No description provided for @prayerMethodTurkey.
+  ///
+  /// In en, this message translates to:
+  /// **'Turkey (Diyanet)'**
+  String get prayerMethodTurkey;
+
+  /// No description provided for @prayerTimesServiceOffBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on location in your device settings so the prayer times can be worked out for where you are.'**
+  String get prayerTimesServiceOffBody;
+
+  /// No description provided for @prayerTimesPermissionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Prayer times need your location once to work out today\'s times here. Nothing is sent anywhere — the calculation happens entirely on this device.'**
+  String get prayerTimesPermissionBody;
+
+  /// No description provided for @prayerTimesPermissionDeniedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Location access was turned off for this app. Enable it in Settings to see prayer times for where you are.'**
+  String get prayerTimesPermissionDeniedBody;
+
+  /// No description provided for @prayerTimesNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Times are calculated on this device. Your local mosque\'s timetable may differ by a few minutes.'**
+  String get prayerTimesNote;
+
+  /// No description provided for @prayerSetupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How should prayer times be calculated?'**
+  String get prayerSetupTitle;
+
+  /// No description provided for @prayerSetupBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the method your local mosque follows. You can change it any time.'**
+  String get prayerSetupBody;
+
+  /// No description provided for @prayerSetupSuggested.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested for your area'**
+  String get prayerSetupSuggested;
+
+  /// No description provided for @prayerSetupConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Show prayer times'**
+  String get prayerSetupConfirm;
+
+  /// No description provided for @prayerAsrHanafiHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Later Asr, when a shadow is twice its object\'s length'**
+  String get prayerAsrHanafiHint;
+
+  /// No description provided for @prayerRegionMwl.
+  ///
+  /// In en, this message translates to:
+  /// **'Europe, the Far East, parts of the Americas'**
+  String get prayerRegionMwl;
+
+  /// No description provided for @prayerRegionEgyptian.
+  ///
+  /// In en, this message translates to:
+  /// **'Africa, Syria, Iraq, Lebanon'**
+  String get prayerRegionEgyptian;
+
+  /// No description provided for @prayerRegionUmmAlQura.
+  ///
+  /// In en, this message translates to:
+  /// **'Saudi Arabia, Yemen'**
+  String get prayerRegionUmmAlQura;
+
+  /// No description provided for @prayerRegionKarachi.
+  ///
+  /// In en, this message translates to:
+  /// **'Pakistan, India, Bangladesh, Afghanistan'**
+  String get prayerRegionKarachi;
+
+  /// No description provided for @prayerRegionIsna.
+  ///
+  /// In en, this message translates to:
+  /// **'United States, Canada'**
+  String get prayerRegionIsna;
+
+  /// No description provided for @prayerRegionGulf.
+  ///
+  /// In en, this message translates to:
+  /// **'UAE, Oman, Bahrain'**
+  String get prayerRegionGulf;
+
+  /// No description provided for @prayerRegionKuwait.
+  ///
+  /// In en, this message translates to:
+  /// **'Kuwait'**
+  String get prayerRegionKuwait;
+
+  /// No description provided for @prayerRegionQatar.
+  ///
+  /// In en, this message translates to:
+  /// **'Qatar'**
+  String get prayerRegionQatar;
+
+  /// No description provided for @prayerRegionSingapore.
+  ///
+  /// In en, this message translates to:
+  /// **'Singapore, Malaysia, Indonesia'**
+  String get prayerRegionSingapore;
+
+  /// No description provided for @prayerRegionTurkey.
+  ///
+  /// In en, this message translates to:
+  /// **'Turkey, the Balkans'**
+  String get prayerRegionTurkey;
+
+  /// No description provided for @prayerSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Prayer settings'**
+  String get prayerSettingsTitle;
+
+  /// No description provided for @prayerSettingsMadhab.
+  ///
+  /// In en, this message translates to:
+  /// **'Madhab (juristic school)'**
+  String get prayerSettingsMadhab;
+
+  /// No description provided for @prayerSettingsPreferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences'**
+  String get prayerSettingsPreferences;
+
+  /// No description provided for @prayerNotifyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Prayer notifications'**
+  String get prayerNotifyTitle;
+
+  /// No description provided for @prayerNotifyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Get notified when each prayer time begins'**
+  String get prayerNotifyBody;
+
+  /// No description provided for @prayerAutoLocationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-detect location'**
+  String get prayerAutoLocationTitle;
+
+  /// No description provided for @prayerAutoLocationBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Use GPS for accurate times'**
+  String get prayerAutoLocationBody;
+
+  /// No description provided for @prayerSettingsSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save settings'**
+  String get prayerSettingsSave;
+
+  /// No description provided for @prayerNotificationBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s time for {prayer}.'**
+  String prayerNotificationBody(String prayer);
+
+  /// No description provided for @prayerTimesWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'This week'**
+  String get prayerTimesWeek;
+
+  /// No description provided for @prayerTimesMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'This month'**
+  String get prayerTimesMonth;
+
+  /// No description provided for @prayerScheduleFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Show schedule for'**
+  String get prayerScheduleFilter;
+
+  /// No description provided for @prayerScheduleDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Day'**
+  String get prayerScheduleDay;
+
+  /// No description provided for @prayerIqamahAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Iqamah {time}'**
+  String prayerIqamahAt(String time);
+
+  /// No description provided for @prayerIqamahIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Iqamah in {duration}'**
+  String prayerIqamahIn(String duration);
+
+  /// No description provided for @prayerVoiceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Aadhan voice'**
+  String get prayerVoiceTitle;
+
+  /// No description provided for @prayerVoiceMakkah.
+  ///
+  /// In en, this message translates to:
+  /// **'Makkah · Masjid al-Haram'**
+  String get prayerVoiceMakkah;
+
+  /// No description provided for @prayerVoiceMadinah.
+  ///
+  /// In en, this message translates to:
+  /// **'Madinah · Masjid an-Nabawi'**
+  String get prayerVoiceMadinah;
+
+  /// No description provided for @prayerVoicePreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Play sample'**
+  String get prayerVoicePreview;
+
+  /// No description provided for @prayerVoiceStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get prayerVoiceStop;
+
+  /// No description provided for @prayerVoiceMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'This voice\'s audio isn\'t in the app yet.'**
+  String get prayerVoiceMissing;
+
+  /// No description provided for @prayerAlertsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How to notify'**
+  String get prayerAlertsTitle;
+
+  /// No description provided for @prayerAlertsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The same for all five prayers.'**
+  String get prayerAlertsHint;
+
+  /// No description provided for @prayerAlertAdhan.
+  ///
+  /// In en, this message translates to:
+  /// **'Aadhan sound'**
+  String get prayerAlertAdhan;
+
+  /// No description provided for @prayerAlertVibrate.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibrate only'**
+  String get prayerAlertVibrate;
+
+  /// No description provided for @prayerChannelAdhan.
+  ///
+  /// In en, this message translates to:
+  /// **'Aadhan · {voice}'**
+  String prayerChannelAdhan(String voice);
+
+  /// No description provided for @prayerChannelVibrate.
+  ///
+  /// In en, this message translates to:
+  /// **'Prayer times · vibrate'**
+  String get prayerChannelVibrate;
+
+  /// No description provided for @prayerVoiceHargeisa.
+  ///
+  /// In en, this message translates to:
+  /// **'Hargeisa · Ali Matan Mosque'**
+  String get prayerVoiceHargeisa;
+
+  /// No description provided for @prayerVoiceSyria.
+  ///
+  /// In en, this message translates to:
+  /// **'Sabah Fakhri · Syria'**
+  String get prayerVoiceSyria;
+
+  /// No description provided for @prayerVoiceAaqib.
+  ///
+  /// In en, this message translates to:
+  /// **'Aaqib Azeez'**
+  String get prayerVoiceAaqib;
+
+  /// No description provided for @prayerVoiceArkani.
+  ///
+  /// In en, this message translates to:
+  /// **'Ibrahim Al-Arkani'**
+  String get prayerVoiceArkani;
+
+  /// No description provided for @prayerVoiceQatami.
+  ///
+  /// In en, this message translates to:
+  /// **'Nasser Al-Qatami'**
+  String get prayerVoiceQatami;
+
+  /// No description provided for @prayerVoiceKhatba.
+  ///
+  /// In en, this message translates to:
+  /// **'Suhaib Khatba'**
+  String get prayerVoiceKhatba;
+
+  /// No description provided for @prayerVoiceChebae.
+  ///
+  /// In en, this message translates to:
+  /// **'Malek Chebae'**
+  String get prayerVoiceChebae;
+
+  /// No description provided for @prayerStyleHijazi.
+  ///
+  /// In en, this message translates to:
+  /// **'Makkah'**
+  String get prayerStyleHijazi;
+
+  /// No description provided for @prayerStyleMadani.
+  ///
+  /// In en, this message translates to:
+  /// **'Madani'**
+  String get prayerStyleMadani;
+
+  /// No description provided for @prayerStyleGulf.
+  ///
+  /// In en, this message translates to:
+  /// **'Gulf'**
+  String get prayerStyleGulf;
+
+  /// No description provided for @prayerStyleLevantine.
+  ///
+  /// In en, this message translates to:
+  /// **'Shami'**
+  String get prayerStyleLevantine;
+
+  /// No description provided for @prayerStyleOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get prayerStyleOther;
+
+  /// No description provided for @prayerFajrVoiceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fajr Aadhan'**
+  String get prayerFajrVoiceTitle;
+
+  /// No description provided for @prayerFajrVoiceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Fajr always plays its own Aadhan, which adds “prayer is better than sleep”.'**
+  String get prayerFajrVoiceHint;
+
+  /// No description provided for @prayerFajrSame.
+  ///
+  /// In en, this message translates to:
+  /// **'Same voice as the other prayers'**
+  String get prayerFajrSame;
+
+  /// No description provided for @prayerSectionCalculation.
+  ///
+  /// In en, this message translates to:
+  /// **'Calculation'**
+  String get prayerSectionCalculation;
+
+  /// No description provided for @prayerSectionAadhan.
+  ///
+  /// In en, this message translates to:
+  /// **'Aadhan'**
+  String get prayerSectionAadhan;
+
+  /// No description provided for @prayerSectionLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Location'**
+  String get prayerSectionLocation;
+
+  /// No description provided for @prayerVoiceUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this voice'**
+  String get prayerVoiceUse;
+
+  /// No description provided for @prayerVoiceTapToHear.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a voice to hear it'**
+  String get prayerVoiceTapToHear;
+
+  /// No description provided for @prayerAsrStandardShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get prayerAsrStandardShort;
+
+  /// No description provided for @prayerMaqamTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Maqam'**
+  String get prayerMaqamTitle;
+
+  /// No description provided for @prayerColumnAdhan.
+  ///
+  /// In en, this message translates to:
+  /// **'Aadhan'**
+  String get prayerColumnAdhan;
+
+  /// No description provided for @prayerColumnIqamah.
+  ///
+  /// In en, this message translates to:
+  /// **'Iqamah'**
+  String get prayerColumnIqamah;
+
+  /// No description provided for @prayerAlertOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get prayerAlertOff;
+
+  /// No description provided for @prayerModeSilent.
+  ///
+  /// In en, this message translates to:
+  /// **'Silent'**
+  String get prayerModeSilent;
+
+  /// No description provided for @prayerModeVibrate.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibration only'**
+  String get prayerModeVibrate;
+
+  /// No description provided for @prayerModeSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound only'**
+  String get prayerModeSound;
+
+  /// No description provided for @prayerModeSoundVibrate.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound + vibration'**
+  String get prayerModeSoundVibrate;
+
+  /// No description provided for @prayerStopAdhan.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop Aadhan'**
+  String get prayerStopAdhan;
+
+  /// No description provided for @prayerStopAdhanHint.
+  ///
+  /// In en, this message translates to:
+  /// **'To stop the Aadhan: tap its notification, press Stop Aadhan, or press a volume button.'**
+  String get prayerStopAdhanHint;
+
+  /// No description provided for @prayerMethodAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All methods'**
+  String get prayerMethodAll;
+
+  /// No description provided for @prayerSegAdhan.
+  ///
+  /// In en, this message translates to:
+  /// **'Aadhan'**
+  String get prayerSegAdhan;
+
+  /// No description provided for @prayerSegSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound'**
+  String get prayerSegSound;
+
+  /// No description provided for @prayerSegVibrate.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibrate'**
+  String get prayerSegVibrate;
+
+  /// No description provided for @prayerSegSilent.
+  ///
+  /// In en, this message translates to:
+  /// **'Silent'**
+  String get prayerSegSilent;
 }
 
 class _AppLocalizationsDelegate

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_remix/flutter_remix.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_tokens.dart';
@@ -89,12 +89,13 @@ class _RoutineButton extends StatelessWidget {
             child: Row(
               children: [
                 AccentTile(
-                  child: Icon(
-                    morning
-                        ? FlutterRemix.sun_line
-                        : FlutterRemix.moon_clear_line,
-                    size: AppIconSize.listInline,
-                    color: scheme.primary,
+                  // Pre-coloured glyphs, same set and sizing as ToolCard's.
+                  child: SvgPicture.asset(
+                    'assets/Tools_Icons/SVG/'
+                    '${theme.brightness == Brightness.dark ? 'dark' : 'light'}'
+                    '/ic_${morning ? 'morning' : 'evening'}_filled.svg',
+                    width: AppIconSize.appBar,
+                    height: AppIconSize.appBar,
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),

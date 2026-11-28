@@ -1,10 +1,12 @@
-// The screen wakelock the reader holds.
+// The app-wide screen wakelock.
 //
-// The rule being checked throughout is that the lock's lifetime is exactly the
-// widget's presence on screen, and nothing else: it is taken when the subtree
-// mounts, dropped when it goes, dropped again whenever the app stops being the
-// one in front, and — the case a reader actually meets — untouched by a
-// rotation, which must not open a window where the screen is free to sleep.
+// One holder, mounted above the navigator for as long as the app is open. The
+// rules being checked: it is taken on mount; no route coming or going touches
+// it; leaving the foreground does not release it (the platform's lock is
+// scoped to the app's window and stops applying by itself), and coming back
+// re-asserts it; a rotation does not re-request it.
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -54,7 +56,9 @@ void main() {
     await settle(tester);
   }
 
-  testWidgets('holds the screen awake while it is on screen', (tester) async {
+  testWidgets('holds the screen awake from the moment it mounts', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       const KeepScreenAwake(
         child: Directionality(
@@ -72,7 +76,79 @@ void main() {
     expect(find.text('reading'), findsOneWidget);
   });
 
-  testWidgets('releases it once the subtree is gone', (tester) async {
+  testWidgets('pushing and popping screens never releases it', (tester) async {
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      KeepScreenAwake(
+        child: MaterialApp(
+          navigatorKey: navigator,
+          home: const Text('the Mushaf'),
+        ),
+      ),
+    );
+    await settle(tester);
+
+    for (final screen in ['Hadith', 'Adhkar', 'Sessions']) {
+      unawaited(
+        navigator.currentState!.push(
+          MaterialPageRoute<void>(builder: (_) => Text(screen)),
+        ),
+      );
+      await settle(tester);
+      unawaited(
+        navigator.currentState!.pushReplacement(
+          MaterialPageRoute<void>(builder: (_) => Text('$screen 2')),
+        ),
+      );
+      await settle(tester);
+      navigator.currentState!.pop();
+      await settle(tester);
+    }
+
+    expect(platform.requests, [true]);
+    expect(await platform.enabled, isTrue);
+  });
+
+  testWidgets('a whole MaterialApp swapped beneath it leaves it held', (
+    tester,
+  ) async {
+    // What QuranApp does at each first-launch stage.
+    Widget stage(String name) => KeepScreenAwake(
+      child: MaterialApp(key: ValueKey(name), home: Text(name)),
+    );
+    await tester.pumpWidget(stage('download'));
+    await settle(tester);
+    await tester.pumpWidget(stage('language'));
+    await settle(tester);
+    await tester.pumpWidget(stage('reader'));
+    await settle(tester);
+
+    expect(platform.requests, [true]);
+  });
+
+  testWidgets('leaving the foreground does not release it; returning '
+      're-asserts it', (tester) async {
+    await tester.pumpWidget(const KeepScreenAwake(child: SizedBox.shrink()));
+    await settle(tester);
+
+    // A permission dialog or the notification shade: still on screen.
+    await setLifecycle(tester, AppLifecycleState.inactive);
+    await setLifecycle(tester, AppLifecycleState.hidden);
+    await setLifecycle(tester, AppLifecycleState.paused);
+    expect(
+      platform.requests,
+      [true],
+      reason: 'the window flag stops applying on its own once not visible',
+    );
+
+    await setLifecycle(tester, AppLifecycleState.hidden);
+    await setLifecycle(tester, AppLifecycleState.inactive);
+    await setLifecycle(tester, AppLifecycleState.resumed);
+    expect(platform.requests, [true, true]);
+    expect(await platform.enabled, isTrue);
+  });
+
+  testWidgets('releases it when the app itself goes', (tester) async {
     await tester.pumpWidget(const KeepScreenAwake(child: SizedBox.shrink()));
     await settle(tester);
 
@@ -81,53 +157,6 @@ void main() {
 
     expect(platform.requests, [true, false]);
     expect(await platform.enabled, isFalse);
-  });
-
-  testWidgets('releases it when the route is popped', (tester) async {
-    final navigator = GlobalKey<NavigatorState>();
-    await tester.pumpWidget(
-      MaterialApp(
-        navigatorKey: navigator,
-        home: Builder(
-          builder: (context) => TextButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) =>
-                    const KeepScreenAwake(child: Text('the reader')),
-              ),
-            ),
-            child: const Text('open'),
-          ),
-        ),
-      ),
-    );
-
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
-    expect(platform.requests, [true]);
-
-    navigator.currentState!.pop();
-    await tester.pumpAndSettle();
-    expect(platform.requests, [true, false]);
-  });
-
-  testWidgets('drops it while the app is not in front, and takes it back', (
-    tester,
-  ) async {
-    await tester.pumpWidget(const KeepScreenAwake(child: SizedBox.shrink()));
-    await settle(tester);
-    expect(platform.requests, [true]);
-
-    await setLifecycle(tester, AppLifecycleState.paused);
-    expect(
-      platform.requests,
-      [true, false],
-      reason: 'a backgrounded reader must not hold anyone else awake',
-    );
-
-    await setLifecycle(tester, AppLifecycleState.resumed);
-    expect(platform.requests, [true, false, true]);
-    expect(await platform.enabled, isTrue);
   });
 
   testWidgets('a rotation leaves the lock alone', (tester) async {
@@ -143,13 +172,12 @@ void main() {
     tester.view.physicalSize = const Size(800, 600);
     await settle(tester);
 
-    // Still held, and not re-requested: a released-then-retaken lock would be
-    // a moment in landscape with the idle timer running again.
+    // Still held, and not re-requested.
     expect(platform.requests, [true]);
     expect(await platform.enabled, isTrue);
   });
 
-  testWidgets('a platform with no wakelock does not take the reader down', (
+  testWidgets('a platform with no wakelock does not take the app down', (
     tester,
   ) async {
     wakelockPlusPlatformInstance = _ThrowingWakelock();

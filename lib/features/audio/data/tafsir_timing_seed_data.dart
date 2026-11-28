@@ -4,7 +4,7 @@
 // Regenerate with: python tool/generate_tafsir_timing_seed.py [path/to/Quran_timing.json]
 
 /// Plain SQL INSERT statements that put every tafsir timing for
-/// Sheekh Ali Mohamed Salah into `tafsir_timings` — see
+/// Sheekh Abdiqani Cayni into `tafsir_timings` — see
 /// `TafsirTimingTable.migrations`, which runs them, so the timings
 /// live only in the user database with no timing file in assets.
 const int tafsirTimingSeedRecordCount = 6239;

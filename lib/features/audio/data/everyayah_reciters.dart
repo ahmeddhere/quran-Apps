@@ -205,7 +205,7 @@ class EveryAyahReciters {
     ),
     Reciter(
       id: 28,
-      name: 'Muhammad Siddiq Al-Minshawi',
+      name: 'Minshawi Mujawwad',
       baseUrl: '${EveryAyahReciters.dataBaseUrl}Minshawy_Mujawwad_192kbps/',
       isGapless: false,
     ),

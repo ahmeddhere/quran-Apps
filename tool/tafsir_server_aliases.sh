@@ -15,7 +15,7 @@
 #
 # Usage:  sudo sh tafsir_server_aliases.sh [folder]
 set -e
-DIR="${1:-/var/www/html/Tafsiir/Sh_Ali_Mohamed_Salah}"
+DIR="${1:-/var/www/html/Tafsiir/1}"
 cd "$DIR"
 made=0
 for f in *.mp3; do

@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/mushaf_colors.dart';
-import '../../../core/utils/keep_screen_awake.dart';
 import '../../../core/widgets/progress_gauge.dart';
 import '../../../l10n/l10n.dart';
 import '../data/mushaf_download_controller.dart';
@@ -47,92 +46,86 @@ class MushafDownloadScreen extends StatelessWidget {
 
     final target = (download.percent / 100).clamp(0.0, 1.0);
 
-    // The reader is unreachable until this finishes, so the user has nothing to
-    // do but watch — and a 604-page download runs for minutes. Holding the
-    // screen awake keeps the OS from dimming out and then throttling the
-    // download in the background. Same widget, same reason, as the reader.
-    return KeepScreenAwake(
-      child: Scaffold(
-        backgroundColor: colors.pageBackground,
-        body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(AppSpacing.xxl),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 320),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      context.l10n.mushafDownloadTitle,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        color: colors.pageInk,
+    return Scaffold(
+      backgroundColor: colors.pageBackground,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.xxl),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 320),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    context.l10n.mushafDownloadTitle,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: colors.pageInk,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  // Only this line changes between phases.
+                  AnimatedSwitcher(
+                    duration: AppMotion.duration(context, AppMotion.standard),
+                    child: Text(
+                      _subtitle(context.l10n, download.status),
+                      key: ValueKey(download.status),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
                       ),
                       textAlign: TextAlign.center,
                     ),
-                    const SizedBox(height: AppSpacing.sm),
-                    // Only this line changes between phases.
-                    AnimatedSwitcher(
-                      duration: AppMotion.duration(context, AppMotion.standard),
-                      child: Text(
-                        _subtitle(context.l10n, download.status),
-                        key: ValueKey(download.status),
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                        textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: AppSpacing.xxl),
+                  // The same ring as every other download in the app, the
+                  // percent in its middle. It counts up from zero on first
+                  // appearance and eases between the values a batch of six
+                  // pages lands on rather than snapping. The figure is a
+                  // modest size: something to glance at while waiting, not
+                  // the subject of the screen.
+                  ProgressGauge(
+                    key: MushafDownloadScreen.gaugeKey,
+                    value: target,
+                    size: 132,
+                    strokeWidth: 10,
+                    suffix: '%',
+                    fontSize: 28,
+                    color: failed ? scheme.onSurfaceVariant : scheme.primary,
+                    trackColor: scheme.surfaceContainerHighest,
+                    textColor: colors.pageInk,
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
+                  AnimatedSwitcher(
+                    duration: AppMotion.duration(context, AppMotion.fast),
+                    child: Text(
+                      _detail(context.l10n, download),
+                      key: ValueKey(_detail(context.l10n, download)),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
+                      textAlign: TextAlign.center,
                     ),
-                    const SizedBox(height: AppSpacing.xxl),
-                    // The same ring as every other download in the app, the
-                    // percent in its middle. It counts up from zero on first
-                    // appearance and eases between the values a batch of six
-                    // pages lands on rather than snapping. The figure is a
-                    // modest size: something to glance at while waiting, not
-                    // the subject of the screen.
-                    ProgressGauge(
-                      key: MushafDownloadScreen.gaugeKey,
-                      value: target,
-                      size: 132,
-                      strokeWidth: 10,
-                      suffix: '%',
-                      fontSize: 28,
-                      color: failed ? scheme.onSurfaceVariant : scheme.primary,
-                      trackColor: scheme.surfaceContainerHighest,
-                      textColor: colors.pageInk,
-                    ),
-                    const SizedBox(height: AppSpacing.xl),
-                    AnimatedSwitcher(
+                  ),
+                  // Reserved at all times so the column does not jump when a
+                  // run fails and the button appears.
+                  const SizedBox(height: AppSpacing.xxl),
+                  SizedBox(
+                    height: AppSizes.minTapTarget,
+                    child: AnimatedSwitcher(
                       duration: AppMotion.duration(context, AppMotion.fast),
-                      child: Text(
-                        _detail(context.l10n, download),
-                        key: ValueKey(_detail(context.l10n, download)),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
+                      child: failed
+                          ? FilledButton.tonalIcon(
+                              key: const ValueKey('retry'),
+                              onPressed: download.start,
+                              icon: const Icon(FlutterRemix.refresh_line),
+                              label: Text(context.l10n.commonRetry),
+                            )
+                          : const SizedBox.shrink(key: ValueKey('none')),
                     ),
-                    // Reserved at all times so the column does not jump when a
-                    // run fails and the button appears.
-                    const SizedBox(height: AppSpacing.xxl),
-                    SizedBox(
-                      height: AppSizes.minTapTarget,
-                      child: AnimatedSwitcher(
-                        duration: AppMotion.duration(context, AppMotion.fast),
-                        child: failed
-                            ? FilledButton.tonalIcon(
-                                key: const ValueKey('retry'),
-                                onPressed: download.start,
-                                icon: const Icon(FlutterRemix.refresh_line),
-                                label: Text(context.l10n.commonRetry),
-                              )
-                            : const SizedBox.shrink(key: ValueKey('none')),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),

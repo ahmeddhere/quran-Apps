@@ -2,13 +2,13 @@ import 'package:flutter/foundation.dart';
 
 import 'hadith.dart';
 
-/// The scholarly apparatus `assets/hadith.db` carries beside each hadith,
-/// read from the `sunnah_*` tables (`tool/sunnah_web.py`): the narrator
-/// chain, narrator profiles, sunnah.com's gradings and the hadiths it
-/// groups with this one. Every value is a stored one, never inferred.
+/// The scholarly apparatus the bundled database carries beside each hadith,
+/// built from the Books9 edition by `tool/build_hadith_db_books9.py`: the
+/// narrator chain, narrator profiles and the hadiths related to this one.
+/// Every value is a stored one, never inferred.
 
-/// One link of a hadith's chain — `sunnah_narrator_ahadith`, in chain
-/// order ([position] 1 is the narrator nearest the compiler).
+/// One link of a hadith's chain — `hadith_chain`, in chain order
+/// ([position] 1 is the narrator nearest the compiler).
 @immutable
 class HadithChainLink {
   final int position;
@@ -17,11 +17,11 @@ class HadithChainLink {
   /// The name as the hadith's own text writes it, vocalized.
   final String? nameAsWritten;
 
-  /// sunnah.com's full name for the narrator ("سليمان بن حرب الواشحي").
+  /// The narrator's full name ("سليمان بن حرب الواشحي").
   final String? nameCanonical;
 
-  /// The narrator's profile — null for the few narrators sunnah.com has no
-  /// page for.
+  /// The narrator's profile — null for a narrator the edition has no entry
+  /// for.
   final NarratorProfile? profile;
 
   const HadithChainLink({
@@ -37,7 +37,7 @@ class HadithChainLink {
       profile?.name ?? nameCanonical ?? nameAsWritten ?? '';
 }
 
-/// A narrator's profile — `sunnah_narrators`.
+/// A narrator's profile — `hadith_narrators`.
 @immutable
 class NarratorProfile {
   final int narratorId;
@@ -46,25 +46,34 @@ class NarratorProfile {
   final String? lineage;
   final String? kunya;
 
-  /// Ibn Hajar's طبقة (1 = the Companions), as sunnah.com gives it.
+  /// Ibn Hajar's طبقة (1 = the Companions).
   final int? generation;
   final String? deathYear;
 
-  /// The jarh wa ta'dil verdict ("ثقة"), and sunnah.com's English for it.
+  /// The jarh wa ta'dil verdict ("ثقة"), Ibn Hajar's in the Taqrib, and an
+  /// English rendering where the data has one.
   final String? reliabilityLabel;
   final String? reliabilityLabelEn;
   final String? residence;
   final bool inBukhari;
   final bool inMuslim;
 
-  /// sunnah.com's reliability tier, 1 (trustworthy) to 5 (accused of
-  /// fabrication) — what colours the verdict.
+  /// The reliability tier, 1 (trustworthy) to 5 (accused of fabrication) —
+  /// what colours the verdict.
   final int? reliabilityTier;
 
-  /// النسب والنسبة, اللقب and an alternative name, as sunnah.com gives them.
+  /// النسب والنسبة, اللقب and an alternative name.
   final String? nasab;
   final String? epithet;
   final String? altName;
+
+  /// When they were born, and where they died.
+  final String? birthYear;
+  final String? deathPlace;
+
+  /// Who they narrated from and who narrated from them, as the edition
+  /// writes it.
+  final String? notes;
 
   const NarratorProfile({
     required this.narratorId,
@@ -83,14 +92,16 @@ class NarratorProfile {
     this.nasab,
     this.epithet,
     this.altName,
+    this.birthYear,
+    this.deathPlace,
+    this.notes,
   });
 
-  /// A Companion by the same rule [classifyRelated] uses.
-  bool get isCompanion =>
-      generation == 1 && companionLabels.contains(reliabilityLabel);
+  /// Ibn Hajar's first طبقة is the Companions.
+  bool get isCompanion => generation == 1;
 }
 
-/// One critic's verdict on a narrator — `sunnah_narrator_critic_opinions`.
+/// One critic's verdict on a narrator — `hadith_narrator_opinions`.
 @immutable
 class NarratorCriticOpinion {
   final String? critic;
@@ -99,27 +110,10 @@ class NarratorCriticOpinion {
   const NarratorCriticOpinion({required this.critic, required this.opinion});
 }
 
-/// One grading as sunnah.com prints it — `sunnah_hadith_grades`, with its
-/// Arabic verdict and grader where the page gives them.
-@immutable
-class SunnahGrade {
-  final String? gradeEn;
-  final String? gradedByEn;
-  final String? gradeAr;
-  final String? gradedByAr;
-
-  const SunnahGrade({
-    required this.gradeEn,
-    required this.gradedByEn,
-    required this.gradeAr,
-    required this.gradedByAr,
-  });
-}
-
 /// How a related narration stands to the hadith being read, by the
-/// Companion each chain ends at — read only where both chains name exactly
-/// one Companion (`sunnah_narrators.generation` 1, labelled صحابي/صحابية/
-/// صحابي صغير). Anything less certain stays [unclassified].
+/// Companion each chain ends at — `hadith_related.kind`, the edition's own
+/// takhrij classes checked against the Companions of both chains (see
+/// `tool/build_hadith_db_books9.py`).
 enum RelatedNarrationKind {
   /// Same Companion, another chain: متابعة.
   mutabaah,
@@ -127,20 +121,18 @@ enum RelatedNarrationKind {
   /// Another Companion, the same report: شاهد.
   shahid,
 
-  /// A Companion missing or uncertain on either side, or a narration in a
-  /// collection this app doesn't hold.
+  /// A Companion missing on either side, so the two can't be compared.
   unclassified,
 }
 
-/// A narration sunnah.com lists with the hadith being read —
-/// `sunnah_cluster_hadith`, or one of its own lettered variants.
+/// A narration of the Nine Books the edition's takhrij links with the hadith
+/// being read — `hadith_related`.
 @immutable
 class RelatedNarration {
-  /// The row in this database, or null for a collection the app doesn't
-  /// hold (Ibn Hibban, al-Mustadrak, …) — shown, but nothing to open.
+  /// The row it names, or null where it can't be opened.
   final Hadith? hadith;
 
-  /// sunnah.com's reference for it ("Sahih Ibn Hibban Book 8, Hadith 1084").
+  /// Its reference ("Sahih Muslim 278").
   final String reference;
   final RelatedNarrationKind kind;
 
@@ -149,29 +141,6 @@ class RelatedNarration {
     required this.reference,
     required this.kind,
   });
-}
-
-/// The labels that make a generation-1 narrator a Companion for
-/// [RelatedNarrationKind]: "مختلف في صحبته" and "له رؤية" are left out on
-/// purpose — a disputed Companion classifies nothing.
-const Set<String> companionLabels = {'صحابي', 'صحابية', 'صحابي صغير'};
-
-/// [hadithCompanions] and [relatedCompanions] — each hadith key's set of
-/// Companion narrator ids — decide [RelatedNarrationKind]: exactly one on
-/// both sides, the same one or not.
-RelatedNarrationKind classifyRelated(
-  Set<int>? hadithCompanions,
-  Set<int>? relatedCompanions,
-) {
-  if (hadithCompanions == null || relatedCompanions == null) {
-    return RelatedNarrationKind.unclassified;
-  }
-  if (hadithCompanions.length != 1 || relatedCompanions.length != 1) {
-    return RelatedNarrationKind.unclassified;
-  }
-  return hadithCompanions.single == relatedCompanions.single
-      ? RelatedNarrationKind.mutabaah
-      : RelatedNarrationKind.shahid;
 }
 
 /// What the Hadith reader's study tools hold for one hadith — what the
@@ -203,26 +172,8 @@ class HadithToolSummary {
   });
 }
 
-/// What sunnah.com prints after the hadith that the stored text left out
-/// (`sunnah_hadith_text`) — the rest of the narration ("قالت عائشة …"),
-/// other narrators' wordings, and the compiler's own words ("قال أبو عيسى
-/// …") — and an English translation where the stored row has none. See
-/// [splitCompilerRemark] for telling the narration from the compiler.
-@immutable
-class HadithFullText {
-  final String? arabicAfter;
-  final String? englishFull;
-
-  const HadithFullText({required this.arabicAfter, required this.englishFull});
-
-  static const HadithFullText none = HadithFullText(
-    arabicAfter: null,
-    englishFull: null,
-  );
-}
-
-/// [HadithFullText.arabicAfter] split where its compiler's own remark
-/// begins: [narration] is everything before (shown as part of the hadith),
+/// The text after a hadith's matn ([HadithMarkup.tail]) split where its
+/// compiler's own remark begins: [narration] is everything before (shown as part of the hadith),
 /// [compilerRemark] that remark to the end (shown once, in شرح). Both are
 /// verbatim slices of the stored text; either may be null.
 typedef HadithTextTail = ({String? narration, String? compilerRemark});
@@ -242,13 +193,14 @@ const Map<String, List<String>> _compilerRemarkOpenings = {
     'قال وفي الباب',
     'قال هذا حديث',
     'هذا حديث',
+    'هذا الحديث',
   ],
   'nasai': ['قال أبو عبد الرحمن'],
   'ibnmajah': ['قال ابن ماجه', 'قال أبو عبد الله'],
   'darimi': ['قال أبو محمد'],
 };
 
-/// Splits [after] — [HadithFullText.arabicAfter] of a hadith in [bookSlug] —
+/// Splits [after] — the tail of a hadith in [bookSlug] —
 /// at the first of its compiler's openings (see [_compilerRemarkOpenings])
 /// that starts the text or a new sentence. Without one, all of [after] is
 /// narration: nothing is taken out of the hadith unless it is confirmed to

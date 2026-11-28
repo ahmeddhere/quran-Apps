@@ -10,7 +10,6 @@ import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/mushaf_colors.dart';
 import '../../../core/theme/reading_typography.dart';
-import '../../../core/utils/keep_screen_awake.dart';
 import '../../../core/widgets/sheet_body.dart';
 import '../../../l10n/l10n.dart';
 import '../../hadith/presentation/hadith_reader_colors.dart';
@@ -227,143 +226,140 @@ class _AdkarReaderScreenState extends State<AdkarReaderScreen> {
 
     return Directionality(
       textDirection: TextDirection.rtl,
-      child: KeepScreenAwake(
-        child: Scaffold(
-          appBar: AppBar(
-            actions: [
+      child: Scaffold(
+        appBar: AppBar(
+          actions: [
+            IconButton(
+              icon: const Icon(FlutterRemix.font_size_2),
+              tooltip: context.l10n.commonIncreaseTextSize,
+              onPressed: _fontScale < _maxFontScale
+                  ? () => _setFontScale(_fontScale + _fontScaleStep)
+                  : null,
+            ),
+            IconButton(
+              icon: const Icon(FlutterRemix.font_size),
+              tooltip: context.l10n.commonDecreaseTextSize,
+              onPressed: _fontScale > _minFontScale
+                  ? () => _setFontScale(_fontScale - _fontScaleStep)
+                  : null,
+            ),
+            if (!widget.dailyAdhkar)
               IconButton(
-                icon: const Icon(FlutterRemix.font_size_2),
-                tooltip: context.l10n.commonIncreaseTextSize,
-                onPressed: _fontScale < _maxFontScale
-                    ? () => _setFontScale(_fontScale + _fontScaleStep)
-                    : null,
+                icon: Icon(
+                  provider.showTranslation
+                      ? FlutterRemix.global_fill
+                      : FlutterRemix.global_line,
+                ),
+                tooltip: provider.showTranslation
+                    ? context.l10n.commonHideTranslation
+                    : context.l10n.commonShowTranslation,
+                onPressed: provider.toggleShowTranslation,
               ),
-              IconButton(
-                icon: const Icon(FlutterRemix.font_size),
-                tooltip: context.l10n.commonDecreaseTextSize,
-                onPressed: _fontScale > _minFontScale
-                    ? () => _setFontScale(_fontScale - _fontScaleStep)
-                    : null,
+          ],
+        ),
+        body: SheetBody(
+          color: MushafColors.of(context).pageBackground,
+          child: Stack(
+            // Fills the page: with the bar closed, a short Dua alone would
+            // shrink it and leave the navy frame showing below the paper.
+            fit: StackFit.expand,
+            children: [
+              SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  AppSpacing.xl,
+                  AppSpacing.md,
+                  AppSpacing.xl,
+                  bottomInset,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      widget.category.name,
+                      textDirection: TextDirection.rtl,
+                      textAlign: TextAlign.right,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        color: colors.onSurface,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (widget.dailyAdhkar)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.xs),
+                        child: Text(
+                          context.l10n.adhkarSource,
+                          textDirection: context.interfaceDirection,
+                          textAlign: TextAlign.right,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceMuted,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: AppSpacing.lg),
+                    for (var i = 0; i < _items.length; i++) ...[
+                      if (i > 0)
+                        Divider(
+                          height: AppSpacing.xxl * 2,
+                          color: colors.onSurfaceMuted.withValues(alpha: 0.2),
+                        ),
+                      _DhikrSection(
+                        key: _itemKeys[i],
+                        dhikr: _items[i],
+                        position: i + 1,
+                        total: _items.length,
+                        fontScale: _fontScale,
+                        showTranslation:
+                            provider.showTranslation && !widget.dailyAdhkar,
+                        playing: playingIndex == i,
+                        dailyAdhkar: widget.dailyAdhkar,
+                      ),
+                    ],
+                  ],
+                ),
               ),
-              if (!widget.dailyAdhkar)
-                IconButton(
-                  icon: Icon(
-                    provider.showTranslation
-                        ? FlutterRemix.global_fill
-                        : FlutterRemix.global_line,
+              // Idle, the round headphone button the Mushaf and Hadith
+              // readers float at the bottom-left; a tap opens the player
+              // bar and starts the recitation, and the bar's close button
+              // stops it and puts the headphone back.
+              if (hasAudio && !_barShown)
+                Positioned(
+                  left: AppSpacing.md,
+                  bottom: AppSpacing.md + MediaQuery.paddingOf(context).bottom,
+                  child: ImmersiveQuickActions(
+                    visible: true,
+                    audioButtonKey: const Key('adkar-audio-controller'),
+                    audioTooltip: context.l10n.commonPlay,
+                    onAudioTap: () {
+                      setState(() => _barShown = true);
+                      unawaited(_play());
+                    },
+                    onAutoScrollTap: null,
                   ),
-                  tooltip: provider.showTranslation
-                      ? context.l10n.commonHideTranslation
-                      : context.l10n.commonShowTranslation,
-                  onPressed: provider.toggleShowTranslation,
+                )
+              else if (hasAudio)
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      // Media transport stays left-to-right even on this
+                      // right-to-left page, as in every player.
+                      child: Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: AdkarAudioPlayerBar(
+                          player: _audioPlayer,
+                          onPlay: () => unawaited(_play()),
+                          onClose: () {
+                            unawaited(_audioPlayer.stop());
+                            setState(() => _barShown = false);
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
             ],
-          ),
-          body: SheetBody(
-            color: MushafColors.of(context).pageBackground,
-            child: Stack(
-              // Fills the page: with the bar closed, a short Dua alone would
-              // shrink it and leave the navy frame showing below the paper.
-              fit: StackFit.expand,
-              children: [
-                SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(
-                    AppSpacing.xl,
-                    AppSpacing.md,
-                    AppSpacing.xl,
-                    bottomInset,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        widget.category.name,
-                        textDirection: TextDirection.rtl,
-                        textAlign: TextAlign.right,
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          color: colors.onSurface,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      if (widget.dailyAdhkar)
-                        Padding(
-                          padding: const EdgeInsets.only(top: AppSpacing.xs),
-                          child: Text(
-                            context.l10n.adhkarSource,
-                            textDirection: context.interfaceDirection,
-                            textAlign: TextAlign.right,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: colors.onSurfaceMuted,
-                            ),
-                          ),
-                        ),
-                      const SizedBox(height: AppSpacing.lg),
-                      for (var i = 0; i < _items.length; i++) ...[
-                        if (i > 0)
-                          Divider(
-                            height: AppSpacing.xxl * 2,
-                            color: colors.onSurfaceMuted.withValues(alpha: 0.2),
-                          ),
-                        _DhikrSection(
-                          key: _itemKeys[i],
-                          dhikr: _items[i],
-                          position: i + 1,
-                          total: _items.length,
-                          fontScale: _fontScale,
-                          showTranslation:
-                              provider.showTranslation && !widget.dailyAdhkar,
-                          playing: playingIndex == i,
-                          dailyAdhkar: widget.dailyAdhkar,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                // Idle, the round headphone button the Mushaf and Hadith
-                // readers float at the bottom-left; a tap opens the player
-                // bar and starts the recitation, and the bar's close button
-                // stops it and puts the headphone back.
-                if (hasAudio && !_barShown)
-                  Positioned(
-                    left: AppSpacing.md,
-                    bottom:
-                        AppSpacing.md + MediaQuery.paddingOf(context).bottom,
-                    child: ImmersiveQuickActions(
-                      visible: true,
-                      audioButtonKey: const Key('adkar-audio-controller'),
-                      audioTooltip: context.l10n.commonPlay,
-                      onAudioTap: () {
-                        setState(() => _barShown = true);
-                        unawaited(_play());
-                      },
-                      onAutoScrollTap: null,
-                    ),
-                  )
-                else if (hasAudio)
-                  Align(
-                    alignment: Alignment.bottomCenter,
-                    child: SafeArea(
-                      top: false,
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppSpacing.md),
-                        // Media transport stays left-to-right even on this
-                        // right-to-left page, as in every player.
-                        child: Directionality(
-                          textDirection: TextDirection.ltr,
-                          child: AdkarAudioPlayerBar(
-                            player: _audioPlayer,
-                            onPlay: () => unawaited(_play()),
-                            onClose: () {
-                              unawaited(_audioPlayer.stop());
-                              setState(() => _barShown = false);
-                            },
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
           ),
         ),
       ),

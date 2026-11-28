@@ -76,7 +76,7 @@ class HadithListTile extends StatelessWidget {
               const SizedBox(height: AppSpacing.xs),
               Text(
                 context.l10n.hadithNarratedBy(hadith.narrator!),
-                textDirection: TextDirection.ltr,
+                textDirection: contentDirectionOf(hadith.narrator!),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(
@@ -136,7 +136,7 @@ class _GradeChip extends StatelessWidget {
         ),
         child: Text(
           grade,
-          textDirection: TextDirection.ltr,
+          textDirection: contentDirectionOf(grade),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: Theme.of(

@@ -1,6 +1,7 @@
-// Opening the Hadith feature always lands on the Nine Books — never straight
-// into the reader on the hadith last read — while the reader still records
-// where it got to (for the Sessions screen to offer).
+// Entering the Hadith tab: the first time, the Nine Books (Book → Kitab →
+// Baab → Hadith); after that, straight back on the hadith last read — across
+// leaving the tab and restarting the app — with the Nine Books beneath it.
+// Only "start from the beginning" forgets it.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -107,7 +108,7 @@ void main() {
               body: Center(
                 child: TextButton(
                   onPressed: () =>
-                      HadithScreen.show(context, onSwitchDestination: (_) {}),
+                      HadithScreen.open(context, onSwitchDestination: (_) {}),
                   child: const Text('open hadith'),
                 ),
               ),
@@ -149,29 +150,36 @@ void main() {
     expect(find.byType(HadithPage), findsNothing);
   });
 
-  testWidgets('a saved hadith never skips the Nine Books — before or after '
-      'a restart', (tester) async {
+  /// Back from the top screen.
+  Future<void> back(WidgetTester tester) async {
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a saved hadith reopens directly, the Nine Books beneath it', (
+    tester,
+  ) async {
     await progress.savePosition(
       const HadithReadingPosition(
-        bookId: 1,
-        chapterId: 10,
-        hadithId: 100,
-        hadithKey: 'book1:100',
+        bookId: 2,
+        chapterId: 20,
+        hadithId: 500,
+        hadithKey: 'book2:500',
       ),
     );
     await launchApp(tester);
     await openHadith(tester);
-    expect(find.byType(HadithScreen), findsOneWidget);
-    expect(find.byType(HadithPage), findsNothing);
+    expect(find.byType(HadithPage), findsOneWidget);
+    expect(_text(500), findsOneWidget);
 
-    await closeHadith(tester);
-    await launchApp(tester);
-    await openHadith(tester);
-    expect(find.byType(HadithScreen), findsOneWidget);
+    // No Book, Kitab or Baab to pick again — but Back still leads there.
+    await back(tester);
     expect(find.byType(HadithPage), findsNothing);
+    expect(find.byType(HadithScreen), findsOneWidget);
   });
 
-  testWidgets('the reader still saves the hadith it is on', (tester) async {
+  testWidgets('leaving the tab and coming back, or restarting, reopens the '
+      'hadith being read', (tester) async {
     await launchApp(tester);
     await openHadith(tester);
     final context = tester.element(find.byType(HadithScreen));
@@ -184,10 +192,75 @@ void main() {
       onSwitchDestination: (_) {},
     );
     await tester.pumpAndSettle();
-    expect(_text(100), findsOneWidget);
-
     await swipeToNext(tester);
     expect(_text(101), findsOneWidget);
     expect((await progress.getLastPosition())!.hadithKey, 'book1:101');
+
+    // Another tab, then Hadith again.
+    await closeHadith(tester);
+    await openHadith(tester);
+    expect(_text(101), findsOneWidget);
+
+    // A restart: a new provider seeded only from storage.
+    await closeHadith(tester);
+    await launchApp(tester);
+    await openHadith(tester);
+    expect(find.byType(HadithPage), findsOneWidget);
+    expect(_text(101), findsOneWidget);
+  });
+
+  testWidgets('a saved hadith no longer in the database opens the Nine Books', (
+    tester,
+  ) async {
+    await progress.savePosition(
+      const HadithReadingPosition(
+        bookId: 1,
+        chapterId: 10,
+        hadithId: 999,
+        hadithKey: 'book1:999',
+      ),
+    );
+    await launchApp(tester);
+    await openHadith(tester);
+    expect(find.byType(HadithScreen), findsOneWidget);
+    expect(find.byType(HadithPage), findsNothing);
+  });
+
+  testWidgets('only "start from the beginning" resets it', (tester) async {
+    await progress.savePosition(
+      const HadithReadingPosition(
+        bookId: 1,
+        chapterId: 10,
+        hadithId: 102,
+        hadithKey: 'book1:102',
+      ),
+    );
+    await launchApp(tester);
+    await openHadith(tester);
+    expect(_text(102), findsOneWidget);
+    await back(tester);
+
+    // Cancelled: nothing forgotten.
+    await tester.tap(find.byKey(const Key('hadith-start-over')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(TextButton).first);
+    await tester.pumpAndSettle();
+    expect(await progress.getLastPosition(), isNotNull);
+
+    await tester.tap(find.byKey(const Key('hadith-start-over')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('hadith-start-over-confirm')));
+    await tester.pumpAndSettle();
+    expect(await progress.getLastPosition(), isNull);
+
+    // From the beginning: the Nine Books, now and after a restart.
+    await closeHadith(tester);
+    await openHadith(tester);
+    expect(find.byType(HadithScreen), findsOneWidget);
+    expect(find.byType(HadithPage), findsNothing);
+    await closeHadith(tester);
+    await launchApp(tester);
+    await openHadith(tester);
+    expect(find.byType(HadithPage), findsNothing);
   });
 }

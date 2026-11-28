@@ -20,16 +20,14 @@ enum TasmeePhase {
   /// the first time).
   preparing,
 
-  /// Waiting for the reader to start reciting the current ayah.
-  ready,
-
-  /// The mic is on; each word appears as the reader says it right.
+  /// The mic is on; each word appears as the reader says it right. The
+  /// session stays here from ayah to ayah — the mic never closes between
+  /// them.
   listening,
 
-  /// The try ended; the last of their audio is being recognised.
-  checking,
-
-  /// The ayah is done with: every word shows and its grade is final.
+  /// The current ayah had too many mistakes ([TasmeeController
+  /// .mistakesToRepeat]): it shows in full for a moment, then covers again
+  /// and is recited once more. The mic stays open.
   ayahDone,
 
   /// Every ayah in the range has been recited.
@@ -52,8 +50,13 @@ enum TasmeePhase {
 /// are said right; at a word that is not, nothing further appears until it
 /// is said right — the mic stays open, the word is marked and the phone
 /// vibrates (see [mistakes]), and the reader says it again — and the second
-/// time it is missed it is given as a hint. The reader starts each ayah on
-/// their tap, and may repeat one as often as they like.
+/// time it is missed it is given as a hint.
+///
+/// The session is hands-free: the mic opens once, when it starts, and stays
+/// open until the last ayah is done or the reader ends it (✕). Each ayah
+/// done leads straight on to the next; one with [mistakesToRepeat] or more
+/// mistakes is shown in full for [reviewPause], then recited again (up to
+/// [maxAttempts] times in all).
 ///
 /// Shares the reader screen's one [HifzEar] (the mic and the speech model)
 /// with Subac and Macalin, so it never disposes it.
@@ -64,8 +67,18 @@ class TasmeeController extends ChangeNotifier {
   /// Pause in the reader's voice that ends a try, once they have spoken.
   static const Duration silenceToFinish = Duration(seconds: 3);
 
-  /// How long a try waits for the reader to start.
-  static const Duration noVoiceTimeout = Duration(seconds: 12);
+  /// Mistakes in one ayah that have it recited again.
+  static const int mistakesToRepeat = 3;
+
+  /// Tries at one ayah in all, before the session goes on regardless.
+  static const int maxAttempts = 3;
+
+  /// How long an ayah to be repeated shows in full before it covers again.
+  static const Duration reviewPause = Duration(seconds: 4);
+
+  /// After an ayah begins, voice this soon is still the tail of the last
+  /// one, not the reader starting it.
+  static const Duration startGrace = Duration(milliseconds: 600);
 
   /// After a mistake, how long the reader may sit silent, thinking, before
   /// that counts as not remembering the word again (the second time, a
@@ -188,14 +201,18 @@ class TasmeeController extends ChangeNotifier {
       if (r.grade != null && r.grade != SubacRecallGrade.good) r.ayah,
   ];
 
-  /// Bumped whenever the session moves on or stops, so a late callback (the
-  /// recogniser, a timer) from an earlier try is ignored.
+  /// Bumped whenever the mic opens or the session stops, so a late callback
+  /// (the recogniser, a timer) from before is ignored. Moving from ayah to
+  /// ayah does not bump it: the mic, and its callback, carry on.
   int _epoch = 0;
   bool _disposed = false;
   bool _micOpen = false;
   Timer? _listenTimer;
   Timer? _endTimer;
-  DateTime _tryStarted = DateTime(0);
+  Timer? _reviewTimer;
+
+  /// When the current ayah (or its repeat) began.
+  DateTime _ayahStarted = DateTime(0);
 
   /// When the reader last had to start a word over; a pause is timed from
   /// this or their voice, whichever is later.
@@ -207,7 +224,8 @@ class TasmeeController extends ChangeNotifier {
   void warmUp() => _ear.warmUp();
 
   /// Starts a session over [from]..[to] (or just [only], in order), replacing
-  /// any session already on. The first ayah then waits for [listen].
+  /// any session already on. Once the speech model is ready the mic opens
+  /// on the first ayah by itself.
   Future<void> start(
     AyahPosition from,
     AyahPosition to, {
@@ -254,7 +272,7 @@ class TasmeeController extends ChangeNotifier {
     }
     if (epoch != _epoch) return;
     _modelProgress = null;
-    _setPhase(TasmeePhase.ready);
+    await _openMic();
   }
 
   /// Another session over just the ayahs that were not right first time.
@@ -264,19 +282,17 @@ class TasmeeController extends ChangeNotifier {
     await start(weak.first, weak.last, only: weak);
   }
 
-  /// Opens the mic on the current ayah, from the first word not yet done —
-  /// the reader's tap in [TasmeePhase.ready]. It stays open until the ayah
-  /// is done: a mistake is marked on the page and counted ([mistakes]), and
-  /// the reader just says the word again.
-  Future<void> listen() async {
-    if (_phase != TasmeePhase.ready) return;
+  /// Opens the mic on the current ayah. It stays open for the rest of the
+  /// session: the ayahs after this one are listened for over the same mic
+  /// ([_beginAyah]), and only the end of the session closes it.
+  Future<void> _openMic() async {
     final ayah = current;
     if (ayah == null) return;
     final epoch = ++_epoch;
     _cancelTimers();
     ayah.beginTry();
     final words = ayah.listenWords;
-    _heard = [for (final w in words) HifzWordResult(w, HifzWordStatus.pending)];
+    _heard = _pending(words);
     _micOpen = true;
     _setPhase(TasmeePhase.listening);
     try {
@@ -287,11 +303,35 @@ class TasmeeController extends ChangeNotifier {
       return;
     }
     if (epoch != _epoch) return;
-    _tryStarted = _quietFrom = clock.now();
+    _ayahStarted = _quietFrom = clock.now();
     _listenTimer = Timer.periodic(const Duration(milliseconds: 200), (_) {
       if (epoch == _epoch) _checkTryEnd();
     });
   }
+
+  /// Listens for the current ayah from its start, over the mic already open
+  /// — no gap in which the reader's first words could be lost.
+  void _beginAyah() {
+    final ayah = current!;
+    _endTimer?.cancel();
+    _endTimer = null;
+    _reviewTimer?.cancel();
+    _reviewTimer = null;
+    if (!_micOpen) {
+      unawaited(_openMic());
+      return;
+    }
+    ayah.beginTry();
+    final words = ayah.listenWords;
+    _heard = _pending(words);
+    _ayahStarted = _quietFrom = clock.now();
+    _ear.rematch(words);
+    _setPhase(TasmeePhase.listening);
+  }
+
+  static List<HifzWordResult> _pending(List<HifzWord> words) => [
+    for (final w in words) HifzWordResult(w, HifzWordStatus.pending),
+  ];
 
   void _onHeard(int epoch, List<HifzWordResult> results) {
     if (epoch != _epoch || _phase != TasmeePhase.listening) return;
@@ -299,67 +339,84 @@ class TasmeeController extends ChangeNotifier {
     _heard = results;
     final mistake = ayah.hear(results);
     _notify();
-    if (mistake) return _miss(results);
+    if (mistake) return _endTry();
     if (_endTimer == null && HifzLessonRules.reachedEnd(results)) {
+      // The last word reached: let its tail come through, then the ayah is
+      // done — or, if that word was not right, it is marked and said again.
       _endTimer = Timer(endGrace, () {
         if (epoch != _epoch) return;
         _endTimer = null;
-        if (current!.allHeard) {
-          unawaited(finishTry());
-        } else {
-          // The last word was not right: marked, and said again.
-          _miss(_heard);
-        }
+        _endTry();
       });
     }
   }
 
-  /// A word not right — or not remembered: it is counted (the second time,
-  /// given as a hint), and matching starts over from it with the mic still
-  /// open. Done with the ayah if that was its last word.
-  void _miss(List<HifzWordResult> results) {
+  /// Ends the try on what was heard. A word not right — or not remembered —
+  /// is counted (the second time, given as a hint), and matching starts over
+  /// from it with the mic still open. With every word done, the ayah is.
+  void _endTry() {
+    if (_phase != TasmeePhase.listening) return;
     final ayah = current!;
     _endTimer?.cancel();
     _endTimer = null;
-    ayah.endTry(results);
-    _mistakes++;
-    if (ayah.finished) {
-      unawaited(_settle());
-      return;
-    }
+    final before = ayah.mistakeCount;
+    ayah.endTry(_heard);
+    if (ayah.mistakeCount > before) _mistakes++;
+    if (ayah.finished) return _completeAyah();
     ayah.beginTry();
     final words = ayah.listenWords;
-    _heard = [for (final w in words) HifzWordResult(w, HifzWordStatus.pending)];
+    _heard = _pending(words);
     _quietFrom = clock.now();
     _ear.rematch(words);
     _notify();
   }
 
-  /// Closes the mic on an ayah that is done.
-  Future<void> _settle() async {
-    final epoch = ++_epoch;
-    _cancelTimers();
-    if (_micOpen) {
-      _micOpen = false;
-      await _ear.cancel();
+  /// The current ayah is done: on to the next at once — or, after
+  /// [mistakesToRepeat] mistakes, a look at it in full and then once more.
+  void _completeAyah() {
+    final ayah = current!;
+    ayah.settled = true;
+    if (ayah.mistakeCount >= mistakesToRepeat && ayah.attempt < maxAttempts) {
+      final epoch = _epoch;
+      _reviewTimer = Timer(reviewPause, () {
+        if (epoch == _epoch && _phase == TasmeePhase.ayahDone) _repeat();
+      });
+      return _setPhase(TasmeePhase.ayahDone);
     }
-    if (epoch != _epoch || _disposed) return;
-    current!.settled = true;
-    _setPhase(TasmeePhase.ayahDone);
+    _advance();
+  }
+
+  void _advance() {
+    if (_index + 1 < _recalls.length) {
+      _index++;
+      _beginAyah();
+    } else {
+      // The session is over: the summary shows, and only now the mic closes.
+      _setPhase(TasmeePhase.done);
+      unawaited(_halt());
+    }
+  }
+
+  void _repeat() {
+    final old = current!;
+    _recalls[_index] = TasmeeAyah(
+      old.ayah,
+      old.words,
+      attempt: old.attempt + 1,
+    );
+    _beginAyah();
   }
 
   /// A pause in the reader's voice: having spoken, they stopped at a word —
   /// not remembering it counts as a miss — or, with every word said, the
   /// ayah is done. After a mistake, silence alone counts only after
-  /// [stuckTimeout]: they may be thinking. A try that never started (the
-  /// reader has stepped away) is dropped, not counted: the session waits for
-  /// their tap again.
+  /// [stuckTimeout]: they may be thinking. Before they have said anything of
+  /// the ayah, silence costs nothing: the mic just waits for them.
   void _checkTryEnd() {
     if (_phase != TasmeePhase.listening || _endTimer != null) return;
     final now = clock.now();
     final lastVoice = _ear.lastVoice;
-    if (lastVoice == null) {
-      if (now.difference(_tryStarted) >= noVoiceTimeout) unawaited(_dropTry());
+    if (lastVoice == null || !lastVoice.isAfter(_ayahStarted.add(startGrace))) {
       return;
     }
     // Stopped at a word already missed once: they are thinking it over, so
@@ -367,61 +424,33 @@ class TasmeeController extends ChangeNotifier {
     final pause = current!.atMissedWord ? stuckTimeout : silenceToFinish;
     final quietFrom = lastVoice.isAfter(_quietFrom) ? lastVoice : _quietFrom;
     if (now.difference(quietFrom) < pause) return;
-    if (current!.allHeard) {
-      unawaited(finishTry());
-    } else {
-      _miss(_heard);
-    }
+    _endTry();
   }
 
-  Future<void> _dropTry() async {
-    await _halt();
-    current?.beginTry();
-    _setPhase(TasmeePhase.ready);
-  }
-
-  /// Ends the try now — what Done does: the mic closes and the last of the
-  /// reader's audio is recognised. The ayah is then done
-  /// ([TasmeePhase.ayahDone]), or a word was not right and the reader taps
-  /// the mic to go on from it ([TasmeePhase.ready]).
-  Future<void> finishTry() async {
-    if (_phase != TasmeePhase.listening) return;
-    final ayah = current!;
+  /// Ends the try now — what Done does — once the tail of the reader's last
+  /// word has come through. The mic stays open either way.
+  void finishTry() {
+    if (_phase != TasmeePhase.listening || _endTimer != null) return;
     final epoch = _epoch;
-    _cancelTimers();
-    _setPhase(TasmeePhase.checking);
-    final results = await _ear.finish();
-    _micOpen = false;
-    if (epoch != _epoch || _disposed) return;
-
-    ayah.endTry(results.isEmpty ? _heard : results);
-    if (ayah.finished) {
-      ayah.settled = true;
-      return _setPhase(TasmeePhase.ayahDone);
-    }
-    _mistakes++;
-    _setPhase(TasmeePhase.ready);
+    _endTimer = Timer(endGrace, () {
+      if (epoch != _epoch) return;
+      _endTimer = null;
+      _endTry();
+    });
   }
 
-  /// Starts the current ayah over from a clean slate — as often as the
-  /// reader likes, until it is right.
-  Future<void> repeatAyah() async {
-    final ayah = current;
-    if (ayah == null || _phase != TasmeePhase.ayahDone) return;
-    await _halt();
-    _recalls[_index] = TasmeeAyah(ayah.ayah, ayah.words);
-    _setPhase(TasmeePhase.ready);
+  /// Covers the ayah being looked over and has it recited again now,
+  /// rather than after [reviewPause].
+  void repeatAyah() {
+    if (_phase != TasmeePhase.ayahDone) return;
+    _repeat();
   }
 
-  /// On to the next ayah, or to the end of the session after the last.
+  /// Skips the repeat of the ayah being looked over: on to the next, or to
+  /// the end of the session after the last.
   void next() {
     if (_phase != TasmeePhase.ayahDone) return;
-    if (_index + 1 < _recalls.length) {
-      _index++;
-      _setPhase(TasmeePhase.ready);
-    } else {
-      _setPhase(TasmeePhase.done);
-    }
+    _advance();
   }
 
   /// Ends the session and clears its marks from the page.
@@ -448,6 +477,8 @@ class TasmeeController extends ChangeNotifier {
     _listenTimer = null;
     _endTimer?.cancel();
     _endTimer = null;
+    _reviewTimer?.cancel();
+    _reviewTimer = null;
   }
 
   void _fail(HifzError error) {

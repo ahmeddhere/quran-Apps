@@ -44,6 +44,28 @@ class DownloadRange {
     }
   }
 
+  /// Every ayah from the start of [fromPage] to the end of [toPage], inclusive
+  /// — the span a look-ahead fetch covers.
+  factory DownloadRange.pages(
+    int fromPage,
+    int toPage,
+    QuranMetadataRepository quranMetadata,
+  ) {
+    final first = quranMetadata.getPage(fromPage);
+    final (endSurah, endAyah) = toPage < quranMetadata.getPages().length
+        ? _ayahBefore(
+            _startOf(quranMetadata.getPage(toPage + 1)),
+            quranMetadata.getSurahs(),
+          )
+        : _lastAyahOfQuran(quranMetadata);
+    return DownloadRange(
+      startSurah: first.startSurahId,
+      startAyah: first.startAyahNumber,
+      endSurah: endSurah,
+      endAyah: endAyah,
+    );
+  }
+
   static DownloadRange _forPage(
     int surah,
     int ayah,

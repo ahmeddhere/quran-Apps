@@ -9,18 +9,18 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../hifz/data/hifz_controller.dart' show HifzError;
 import '../../../hifz/presentation/widgets/macalin_card.dart';
-import '../../../subac/domain/subac_recall.dart';
 import '../../data/tasmee_controller.dart';
 
 /// The whole of a Tasmee' session's interface, in the same small pill as
 /// Macalin's, so the Mushaf stays in view — the ayahs themselves, hidden and
 /// lifting word by word on the page, are the rest of it.
 ///
-///  * the reader's turn to begin an ayah → a mic button that opens the mic;
 ///  * reciting → the red mic light, its halo following their voice, and ✓
-///    — through the whole ayah: a word not right is marked on the page (and
-///    the phone vibrates) while the mic stays open;
-///  * the ayah done → ↻ to repeat it and → for the next (✓ after the last);
+///    — through the whole session, ayah after ayah, hands-free: a word not
+///    right is marked on the page (and the phone vibrates) while the mic
+///    stays open;
+///  * an ayah with too many mistakes → shown in full for a moment before it
+///    is recited again: ↻ to start now, → to skip it (✓ after the last);
 ///  * at the end → "4/5" right first time, ↻ for the weak ayahs, ✓ to finish.
 ///
 /// A ✕ ends the session at any moment. The words live in the screen reader's
@@ -75,12 +75,6 @@ class TasmeeCard extends StatelessWidget {
             color: ink,
           ),
         );
-    MacalinRoundButton sayIt(String tooltip) => MacalinRoundButton(
-      icon: FlutterRemix.mic_line,
-      tooltip: tooltip,
-      onPressed: () => unawaited(tasmee.listen()),
-    );
-
     switch (tasmee.phase) {
       case TasmeePhase.idle:
         return null;
@@ -99,19 +93,6 @@ class TasmeeCard extends StatelessWidget {
           subtitle: progress == null ? null : l10n.macalinFirstTimeOnly,
           onStop: tasmee.stop,
         );
-      case TasmeePhase.ready:
-        return _Pill(
-          key: const ValueKey('ready'),
-          icon: badge(
-            scheme.primaryContainer,
-            scheme.onPrimaryContainer,
-            FlutterRemix.user_voice_line,
-          ),
-          title: l10n.tasmeeReciteFromMemory(recall!.ayah.ayah),
-          subtitle: where,
-          actions: [sayIt(l10n.tasmeeStart)],
-          onStop: tasmee.stop,
-        );
       case TasmeePhase.listening:
         return _Pill(
           key: const ValueKey('listening'),
@@ -119,54 +100,39 @@ class TasmeeCard extends StatelessWidget {
             level: tasmee.voiceLevel,
             label: l10n.macalinListening,
           ),
-          title: l10n.macalinListening,
+          title: recall == null
+              ? l10n.macalinListening
+              : l10n.tasmeeReciteFromMemory(recall.ayah.ayah),
           subtitle: where,
-          // The mic is only a light; this is the one button that ends the try.
+          // The mic is only a light, on for the whole session; ✓ just ends
+          // the try at once instead of waiting for the reader's pause.
           actions: [
             MacalinRoundButton(
               icon: FlutterRemix.check_line,
               tooltip: l10n.hifzDoneTurn,
-              onPressed: () => unawaited(tasmee.finishTry()),
+              onPressed: tasmee.finishTry,
             ),
           ],
           onStop: tasmee.stop,
         );
-      case TasmeePhase.checking:
-        return _Pill(
-          key: const ValueKey('checking'),
-          icon: spinner(scheme.errorContainer, scheme.onErrorContainer),
-          title: l10n.hifzChecking,
-          onStop: tasmee.stop,
-        );
       case TasmeePhase.ayahDone:
+        // Too many mistakes: the ayah shows in full, then is said again by
+        // itself. ↻ starts that now; → skips it.
         final last = tasmee.currentIndex + 1 >= total;
-        final grade = recall!.grade;
-        final good = grade == SubacRecallGrade.good;
         return _Pill(
           key: const ValueKey('ayahDone'),
-          icon: good
-              ? badge(
-                  colors.successContainer,
-                  colors.onSuccessContainer,
-                  FlutterRemix.check_line,
-                )
-              : badge(
-                  colors.warningContainer,
-                  colors.onWarningContainer,
-                  FlutterRemix.lightbulb_line,
-                ),
-          title: switch (grade) {
-            SubacRecallGrade.fixed => l10n.tasmeeFixedResult,
-            SubacRecallGrade.hinted => l10n.tasmeeHintedResult,
-            _ => l10n.hifzWellDone,
-          },
+          icon: badge(
+            colors.warningContainer,
+            colors.onWarningContainer,
+            FlutterRemix.lightbulb_line,
+          ),
+          title: l10n.tasmeeHintedResult,
           subtitle: where,
           actions: [
             MacalinRoundButton(
               icon: FlutterRemix.repeat_line,
               tooltip: l10n.tasmeeRepeatAyah,
-              filled: good,
-              onPressed: () => unawaited(tasmee.repeatAyah()),
+              onPressed: tasmee.repeatAyah,
             ),
             MacalinRoundButton(
               // Toward the next ayah in reading order: left in the Mushaf.
@@ -174,7 +140,7 @@ class TasmeeCard extends StatelessWidget {
                   ? FlutterRemix.check_line
                   : FlutterRemix.arrow_left_line,
               tooltip: last ? l10n.tasmeeFinish : l10n.hifzMovingOn,
-              filled: !good,
+              filled: false,
               onPressed: tasmee.next,
             ),
           ],

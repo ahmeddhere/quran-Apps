@@ -65,6 +65,10 @@ class AyahHighlightPainter extends CustomPainter {
 
     for (final run in runs) {
       final paint = Paint()..color = run.color;
+      // One path per run, filled once: where two rects overlap (neighbouring
+      // line strips of one ayah) the wash stays a single even tone instead of
+      // doubling up.
+      final path = Path();
       for (final rect in run.rects) {
         final scaled = Rect.fromLTRB(
           page.left + rect.left * scale - run.padding,
@@ -72,11 +76,11 @@ class AyahHighlightPainter extends CustomPainter {
           page.left + rect.right * scale + run.padding,
           page.top + rect.bottom * scale + run.padding,
         );
-        canvas.drawRRect(
+        path.addRRect(
           RRect.fromRectAndRadius(scaled, Radius.circular(run.radius)),
-          paint,
         );
       }
+      canvas.drawPath(path, paint);
     }
   }
 

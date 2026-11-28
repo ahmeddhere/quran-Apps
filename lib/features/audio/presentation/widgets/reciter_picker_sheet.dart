@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/loading_view.dart';
@@ -8,11 +9,13 @@ import '../../../../core/widgets/section_header.dart';
 import '../../../../l10n/l10n.dart';
 import '../../data/audio_download_controller.dart';
 import '../../data/audio_manager_controller.dart';
+import '../../data/gapless_reciters.dart';
 import '../../data/playback_state_repository.dart';
 import '../../data/reciter_selection_controller.dart';
 import '../../domain/audio_download_cancelled_exception.dart';
 import '../../domain/playback_state.dart';
 import '../../domain/reciter.dart';
+import '../../domain/reciter_names.dart';
 import '../audio_download_error_message.dart';
 import 'reciter_list_items.dart';
 
@@ -63,11 +66,34 @@ class _ReciterPickerSheetState extends State<ReciterPickerSheet> {
   final TextEditingController _search = TextEditingController();
   String _query = '';
 
+  /// How many times this picker has shown the "New" reciters; after
+  /// [_newShowings] the tag and section go away.
+  static const String _newViewsKey = 'reciter_picker_new_views';
+  static const int _newShowings = 3;
+  bool _showNew = false;
+
+  bool _isNew(Reciter reciter) =>
+      _showNew && GaplessReciters.newIds.contains(reciter.id);
+
+  Future<void> _countNewShowing() async {
+    if (GaplessReciters.newIds.isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final views = prefs.getInt(_newViewsKey) ?? 0;
+      if (views >= _newShowings) return;
+      await prefs.setInt(_newViewsKey, views + 1);
+      if (mounted) setState(() => _showNew = true);
+    } catch (_) {
+      // No badge is the safe fallback.
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _manager = context.read<AudioManagerController>();
     _downloadedIds = _manager.reciterIdsWithDownloads();
+    _countNewShowing();
     _search.addListener(() {
       final query = _searchKey(_search.text);
       if (query != _query) setState(() => _query = query);
@@ -176,16 +202,20 @@ class _ReciterPickerSheetState extends State<ReciterPickerSheet> {
                   // the "On this phone" section already says it.
                   Widget row(Reciter reciter, {bool tagSaved = false}) =>
                       ReciterRow(
-                        name: reciter.name,
+                        name: reciterDisplayName(reciter.name, l10n),
                         isSelected: reciter == activeReciter,
                         isSaved: tagSaved && saved.contains(reciter.id),
+                        isNew: _isNew(reciter),
                         onTap: () => _selectReciter(reciter),
                       );
 
                   if (_query.isNotEmpty) {
                     final matches = [
                       for (final reciter in _manager.allReciters)
-                        if (_searchKey(reciter.name).contains(_query)) reciter,
+                        if (reciterSearchNames(
+                          reciter.name,
+                        ).any((name) => _searchKey(name).contains(_query)))
+                          reciter,
                     ];
                     if (matches.isEmpty) {
                       return Padding(
@@ -218,9 +248,17 @@ class _ReciterPickerSheetState extends State<ReciterPickerSheet> {
                     for (final reciter in others)
                       if (saved.contains(reciter.id)) reciter,
                   ];
+                  // New reciters not yet on this phone get their own section
+                  // at the top, so people notice them.
+                  final fresh = [
+                    for (final reciter in others)
+                      if (!saved.contains(reciter.id) && _isNew(reciter))
+                        reciter,
+                  ];
                   final rest = [
                     for (final reciter in others)
-                      if (!saved.contains(reciter.id)) reciter,
+                      if (!saved.contains(reciter.id) && !_isNew(reciter))
+                        reciter,
                   ];
 
                   return ListView(
@@ -229,9 +267,13 @@ class _ReciterPickerSheetState extends State<ReciterPickerSheet> {
                         ScrollViewKeyboardDismissBehavior.onDrag,
                     children: [
                       CurrentReciterCard(
-                        name: activeReciter.name,
+                        name: reciterDisplayName(activeReciter.name, l10n),
                         onTap: () => Navigator.of(context).pop(),
                       ),
+                      if (fresh.isNotEmpty) ...[
+                        SectionHeader(l10n.audioNewReciters),
+                        for (final reciter in fresh) row(reciter),
+                      ],
                       if (onPhone.isNotEmpty) ...[
                         SectionHeader(l10n.audioOnThisPhone),
                         for (final reciter in onPhone) row(reciter),

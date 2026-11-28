@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_remix/flutter_remix.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
@@ -18,6 +17,7 @@ import '../../domain/maqra.dart';
 import '../../domain/quran_metadata_repository.dart';
 import '../../domain/surah.dart';
 import '../quran_labels.dart';
+import 'index_tab_icons.dart';
 import 'reader_glass_capsule.dart';
 
 /// Opens the reader's Index — Surah, Parts and Bookmarks in one tabbed sheet
@@ -147,6 +147,7 @@ class _ReaderIndexSheetState extends State<_ReaderIndexSheet>
                   search: _search,
                   currentSurahNumber: surah.number,
                   onOpenSurah: (s) => _openPage(s.startPage),
+                  onOpenPage: _openPage,
                 ),
                 _PartsTab(
                   currentPage: widget.currentPage,
@@ -172,11 +173,7 @@ class _IndexBottomTabBar extends StatelessWidget {
 
   const _IndexBottomTabBar({required this.controller, required this.colors});
 
-  static const _destinations = [
-    'assets/icon/menu.svg',
-    'assets/icon/page.svg',
-    'assets/icon/bookmark-fill.svg',
-  ];
+  static const _destinations = IndexTabIcon.values;
 
   /// The tab's name — Index, Parts, Bookmarks — for [_destinations]' [index].
   static String _label(AppLocalizations l10n, int index) => switch (index) {
@@ -209,13 +206,15 @@ class _IndexBottomTabBar extends StatelessWidget {
             itemBuilder: (context, index) {
               final isSelected = controller.index == index;
               final label = _label(context.l10n, index);
-              final ink = isSelected ? colors.active : colors.inactive;
               return NavPillCell(
-                glyph: SvgPicture.asset(
-                  _destinations[index],
-                  width: ReaderChromeSizes.bottomNavIcon,
-                  height: ReaderChromeSizes.bottomNavIcon,
-                  colorFilter: ColorFilter.mode(ink, BlendMode.srcIn),
+                // Outline when idle; solid with a gold detail when
+                // selected — see [IndexTabGlyph].
+                glyph: IndexTabGlyph(
+                  icon: _destinations[index],
+                  selected: isSelected,
+                  ink: colors.inactive,
+                  cutout: colors.surface,
+                  size: ReaderChromeSizes.bottomNavIcon,
                 ),
                 label: label,
                 semanticLabel: label,
@@ -296,7 +295,10 @@ class _SearchField extends StatelessWidget {
 class _PartHeader extends StatelessWidget {
   final int number;
 
-  const _PartHeader({super.key, required this.number});
+  /// Opens the Juz' at its first page.
+  final VoidCallback onTap;
+
+  const _PartHeader({super.key, required this.number, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -306,22 +308,38 @@ class _PartHeader extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.lg,
-        AppSpacing.md,
+        AppSpacing.sm,
         AppSpacing.lg,
-        AppSpacing.xs,
+        0,
       ),
-      child: Row(
-        children: [
-          Container(width: 3, height: 12, color: colors.active),
-          const SizedBox(width: AppSpacing.xs),
-          Text(
-            context.l10n.commonJuzPlain(number),
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: colors.active,
-              fontWeight: FontWeight.w700,
-            ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadius.small,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+          child: Row(
+            children: [
+              Container(width: 3, height: 12, color: colors.active),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Text(
+                  context.l10n.commonJuzPlain(number),
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: colors.active,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Icon(
+                Directionality.of(context) == TextDirection.rtl
+                    ? FlutterRemix.arrow_left_s_line
+                    : FlutterRemix.arrow_right_s_line,
+                size: 16,
+                color: colors.active,
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -438,11 +456,13 @@ class _SurahTab extends StatefulWidget {
   final TextEditingController search;
   final int currentSurahNumber;
   final ValueChanged<Surah> onOpenSurah;
+  final ValueChanged<int> onOpenPage;
 
   const _SurahTab({
     required this.search,
     required this.currentSurahNumber,
     required this.onOpenSurah,
+    required this.onOpenPage,
   });
 
   @override
@@ -488,13 +508,23 @@ class _SurahTabState extends State<_SurahTab> {
               )
               .toList(growable: false);
 
+    final juzStartPage = {
+      for (final juz in metadata.getJuzList()) juz.number: juz.startPage,
+    };
     final items = <Widget>[];
     int? lastPart;
     var currentIndex = 0;
     for (final surah in surahs) {
       final part = metadata.getPage(surah.startPage).juzNumber;
       if (query.isEmpty && part != lastPart) {
-        items.add(_PartHeader(key: ValueKey('part_$part'), number: part));
+        items.add(
+          _PartHeader(
+            key: ValueKey('part_$part'),
+            number: part,
+            onTap: () =>
+                widget.onOpenPage(juzStartPage[part] ?? surah.startPage),
+          ),
+        );
         lastPart = part;
       }
       if (surah.number == widget.currentSurahNumber) {
@@ -641,7 +671,10 @@ class _PartsTabState extends State<_PartsTab> {
             children: [
               // Outside the card, the same divider the Surah tab groups by —
               // a Juz' is a heading over a card, not part of the card itself.
-              _PartHeader(number: juz.number),
+              _PartHeader(
+                number: juz.number,
+                onTap: () => widget.onOpenPage(juz.startPage),
+              ),
               _JuzMarkerCard(
                 maqraList: metadata.getMaqraForJuz(juz.number),
                 surahNames: surahNames,

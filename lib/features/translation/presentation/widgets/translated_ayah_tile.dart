@@ -14,6 +14,29 @@ import '../../../quran/presentation/quran_labels.dart';
 /// alone rather than an endless shimmer.
 enum TranslationRowStatus { ready, loading, failed, unavailable }
 
+/// One edition's block under an ayah: its text (or loading/failed state) and
+/// an optional heading naming the edition, shown when several are selected.
+class TranslationEntry {
+  /// Heading naming the edition; null for a lone edition, which needs none.
+  final String? label;
+  final bool labelRtl;
+  final TranslationRowStatus status;
+  final String? text;
+  final String? footnotes;
+  final bool isRtl;
+  final VoidCallback? onRetry;
+
+  const TranslationEntry({
+    required this.label,
+    required this.labelRtl,
+    required this.status,
+    required this.text,
+    required this.footnotes,
+    required this.isRtl,
+    required this.onRetry,
+  });
+}
+
 /// The gilt tone Mushaf verse markers carry — the app's own gold
 /// ([ColorScheme.secondary]), the same ornament the reader chrome and the
 /// Hadith pages wear. It used to be a private `#B58A34` that measured under
@@ -32,18 +55,9 @@ class TranslatedAyahTile extends StatelessWidget {
   final int ayah;
   final String arabic;
 
-  /// The translation text, when [status] is [TranslationRowStatus.ready].
-  final String? translation;
-  final String? footnotes;
-
-  final TranslationRowStatus status;
-
-  /// Right-to-left script (Urdu, Persian, …) — sets the translation block's
-  /// [Directionality].
-  final bool isRtlTranslation;
-
-  /// Retry loading this surah's translation, shown when [status] is failed.
-  final VoidCallback? onRetry;
+  /// One block per selected edition, in the order the reader chose them.
+  /// Empty means no translation is coming, so the card shows the Arabic alone.
+  final List<TranslationEntry> entries;
 
   /// When non-null, a surah header is drawn above this card.
   final Surah? surahHeader;
@@ -53,11 +67,7 @@ class TranslatedAyahTile extends StatelessWidget {
     required this.surah,
     required this.ayah,
     required this.arabic,
-    required this.translation,
-    required this.footnotes,
-    required this.status,
-    required this.isRtlTranslation,
-    required this.onRetry,
+    required this.entries,
     required this.surahHeader,
   });
 
@@ -110,11 +120,11 @@ class TranslatedAyahTile extends StatelessWidget {
                   style: ReadingType.arabic.copyWith(color: mushaf.pageInk),
                 ),
                 // No rule or translation block on an Arabic-only card.
-                if (status != TranslationRowStatus.unavailable) ...[
+                for (final entry in entries) ...[
                   const SizedBox(height: AppSpacing.lg),
                   _Rule(color: gold.withValues(alpha: 0.35)),
                   const SizedBox(height: AppSpacing.lg),
-                  _translationBlock(context, theme, scheme, gold),
+                  _translationBlock(context, theme, scheme, gold, entry),
                 ],
               ],
             ),
@@ -129,8 +139,45 @@ class TranslatedAyahTile extends StatelessWidget {
     ThemeData theme,
     ColorScheme scheme,
     Color gold,
+    TranslationEntry entry,
   ) {
-    switch (status) {
+    final label = entry.label == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+            child: Text(
+              entry.label!,
+              textDirection: entry.labelRtl
+                  ? TextDirection.rtl
+                  : TextDirection.ltr,
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: scheme.primary,
+              ),
+            ),
+          );
+    final Widget body = _entryBody(context, theme, scheme, gold, entry);
+    if (label == null) return body;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: label,
+        ),
+        body,
+      ],
+    );
+  }
+
+  Widget _entryBody(
+    BuildContext context,
+    ThemeData theme,
+    ColorScheme scheme,
+    Color gold,
+    TranslationEntry entry,
+  ) {
+    final onRetry = entry.onRetry;
+    switch (entry.status) {
       case TranslationRowStatus.unavailable:
         return const SizedBox.shrink();
       case TranslationRowStatus.loading:
@@ -158,18 +205,16 @@ class TranslatedAyahTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Directionality(
-              textDirection: isRtlTranslation
-                  ? TextDirection.rtl
-                  : TextDirection.ltr,
+              textDirection: entry.isRtl ? TextDirection.rtl : TextDirection.ltr,
               child: Text(
-                translation ?? '',
+                entry.text ?? '',
                 style: ReadingType.translation.copyWith(
                   color: scheme.onSurface,
                 ),
               ),
             ),
-            if (footnotes != null && footnotes!.trim().isNotEmpty)
-              _Footnote(text: footnotes!.trim(), gold: gold),
+            if (entry.footnotes != null && entry.footnotes!.trim().isNotEmpty)
+              _Footnote(text: entry.footnotes!.trim(), gold: gold),
           ],
         );
     }

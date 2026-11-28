@@ -148,33 +148,33 @@ void main() {
   ) async {
     await openChapter(tester, 'كتاب بدء الوحى');
     // Kitab heading on the Baab list, Baab rows carry their own numbers.
-    expect(find.text('كتاب 1: كتاب بدء الوحى'), findsOneWidget);
+    expect(find.text('كتاب بدء الوحى'), findsOneWidget);
 
     // A Baab opens the reader directly at its first hadith.
     await tester.tap(find.textContaining(baab1.titleAr!));
     await tester.pumpAndSettle();
-    // Detail: book, Kitab and Baab by title only, then the hadith number —
-    // no English reference line.
+    // Detail: book, the one-line facts (hadith number), then Kitab and
+    // Baab by title only — no English reference line.
     expect(find.text('صحيح البخاري'), findsOneWidget);
     expect(find.text('كتاب بدء الوحى'), findsOneWidget);
     expect(find.text('باب كيف كان بدء الوحى'), findsOneWidget);
-    expect(find.text('حديث رقم 101'), findsOneWidget);
+    expect(find.textContaining('حديث : 101', findRichText: true), findsOneWidget);
     expect(find.text('Sahih al-Bukhari 101'), findsNothing);
-    // ...top to bottom in hierarchy order: Book, Kitab, Baab, number.
+    // ...top to bottom: Book, the facts line, Kitab, Baab.
     final tops = [
       for (final text in [
         'صحيح البخاري',
+        'حديث : 101',
         'كتاب بدء الوحى',
         'باب كيف كان بدء الوحى',
-        'حديث رقم 101',
       ])
-        tester.getTopLeft(find.text(text)).dy,
+        tester.getTopLeft(find.textContaining(text, findRichText: true).first).dy,
     ];
     expect(tops, orderedEquals([...tops]..sort()));
 
     // Back: straight to the Baab list, heading unchanged.
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('كتاب 1: كتاب بدء الوحى'), findsOneWidget);
+    expect(find.text('كتاب بدء الوحى'), findsOneWidget);
   });
 }

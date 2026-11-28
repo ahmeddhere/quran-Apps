@@ -113,12 +113,12 @@ void main() {
         TextDirection.rtl,
       );
 
-      // A chapter opens the reader at its first hadith: the whole page
-      // stays right-to-left in every language.
+      // A chapter opens the reader on its Kitab page: the whole page stays
+      // right-to-left in every language.
       await tester.tap(find.byType(HadithIndexCard).first);
       await tester.pumpAndSettle();
       expect(
-        directionAt(tester, find.text(hadith1.arabicText)),
+        directionAt(tester, find.byKey(const Key('hadith-section-title-page'))),
         TextDirection.rtl,
       );
       expect(directionAt(tester, find.byType(AppBar)), TextDirection.rtl);
@@ -147,7 +147,6 @@ void main() {
                       onGoToHadithNumber: () {},
                       onCopyTakhrij: () {},
                       onShare: () {},
-                      onCreateFolder: () {},
                     ),
                     child: const Text('sheet'),
                   ),

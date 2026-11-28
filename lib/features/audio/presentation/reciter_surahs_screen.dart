@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/platform/download_keep_alive.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/index_badge.dart';
 import '../../../core/widgets/loading_view.dart';
@@ -13,8 +12,9 @@ import '../../../l10n/l10n.dart';
 import '../../quran/domain/surah.dart';
 import '../../quran/presentation/quran_labels.dart';
 import '../data/audio_manager_controller.dart';
-import '../domain/audio_download_failed_exception.dart';
+import '../data/reciter_download_manager.dart';
 import '../domain/reciter.dart';
+import '../domain/reciter_names.dart';
 import '../domain/surah_download_status.dart';
 import 'audio_download_error_message.dart';
 import 'widgets/circular_status_icon.dart';
@@ -23,9 +23,10 @@ import 'widgets/circular_status_icon.dart';
 /// an "Audio Database" row and app bar action that download every Surah at
 /// once.
 ///
-/// Only one download or delete runs at a time — [_busy] guards every action
-/// the same way `AudioDownloadController` guards its own single run, so two
-/// taps never race over the same files.
+/// The downloads themselves belong to [ReciterDownloadManager], which lives
+/// as long as the app: leaving this screen leaves them running, and opening
+/// it again shows them where they are. Tapping a Surah downloading or waiting
+/// stops it, keeping what already arrived; tapping it again carries on.
 class ReciterSurahsScreen extends StatefulWidget {
   final Reciter reciter;
 
@@ -37,18 +38,50 @@ class ReciterSurahsScreen extends StatefulWidget {
 
 class _ReciterSurahsScreenState extends State<ReciterSurahsScreen> {
   late final AudioManagerController _controller;
+  late final ReciterDownloadManager _downloads;
 
   Map<int, SurahDownloadStatus>? _statuses;
-  final Map<int, double> _surahProgress = {};
-  bool _busy = false;
-  bool _downloadingAll = false;
-  double? _allProgress;
+  bool _deleting = false;
+
+  /// The manager's [ReciterDownloadManager.revision] the statuses were read
+  /// at, and the failures already reported (null is the "all" job).
+  int _seenRevision = -1;
+  final Set<int?> _reportedFailures = {};
+
+  int get _reciterId => widget.reciter.id;
 
   @override
   void initState() {
     super.initState();
     _controller = context.read<AudioManagerController>();
+    _downloads = context.read<ReciterDownloadManager>();
+    _downloads.addListener(_onDownloadsChanged);
+    _seenRevision = _downloads.revision;
     unawaited(_loadStatuses());
+  }
+
+  @override
+  void dispose() {
+    _downloads.removeListener(_onDownloadsChanged);
+    super.dispose();
+  }
+
+  /// A job ended: re-read what is on disk, and say so if one of this
+  /// reciter's failed.
+  void _onDownloadsChanged() {
+    if (_downloads.revision != _seenRevision) {
+      _seenRevision = _downloads.revision;
+      unawaited(_loadStatuses());
+      for (final surah in [null, ..._controller.surahs.map((s) => s.number)]) {
+        final failure = _downloads.failureOf(_reciterId, surah: surah);
+        if (failure == null) {
+          _reportedFailures.remove(surah);
+        } else if (_reportedFailures.add(surah)) {
+          _showError(failure);
+        }
+      }
+    }
+    if (mounted) setState(() {});
   }
 
   Future<void> _loadStatuses() async {
@@ -75,58 +108,35 @@ class _ReciterSurahsScreenState extends State<ReciterSurahsScreen> {
     );
   }
 
-  Future<void> _downloadSurah(Surah surah) async {
-    if (_busy) return;
-    setState(() {
-      _busy = true;
-      _surahProgress[surah.number] = 0;
-    });
-    try {
-      void Function(double?)? report;
-      final strategy = _controller.strategyForSurah(
-        widget.reciter,
-        surah,
-        onProgress: (completed, total) {
-          report?.call(total == 0 ? 1 : completed / total);
-          if (!mounted) return;
-          setState(
-            () => _surahProgress[surah.number] = total == 0
-                ? 1
-                : completed / total,
-          );
-        },
-      );
-      final ok = await DownloadKeepAlive.instance.track(
-        'Downloading ${widget.reciter.name}',
-        (r) {
-          report = r;
-          return strategy.downloadFiles();
-        },
-      );
-      if (!ok) throw const AudioDownloadFailedException();
-      if (mounted) {
-        setState(
-          () => _statuses = {
-            ...?_statuses,
-            surah.number: SurahDownloadStatus.complete,
-          },
-        );
-      }
-    } catch (error) {
-      _showError(error);
-    } finally {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _surahProgress.remove(surah.number);
-        });
-      }
+  /// Downloading now, or waiting its turn.
+  bool _isActive(int? surah) =>
+      _downloads.isDownloading(_reciterId, surah: surah) ||
+      _downloads.isQueued(_reciterId, surah: surah);
+
+  void _onSurahTap(Surah surah, SurahDownloadStatus status) {
+    if (_isActive(surah.number)) {
+      _downloads.cancel(_reciterId, surah: surah.number);
+    } else if (status == SurahDownloadStatus.complete) {
+      unawaited(_deleteSurah(surah));
+    } else {
+      _reportedFailures.remove(surah.number);
+      _downloads.downloadSurah(widget.reciter, surah);
+    }
+  }
+
+  void _onAllTap() {
+    if (_isActive(null)) {
+      _downloads.cancel(_reciterId);
+    } else {
+      _reportedFailures.remove(null);
+      _downloads.downloadAll(widget.reciter);
     }
   }
 
   Future<void> _deleteSurah(Surah surah) async {
-    if (_busy) return;
-    setState(() => _busy = true);
+    // Never under a download still writing this reciter's files.
+    if (_deleting || _downloads.hasAllJob(_reciterId)) return;
+    setState(() => _deleting = true);
     try {
       await _controller.deleteSurah(widget.reciter, surah);
       if (mounted) {
@@ -138,63 +148,18 @@ class _ReciterSurahsScreenState extends State<ReciterSurahsScreen> {
         );
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _downloadAll() async {
-    if (_busy) return;
-    setState(() {
-      _busy = true;
-      _downloadingAll = true;
-      _allProgress = 0;
-    });
-    try {
-      void Function(double?)? report;
-      final strategy = _controller.strategyForAllSurahs(
-        widget.reciter,
-        onProgress: (completed, total) {
-          report?.call(total == 0 ? 1 : completed / total);
-          if (!mounted) return;
-          setState(() => _allProgress = total == 0 ? 1 : completed / total);
-        },
-      );
-      final ok = await DownloadKeepAlive.instance.track(
-        'Downloading ${widget.reciter.name}',
-        (r) {
-          report = r;
-          return strategy.downloadFiles();
-        },
-      );
-      if (!ok) throw const AudioDownloadFailedException();
-      if (mounted) {
-        setState(
-          () => _statuses = {
-            for (final surah in _controller.surahs)
-              surah.number: SurahDownloadStatus.complete,
-          },
-        );
-      }
-    } catch (error) {
-      _showError(error);
-    } finally {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _downloadingAll = false;
-          _allProgress = null;
-        });
-      }
+      if (mounted) setState(() => _deleting = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final statuses = _statuses;
+    final allJob = _downloads.hasAllJob(_reciterId);
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.reciter.name),
+        title: Text(reciterDisplayName(widget.reciter.name, context.l10n)),
         actions: [
           IconButton(
             icon: const Icon(
@@ -202,7 +167,9 @@ class _ReciterSurahsScreenState extends State<ReciterSurahsScreen> {
               size: AppIconSize.appBar,
             ),
             tooltip: context.l10n.audioDownloadAllSurahs,
-            onPressed: _busy || statuses == null ? null : _downloadAll,
+            onPressed: allJob || statuses == null || _allComplete
+                ? null
+                : _onAllTap,
           ),
         ],
       ),
@@ -215,24 +182,38 @@ class _ReciterSurahsScreenState extends State<ReciterSurahsScreen> {
                   if (index == 0) {
                     return _AudioDatabaseRow(
                       allComplete: _allComplete,
-                      downloading: _downloadingAll,
-                      progress: _allProgress,
-                      onTap: _busy ? null : _downloadAll,
+                      downloading: _downloads.isDownloading(_reciterId),
+                      queued: _downloads.isQueued(_reciterId),
+                      failed: _downloads.failureOf(_reciterId) != null,
+                      progress: _downloads.progressOf(_reciterId),
+                      onTap: _allComplete ? null : _onAllTap,
                     );
                   }
                   final surah = _controller.surahs[index - 1];
                   final status =
                       statuses[surah.number] ?? SurahDownloadStatus.none;
-                  final progress = _surahProgress[surah.number];
+                  final complete = status == SurahDownloadStatus.complete;
+                  // A Surah an "all" run is fetching is that run's to stop,
+                  // and one already on disk is not deleted under it.
+                  final lockedByAll = allJob && !_isActive(surah.number);
                   return _SurahManagerRow(
                     surah: surah,
                     status: status,
-                    progress: progress,
-                    onTap: _busy
+                    progress: _downloads.progressOf(
+                      _reciterId,
+                      surah: surah.number,
+                    ),
+                    queued: _downloads.isQueued(
+                      _reciterId,
+                      surah: surah.number,
+                    ),
+                    failed:
+                        !complete &&
+                        _downloads.failureOf(_reciterId, surah: surah.number) !=
+                            null,
+                    onTap: _deleting || lockedByAll
                         ? null
-                        : () => status == SurahDownloadStatus.complete
-                              ? _deleteSurah(surah)
-                              : _downloadSurah(surah),
+                        : () => _onSurahTap(surah, status),
                   );
                 },
               ),
@@ -248,12 +229,16 @@ class _ReciterSurahsScreenState extends State<ReciterSurahsScreen> {
 class _AudioDatabaseRow extends StatelessWidget {
   final bool allComplete;
   final bool downloading;
+  final bool queued;
+  final bool failed;
   final double? progress;
   final VoidCallback? onTap;
 
   const _AudioDatabaseRow({
     required this.allComplete,
     required this.downloading,
+    required this.queued,
+    required this.failed,
     required this.progress,
     required this.onTap,
   });
@@ -267,9 +252,18 @@ class _AudioDatabaseRow extends StatelessWidget {
     );
 
     final subtitle = downloading
-        ? context.l10n.audioDownloadingPercent(((progress ?? 0) * 100).round())
+        ? localizeDigits(
+            context.l10n.audioDownloadingPercent(
+              ((progress ?? 0) * 100).round(),
+            ),
+            context.l10n,
+          )
+        : queued
+        ? context.l10n.audioDownloadQueued
         : allComplete
         ? context.l10n.audioAllSurahsDownloaded
+        : failed
+        ? context.l10n.audioDownloadTapToRetry
         : context.l10n.audioDownloadDatabase;
 
     return InkWell(
@@ -327,12 +321,16 @@ class _SurahManagerRow extends StatelessWidget {
   final Surah surah;
   final SurahDownloadStatus status;
   final double? progress;
+  final bool queued;
+  final bool failed;
   final VoidCallback? onTap;
 
   const _SurahManagerRow({
     required this.surah,
     required this.status,
     required this.progress,
+    required this.queued,
+    required this.failed,
     required this.onTap,
   });
 
@@ -347,9 +345,16 @@ class _SurahManagerRow extends StatelessWidget {
     final isComplete = status == SurahDownloadStatus.complete;
 
     final subtitle = isDownloading
-        ? context.l10n.audioDownloadingPercent((progress! * 100).round())
+        ? localizeDigits(
+            context.l10n.audioDownloadingPercent((progress! * 100).round()),
+            context.l10n,
+          )
+        : queued
+        ? context.l10n.audioDownloadQueued
         : isComplete
         ? context.l10n.audioDeleteSurah
+        : failed
+        ? context.l10n.audioDownloadTapToRetry
         : context.l10n.audioDownloadSurah;
 
     return InkWell(

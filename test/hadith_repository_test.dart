@@ -4,6 +4,10 @@
 // This runs outside `testWidgets` on purpose. sqflite does real I/O, which a
 // widget test's FakeAsync zone would never let complete.
 
+// The search index is built once per run (~20 s), so the suite gets time.
+@Timeout(Duration(minutes: 5))
+library;
+
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +33,8 @@ void main() {
     );
     dataSource = HadithDatabaseDataSource(db);
     repository = HadithRepositoryImpl(dataSource);
+    // Build the search index here, not inside the first search test.
+    await repository.search('warm');
   });
 
   tearDownAll(() async => db.close());
@@ -145,28 +151,6 @@ void main() {
     },
   );
 
-  test(
-    'getRelatedNarrations returns sunnah.com\'s lettered variants of a hadith',
-    () async {
-      final books = await repository.getBooks();
-      final muslim = books.firstWhere((b) => b.slug == 'muslim');
-      final chapters = await repository.getChapters(muslim.id);
-      // Kitab 1 — the first chapter is the Introduction (Muqaddimah).
-      final faith = chapters.firstWhere((c) => c.chapterNumber == 1);
-      final hadiths = await repository.getHadiths(faith.id);
-      // Sahih Muslim 8a..8e all share hadith_number 8 — see
-      // tool/hadith_raw/muslim/1.json.
-      final variant = hadiths.firstWhere((h) => h.hadithNumber == 8);
-
-      final related = await repository.getRelatedNarrations(variant);
-
-      expect(related, isNotEmpty);
-      expect(related.every((h) => h.hadithNumber == 8), isTrue);
-      expect(related.any((h) => h.id == variant.id), isFalse);
-      expect(related.every((h) => h.bookId == muslim.id), isTrue);
-    },
-  );
-
   test('getRelatedNarrations is empty for a hadith with no variants', () async {
     final books = await repository.getBooks();
     final bukhari = books.firstWhere((b) => b.slug == 'bukhari');
@@ -197,87 +181,71 @@ void main() {
     },
   );
 
-  test(
-    'introductions come first and Nasa\'i 35b sits right after 35',
-    () async {
-      final books = await repository.getBooks();
-      Future<List<String>> titlesOf(String slug) async {
-        final book = books.firstWhere((b) => b.slug == slug);
-        final chapters = await repository.getChapters(book.id);
-        return [for (final c in chapters) '${c.chapterNumber}:${c.titleEn}'];
-      }
-
-      for (final slug in ['muslim', 'ibnmajah', 'darimi']) {
-        final book = books.firstWhere((b) => b.slug == slug);
-        final first = (await repository.getChapters(book.id)).first;
-        expect(first.chapterNumber, 0, reason: slug);
-        expect(await repository.getHadiths(first.id), isNotEmpty, reason: slug);
-      }
-
-      final nasai = await titlesOf('nasai');
-      final i = nasai.indexWhere((t) => t.startsWith('35:'));
-      expect(nasai[i + 1], '35:The Book of Agriculture');
-    },
-  );
+  test('Kitabs are numbered 1..n in page order, in every book', () async {
+    for (final book in await repository.getBooks()) {
+      final chapters = await repository.getChapters(book.id);
+      expect(chapters, isNotEmpty, reason: book.slug);
+      expect(
+        [for (final c in chapters) c.chapterNumber],
+        [for (var i = 1; i <= chapters.length; i++) i],
+        reason: book.slug,
+      );
+      expect(chapters.first.numberLabel, '1', reason: book.slug);
+    }
+  });
 
   test(
     'Baabs belong to their Kitab, and so do the hadith under them',
     () async {
       final books = await repository.getBooks();
       final bukhari = books.firstWhere((b) => b.slug == 'bukhari');
-      final first = (await repository.getChapters(bukhari.id)).first;
+      // Kitab 2 is كتاب الإيمان; Kitab 1 holds only the opening Baab.
+      final iman = (await repository.getChapters(bukhari.id))[1];
 
-      final baabs = await repository.getBaabs(first.id);
+      final baabs = await repository.getBaabs(iman.id);
       expect(baabs, isNotEmpty);
-      expect(baabs.every((b) => b.chapterId == first.id), isTrue);
+      expect(baabs.every((b) => b.chapterId == iman.id), isTrue);
 
       final baabIds = {for (final b in baabs) b.id};
-      final hadiths = await repository.getHadiths(first.id);
+      final hadiths = await repository.getHadiths(iman.id);
+      expect(hadiths, isNotEmpty);
       expect(
         hadiths
             .where((h) => h.baabId != null)
             .every((h) => baabIds.contains(h.baabId)),
         isTrue,
       );
-      // Sahih al-Bukhari 1 opens Baab 1.
-      expect(hadiths.first.baabId, baabs.first.id);
     },
   );
 
-  test('Kitabs sunnah.com gives no Baabs have none', () async {
-    final books = await repository.getBooks();
-    for (final slug in ['ahmad', 'darimi']) {
-      final book = books.firstWhere((b) => b.slug == slug);
-      for (final chapter in await repository.getChapters(book.id)) {
-        expect(await repository.getBaabs(chapter.id), isEmpty, reason: slug);
+  test(
+    'every Baab sits in a Kitab of its own book, in reading order',
+    () async {
+      for (final book in await repository.getBooks()) {
+        for (final chapter in await repository.getChapters(book.id)) {
+          final baabs = await repository.getBaabs(chapter.id);
+          expect(baabs.every((b) => b.chapterId == chapter.id), isTrue);
+          final ids = [for (final b in baabs) b.id];
+          expect(ids, [...ids]..sort(), reason: '${book.slug} ${chapter.id}');
+        }
       }
-    }
-  });
+    },
+  );
 
-  test('displayed numbers are the database\'s own', () async {
+  test('displayed numbers are the databases own', () async {
     final books = await repository.getBooks();
     expect([for (final b in books) b.sortOrder], [1, 2, 3, 4, 5, 6, 7, 8, 9]);
 
-    final nasai = books.firstWhere((b) => b.slug == 'nasai');
-    final nasaiLabels = [
-      for (final c in await repository.getChapters(nasai.id)) c.numberLabel,
-    ];
-    expect(nasaiLabels, containsAllInOrder(['35', '35b', '36']));
-
     final muslim = books.firstWhere((b) => b.slug == 'muslim');
-    final muslimChapters = await repository.getChapters(muslim.id);
-    // The Introduction is unnumbered on sunnah.com, so it shows no number.
-    expect(muslimChapters.first.numberLabel, isNull);
-    expect(muslimChapters[1].numberLabel, '1');
-
-    // Sahih Muslim 8a: Kitab 1, Baab 1 — both read from its own rows.
-    final faith = muslimChapters[1];
-    final hadiths = await repository.getHadiths(faith.id);
-    final h8a = hadiths.firstWhere((h) => h.reference == 'Sahih Muslim 8a');
-    final baabs = await repository.getBaabs(faith.id);
-    final baab = baabs.firstWhere((b) => b.id == h8a.baabId);
-    expect(baab.chapterId, faith.id);
-    expect(baab.baabNumber, '1');
+    final hadiths = await repository.getHadithsForBook(muslim.id);
+    // The edition's own number, no letters: "Sahih Muslim 8".
+    final h8 = hadiths.firstWhere((h) => h.hadithNumber == 8);
+    expect(h8.reference, 'Sahih Muslim 8');
+    expect(h8.hadithKey, 'muslim:8');
+    final baab = (await repository.getBaabs(
+      h8.chapterId,
+    )).firstWhere((b) => b.id == h8.baabId);
+    expect(baab.chapterId, h8.chapterId);
   });
 
   test('narrator and Baab search read the real data', () async {
@@ -302,40 +270,21 @@ void main() {
     }
   });
 
-  test('Bukhari Kitab 1 shows its one Baab once', () async {
-    final books = await repository.getBooks();
-    final bukhari = books.firstWhere((b) => b.slug == 'bukhari');
-    final kitab1 = (await repository.getChapters(
-      bukhari.id,
-    )).firstWhere((c) => c.sourceId == '1');
-    final groups = groupRepeatedBaabs(await repository.getBaabs(kitab1.id));
-    expect(groups, hasLength(1));
-    expect(groups.single.first.baabNumber, '1');
-  });
-
-  test('Tirmidhi\'s repeated "باب 132" shows as one Baab card', () async {
+  test('repeated Baab headings group without losing any Baab', () async {
     final books = await repository.getBooks();
     final tirmidhi = books.firstWhere((b) => b.slug == 'tirmidhi');
-    final chapters = await repository.getChapters(tirmidhi.id);
-    final kitab48 = chapters.firstWhere((c) => c.sourceId == '48');
-    final baabs = await repository.getBaabs(kitab48.id);
-
-    final groups = groupRepeatedBaabs(baabs);
-    expect(groups.length, lessThan(baabs.length));
-    final b132 = groups.where((g) => g.first.baabNumber == '132').toList();
-    expect(b132, hasLength(1));
-    // Its titled heading, then the seven untitled ones continuing it.
-    expect(b132.single.first.titleAr, contains('الاِسْتِعَاذَةِ'));
-    expect(b132.single.length, 8);
+    for (final chapter in await repository.getChapters(tirmidhi.id)) {
+      final baabs = await repository.getBaabs(chapter.id);
+      final groups = groupRepeatedBaabs(baabs);
+      expect(
+        groups.fold<int>(0, (n, g) => n + g.length),
+        baabs.length,
+        reason: 'Kitab ${chapter.chapterNumber}',
+      );
+    }
   });
 
-  test('getDailyHadith picks a stable Bukhari/Muslim hadith per day', () async {
-    final books = await repository.getBooks();
-    final sahihain = books
-        .where((b) => b.slug == 'bukhari' || b.slug == 'muslim')
-        .map((b) => b.id)
-        .toSet();
-
+  test('getDailyHadith picks a stable short hadith per index', () async {
     final today = await repository.getDailyHadith(20000);
     final again = await repository.getDailyHadith(20000);
     final tomorrow = await repository.getDailyHadith(20001);
@@ -344,8 +293,15 @@ void main() {
     expect(again!.id, today!.id);
     expect(tomorrow!.id, isNot(today.id));
     for (final hadith in [today, tomorrow]) {
-      expect(sahihain, contains(hadith.bookId));
       expect(hadith.sanadText, isNotNull);
+    }
+  });
+
+  test('getDailyHadith with a bookId stays inside that book', () async {
+    for (final book in await repository.getBooks()) {
+      final hadith = await repository.getDailyHadith(7, bookId: book.id);
+      expect(hadith, isNotNull, reason: book.slug);
+      expect(hadith!.bookId, book.id, reason: book.slug);
     }
   });
 }

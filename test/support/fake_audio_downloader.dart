@@ -16,11 +16,21 @@ class FakeAudioDownloader implements AudioDownloader {
   /// tree already holds a reference to.
   Set<String> failingUrls;
 
-  FakeAudioDownloader({this.failingUrls = const {}});
+  /// URLs (by string) that fail this many more times before they succeed —
+  /// a connection that drops once and comes back.
+  final Map<String, int> flakyUrls;
+
+  FakeAudioDownloader({this.failingUrls = const {}, Map<String, int>? flakyUrls})
+    : flakyUrls = flakyUrls ?? {};
 
   @override
   Future<Uint8List> download(Uri url) async {
     calledUrls.add(url);
+    final flaky = flakyUrls[url.toString()] ?? 0;
+    if (flaky > 0) {
+      flakyUrls[url.toString()] = flaky - 1;
+      throw Exception('simulated dropped connection for $url');
+    }
     if (failingUrls.contains(url.toString())) {
       throw Exception('simulated download failure for $url');
     }

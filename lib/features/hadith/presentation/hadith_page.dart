@@ -11,10 +11,10 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/reader_chrome_tokens.dart';
 import '../../../core/theme/reading_typography.dart';
 import '../../../core/utils/arabic_text.dart';
-import '../../../core/utils/keep_screen_awake.dart';
 import '../../../core/widgets/loading_view.dart';
 import '../../../core/widgets/sheet_body.dart';
 import '../../../l10n/l10n.dart';
+import '../../activity/presentation/activity_provider.dart';
 import '../../audio/presentation/widgets/now_playing_top_bar.dart';
 import '../../quran/presentation/widgets/immersive_quick_actions.dart';
 import '../../quran/presentation/widgets/reader_bottom_nav.dart';
@@ -23,12 +23,16 @@ import '../domain/hadith.dart';
 import '../domain/hadith_baab.dart';
 import '../domain/hadith_book.dart';
 import '../domain/hadith_chapter.dart';
+import '../domain/hadith_markup.dart';
 import '../domain/hadith_metadata.dart';
 import '../domain/hadith_scholarly.dart';
 import 'hadith_baab_list_screen.dart';
+import 'hadith_bookmark_provider.dart';
+import 'hadith_bookmarks_screen.dart';
 import 'hadith_number_lookup.dart';
 import 'hadith_provider.dart';
 import 'hadith_reader_colors.dart';
+import 'hadith_reader_pages.dart';
 import 'hadith_screen.dart';
 import 'hadith_search_screen.dart';
 import 'hadith_takhrij.dart';
@@ -40,6 +44,7 @@ import 'widgets/hadith_book_search_sheet.dart';
 import 'widgets/hadith_bottom_nav.dart';
 import 'widgets/hadith_bottom_sheet.dart';
 import 'widgets/hadith_range_sheet.dart';
+import 'widgets/hadith_structured_text.dart';
 import 'widgets/hadith_tool_contents.dart';
 import 'widgets/hadith_tools_layer.dart';
 import 'widgets/narrator_info_sheet.dart';
@@ -62,11 +67,18 @@ class HadithPage extends StatefulWidget {
   /// screen leading to this one — see `HadithScreen`.
   final ValueChanged<ReaderDestination> onSwitchDestination;
 
+  /// Open on the title page of the Baab (or Kitab) [initialHadithId] opens,
+  /// when it is that section's first hadith — what entering a Baab or Kitab
+  /// from its list does. A hadith reached any other way (search, bookmark,
+  /// a saved position) opens on the hadith itself.
+  final bool openAtSectionStart;
+
   const HadithPage({
     super.key,
     required this.book,
     required this.initialHadithId,
     required this.onSwitchDestination,
+    this.openAtSectionStart = false,
   });
 
   static Future<void> show(
@@ -74,6 +86,7 @@ class HadithPage extends StatefulWidget {
     required HadithBook book,
     required int initialHadithId,
     required ValueChanged<ReaderDestination> onSwitchDestination,
+    bool openAtSectionStart = false,
   }) {
     return Navigator.of(context).push(
       MaterialPageRoute(
@@ -81,6 +94,7 @@ class HadithPage extends StatefulWidget {
           book: book,
           initialHadithId: initialHadithId,
           onSwitchDestination: onSwitchDestination,
+          openAtSectionStart: openAtSectionStart,
         ),
       ),
     );
@@ -90,24 +104,48 @@ class HadithPage extends StatefulWidget {
   State<HadithPage> createState() => _HadithPageState();
 }
 
+typedef _BookData = (
+  List<Hadith> hadiths,
+  List<HadithChapter> chapters,
+  HadithReaderPages pages,
+);
+
 class _HadithPageState extends State<HadithPage> {
-  late final Future<(List<Hadith>, List<HadithChapter>)> _load;
+  late final Future<_BookData> _load;
 
   @override
   void initState() {
     super.initState();
-    final provider = context.read<HadithProvider>();
-    _load = (
-      provider.hadithsForBook(widget.book),
-      provider.chaptersFor(widget.book),
+    _load = _loadBook(context.read<HadithProvider>(), widget.book);
+  }
+
+  /// The book's hadith and Kitabs, and every Kitab's Baabs — what laying
+  /// the book out with a title page per Baab needs (each list memoized by
+  /// the provider).
+  static Future<_BookData> _loadBook(
+    HadithProvider provider,
+    HadithBook book,
+  ) async {
+    final (hadiths, chapters) = await (
+      provider.hadithsForBook(book),
+      provider.chaptersFor(book),
     ).wait;
+    final baabs = await Future.wait(chapters.map(provider.baabsFor));
+    final pages = HadithReaderPages.build(
+      hadiths: hadiths,
+      chaptersById: {for (final c in chapters) c.id: c},
+      baabsByChapter: {
+        for (final (i, chapter) in chapters.indexed) chapter.id: baabs[i],
+      },
+    );
+    return (hadiths, chapters, pages);
   }
 
   @override
   Widget build(BuildContext context) {
     return Directionality(
       textDirection: TextDirection.rtl,
-      child: FutureBuilder<(List<Hadith>, List<HadithChapter>)>(
+      child: FutureBuilder<_BookData>(
         future: _load,
         builder: (context, snapshot) {
           final data = snapshot.data;
@@ -117,16 +155,23 @@ class _HadithPageState extends State<HadithPage> {
               body: const LoadingView(),
             );
           }
-          final (hadiths, chapters) = data;
-          final initialIndex = hadiths.indexWhere(
+          final (hadiths, chapters, pages) = data;
+          final found = hadiths.indexWhere(
             (h) => h.id == widget.initialHadithId,
           );
+          final initialIndex = found < 0 ? 0 : found;
+          final initialPage = hadiths.isEmpty
+              ? 0
+              : widget.openAtSectionStart
+              ? pages.sectionStartPage(initialIndex)
+              : pages.pageOfHadith[initialIndex];
           return _HadithReader(
             book: widget.book,
             hadiths: hadiths,
             chapters: chapters,
             chaptersById: {for (final c in chapters) c.id: c},
-            initialIndex: initialIndex < 0 ? 0 : initialIndex,
+            pages: pages,
+            initialPage: initialPage,
             onSwitchDestination: widget.onSwitchDestination,
           );
         },
@@ -140,7 +185,11 @@ class _HadithReader extends StatefulWidget {
   final List<Hadith> hadiths;
   final List<HadithChapter> chapters;
   final Map<int, HadithChapter> chaptersById;
-  final int initialIndex;
+
+  /// The book as the reader pages through it: a title page before each
+  /// Baab (or Baab-less Kitab), then its hadith one per page.
+  final HadithReaderPages pages;
+  final int initialPage;
   final ValueChanged<ReaderDestination> onSwitchDestination;
 
   const _HadithReader({
@@ -148,7 +197,8 @@ class _HadithReader extends StatefulWidget {
     required this.hadiths,
     required this.chapters,
     required this.chaptersById,
-    required this.initialIndex,
+    required this.pages,
+    required this.initialPage,
     required this.onSwitchDestination,
   });
 
@@ -158,11 +208,29 @@ class _HadithReader extends StatefulWidget {
 
 class _HadithReaderState extends State<_HadithReader> {
   late final PageController _controller;
+
+  /// The page on screen — a hadith, or a Baab's title page.
+  late int _page;
+
+  /// The hadith on screen or, on a title page, the one it leads into.
   late int _index;
+
+  /// Whether the page on screen is a Baab's (or Kitab's) title page, where
+  /// the hadith tools, bookmark and listen button stand down.
+  bool get _onTitlePage =>
+      widget.pages.pages.isNotEmpty &&
+      widget.pages.pages[_page] is HadithReaderSectionPage;
+
+  /// Turns to hadith [index]'s own page — no animation.
+  void _showHadith(int index) {
+    final page = widget.pages.pageOfHadith[index];
+    if (page != _page && _controller.hasClients) _controller.jumpToPage(page);
+  }
 
   /// Held from `initState` so `dispose` can still reach the provider after
   /// this subtree is detached, where a `context.read` is no longer allowed.
   late final HadithProvider _provider;
+  late final ActivityProvider? _activity;
 
   late final AppLifecycleListener _lifecycle;
 
@@ -176,12 +244,62 @@ class _HadithReaderState extends State<_HadithReader> {
   bool _audioBarShown = false;
 
   /// Whether the reader's lower chrome — the bottom nav and the headphone
-  /// button or player — is on screen. A tap on the page hides it for an
-  /// unobstructed read, and the next tap (or Back) brings it back; the top
-  /// bar and the study tools stay put.
+  /// button or player — is on screen. It fades after [_chromeIdleDelay] with
+  /// no touch; a tap toggles it (Back brings it back) and restarts the
+  /// countdown. The top bar and the study tools stay put. Same rule as the
+  /// Quran reader's chrome controller.
   bool _chromeVisible = true;
 
-  void _toggleChrome() => setState(() => _chromeVisible = !_chromeVisible);
+  static const Duration _chromeIdleDelay = Duration(seconds: 5);
+  Timer? _chromeAutoHideTimer;
+
+  /// Fingers currently down anywhere on the screen. While any is down the
+  /// chrome stays up, so a scroll or long press never loses it mid-gesture.
+  int _chromePointersDown = 0;
+
+  void _showChrome() {
+    if (!_chromeVisible) setState(() => _chromeVisible = true);
+    _restartChromeAutoHide();
+  }
+
+  void _restartChromeAutoHide() {
+    _cancelChromeAutoHide();
+    if (_chromePointersDown > 0) return;
+    _chromeAutoHideTimer = Timer(_chromeIdleDelay, () {
+      _chromeAutoHideTimer = null;
+      if (!mounted || _chromePointersDown > 0 || !_chromeVisible) return;
+      setState(() => _chromeVisible = false);
+    });
+  }
+
+  void _cancelChromeAutoHide() {
+    _chromeAutoHideTimer?.cancel();
+    _chromeAutoHideTimer = null;
+  }
+
+  void _onScreenPointerDown(PointerDownEvent _) {
+    _chromePointersDown++;
+    // Holds visible chrome up mid-gesture, but never reveals hidden chrome:
+    // only a tap does that (see [_toggleChrome]), else the tap that follows
+    // this pointer-down would hide it again straight away.
+    _cancelChromeAutoHide();
+  }
+
+  /// A plain tap on the page: hides the chrome if it is showing, brings it
+  /// back (with a fresh idle countdown) if it is hidden — on every tap.
+  void _toggleChrome() {
+    if (_chromeVisible) {
+      _cancelChromeAutoHide();
+      setState(() => _chromeVisible = false);
+    } else {
+      _showChrome();
+    }
+  }
+
+  void _onScreenPointerUp(PointerEvent _) {
+    if (_chromePointersDown > 0) _chromePointersDown--;
+    if (_chromePointersDown == 0) _restartChromeAutoHide();
+  }
 
   /// The tap in progress on the page, read from raw pointer events: the
   /// text's [SelectionArea] claims taps for itself, so a [GestureDetector]
@@ -258,9 +376,12 @@ class _HadithReaderState extends State<_HadithReader> {
   @override
   void initState() {
     super.initState();
-    _index = widget.initialIndex;
-    _controller = PageController(initialPage: _index);
+    _restartChromeAutoHide();
+    _page = widget.initialPage;
+    _index = widget.pages.pages.isEmpty ? 0 : widget.pages.hadithIndexAt(_page);
+    _controller = PageController(initialPage: _page);
     _provider = context.read<HadithProvider>();
+    _activity = ActivityProvider.maybeOf(context);
     try {
       _audio = Provider.of<HadithAudioController?>(context, listen: false);
     } on ProviderNotFoundException {
@@ -283,10 +404,12 @@ class _HadithReaderState extends State<_HadithReader> {
 
   @override
   void dispose() {
+    _cancelChromeAutoHide();
     // Written out now rather than left to the debounce: the provider outlives
     // this screen, but nothing after this point would flush the timer if the
     // app is backgrounded on the way out.
     unawaited(_provider.commitLastPosition());
+    _activity?.hadithLeft();
     _lifecycle.dispose();
     _controller.dispose();
     _audio?.removeListener(_onAudioChanged);
@@ -303,6 +426,7 @@ class _HadithReaderState extends State<_HadithReader> {
   bool get _canListenHere =>
       _audio != null &&
       widget.hadiths.isNotEmpty &&
+      !_onTitlePage &&
       HadithAudioController.canPlay(widget.book, widget.hadiths[_index]);
 
   /// Where the headphone button sits: a [AppSpacing.md] gap above the study
@@ -329,15 +453,9 @@ class _HadithReaderState extends State<_HadithReader> {
       target += step;
     }
     if (target < 0 || target >= widget.hadiths.length) return;
-    if (target != _index && _controller.hasClients) {
-      _controller.jumpToPage(target);
-    }
+    _showHadith(target);
     unawaited(
-      audio.play(
-        widget.book,
-        widget.hadiths[target],
-        upcoming: widget.hadiths.skip(target + 1),
-      ),
+      audio.play(widget.book, widget.hadiths[target], playlist: widget.hadiths),
     );
   }
 
@@ -353,9 +471,7 @@ class _HadithReaderState extends State<_HadithReader> {
     if (trackId == null || trackId == _followedTrackId) return;
     _followedTrackId = trackId;
     final index = widget.hadiths.indexWhere((h) => h.id == trackId);
-    if (index >= 0 && index != _index && _controller.hasClients) {
-      _controller.jumpToPage(index);
-    }
+    if (index >= 0 && index != _index) _showHadith(index);
   }
 
   /// The player's range button: the From → To sheet over this reader's
@@ -405,7 +521,9 @@ class _HadithReaderState extends State<_HadithReader> {
   /// it is read back.
   void _recordPosition() {
     if (widget.hadiths.isEmpty) return;
-    _provider.updateLastPosition(widget.hadiths[_index]);
+    final hadith = widget.hadiths[_index];
+    _provider.updateLastPosition(hadith);
+    _activity?.hadithShown(hadith.bookId, hadith.hadithKey ?? '${hadith.id}');
     _loadToolSummary();
   }
 
@@ -434,20 +552,20 @@ class _HadithReaderState extends State<_HadithReader> {
   }
 
   void _jumpTo(int index) {
-    if (index < 0 || index >= widget.hadiths.length || index == _index) {
-      return;
-    }
+    if (index < 0 || index >= widget.hadiths.length) return;
+    final page = widget.pages.pageOfHadith[index];
+    if (page == _page) return;
     // Only a neighbour is animated to. A jump across a book (a number, a
     // search hit, a session) can cross thousands of pages: animating that
     // fires `onPageChanged` — and a position write — for every hadith on
     // the way, and a touch mid-flight stops the page on whichever hadith it
     // was passing, i.e. the wrong one.
-    if ((index - _index).abs() > 1) {
-      _controller.jumpToPage(index);
+    if ((page - _page).abs() > 1) {
+      _controller.jumpToPage(page);
       return;
     }
     _controller.animateToPage(
-      index,
+      page,
       duration: AppMotion.duration(context, AppMotion.slow),
       curve: AppMotion.enter,
     );
@@ -465,9 +583,23 @@ class _HadithReaderState extends State<_HadithReader> {
         // (chapters, a hadith list, a search) are stacked between; see
         // [HadithScreen.routeName]. Not out to the Mushaf: leaving the
         // feature entirely is what the app-wide nav is for.
-        Navigator.of(
-          context,
-        ).popUntil(ModalRoute.withName(HadithScreen.routeName));
+        final navigator = Navigator.of(context);
+        if (HadithScreen.isOnStack) {
+          navigator.popUntil(ModalRoute.withName(HadithScreen.routeName));
+          return;
+        }
+        // Entered from outside the feature (the daily reminder card): there
+        // are no Nine Books below to pop back to — popping until them would
+        // empty the stack. Back to this reader (from Search or Saved, which
+        // carry this bar), then the Nine Books in its place.
+        final route = ModalRoute.of(context);
+        navigator.popUntil((r) => r == route);
+        unawaited(
+          HadithScreen.showInPlaceOf(
+            context,
+            onSwitchDestination: widget.onSwitchDestination,
+          ),
+        );
       case HadithDestination.books:
         unawaited(_tableOfContents());
       case HadithDestination.search:
@@ -476,6 +608,14 @@ class _HadithReaderState extends State<_HadithReader> {
             context,
             onSwitchDestination: widget.onSwitchDestination,
             bottomNav: _carriedNav(HadithDestination.search),
+          ),
+        );
+      case HadithDestination.bookmarks:
+        unawaited(
+          HadithBookmarksScreen.show(
+            context,
+            onSwitchDestination: widget.onSwitchDestination,
+            bottomNav: _carriedNav(HadithDestination.bookmarks),
           ),
         );
       case HadithDestination.more:
@@ -489,6 +629,10 @@ class _HadithReaderState extends State<_HadithReader> {
   /// Tapping [current] again does nothing; any other destination comes back
   /// to this reader first and opens from here, so one pushed screen replaces
   /// another rather than stacking up.
+  ///
+  /// Books is the reading section — it is what stays lit on the reader — so
+  /// from Search or Saved it just comes back to the reader, on the hadith
+  /// that was being read; the chapter list is one more tap on Books there.
   Widget _carriedNav(HadithDestination current) => HadithBottomNav(
     selected: current,
     onSelected: (destination) {
@@ -497,6 +641,7 @@ class _HadithReaderState extends State<_HadithReader> {
         final route = ModalRoute.of(context);
         Navigator.of(context).popUntil((r) => r == route);
       }
+      if (destination == HadithDestination.books) return;
       _onNavSelected(destination);
     },
   );
@@ -510,7 +655,6 @@ class _HadithReaderState extends State<_HadithReader> {
       onGoToHadithNumber: _goToHadithNumber,
       onCopyTakhrij: () => _copyTakhrij(hadith),
       onShare: () => unawaited(_share(hadith)),
-      onCreateFolder: _createFolder,
     );
   }
 
@@ -558,7 +702,7 @@ class _HadithReaderState extends State<_HadithReader> {
 
   /// Every hadith number this book carries — what the go-to dialog accepts.
   late final Set<int> _hadithNumbers = {
-    for (final hadith in widget.hadiths) ?hadith.hadithNumber,
+    for (final hadith in widget.hadiths) ...hadith.hadithNumbers,
   };
 
   /// Opens the hadith whose *displayed* number the reader types — see
@@ -661,32 +805,13 @@ class _HadithReaderState extends State<_HadithReader> {
   }
 
   Future<void> _share(Hadith hadith) async {
-    final full = await _provider.hadithText(hadith);
-    final arabicAfter = splitCompilerRemark(
-      full.arabicAfter,
-      widget.book.slug,
-    ).narration;
-    final translation =
-        translationOf(hadith, widget.book.slug) ?? _nonEmpty(full.englishFull);
+    final translation = translationOf(hadith, widget.book.slug);
     final text = [
-      arabicAfter == null
-          ? hadith.arabicText
-          : '${hadith.arabicText} $arabicAfter',
+      hadith.arabicText,
       ?translation,
-      hadith.reference,
+      hadith.citation,
     ].join('\n\n');
     await SharePlus.instance.share(ShareParams(text: text));
-  }
-
-  void _createFolder() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          context.l10n.commonFeatureNotAvailable,
-          textDirection: context.interfaceDirection,
-        ),
-      ),
-    );
   }
 
   /// A name tapped in the hadith text: the profile of the one narrator in
@@ -725,28 +850,36 @@ class _HadithReaderState extends State<_HadithReader> {
   Widget build(BuildContext context) {
     final showTranslation = context.watch<HadithProvider>().showTranslation;
 
-    // Reading a hadith is the same kind of minutes-long, hands-off look at
-    // the screen the Mushaf reader already holds the wakelock for — see
-    // `KeepScreenAwake`'s own doc. Held for exactly as long as this reader
-    // is on screen, released the moment it's popped or the app is
-    // backgrounded.
-    return KeepScreenAwake(
-      // While its own audio bar is up, the app-wide now-playing bar stays out.
-      child: OwnNowPlayingPlayer(
-        shown: _audioBarShown,
-        // While the chrome is hidden, Back brings it back rather than
-        // leaving the reader.
-        child: PopScope(
-          canPop: _chromeVisible,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) setState(() => _chromeVisible = true);
-          },
+    // While its own audio bar is up, the app-wide now-playing bar stays out.
+    return OwnNowPlayingPlayer(
+      shown: _audioBarShown,
+      // While the chrome is hidden, Back brings it back rather than
+      // leaving the reader.
+      child: PopScope(
+        canPop: _chromeVisible,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _showChrome();
+        },
+        // Screen-wide and translucent: observes every touch (page, bars,
+        // buttons) without stealing scrolls, taps or text selection.
+        child: Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: _onScreenPointerDown,
+          onPointerUp: _onScreenPointerUp,
+          onPointerCancel: _onScreenPointerUp,
           child: Scaffold(
             appBar: AppBar(
               // No title — the book name already leads the card itself, styled
               // to match the reference layout; showing it a second time in the
               // app bar would be pure duplication.
               actions: [
+                if (HadithBookmarkProvider.maybeOf(context)
+                    case final bookmarks?
+                    when widget.hadiths.isNotEmpty && !_onTitlePage)
+                  _BookmarkButton(
+                    bookmarks: bookmarks,
+                    hadith: widget.hadiths[_index],
+                  ),
                 IconButton(
                   icon: Icon(
                     showTranslation
@@ -763,146 +896,363 @@ class _HadithReaderState extends State<_HadithReader> {
             ),
             body: SheetBody(
               color: HadithReaderColors.of(context).surface,
-              child: Stack(
-                children: [
-                  Listener(
-                    key: const Key('hadith-reader-tap-area'),
-                    behavior: HitTestBehavior.translucent,
-                    onPointerDown: _onPagePointerDown,
-                    onPointerMove: _onPagePointerMove,
-                    onPointerUp: _onPagePointerUp,
-                    onPointerCancel: (_) => _tapDown = null,
-                    child: PageView.builder(
-                      key: const Key('hadith-reader-page-view'),
-                      controller: _controller,
-                      itemCount: widget.hadiths.length,
-                      onPageChanged: (index) {
-                        setState(() => _index = index);
-                        _recordPosition();
-                      },
-                      itemBuilder: (context, index) {
-                        final hadith = widget.hadiths[index];
-                        return _HadithCard(
-                          // One card per hadith row: moving to another hadith
-                          // builds a fresh card, never re-labels this one.
-                          key: ValueKey(hadith.id),
-                          book: widget.book,
-                          hadith: hadith,
-                          chapter: widget.chaptersById[hadith.chapterId],
-                          showTranslation: showTranslation,
-                          audioBarInset: _audioBarShown
-                              ? HadithAudioPlayerBar.height + AppSpacing.sm
-                              : (_canListenHere ? 48 + AppSpacing.md : 0),
-                          onNarratorTap: (name) {
-                            _tapClaimed = true;
-                            unawaited(_openNarratorInfo(name));
-                          },
-                        );
-                      },
+              // Clear of the system bars and display cut-outs at the sides —
+              // in landscape the navigation buttons sit on one edge, and the
+              // page's text and bars would run under them.
+              child: SafeArea(
+                top: false,
+                bottom: false,
+                child: Stack(
+                  children: [
+                    Listener(
+                      key: const Key('hadith-reader-tap-area'),
+                      behavior: HitTestBehavior.translucent,
+                      onPointerDown: _onPagePointerDown,
+                      onPointerMove: _onPagePointerMove,
+                      onPointerUp: _onPagePointerUp,
+                      onPointerCancel: (_) => _tapDown = null,
+                      child: PageView.builder(
+                        key: const Key('hadith-reader-page-view'),
+                        controller: _controller,
+                        itemCount: widget.pages.pages.length,
+                        onPageChanged: (page) {
+                          final index = widget.pages.hadithIndexAt(page);
+                          final moved = index != _index;
+                          setState(() {
+                            _page = page;
+                            _index = index;
+                          });
+                          if (moved) _recordPosition();
+                        },
+                        itemBuilder: (context, page) {
+                          final entry = widget.pages.pages[page];
+                          if (entry is HadithReaderSectionPage) {
+                            return _SectionTitlePage(
+                              key: ValueKey(('section', page)),
+                              book: widget.book,
+                              section: entry,
+                              bottomInset: _audioBarShown
+                                  ? HadithAudioPlayerBar.height + AppSpacing.sm
+                                  : 0,
+                            );
+                          }
+                          final hadith =
+                              widget.hadiths[widget.pages.hadithIndexAt(page)];
+                          return _HadithCard(
+                            // One card per hadith row: moving to another hadith
+                            // builds a fresh card, never re-labels this one.
+                            key: ValueKey(hadith.id),
+                            book: widget.book,
+                            hadith: hadith,
+                            chapter: widget.chaptersById[hadith.chapterId],
+                            showTranslation: showTranslation,
+                            audioBarInset: _audioBarShown
+                                ? HadithAudioPlayerBar.height + AppSpacing.sm
+                                : (_canListenHere ? 48 + AppSpacing.md : 0),
+                            onNarratorTap: (name) {
+                              _tapClaimed = true;
+                              unawaited(_openNarratorInfo(name));
+                            },
+                            onNarratorSelected: (narratorId, name) {
+                              _tapClaimed = true;
+                              unawaited(
+                                showNarratorProfileSheet(
+                                  context,
+                                  narratorId: narratorId,
+                                  fallbackName: name,
+                                ),
+                              );
+                            },
+                          );
+                        },
+                      ),
                     ),
-                  ),
-                  // The hadith's recording, laid out as the Mushaf reader lays
-                  // out recitation: the floating headphone button at the
-                  // bottom-left corner, just above the study tools, and in
-                  // its place the mini player while a hadith is loading,
-                  // playing or paused — Stop puts the button back. Under the
-                  // tools layer, so an open tool sheet covers both like the
-                  // page.
-                  if (_audio case final audio? when _audioBarShown)
-                    Positioned(
-                      left: ReaderChromeSizes.capsuleMargin,
-                      right: ReaderChromeSizes.capsuleMargin,
-                      // The same gap above the tools as the Mushaf's player
-                      // keeps above its nav.
-                      bottom:
-                          HadithBottomNav.heightOf(context) +
-                          HadithToolsLayer.barHeight +
-                          ReaderChromeSizes.playerNavGap,
+                    // The hadith's recording, laid out as the Mushaf reader lays
+                    // out recitation: the floating headphone button at the
+                    // bottom-left corner, just above the study tools, and in
+                    // its place the mini player while a hadith is loading,
+                    // playing or paused — Stop puts the button back. Under the
+                    // tools layer, so an open tool sheet covers both like the
+                    // page.
+                    if (_audio case final audio? when _audioBarShown)
+                      Positioned(
+                        left: ReaderChromeSizes.capsuleMargin,
+                        right: ReaderChromeSizes.capsuleMargin,
+                        // The same gap above the tools as the Mushaf's player
+                        // keeps above its nav.
+                        bottom:
+                            HadithBottomNav.heightOf(context) +
+                            HadithToolsLayer.barHeight +
+                            ReaderChromeSizes.playerNavGap,
+                        child: _chrome(
+                          context,
+                          HadithAudioPlayerBar(
+                            controller: audio,
+                            onPrevious: () => _playNeighbour(-1),
+                            onNext: () => _playNeighbour(1),
+                            onRange: () => unawaited(_openRange()),
+                          ),
+                        ),
+                      )
+                    else if (_audio case final audio? when _canListenHere)
+                      // Always on the left, whatever the interface language.
+                      Positioned(
+                        left: AppSpacing.sm,
+                        bottom: _audioDockBottom(context),
+                        child: Directionality(
+                          textDirection: context.interfaceDirection,
+                          child: ImmersiveQuickActions(
+                            visible: _chromeVisible,
+                            audioButtonKey: const Key('hadith-audio-button'),
+                            audioTooltip: context.l10n.hadithAudioListen,
+                            onAudioTap: () => unawaited(
+                              // The whole list, so playback carries on from
+                              // hadith to hadith until Stop.
+                              audio.play(
+                                widget.book,
+                                widget.hadiths[_index],
+                                playlist: widget.hadiths,
+                              ),
+                            ),
+                            onAutoScrollTap: null,
+                          ),
+                        ),
+                      ),
+                    // The Hadith reader's own bar, not the app-wide one: while a
+                    // hadith is being read, the destinations that matter are this
+                    // feature's (books, search, my files) rather than
+                    // Quran/Fiqh/Tools. It reads in the interface language's
+                    // direction (RTL only in Arabic), not this page's RTL body.
+                    // A Stack+Align overlay, not
+                    // `Scaffold.bottomNavigationBar` — a floating capsule that the
+                    // page passes behind, not a solid bar reserving its own space.
+                    // The study tools (تخريج … ملاحظات), pinned just above the
+                    // bottom nav; their sheets open over the page but never over
+                    // either bar.
+                    // Stays when a tap hides the rest: with the bottom nav
+                    // away, the tools settle onto the screen's foot. Absent on a
+                    // Baab's title page — there is no hadith there to study.
+                    if (!_onTitlePage)
+                      Positioned.fill(
+                        child: HadithToolsLayer(
+                          bottomInset: _chromeVisible
+                              ? HadithBottomNav.heightOf(context)
+                              : MediaQuery.paddingOf(context).bottom,
+                          target: HadithToolTarget(
+                            book: widget.book,
+                            hadith: widget.hadiths[_index],
+                            chapter: widget
+                                .chaptersById[widget.hadiths[_index].chapterId],
+                          ),
+                          // All five, always: a tool with no data for this hadith
+                          // opens on a sheet that says so.
+                          visibleTools: HadithTool.values.toSet(),
+                          onOpenHadith: (hadith) =>
+                              unawaited(_openHadith(hadith)),
+                          onNarratorTap: (name) =>
+                              unawaited(_openNarratorInfo(name)),
+                          onNarratorSelected: _openNarratorProfile,
+                          summary:
+                              _toolSummaryHadithId == widget.hadiths[_index].id
+                              ? _toolSummary
+                              : null,
+                        ),
+                      ),
+                    Align(
+                      alignment: Alignment.bottomCenter,
                       child: _chrome(
                         context,
-                        HadithAudioPlayerBar(
-                          controller: audio,
-                          onPrevious: () => _playNeighbour(-1),
-                          onNext: () => _playNeighbour(1),
-                          onRange: () => unawaited(_openRange()),
-                        ),
-                      ),
-                    )
-                  else if (_audio case final audio? when _canListenHere)
-                    // Always on the left, whatever the interface language.
-                    Positioned(
-                      left: AppSpacing.sm,
-                      bottom: _audioDockBottom(context),
-                      child: Directionality(
-                        textDirection: context.interfaceDirection,
-                        child: ImmersiveQuickActions(
-                          visible: _chromeVisible,
-                          audioButtonKey: const Key('hadith-audio-button'),
-                          audioTooltip: context.l10n.hadithAudioListen,
-                          onAudioTap: () => unawaited(
-                            audio.play(
-                              widget.book,
-                              widget.hadiths[_index],
-                              upcoming: widget.hadiths.skip(_index + 1),
-                            ),
-                          ),
-                          onAutoScrollTap: null,
+                        hiddenOffset: const Offset(0, 1),
+                        HadithBottomNav(
+                          selected: HadithDestination.books,
+                          onSelected: _onNavSelected,
                         ),
                       ),
                     ),
-                  // The Hadith reader's own bar, not the app-wide one: while a
-                  // hadith is being read, the destinations that matter are this
-                  // feature's (books, search, my files) rather than
-                  // Quran/Fiqh/Tools. It reads in the interface language's
-                  // direction (RTL only in Arabic), not this page's RTL body.
-                  // A Stack+Align overlay, not
-                  // `Scaffold.bottomNavigationBar` — a floating capsule that the
-                  // page passes behind, not a solid bar reserving its own space.
-                  // The study tools (تخريج … ملاحظات), pinned just above the
-                  // bottom nav; their sheets open over the page but never over
-                  // either bar.
-                  // Stays when a tap hides the rest: with the bottom nav
-                  // away, the tools settle onto the screen's foot.
-                  Positioned.fill(
-                    child: HadithToolsLayer(
-                      bottomInset: _chromeVisible
-                          ? HadithBottomNav.heightOf(context)
-                          : MediaQuery.paddingOf(context).bottom,
-                      target: HadithToolTarget(
-                        book: widget.book,
-                        hadith: widget.hadiths[_index],
-                        chapter: widget
-                            .chaptersById[widget.hadiths[_index].chapterId],
-                      ),
-                      // All five, always: a tool with no data for this hadith
-                      // opens on a sheet that says so.
-                      visibleTools: HadithTool.values.toSet(),
-                      onOpenHadith: (hadith) => unawaited(_openHadith(hadith)),
-                      onNarratorTap: (name) =>
-                          unawaited(_openNarratorInfo(name)),
-                      onNarratorSelected: _openNarratorProfile,
-                      summary: _toolSummaryHadithId == widget.hadiths[_index].id
-                          ? _toolSummary
-                          : null,
-                    ),
-                  ),
-                  Align(
-                    alignment: Alignment.bottomCenter,
-                    child: _chrome(
-                      context,
-                      hiddenOffset: const Offset(0, 1),
-                      HadithBottomNav(
-                        selected: HadithDestination.books,
-                        onSelected: _onNavSelected,
-                      ),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A Baab's own page, read before its first hadith as a printed book sets
+/// it: the Kitab's title where a new Kitab begins (else a quiet reminder of
+/// it), the Baab's heading, and its tarjama in full. A Kitab with no Baabs
+/// gets the same page with just its title.
+class _SectionTitlePage extends StatelessWidget {
+  /// [full] — a heading's full wording — as (whole title, the lines after
+  /// it); [title] alone when there is no full wording.
+  static (String, String?) _fullHeading(String? full, String title) {
+    final lines = [
+      for (final line in (full ?? '').split('\n'))
+        if (line.trim().isNotEmpty) line.trim(),
+    ];
+    if (lines.isEmpty) return (title, null);
+    final rest = lines.skip(1).join('\n');
+    return (
+      lines.first.replaceFirst(RegExp(r'[\s.]+$'), ''),
+      rest.isEmpty ? null : rest,
+    );
+  }
+
+  final HadithBook book;
+  final HadithReaderSectionPage section;
+
+  /// Extra room at the foot of the page while the audio bar is up.
+  final double bottomInset;
+
+  const _SectionTitlePage({
+    super.key,
+    required this.book,
+    required this.section,
+    this.bottomInset = 0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = HadithReaderColors.of(context);
+    final baab = section.baabs.firstOrNull;
+    // The heading in full: a title shortened for lists ("…") is read from
+    // the full wording kept beside it, whose first line is the whole title
+    // and whose further lines are the tarjama.
+    final (heading, lead) = baab == null
+        ? _fullHeading(
+            section.chapter.introAr,
+            hadithChapterHeading(section.chapter),
+          )
+        : baab.isUntitled
+        ? (
+            hadithBaabHeading(baab),
+            (baab.introAr?.trim().isEmpty ?? true)
+                ? null
+                : baab.introAr!.trim(),
+          )
+        : _fullHeading(baab.introAr, hadithBaabHeading(baab));
+    final intros = [
+      ?lead,
+      for (final b in section.baabs.skip(1))
+        if (b.introAr?.trim() case final intro? when intro.isNotEmpty) intro,
+    ];
+    final padding = EdgeInsets.fromLTRB(
+      AppSpacing.xl,
+      AppSpacing.xl,
+      AppSpacing.xl,
+      AppSpacing.xl + HadithBottomNav.heightOf(context) + bottomInset,
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        padding: padding,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: (constraints.maxHeight - padding.vertical).clamp(
+              0,
+              double.infinity,
+            ),
+          ),
+          child: Column(
+            key: const Key('hadith-section-title-page'),
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                book.nameAr,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceMuted,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              // A Kitab's page carries its title alone; a Baab's page its
+              // heading alone — the two never share a page.
+              if (baab == null)
+                Text(
+                  heading,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    color: colors.onSurface,
+                    fontWeight: FontWeight.w700,
+                  ),
+                )
+              else
+                Text(
+                  heading,
+                  textAlign: TextAlign.center,
+                  style: ReadingType.arabicTitle.copyWith(
+                    color: colors.onSurface,
+                  ),
+                ),
+              const SizedBox(height: AppSpacing.lg),
+              Center(
+                child: Container(
+                  width: 56,
+                  height: 2,
+                  decoration: BoxDecoration(
+                    color: colors.accent,
+                    borderRadius: AppRadius.large,
+                  ),
+                ),
+              ),
+              for (final intro in intros) ...[
+                const SizedBox(height: AppSpacing.lg),
+                SelectionArea(
+                  child: Text(
+                    intro,
+                    textAlign: TextAlign.justify,
+                    style: ReadingType.arabic.copyWith(color: colors.onSurface),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Bookmarks the hadith on screen, or removes its bookmark — filled while it
+/// is bookmarked, like the Mushaf reader's own bookmark button.
+class _BookmarkButton extends StatelessWidget {
+  final HadithBookmarkProvider bookmarks;
+  final Hadith hadith;
+
+  const _BookmarkButton({required this.bookmarks, required this.hadith});
+
+  Future<void> _toggle(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
+    final wasBookmarked = bookmarks.isBookmarked(hadith.id);
+    try {
+      await bookmarks.toggle(hadith);
+    } catch (_) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            wasBookmarked ? l10n.bookmarkRemoveFailed : l10n.bookmarkSaveFailed,
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final saved = bookmarks.isBookmarked(hadith.id);
+    return IconButton(
+      icon: Icon(
+        saved ? FlutterRemix.bookmark_fill : FlutterRemix.bookmark_line,
+      ),
+      tooltip: saved
+          ? context.l10n.bookmarkRemove
+          : context.l10n.readerAddBookmark,
+      onPressed: () => unawaited(_toggle(context)),
     );
   }
 }
@@ -915,7 +1265,12 @@ class _HadithCard extends StatelessWidget {
 
   /// Extra room at the foot of the page while the audio bar is up.
   final double audioBarInset;
+
+  /// A name tapped in text with no markup — matched against the chain.
   final ValueChanged<String> onNarratorTap;
+
+  /// A narrator the text itself marks, by id.
+  final void Function(int narratorId, String name) onNarratorSelected;
 
   const _HadithCard({
     super.key,
@@ -925,33 +1280,23 @@ class _HadithCard extends StatelessWidget {
     required this.showTranslation,
     this.audioBarInset = 0,
     required this.onNarratorTap,
+    required this.onNarratorSelected,
   });
 
   @override
   Widget build(BuildContext context) {
-    // The whole hadith as sunnah.com prints it: for ~9,200 hadiths the stored
-    // `arabic_text` stops short, and the rest — the narration's closing
-    // words, other narrators' wordings, then often the compiler's own remark
-    // — sits in `sunnah_hadith_text.arabic_after`. The narration follows
-    // straight on, never cut; the compiler's remark goes to شرح.
-    return FutureBuilder<HadithFullText>(
-      future: context.read<HadithProvider>().hadithText(hadith),
-      builder: (context, snapshot) =>
-          _content(context, snapshot.data ?? HadithFullText.none),
+    // The edition's own structure — isnad, matn, the compiler's remark —
+    // once its markup loads; the plain text until then.
+    return FutureBuilder<HadithMarkup?>(
+      future: context.read<HadithProvider>().markupFor(hadith),
+      builder: (context, snapshot) => _content(context, snapshot.data),
     );
   }
 
-  Widget _content(BuildContext context, HadithFullText full) {
+  Widget _content(BuildContext context, HadithMarkup? markup) {
     final theme = Theme.of(context);
     final colors = HadithReaderColors.of(context);
-    final translation =
-        translationOf(hadith, book.slug) ?? _nonEmpty(full.englishFull);
-    // The narration only: a confirmed compiler's remark is shown once,
-    // in شرح (see `splitCompilerRemark`).
-    final arabicAfter = splitCompilerRemark(
-      full.arabicAfter,
-      book.slug,
-    ).narration;
+    final translation = translationOf(hadith, book.slug);
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
@@ -970,17 +1315,20 @@ class _HadithCard extends StatelessWidget {
         children: [
           _HadithLocation(book: book, chapter: chapter, hadith: hadith),
           const SizedBox(height: AppSpacing.xl),
-          SelectionArea(
-            child: NarratorSpan(
-              segments: [
-                ...buildHadithSegments(hadith),
-                if (arabicAfter != null)
-                  IsnadSegment(' $arabicAfter', IsnadSegmentType.matn),
-              ],
-              onNarratorTap: onNarratorTap,
-              style: ReadingType.arabicStrong,
+          if (markup != null)
+            HadithStructuredText(
+              markup: markup,
+              bookSlug: book.slug,
+              onNarratorTap: onNarratorSelected,
+            )
+          else
+            SelectionArea(
+              child: NarratorSpan(
+                segments: buildHadithSegments(hadith),
+                onNarratorTap: onNarratorTap,
+                style: ReadingType.arabicStrong,
+              ),
             ),
-          ),
           if (showTranslation && translation != null) ...[
             const SizedBox(height: AppSpacing.lg),
             Text(
@@ -998,17 +1346,10 @@ class _HadithCard extends StatelessWidget {
   }
 }
 
-String? _nonEmpty(String? text) {
-  final trimmed = text?.trim();
-  return trimmed == null || trimmed.isEmpty ? null : trimmed;
-}
-
-/// Where this hadith sits, top of the page, in hierarchy order: Book,
-/// Kitab, Baab, hadith number — titles only, as `assets/hadith.db` names
-/// them (Kitab and Baab titles already open with "كتاب"/"باب"), one per line
-/// in one card so the four read as a single breadcrumb. The Baab line is
-/// absent where sunnah.com gives the Kitab no Baabs (Ahmad, Darimi, most of
-/// Malik) — never invented.
+/// Where this hadith sits, top of the page: the Book, one compact line of
+/// facts (number, kind of report, volume and page, al-Albani's grading),
+/// then the Kitab and Baab titles as the edition prints them. The Baab line
+/// is absent where the Kitab has no Baabs — never invented.
 class _HadithLocation extends StatelessWidget {
   final HadithBook book;
   final HadithChapter? chapter;
@@ -1025,8 +1366,11 @@ class _HadithLocation extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = HadithReaderColors.of(context);
     final chapter = this.chapter;
-    final numberLine = hadithNumberLine(hadith);
 
+    final facts = _facts(hadith);
+
+    // One card: the book, one line of facts, then the Kitab and Baab
+    // titles in full, however many lines they take.
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
@@ -1041,36 +1385,64 @@ class _HadithLocation extends StatelessWidget {
             book.nameAr,
             textDirection: TextDirection.rtl,
             textAlign: TextAlign.right,
-            style: theme.textTheme.titleMedium?.copyWith(
-              color: colors.onChipFill,
+            style: theme.textTheme.titleLarge?.copyWith(
+              color: colors.onSurface,
               fontWeight: FontWeight.w700,
             ),
           ),
+          // 2. "مرفوع | مجلد : 1 | صفحة : 6 | حديث : 1" — each piece only
+          // where the data gives it, the number last and in bold.
+          if (facts.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text.rich(
+              TextSpan(
+                children: [
+                  for (final (i, (label, value)) in facts.indexed) ...[
+                    if (i > 0) const TextSpan(text: ' | '),
+                    TextSpan(
+                      text: label == null ? value : '$label : $value',
+                      style: label == 'حديث'
+                          ? const TextStyle(fontWeight: FontWeight.w700)
+                          : null,
+                    ),
+                  ],
+                ],
+              ),
+              key: const Key('hadith-facts'),
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.right,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.onSurface,
+              ),
+            ),
+          ],
           if (chapter != null) ...[
-            // 2. Chapter (Kitab)
+            // 3. Chapter (Kitab)
             const SizedBox(height: AppSpacing.xs),
             _ChapterHeading(chapter: chapter),
-            // 3. Baab
+            // 4. Baab
             if (hadith.baabId case final baabId?)
               _BaabHeading(chapter: chapter, baabId: baabId),
           ],
-          // 4. Hadith number — or, for an entry sunnah.com leaves
-          // unnumbered, its reference as the only identifier it has.
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            numberLine ?? hadith.reference,
-            textDirection: numberLine == null
-                ? TextDirection.ltr
-                : TextDirection.rtl,
-            textAlign: TextAlign.right,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: colors.onChipFill,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
         ],
       ),
     );
+  }
+
+  /// (label, value) pieces of the facts line, in reading order: the kind
+  /// of report, the printed edition's volume and page, the hadith number.
+  /// The grading lives in the حكم tool.
+  static List<(String?, String)> _facts(Hadith hadith) {
+    final page = hadith.volumePage?.split('/');
+    return [
+      if (hadith.hadithType case final type?) (null, type),
+      if (page != null && page.length == 2) ...[
+        ('مجلد', page[0]),
+        ('صفحة', page[1]),
+      ],
+      // Every number the entry stores — "3993، 3994" for joined hadiths.
+      if (hadith.numberLabel() case final n?) ('حديث', n),
+    ];
   }
 }
 

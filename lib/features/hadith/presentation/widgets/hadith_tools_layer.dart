@@ -589,8 +589,8 @@ class _TakhrijBodyState extends State<_TakhrijBody> {
   /// The compiler's own "وفي الباب عن …", if he gave one.
   late final Future<String?> _fiAlBab = context
       .read<HadithProvider>()
-      .hadithText(widget.target.hadith)
-      .then((text) => fiAlBabSentence(text.arabicAfter));
+      .markupFor(widget.target.hadith)
+      .then((markup) => fiAlBabSentence(markup?.slice(markup.tail)));
 
   static RelatedNarrationKind _kindOf(_TakhrijTab tab) => switch (tab) {
     _TakhrijTab.mutabaat => RelatedNarrationKind.mutabaah,

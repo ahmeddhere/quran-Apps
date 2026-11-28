@@ -777,6 +777,12 @@ class AppLocalizationsSo extends AppLocalizations {
   String get audioSavedTag => 'La keydiyay';
 
   @override
+  String get audioNewTag => 'Cusub';
+
+  @override
+  String get audioNewReciters => 'Qaarriyo cusub';
+
+  @override
   String tafsirNotAvailableYet(int surah, int ayah) {
     return 'Tafsiirka $surah:$ayah weli lama heli karo.';
   }
@@ -1688,6 +1694,16 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get tasbihTargetCount => 'Tirada hadafka';
+
+  @override
+  String get tasbihCountPerTap => 'Tirinta taabasho kasta';
+
+  @override
+  String get tasbihCountPerTapHint =>
+      'Inta taabasho kastaa ku darayso — tusaale 10 marka aad tobanka farood hal mar ku tirinayso.';
+
+  @override
+  String get tasbihCustomStep => 'Gaar ah';
 
   @override
   String tasbihOfTarget(int target) {
@@ -3120,4 +3136,350 @@ class AppLocalizationsSo extends AppLocalizations {
   String activityPageNumber(String page) {
     return 'Bogga $page';
   }
+
+  @override
+  String get prayerTimesTitle => 'Waqtiyada Salaadda';
+
+  @override
+  String get prayerFajr => 'Subax';
+
+  @override
+  String get prayerSunrise => 'Qorrax-ka-soo-bax';
+
+  @override
+  String get prayerDhuhr => 'Duhur';
+
+  @override
+  String get prayerAsr => 'Casar';
+
+  @override
+  String get prayerMaghrib => 'Maqrib';
+
+  @override
+  String get prayerIsha => 'Cishaa';
+
+  @override
+  String get prayerTimesNext => 'Salaadda xigta';
+
+  @override
+  String prayerTimesIn(String duration) {
+    return '$duration kadib';
+  }
+
+  @override
+  String prayerTimesHoursMinutes(String hours, String minutes) {
+    return '$hours saac $minutes daq';
+  }
+
+  @override
+  String prayerTimesMinutes(String minutes) {
+    return '$minutes daqiiqo';
+  }
+
+  @override
+  String get prayerTimesToday => 'Maanta';
+
+  @override
+  String get prayerTimesMethod => 'Habka xisaabinta';
+
+  @override
+  String get prayerAsrStandard => 'Caadi (Shaafici, Maaliki, Xanbali)';
+
+  @override
+  String get prayerAsrHanafi => 'Xanafi';
+
+  @override
+  String get prayerMethodMwl => 'Ururka Caalamka Islaamka';
+
+  @override
+  String get prayerMethodEgyptian => 'Hay\'adda Guud ee Sahanka Masar';
+
+  @override
+  String get prayerMethodUmmAlQura => 'Umm al-Qura, Makkah';
+
+  @override
+  String get prayerMethodKarachi => 'Jaamacadda Cilmiga Islaamka, Karachi';
+
+  @override
+  String get prayerMethodIsna => 'Ururka Islaamka ee Waqooyiga Ameerika';
+
+  @override
+  String get prayerMethodGulf => 'Gobolka Khaliijka';
+
+  @override
+  String get prayerMethodKuwait => 'Kuwayt';
+
+  @override
+  String get prayerMethodQatar => 'Qadar';
+
+  @override
+  String get prayerMethodSingapore => 'Singapore';
+
+  @override
+  String get prayerMethodTurkey => 'Turkiga (Diyanet)';
+
+  @override
+  String get prayerTimesServiceOffBody =>
+      'Ka shid goobta dejinta qalabkaaga si waqtiyada salaadda loogu xisaabiyo meesha aad joogto.';
+
+  @override
+  String get prayerTimesPermissionBody =>
+      'Waqtiyada salaadda waxay u baahan yihiin goobtaada hal mar si loo xisaabiyo waqtiyada maanta. Waxba meelna looma diro — xisaabtu waxay ka dhacdaa qalabkan oo keliya.';
+
+  @override
+  String get prayerTimesPermissionDeniedBody =>
+      'Gelitaanka goobta waa laga xiray app-kan. Ka fur Dejinta si aad u aragto waqtiyada salaadda meesha aad joogto.';
+
+  @override
+  String get prayerTimesNote =>
+      'Waqtiyada waxaa lagu xisaabiyaa qalabkan. Jadwalka masjidkaagu wuxuu ku kala duwanaan karaa dhowr daqiiqo.';
+
+  @override
+  String get prayerSetupTitle => 'Sidee loo xisaabiyaa waqtiyada salaadda?';
+
+  @override
+  String get prayerSetupBody =>
+      'Dooro habka uu raaco masjidka xaafaddaadu. Waad beddeli kartaa wakhti kasta.';
+
+  @override
+  String get prayerSetupSuggested => 'Lagu taliyay goobtaada';
+
+  @override
+  String get prayerSetupConfirm => 'Tus waqtiyada salaadda';
+
+  @override
+  String get prayerAsrHanafiHint =>
+      'Casar dambe, marka hooska shay uu labanlaabmo';
+
+  @override
+  String get prayerRegionMwl => 'Yurub, Bariga Fog, qaybo ka mid ah Ameerika';
+
+  @override
+  String get prayerRegionEgyptian => 'Afrika, Suuriya, Ciraaq, Lubnaan';
+
+  @override
+  String get prayerRegionUmmAlQura => 'Sacuudiga, Yaman';
+
+  @override
+  String get prayerRegionKarachi =>
+      'Bakistaan, Hindiya, Bangaladheesh, Afgaanistaan';
+
+  @override
+  String get prayerRegionIsna => 'Maraykanka, Kanada';
+
+  @override
+  String get prayerRegionGulf => 'Imaaraadka, Cumaan, Baxrayn';
+
+  @override
+  String get prayerRegionKuwait => 'Kuwayt';
+
+  @override
+  String get prayerRegionQatar => 'Qadar';
+
+  @override
+  String get prayerRegionSingapore => 'Singapore, Malaysia, Indoneesiya';
+
+  @override
+  String get prayerRegionTurkey => 'Turkiga, Balkanka';
+
+  @override
+  String get prayerSettingsTitle => 'Dejinta salaadda';
+
+  @override
+  String get prayerSettingsMadhab => 'Madhabka (dugsiga fiqhiga)';
+
+  @override
+  String get prayerSettingsPreferences => 'Doorbidyada';
+
+  @override
+  String get prayerNotifyTitle => 'Ogeysiisyada salaadda';
+
+  @override
+  String get prayerNotifyBody =>
+      'La soo socodsii marka waqti salaad kasta galo';
+
+  @override
+  String get prayerAutoLocationTitle => 'Si toos ah u ogow goobta';
+
+  @override
+  String get prayerAutoLocationBody =>
+      'Isticmaal GPS si waqtiyadu u saxnaadaan';
+
+  @override
+  String get prayerSettingsSave => 'Kaydi dejinta';
+
+  @override
+  String prayerNotificationBody(String prayer) {
+    return 'Waa waqtigii salaadda $prayer.';
+  }
+
+  @override
+  String get prayerTimesWeek => 'Toddobaadkan';
+
+  @override
+  String get prayerTimesMonth => 'Bishan';
+
+  @override
+  String get prayerScheduleFilter => 'Muuji jadwalka';
+
+  @override
+  String get prayerScheduleDay => 'Maalin';
+
+  @override
+  String prayerIqamahAt(String time) {
+    return 'Iqaamo $time';
+  }
+
+  @override
+  String prayerIqamahIn(String duration) {
+    return 'Iqaamo $duration kadib';
+  }
+
+  @override
+  String get prayerVoiceTitle => 'Codka addimada';
+
+  @override
+  String get prayerVoiceMakkah => 'Makkah · Masjidul Xaraam';
+
+  @override
+  String get prayerVoiceMadinah => 'Madiina · Masjidka Nabiga';
+
+  @override
+  String get prayerVoicePreview => 'Dhagayso';
+
+  @override
+  String get prayerVoiceStop => 'Jooji';
+
+  @override
+  String get prayerVoiceMissing => 'Codkan weli kuma jiro app-ka.';
+
+  @override
+  String get prayerAlertsTitle => 'Sida laguu ogeysiinayo';
+
+  @override
+  String get prayerAlertsHint => 'Isku mid shanta salaadood.';
+
+  @override
+  String get prayerAlertAdhan => 'Codka addimada';
+
+  @override
+  String get prayerAlertVibrate => 'Gariir kaliya';
+
+  @override
+  String prayerChannelAdhan(String voice) {
+    return 'Addimo · $voice';
+  }
+
+  @override
+  String get prayerChannelVibrate => 'Waqtiyada salaadda · gariir';
+
+  @override
+  String get prayerVoiceHargeisa => 'Hargeysa · Masjidka Cali Mataan';
+
+  @override
+  String get prayerVoiceSyria => 'Sabaax Fakhri · Suuriya';
+
+  @override
+  String get prayerVoiceAaqib => 'Caaqib Casiis';
+
+  @override
+  String get prayerVoiceArkani => 'Ibraahim Al-Arkaani';
+
+  @override
+  String get prayerVoiceQatami => 'Naasir Al-Qadaami';
+
+  @override
+  String get prayerVoiceKhatba => 'Suhayb Khadba';
+
+  @override
+  String get prayerVoiceChebae => 'Maalik Shabaa';
+
+  @override
+  String get prayerStyleHijazi => 'Makki';
+
+  @override
+  String get prayerStyleMadani => 'Madani';
+
+  @override
+  String get prayerStyleGulf => 'Khaliiji';
+
+  @override
+  String get prayerStyleLevantine => 'Shaami';
+
+  @override
+  String get prayerStyleOther => 'Kale';
+
+  @override
+  String get prayerFajrVoiceTitle => 'Addinta Subax';
+
+  @override
+  String get prayerFajrVoiceHint =>
+      'Subaxda waxaa had iyo jeer la dhawaajiyaa addinteeda gaarka ah, oo leh “salaaddu way ka khayr badan tahay hurdada”.';
+
+  @override
+  String get prayerFajrSame => 'Codka salaadaha kale oo kale';
+
+  @override
+  String get prayerSectionCalculation => 'Xisaabinta';
+
+  @override
+  String get prayerSectionAadhan => 'Addinta';
+
+  @override
+  String get prayerSectionLocation => 'Goobta';
+
+  @override
+  String get prayerVoiceUse => 'Dooro codkan';
+
+  @override
+  String get prayerVoiceTapToHear => 'Taabo cod si aad u maqasho';
+
+  @override
+  String get prayerAsrStandardShort => 'Caadi';
+
+  @override
+  String get prayerMaqamTitle => 'Maqaam';
+
+  @override
+  String get prayerColumnAdhan => 'Addimo';
+
+  @override
+  String get prayerColumnIqamah => 'Iqaamo';
+
+  @override
+  String get prayerAlertOff => 'Dansan';
+
+  @override
+  String get prayerModeSilent => 'Aamus';
+
+  @override
+  String get prayerModeVibrate => 'Gariir kaliya';
+
+  @override
+  String get prayerModeSound => 'Cod kaliya';
+
+  @override
+  String get prayerModeSoundVibrate => 'Cod + gariir';
+
+  @override
+  String get prayerStopAdhan => 'Jooji addimada';
+
+  @override
+  String get prayerStopAdhanHint =>
+      'Si aad u joojiso addimada: taabo ogeysiiska, riix “Jooji addimada”, ama riix badhanka codka.';
+
+  @override
+  String get prayerMethodAll => 'Dhammaan hababka';
+
+  @override
+  String get prayerSegAdhan => 'Addimo';
+
+  @override
+  String get prayerSegSound => 'Cod';
+
+  @override
+  String get prayerSegVibrate => 'Gariir';
+
+  @override
+  String get prayerSegSilent => 'Aamus';
 }

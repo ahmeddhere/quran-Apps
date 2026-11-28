@@ -49,9 +49,16 @@ class TasmeeAyah {
   /// Whether the session has moved on from this ayah.
   bool settled = false;
 
-  TasmeeAyah(this.ayah, this.words);
+  /// Which try at the whole ayah this is: 1, then one more each time it is
+  /// recited again for too many mistakes.
+  final int attempt;
+
+  TasmeeAyah(this.ayah, this.words, {this.attempt = 1});
 
   bool get finished => cursor >= words.length;
+
+  /// Mistakes in this ayah so far: every miss, on any word.
+  int get mistakeCount => misses.values.fold(0, (sum, n) => sum + n);
 
   /// Whether the try going on has heard every word left, in order.
   bool get allHeard => cursor + _live >= words.length;
@@ -190,12 +197,14 @@ class TasmeeAyah {
     return null;
   }
 
-  /// Null until [settled]: right with no slip, right after a slip, or a
-  /// word had to be given.
+  /// Null until [settled]: right with no slip, right after a slip (or on a
+  /// repeat of the whole ayah), or a word had to be given.
   SubacRecallGrade? get grade {
     if (!settled) return null;
     if (hinted.isNotEmpty) return SubacRecallGrade.hinted;
-    return misses.isEmpty ? SubacRecallGrade.good : SubacRecallGrade.fixed;
+    return misses.isEmpty && attempt == 1
+        ? SubacRecallGrade.good
+        : SubacRecallGrade.fixed;
   }
 
   /// The ring's colour in the shared page marks' terms.

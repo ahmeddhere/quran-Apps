@@ -512,30 +512,34 @@ recognizers are only registered on an axis that actually has somewhere to go.
 
 ### Keeping the screen awake
 
-A Mushaf page is looked at for minutes without being touched, which is exactly
-what the system's idle timer reads as "nobody is here" — so the display dims and
-locks mid-ayah. `KeepScreenAwake` (`lib/core/utils/keep_screen_awake.dart`)
-wraps the reader and holds `wakelock_plus`' lock for as long as its subtree is on
-screen.
+The screen stays awake for as long as the app is in front, on every screen —
+a Mushaf page, a hadith or a dhikr is looked at for minutes without being
+touched, which is exactly what the system's idle timer reads as "nobody is
+here". There is **one** holder, `KeepScreenAwake`
+(`lib/core/utils/keep_screen_awake.dart`), mounted in `QuranApp` above the
+`MaterialApp`; no screen takes or drops the lock itself.
 
-It is a widget rather than a pair of calls in `initState`/`dispose`, so the
-lock's lifetime **is** the reader's presence: taken when the route is pushed and
-released when it is popped, back gesture and unwinding exception included.
+It has to be one. The platform has a single lock, and per-screen holders each
+kept their own idea of whether it was held: popping the Hadith reader back to
+the Mushaf released it out from under the Mushaf, and on first launch the
+download screen's release left the language and permission steps — each stage
+swaps the whole `MaterialApp` — with none, so the screen slept only the first
+time the app was opened.
 
 | event | what happens to the lock |
 |---|---|
-| the reader is pushed | taken |
-| the device is rotated | untouched — the `State` survives, so there is no window in either orientation where the idle timer restarts |
-| the app leaves the foreground | released, so a backgrounded reader never holds anyone else's screen awake |
-| the app comes back | taken again |
-| the reader is popped | released |
+| the activity is created | taken natively in `MainActivity.onCreate`, before the first frame |
+| the app widget mounts | taken from Dart too (and on iOS) |
+| any route is pushed, popped or replaced; a first-launch stage changes | untouched |
+| the device is rotated | untouched — nothing above the navigator remounts |
+| the app is inactive, hidden or paused | untouched — the lock only applies to a visible window, so a backgrounded app never holds the device awake |
+| the app is resumed | re-asserted |
 
-On Android this is `FLAG_KEEP_SCREEN_ON` on the activity's window — no manifest
-permission — and on iOS `isIdleTimerDisabled`. Platform calls are chained rather
-than fired concurrently, so a fast app switch ends on the last request rather
-than the slowest, and a platform that has no wakelock to give (or a plugin that
-is not registered, as under `flutter test`) is swallowed: the screen behaves as
-it did before and reading is unaffected.
+On Android this is `FLAG_KEEP_SCREEN_ON` on the activity's window — no
+manifest permission and no `WakeLock` — and on iOS `isIdleTimerDisabled`.
+Platform calls are chained rather than fired concurrently, and a platform that
+has no wakelock to give (or a plugin that is not registered, as under
+`flutter test`) is swallowed.
 
 ## Theming
 
@@ -576,11 +580,11 @@ dart format lib test
 | `test/quran_page_loading_test.dart` | what a leaf shows while its page is being made: never blank, a page already in memory never showing it, only the waiting leaf showing it, the light sheet under it, the failure state, and where the badge sits |
 | `test/startup_destination_test.dart` | where the app opens and in which theme: the index in light for a device that has never read, the last-read page over the index for one that has, and a stored theme still winning |
 | `test/reader_navigation_test.dart` | RTL navigation, chrome, inline search, go-to-page, bookmarks, dark mode |
-| `test/reader_rotation_test.dart` | rotation keeping the page, the place in it, the zoom, the reading direction and the screen wakelock; pinch, pan and drag |
+| `test/reader_rotation_test.dart` | rotation keeping the page, the place in it, the zoom, the reading direction (and that the reader leaves the screen wakelock alone); pinch, pan and drag |
 | `test/continuous_auto_scroll_test.dart` | Auto Scroll: the one button, its continuous view, pausing/resuming from the middle of the page, the speed zones, the immersive top bar, rotation, and what it preserves from paginated reading |
 | `test/reader_menu_test.dart` | the reader's ⋮ menu in isolation: anchoring, sizing, colours, dismissal |
 | `test/index_menu_test.dart` | the index's ⋮ menu in isolation: its three actions, headings, tap targets, toggle state |
-| `test/keep_screen_awake_test.dart` | the wakelock's lifetime: taken with the subtree, dropped with it, dropped while backgrounded, untouched by a rotation |
+| `test/keep_screen_awake_test.dart` | the app-wide wakelock: taken on mount, untouched by routes, stage swaps, backgrounding and rotation, re-asserted on resume |
 | `test/quran_page_metadata_test.dart` | the margins around a page: Surah/Juz'/folio placement, the binding rules riding with the leaf, both across screen sizes and the gesture bar |
 | `test/mushaf_binding_rules_test.dart` | the ruling geometry as pure maths: which edge is the gutter, the pair staying a pair, and both staying in the margin |
 | `test/theme_contrast_test.dart` | WCAG contrast of every ink/ground pair both themes actually paint |

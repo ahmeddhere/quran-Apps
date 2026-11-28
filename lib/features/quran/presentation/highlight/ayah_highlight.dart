@@ -9,7 +9,11 @@ import 'package:flutter/foundation.dart';
 /// per-word rounded boxes for a mark that means "this verse, right now"
 /// ([selection], [playing], [subacUser]), or one continuous strip per line for
 /// a quiet whole-verse filing mark ([tag]) — inside `MushafHighlightLayer`.
-enum AyahHighlightStyle { tag, selection, playing, subacUser }
+///
+/// [noteFocus] is the odd one out: it marks a single *word* (see
+/// [AyahHighlight.word]), shown while that word's note is open. It outranks the
+/// rest, so its ayah's general wash gives way to it.
+enum AyahHighlightStyle { tag, selection, playing, subacUser, noteFocus }
 
 /// One ayah to wash, and how. The single unit every surface that shows Mushaf
 /// text passes to `MushafHighlightLayer` — the reader's paginated and
@@ -20,17 +24,22 @@ class AyahHighlight {
   final int ayah;
   final AyahHighlightStyle style;
 
-  const AyahHighlight(this.surah, this.ayah, this.style);
+  /// The word position to mark, for [AyahHighlightStyle.noteFocus]; null
+  /// washes the whole ayah.
+  final int? word;
+
+  const AyahHighlight(this.surah, this.ayah, this.style, {this.word});
 
   @override
   bool operator ==(Object other) =>
       other is AyahHighlight &&
       other.surah == surah &&
       other.ayah == ayah &&
-      other.style == style;
+      other.style == style &&
+      other.word == word;
 
   @override
-  int get hashCode => Object.hash(surah, ayah, style);
+  int get hashCode => Object.hash(surah, ayah, style, word);
 
   @override
   String toString() => 'AyahHighlight($surah:$ayah, ${style.name})';

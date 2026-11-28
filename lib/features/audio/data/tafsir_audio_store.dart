@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
+import '../../../core/platform/download_keep_alive.dart';
 import 'tafsir_audio_config.dart';
 
 /// Why a tafsir file could not be downloaded — specific enough for the reader
@@ -53,7 +54,7 @@ class TafsirDownloadCancelled implements Exception {
   String toString() => 'TafsirDownloadCancelled';
 }
 
-/// Sheekh Ali Mohamed Salah's tafsir files on this device.
+/// Sheekh Abdiqani Cayni's tafsir files on this device.
 ///
 /// One complete file per hizb, downloaded whole and kept — never a per-ayah
 /// clip, because one file carries the tafsir of fifty-odd ayahs and every
@@ -139,21 +140,43 @@ class TafsirAudioStore {
   /// download stops, its `.part` is removed and [TafsirDownloadCancelled] is
   /// thrown. Like [onProgress] it belongs to the caller that started the
   /// download — one that joins it in flight cannot stop it.
+  ///
+  /// [keepAliveLabel], when given, holds a download this call starts as a
+  /// foreground service (see [DownloadKeepAlive]) under that label, so Play
+  /// pressed just before the reader leaves the app still fetches its file. A
+  /// file already on disk, or one joined in flight, starts none.
   Future<String> ensureDownloaded(
     String fileName, {
     void Function(int received, int? total)? onProgress,
     bool Function()? isCancelled,
+    String? keepAliveLabel,
   }) async {
     final file = fileFor(fileName);
     if (await isDownloaded(fileName)) return file.path;
 
+    final joined = _inFlight[fileName];
+    if (joined != null) return joined;
+    Future<String> start([void Function(double?)? report]) => _download(
+      fileName,
+      file,
+      report == null
+          ? onProgress
+          : (received, total) {
+              report(total == null || total <= 0 ? null : received / total);
+              onProgress?.call(received, total);
+            },
+      isCancelled,
+    );
     // A block body, not `() => _inFlight.remove(fileName)`: `remove` returns
     // the removed value — this very future — and `whenComplete` waits on any
     // future its callback returns, so the arrow form waits on itself forever.
-    return _inFlight[fileName] ??=
-        _download(fileName, file, onProgress, isCancelled).whenComplete(() {
-          _inFlight.remove(fileName);
-        });
+    return _inFlight[fileName] =
+        (keepAliveLabel == null
+                ? start()
+                : DownloadKeepAlive.instance.track(keepAliveLabel, start))
+            .whenComplete(() {
+              _inFlight.remove(fileName);
+            });
   }
 
   /// Whether [fileName] is being downloaded right now, by any caller.
@@ -163,6 +186,18 @@ class TafsirAudioStore {
   Future<int> sizeOf(String fileName) async {
     final file = fileFor(fileName);
     return await file.exists() ? file.length() : 0;
+  }
+
+  /// The name of every whole file in [directory] — never a `.part`, nor an
+  /// empty file (see [isDownloaded]).
+  Future<Set<String>> downloadedFileNames() async {
+    if (!await directory.exists()) return {};
+    final names = <String>{};
+    await for (final entity in directory.list()) {
+      if (entity is! File || entity.path.endsWith('.part')) continue;
+      if (await entity.length() > 0) names.add(p.basename(entity.path));
+    }
+    return names;
   }
 
   /// Deletes the downloaded copy of [fileName], if there is one.

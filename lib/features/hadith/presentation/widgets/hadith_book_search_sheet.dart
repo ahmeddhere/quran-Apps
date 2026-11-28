@@ -117,7 +117,7 @@ class _HadithBookSearchSheetState extends State<_HadithBookSearchSheet> {
     final results = asHadithNumber != null
         ? (await provider.hadithsForBook(
             widget.book,
-          )).where((h) => h.hadithNumber == asHadithNumber).toList()
+          )).where((h) => h.hasNumber(asHadithNumber)).toList()
         : (await provider.search(
             query,
           )).where((h) => h.bookId == widget.book.id).toList();

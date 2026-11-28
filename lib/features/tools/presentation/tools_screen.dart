@@ -7,19 +7,16 @@ import '../../../core/widgets/coming_soon_view.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../../core/widgets/sheet_body.dart';
 import '../../../l10n/l10n.dart';
+import '../../fiqh/presentation/fiqh_screen.dart';
 import '../../quran/presentation/widgets/reader_bottom_nav.dart';
-import 'adawaat_screen.dart';
-import 'widgets/adhkar_card.dart';
 import 'widgets/daily_reminder_card.dart';
 import 'widgets/tool_card.dart';
 
 /// Maktabada (the Library) — the bottom nav's [ReaderDestination.tools]
 /// destination. One compact row of three entries — Duruus (lessons),
-/// Muxaadaraat (lectures) and Adawaat, which holds every standalone tool
-/// this page used to list itself (see [AdawaatScreen]) — then the Adhkar
-/// card's Morning and Evening lists (see [AdhkarCard]) and, filling the
-/// rest of the page, Thaakiratal Yowm: the day's hadith or dua (see
-/// [DailyReminderCard]).
+/// Muxaadaraat (lectures) and Fiqh al-Shafi'i (see `FiqhScreen`) — then
+/// Thaakiratal Yowm, the day's hadith or dua (see [DailyReminderCard]). The tools
+/// themselves have their own bottom-nav slot, [ReaderDestination.adawaat].
 class ToolsScreen extends StatelessWidget {
   final int currentPage;
 
@@ -50,6 +47,9 @@ class ToolsScreen extends StatelessWidget {
     required this.onToggleMemorize,
     required this.onSwitchDestination,
   });
+
+  /// The reminder card's tallest; a longer reminder scrolls inside the card.
+  static const double _reminderMaxHeight = 320;
 
   /// Opens the screen and resolves to the page the reader should turn to, or
   /// null if it was closed without choosing one.
@@ -112,7 +112,7 @@ class ToolsScreen extends StatelessWidget {
                       childAspectRatio: 0.9,
                       children: [
                         ToolCard(
-                          icon: FlutterRemix.book_read_line,
+                          svgName: 'ic_lessons_filled',
                           label: l10n.libraryLessons,
                           onTap: () => _ComingSoonScreen.show(
                             context,
@@ -121,7 +121,7 @@ class ToolsScreen extends StatelessWidget {
                           ),
                         ),
                         ToolCard(
-                          icon: FlutterRemix.mic_line,
+                          svgName: 'ic_lectures_filled',
                           label: l10n.libraryLectures,
                           onTap: () => _ComingSoonScreen.show(
                             context,
@@ -130,14 +130,15 @@ class ToolsScreen extends StatelessWidget {
                           ),
                         ),
                         ToolCard(
-                          icon: FlutterRemix.tools_line,
-                          label: l10n.libraryTools,
-                          onTap: () => AdawaatScreen.show(context),
+                          svgName: 'ic_fiqh_filled',
+                          label: l10n.fiqhNavLabel,
+                          onTap: () => FiqhScreen.show(
+                            context,
+                            onSwitchDestination: onSwitchDestination,
+                          ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: AppSpacing.lg),
-                    const AdhkarCard(),
                     SectionHeader(
                       l10n.dailyReminderTitle,
                       padding: const EdgeInsetsDirectional.only(
@@ -145,9 +146,16 @@ class ToolsScreen extends StatelessWidget {
                         bottom: AppSpacing.md,
                       ),
                     ),
-                    Expanded(
-                      child: DailyReminderCard(
-                        onSwitchDestination: onSwitchDestination,
+                    // Takes what height is left, up to its own cap; a
+                    // longer reminder scrolls inside the card.
+                    Flexible(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxHeight: _reminderMaxHeight,
+                        ),
+                        child: DailyReminderCard(
+                          onSwitchDestination: onSwitchDestination,
+                        ),
                       ),
                     ),
                   ],

@@ -1,11 +1,10 @@
-import 'package:flutter/foundation.dart' show compute;
-
 import '../../../core/utils/arabic_text.dart';
 import '../domain/hadith.dart';
 import '../domain/hadith_baab.dart';
 import '../domain/hadith_book.dart';
 import '../domain/hadith_chapter.dart';
 import '../domain/hadith_grade_record.dart';
+import '../domain/hadith_markup.dart';
 import '../domain/hadith_metadata.dart';
 import '../domain/hadith_repository.dart';
 import '../domain/hadith_scholarly.dart';
@@ -14,27 +13,22 @@ import 'hadith_database_data_source.dart';
 /// SQLite-backed [HadithRepository].
 ///
 /// Books/chapters/hadiths are plain queries — see
-/// `HadithDatabaseDataSource`. Search builds a normalized in-memory index on
-/// first use, then reuses it — the same lazy-`??=` shape
-/// `QuranMetadataRepositoryImpl.searchAyahs` already uses for Quran search,
-/// scaled up: ~62,000 short-to-medium hadith records is still well within a
-/// mobile app's memory budget, and a plain substring scan over normalized
-/// text is what correctly matches Arabic words carrying an attached prefix
-/// (المذكور inside a search for "مذكور", say) — a prefix-only index (SQLite
-/// FTS5's default tokenizer) would miss those.
+/// `HadithDatabaseDataSource`. Hadith search is a substring scan, in SQLite,
+/// over text the build already normalized (`hadith_search`, see
+/// `tool/build_hadith_db_books9.py`) — what correctly matches Arabic words
+/// carrying an attached prefix (المذكور inside a search for "مذكور", say),
+/// which a prefix-only index (SQLite FTS5's default tokenizer) would miss,
+/// without normalizing ~62,500 vocalized texts on the phone first.
 class HadithRepositoryImpl implements HadithRepository {
   final HadithDatabaseDataSource _dataSource;
 
   HadithRepositoryImpl(this._dataSource);
 
-  /// Built on first search, then reused — cached as a plain list rather
-  /// than a future so a later search awaits nothing at all (a future built
-  /// during test setup would never resume inside a widget test's fake async
-  /// zone; see `QuranMetadataRepositoryImpl._searchIndex`).
-  List<_IndexedHadith>? _searchIndex;
-
-  /// The Baab-title counterpart of [_searchIndex], built on first Baab
-  /// search the same way.
+  /// Every Baab title, normalized, built on first Baab search then reused —
+  /// cached as a plain list rather than a future so a later search awaits
+  /// nothing at all (a future built during test setup would never resume
+  /// inside a widget test's fake async zone; see
+  /// `QuranMetadataRepositoryImpl._searchIndex`).
   List<_IndexedBaab>? _baabIndex;
 
   @override
@@ -68,8 +62,8 @@ class HadithRepositoryImpl implements HadithRepository {
       _dataSource.getHadithsByKeys(keys);
 
   @override
-  Future<Hadith?> getDailyHadith(int dayIndex) =>
-      _dataSource.getDailyHadith(dayIndex);
+  Future<Hadith?> getDailyHadith(int dayIndex, {int? bookId}) =>
+      _dataSource.getDailyHadith(dayIndex, bookId: bookId);
 
   @override
   Future<int?> getIdEpoch() => _dataSource.getIdEpoch();
@@ -99,10 +93,8 @@ class HadithRepositoryImpl implements HadithRepository {
   }
 
   @override
-  Future<List<HadithChainLink>> getChain(Hadith hadith) async {
-    final key = hadith.hadithKey;
-    return key == null ? const [] : _dataSource.getChain(key);
-  }
+  Future<List<HadithChainLink>> getChain(Hadith hadith) =>
+      _dataSource.getChain(hadith.id);
 
   @override
   Future<NarratorProfile?> getNarrator(int narratorId) =>
@@ -113,59 +105,35 @@ class HadithRepositoryImpl implements HadithRepository {
       _dataSource.getCriticOpinions(narratorId);
 
   @override
-  Future<List<SunnahGrade>> getSunnahGrades(Hadith hadith) async {
-    final key = hadith.hadithKey;
-    return key == null ? const [] : _dataSource.getSunnahGrades(key);
-  }
+  Future<List<RelatedNarration>> getRelatedHadiths(Hadith hadith) async => [
+    for (final (:hadith, :kind) in await _dataSource.getRelated(hadith.id))
+      RelatedNarration(
+        hadith: hadith,
+        reference: hadith.reference,
+        kind: switch (kind) {
+          1 => RelatedNarrationKind.mutabaah,
+          2 => RelatedNarrationKind.shahid,
+          _ => RelatedNarrationKind.unclassified,
+        },
+      ),
+  ];
 
   @override
-  Future<HadithFullText> getHadithText(Hadith hadith) async {
-    final key = hadith.hadithKey;
-    return key == null ? HadithFullText.none : _dataSource.getHadithText(key);
-  }
+  Future<HadithMarkup?> getMarkup(Hadith hadith) async => HadithMarkup.parse(
+    hadith.arabicText,
+    await _dataSource.getMarkup(hadith.id),
+  );
 
   @override
-  Future<List<RelatedNarration>> getRelatedHadiths(Hadith hadith) async {
-    final key = hadith.hadithKey;
-    if (key == null) return const [];
-    final members = await _dataSource.getClusterMembers(key);
-    final variants = await getRelatedNarrations(hadith);
-    final memberKeys = {
-      for (final m in members) ?m.hadithKey,
-      for (final v in variants) ?v.hadithKey,
-    };
-    final rows = await _dataSource.getHadithsByKeys(memberKeys);
-    final companions = await _dataSource.getCompanions({key, ...memberKeys});
-    final own = companions[key];
+  Future<String?> getSharh(Hadith hadith) => _dataSource.getSharh(hadith.id);
 
-    final seen = <String>{key};
-    final result = <RelatedNarration>[];
-    void add(Hadith? row, String reference) {
-      final rowKey = row?.hadithKey;
-      if (rowKey != null && !seen.add(rowKey)) return;
-      result.add(
-        RelatedNarration(
-          hadith: row,
-          reference: reference,
-          kind: rowKey == null
-              ? RelatedNarrationKind.unclassified
-              : classifyRelated(own, companions[rowKey]),
-        ),
-      );
-    }
+  @override
+  Future<String?> getGharibMeaning(int gharibId) =>
+      _dataSource.getGharibMeaning(gharibId);
 
-    // sunnah.com's own lettered variants first (Sahih Muslim 8a/8b…), then
-    // the clusters' members in sunnah.com's order.
-    for (final v in variants) {
-      add(v, v.reference);
-    }
-    for (final m in members) {
-      final memberKey = m.hadithKey;
-      if (memberKey != null && rows[memberKey] == null) continue;
-      add(memberKey == null ? null : rows[memberKey], m.reference);
-    }
-    return result;
-  }
+  @override
+  Future<String?> getFootnote(int footnoteId) =>
+      _dataSource.getFootnote(footnoteId);
 
   @override
   Future<List<Hadith>> searchByNumber(int number, {int limit = 50}) =>
@@ -173,30 +141,20 @@ class HadithRepositoryImpl implements HadithRepository {
 
   @override
   Future<List<Hadith>> search(String query, {int limit = 50}) =>
-      _searchHadiths(query, limit, (entry) => entry.normalized);
+      _searchHadiths(query, limit, 'text');
 
   @override
   Future<List<Hadith>> searchNarrators(String query, {int limit = 50}) =>
-      _searchHadiths(query, limit, (entry) => entry.normalizedChain);
+      _searchHadiths(query, limit, 'chain');
 
   Future<List<Hadith>> _searchHadiths(
     String query,
     int limit,
-    String Function(_IndexedHadith) field,
+    String column,
   ) async {
     final needle = ArabicText.normalize(query);
     if (needle.isEmpty) return const [];
-
-    final index = _searchIndex ??= await _buildSearchIndex();
-
-    final results = <Hadith>[];
-    for (final entry in index) {
-      if (field(entry).contains(needle)) {
-        results.add(entry.hadith);
-        if (results.length >= limit) break;
-      }
-    }
-    return results;
+    return _dataSource.searchNormalized(needle, column: column, limit: limit);
   }
 
   @override
@@ -227,50 +185,6 @@ class HadithRepositoryImpl implements HadithRepository {
     }
     return results;
   }
-
-  Future<List<_IndexedHadith>> _buildSearchIndex() async {
-    final hadiths = await _dataSource.getAllForSearch();
-    // Normalising every hadith twice is seconds of work on a phone — done
-    // here on the UI isolate it froze the app on the first search.
-    final normalized = await compute(_normalizeForSearch, hadiths);
-    return [
-      for (var i = 0; i < hadiths.length; i++)
-        _IndexedHadith(
-          hadith: hadiths[i],
-          normalized: normalized[i].$1,
-          normalizedChain: normalized[i].$2,
-        ),
-    ];
-  }
-}
-
-/// (text, chain) normalised for matching, one pair per hadith in order.
-List<(String, String)> _normalizeForSearch(List<Hadith> hadiths) => [
-  for (final hadith in hadiths)
-    (
-      ArabicText.normalize(
-        '${hadith.arabicText} ${hadith.translationText ?? ''}',
-      ),
-      // The English narrator line plus the Arabic chain — the chain
-      // where it was split off, else the whole Arabic text, which
-      // opens with it (Musnad Ahmad's is never split).
-      ArabicText.normalize(
-        '${hadith.narrator ?? ''} '
-        '${hadith.sanadText ?? hadith.arabicText}',
-      ),
-    ),
-];
-
-class _IndexedHadith {
-  final Hadith hadith;
-  final String normalized;
-  final String normalizedChain;
-
-  const _IndexedHadith({
-    required this.hadith,
-    required this.normalized,
-    required this.normalizedChain,
-  });
 }
 
 class _IndexedBaab {

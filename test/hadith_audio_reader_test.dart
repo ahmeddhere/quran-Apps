@@ -166,17 +166,13 @@ void main() {
       expect(find.byKey(const Key('hadith-audio-bar')), findsOneWidget);
       // The player takes the headphone button's place, as on the Mushaf.
       expect(find.byKey(const Key('hadith-audio-button')), findsNothing);
-      expect(find.byKey(const Key('hadith-audio-slider')), findsOneWidget);
-      expect(find.text('01:15'), findsOneWidget);
-      expect(find.text('00:00'), findsOneWidget);
-      // No title in the player: it covers as little of the page as it can.
+      // The Mushaf player's head: the book in bold over the hadith's number.
       expect(
-        find.descendant(
-          of: find.byKey(const Key('hadith-audio-bar')),
-          matching: find.textContaining(bukhari.nameEn),
-        ),
-        findsNothing,
+        tester.widget<Text>(find.byKey(const Key('hadith-audio-title'))).data,
+        bukhari.nameEn,
       );
+      expect(find.byKey(const Key('hadith-audio-subtitle')), findsOneWidget);
+      expect(find.byKey(const Key('hadith-audio-slider')), findsNothing);
       // The Mushaf player's row: no 10 s skips, but Repeat and the range.
       expect(find.byKey(const Key('hadith-audio-forward')), findsNothing);
       expect(find.byKey(const Key('hadith-audio-rewind')), findsNothing);
@@ -256,7 +252,8 @@ void main() {
     expect(audio.phase, HadithAudioPhase.playing);
     expect(requested.last.toString(), endsWith('/bukhari/0002.mp3'));
     expect(find.text(hadith2.arabicText), findsOneWidget);
-    expect(_pageIndex(tester), 1);
+    // Page 0 is the Kitab's title page, so the second hadith is page 2.
+    expect(_pageIndex(tester), 2);
 
     await tester.runAsync(audio.close);
   });

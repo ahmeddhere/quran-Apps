@@ -68,6 +68,26 @@ void main() {
     ],
   );
 
+  group('pages (look-ahead)', () {
+    test('spans from the start of one page to the end of another', () {
+      final range = DownloadRange.pages(2, 3, metadata);
+
+      expect(range.startSurah, 2);
+      expect(range.startAyah, 1);
+      expect(range.endSurah, 3);
+      expect(range.endAyah, 2); // page 3 is the last: to the end of the Quran
+    });
+
+    test('stops at the ayah before the page after the last one', () {
+      final range = DownloadRange.pages(1, 2, metadata);
+
+      expect(range.startSurah, 1);
+      expect(range.startAyah, 1);
+      expect(range.endSurah, 2);
+      expect(range.endAyah, 2);
+    });
+  });
+
   group('page', () {
     test('covers only the anchor page, start to end', () {
       final range = DownloadRange.forAmount(

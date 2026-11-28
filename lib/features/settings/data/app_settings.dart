@@ -55,12 +55,35 @@ class AppSettings {
       _prefs.setString(PreferenceKeys.lastReciterKey, reciterKey);
 
   /// The tafsir Sheikh last chosen in the picker — kept until another is
-  /// chosen — or null on a device that has never chosen one (Sheekh Ali).
+  /// chosen — or null on a device that has never chosen one (Sheekh Abdiqani).
   int? getLastTafsirReciterId() =>
       _prefs.getInt(PreferenceKeys.lastTafsirReciterId);
 
   Future<void> setLastTafsirReciterId(int reciterId) =>
       _prefs.setInt(PreferenceKeys.lastTafsirReciterId, reciterId);
+
+  /// The Tafsiir lineup last chosen — sheikh ids with how many times each
+  /// explains an ayah, in playing order — or empty when none was saved. Stored
+  /// as `id:repeats,id:repeats`; anything unreadable is dropped.
+  List<(int, int)> getTafsirLineup() {
+    final raw = _prefs.getString(PreferenceKeys.tafsirLineup);
+    if (raw == null || raw.isEmpty) return const [];
+    final lineup = <(int, int)>[];
+    for (final part in raw.split(',')) {
+      final pair = part.split(':');
+      if (pair.length != 2) continue;
+      final id = int.tryParse(pair[0]);
+      final repeats = int.tryParse(pair[1]);
+      if (id == null || repeats == null || repeats < 1) continue;
+      lineup.add((id, repeats));
+    }
+    return lineup;
+  }
+
+  Future<void> setTafsirLineup(List<(int, int)> lineup) => _prefs.setString(
+    PreferenceKeys.tafsirLineup,
+    [for (final (id, repeats) in lineup) '$id:$repeats'].join(','),
+  );
 
   // ---- Subac (alternating recitation) defaults ------------------------
   //

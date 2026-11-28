@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:quran_app/features/translation/data/arabic_tafsir_editions.dart';
 import 'package:quran_app/features/translation/data/bundled_somali_translation.dart';
 import 'package:quran_app/features/translation/data/somali_translation_repository.dart';
 import 'package:quran_app/features/translation/domain/translated_ayah.dart';
@@ -99,7 +100,9 @@ void main() {
 
       final editions = await repo.listEditions();
 
-      expect(editions, [BundledSomaliTranslation.edition]);
+      expect(editions.first, BundledSomaliTranslation.edition);
+      expect(editions.skip(1), ArabicTafsirEditions.all);
+      expect(editions, hasLength(1 + ArabicTafsirEditions.all.length));
     },
   );
 

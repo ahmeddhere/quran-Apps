@@ -762,6 +762,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get audioSavedTag => 'Saved';
 
   @override
+  String get audioNewTag => 'New';
+
+  @override
+  String get audioNewReciters => 'New reciters';
+
+  @override
   String tafsirNotAvailableYet(int surah, int ayah) {
     return 'Tafsiir for $surah:$ayah is not available yet.';
   }
@@ -1671,6 +1677,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tasbihTargetCount => 'Target count';
+
+  @override
+  String get tasbihCountPerTap => 'Count per tap';
+
+  @override
+  String get tasbihCountPerTapHint =>
+      'How much each tap adds — e.g. 10 when counting on all ten fingers at once.';
+
+  @override
+  String get tasbihCustomStep => 'Custom';
 
   @override
   String tasbihOfTarget(int target) {
@@ -3087,4 +3103,347 @@ class AppLocalizationsEn extends AppLocalizations {
   String activityPageNumber(String page) {
     return 'Page $page';
   }
+
+  @override
+  String get prayerTimesTitle => 'Prayer Times';
+
+  @override
+  String get prayerFajr => 'Fajr';
+
+  @override
+  String get prayerSunrise => 'Sunrise';
+
+  @override
+  String get prayerDhuhr => 'Dhuhr';
+
+  @override
+  String get prayerAsr => 'Asr';
+
+  @override
+  String get prayerMaghrib => 'Maghrib';
+
+  @override
+  String get prayerIsha => 'Isha';
+
+  @override
+  String get prayerTimesNext => 'Next prayer';
+
+  @override
+  String prayerTimesIn(String duration) {
+    return 'in $duration';
+  }
+
+  @override
+  String prayerTimesHoursMinutes(String hours, String minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String prayerTimesMinutes(String minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get prayerTimesToday => 'Today';
+
+  @override
+  String get prayerTimesMethod => 'Calculation method';
+
+  @override
+  String get prayerAsrStandard => 'Standard (Shafi\'i, Maliki, Hanbali)';
+
+  @override
+  String get prayerAsrHanafi => 'Hanafi';
+
+  @override
+  String get prayerMethodMwl => 'Muslim World League';
+
+  @override
+  String get prayerMethodEgyptian => 'Egyptian General Authority of Survey';
+
+  @override
+  String get prayerMethodUmmAlQura => 'Umm al-Qura, Makkah';
+
+  @override
+  String get prayerMethodKarachi => 'University of Islamic Sciences, Karachi';
+
+  @override
+  String get prayerMethodIsna => 'Islamic Society of North America';
+
+  @override
+  String get prayerMethodGulf => 'Gulf Region';
+
+  @override
+  String get prayerMethodKuwait => 'Kuwait';
+
+  @override
+  String get prayerMethodQatar => 'Qatar';
+
+  @override
+  String get prayerMethodSingapore => 'Singapore';
+
+  @override
+  String get prayerMethodTurkey => 'Turkey (Diyanet)';
+
+  @override
+  String get prayerTimesServiceOffBody =>
+      'Turn on location in your device settings so the prayer times can be worked out for where you are.';
+
+  @override
+  String get prayerTimesPermissionBody =>
+      'Prayer times need your location once to work out today\'s times here. Nothing is sent anywhere — the calculation happens entirely on this device.';
+
+  @override
+  String get prayerTimesPermissionDeniedBody =>
+      'Location access was turned off for this app. Enable it in Settings to see prayer times for where you are.';
+
+  @override
+  String get prayerTimesNote =>
+      'Times are calculated on this device. Your local mosque\'s timetable may differ by a few minutes.';
+
+  @override
+  String get prayerSetupTitle => 'How should prayer times be calculated?';
+
+  @override
+  String get prayerSetupBody =>
+      'Choose the method your local mosque follows. You can change it any time.';
+
+  @override
+  String get prayerSetupSuggested => 'Suggested for your area';
+
+  @override
+  String get prayerSetupConfirm => 'Show prayer times';
+
+  @override
+  String get prayerAsrHanafiHint =>
+      'Later Asr, when a shadow is twice its object\'s length';
+
+  @override
+  String get prayerRegionMwl => 'Europe, the Far East, parts of the Americas';
+
+  @override
+  String get prayerRegionEgyptian => 'Africa, Syria, Iraq, Lebanon';
+
+  @override
+  String get prayerRegionUmmAlQura => 'Saudi Arabia, Yemen';
+
+  @override
+  String get prayerRegionKarachi => 'Pakistan, India, Bangladesh, Afghanistan';
+
+  @override
+  String get prayerRegionIsna => 'United States, Canada';
+
+  @override
+  String get prayerRegionGulf => 'UAE, Oman, Bahrain';
+
+  @override
+  String get prayerRegionKuwait => 'Kuwait';
+
+  @override
+  String get prayerRegionQatar => 'Qatar';
+
+  @override
+  String get prayerRegionSingapore => 'Singapore, Malaysia, Indonesia';
+
+  @override
+  String get prayerRegionTurkey => 'Turkey, the Balkans';
+
+  @override
+  String get prayerSettingsTitle => 'Prayer settings';
+
+  @override
+  String get prayerSettingsMadhab => 'Madhab (juristic school)';
+
+  @override
+  String get prayerSettingsPreferences => 'Preferences';
+
+  @override
+  String get prayerNotifyTitle => 'Prayer notifications';
+
+  @override
+  String get prayerNotifyBody => 'Get notified when each prayer time begins';
+
+  @override
+  String get prayerAutoLocationTitle => 'Auto-detect location';
+
+  @override
+  String get prayerAutoLocationBody => 'Use GPS for accurate times';
+
+  @override
+  String get prayerSettingsSave => 'Save settings';
+
+  @override
+  String prayerNotificationBody(String prayer) {
+    return 'It\'s time for $prayer.';
+  }
+
+  @override
+  String get prayerTimesWeek => 'This week';
+
+  @override
+  String get prayerTimesMonth => 'This month';
+
+  @override
+  String get prayerScheduleFilter => 'Show schedule for';
+
+  @override
+  String get prayerScheduleDay => 'Day';
+
+  @override
+  String prayerIqamahAt(String time) {
+    return 'Iqamah $time';
+  }
+
+  @override
+  String prayerIqamahIn(String duration) {
+    return 'Iqamah in $duration';
+  }
+
+  @override
+  String get prayerVoiceTitle => 'Aadhan voice';
+
+  @override
+  String get prayerVoiceMakkah => 'Makkah · Masjid al-Haram';
+
+  @override
+  String get prayerVoiceMadinah => 'Madinah · Masjid an-Nabawi';
+
+  @override
+  String get prayerVoicePreview => 'Play sample';
+
+  @override
+  String get prayerVoiceStop => 'Stop';
+
+  @override
+  String get prayerVoiceMissing => 'This voice\'s audio isn\'t in the app yet.';
+
+  @override
+  String get prayerAlertsTitle => 'How to notify';
+
+  @override
+  String get prayerAlertsHint => 'The same for all five prayers.';
+
+  @override
+  String get prayerAlertAdhan => 'Aadhan sound';
+
+  @override
+  String get prayerAlertVibrate => 'Vibrate only';
+
+  @override
+  String prayerChannelAdhan(String voice) {
+    return 'Aadhan · $voice';
+  }
+
+  @override
+  String get prayerChannelVibrate => 'Prayer times · vibrate';
+
+  @override
+  String get prayerVoiceHargeisa => 'Hargeisa · Ali Matan Mosque';
+
+  @override
+  String get prayerVoiceSyria => 'Sabah Fakhri · Syria';
+
+  @override
+  String get prayerVoiceAaqib => 'Aaqib Azeez';
+
+  @override
+  String get prayerVoiceArkani => 'Ibrahim Al-Arkani';
+
+  @override
+  String get prayerVoiceQatami => 'Nasser Al-Qatami';
+
+  @override
+  String get prayerVoiceKhatba => 'Suhaib Khatba';
+
+  @override
+  String get prayerVoiceChebae => 'Malek Chebae';
+
+  @override
+  String get prayerStyleHijazi => 'Makkah';
+
+  @override
+  String get prayerStyleMadani => 'Madani';
+
+  @override
+  String get prayerStyleGulf => 'Gulf';
+
+  @override
+  String get prayerStyleLevantine => 'Shami';
+
+  @override
+  String get prayerStyleOther => 'Other';
+
+  @override
+  String get prayerFajrVoiceTitle => 'Fajr Aadhan';
+
+  @override
+  String get prayerFajrVoiceHint =>
+      'Fajr always plays its own Aadhan, which adds “prayer is better than sleep”.';
+
+  @override
+  String get prayerFajrSame => 'Same voice as the other prayers';
+
+  @override
+  String get prayerSectionCalculation => 'Calculation';
+
+  @override
+  String get prayerSectionAadhan => 'Aadhan';
+
+  @override
+  String get prayerSectionLocation => 'Location';
+
+  @override
+  String get prayerVoiceUse => 'Use this voice';
+
+  @override
+  String get prayerVoiceTapToHear => 'Tap a voice to hear it';
+
+  @override
+  String get prayerAsrStandardShort => 'Standard';
+
+  @override
+  String get prayerMaqamTitle => 'Maqam';
+
+  @override
+  String get prayerColumnAdhan => 'Aadhan';
+
+  @override
+  String get prayerColumnIqamah => 'Iqamah';
+
+  @override
+  String get prayerAlertOff => 'Off';
+
+  @override
+  String get prayerModeSilent => 'Silent';
+
+  @override
+  String get prayerModeVibrate => 'Vibration only';
+
+  @override
+  String get prayerModeSound => 'Sound only';
+
+  @override
+  String get prayerModeSoundVibrate => 'Sound + vibration';
+
+  @override
+  String get prayerStopAdhan => 'Stop Aadhan';
+
+  @override
+  String get prayerStopAdhanHint =>
+      'To stop the Aadhan: tap its notification, press Stop Aadhan, or press a volume button.';
+
+  @override
+  String get prayerMethodAll => 'All methods';
+
+  @override
+  String get prayerSegAdhan => 'Aadhan';
+
+  @override
+  String get prayerSegSound => 'Sound';
+
+  @override
+  String get prayerSegVibrate => 'Vibrate';
+
+  @override
+  String get prayerSegSilent => 'Silent';
 }

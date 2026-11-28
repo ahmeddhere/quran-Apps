@@ -83,12 +83,5 @@ class TasbihPresets {
       translation: 'There is no power nor strength except with Allah',
       defaultTarget: 100,
     ),
-    TasbihDhikr(
-      id: 'salawat',
-      arabicText: 'اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ',
-      transliteration: 'Salawat',
-      translation: 'O Allah, send blessings upon Muhammad',
-      defaultTarget: 100,
-    ),
   ];
 }

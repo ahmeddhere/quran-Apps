@@ -6,4 +6,4 @@
   icon resource id to build a CustomAction" and tafsir playback broke.
 -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@drawable/audio_service_*" />
+    tools:keep="@drawable/audio_service_*,@raw/adhan_*" />

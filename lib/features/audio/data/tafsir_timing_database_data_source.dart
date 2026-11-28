@@ -23,7 +23,7 @@ class TafsirTimingDatabaseDataSource {
   /// Ensures [id] names [name] in `tafsir_reciters`, without disturbing a row
   /// that is already there.
   ///
-  /// `TafsirReciterTable` already seeds Sheekh Ali Mohamed Salah in its v12
+  /// `TafsirReciterTable` already seeds Sheekh Abdiqani Cayni in its v12
   /// migration, so on a real device this is a no-op; it exists so the import
   /// does not depend on that having happened, and so a test can open a bare
   /// schema and still have a reciter to hang timings off. `ignore` rather than

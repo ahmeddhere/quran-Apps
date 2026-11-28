@@ -15,8 +15,15 @@ class ReadingProgressProvider extends ChangeNotifier {
 
   final ReadingProgressRepository _repository;
 
-  ReadingProgressProvider(this._repository, {required int initialPage})
-    : _lastReadPage = initialPage;
+  /// Told of every page the reader moves to — the Activity Report's page
+  /// tracking (see `ActivityProvider.quranPageShown`).
+  final ValueChanged<int>? onPageShown;
+
+  ReadingProgressProvider(
+    this._repository, {
+    required int initialPage,
+    this.onPageShown,
+  }) : _lastReadPage = initialPage;
 
   int _lastReadPage;
   Timer? _debounce;
@@ -28,6 +35,7 @@ class ReadingProgressProvider extends ChangeNotifier {
   void updateCurrentPage(int pageNumber) {
     if (pageNumber == _lastReadPage) return;
     _lastReadPage = pageNumber;
+    onPageShown?.call(pageNumber);
     notifyListeners();
     _debounce?.cancel();
     _debounce = Timer(

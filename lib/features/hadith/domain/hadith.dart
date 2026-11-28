@@ -31,13 +31,51 @@ class Hadith {
   final int? hadithNumber;
   final String reference;
 
-  /// This hadith's raw "Book N, Hadith M" position exactly as sunnah.com's
-  /// own chapter page prints it — an app-internal artifact of how
-  /// `tool/build_hadith_db.py` parsed that page (1..n within a chapter, no
-  /// resets, no letters), not a number anyone outside this app has seen.
-  /// Kept as data rather than dropped, but never shown or matched on: see
-  /// [hadithNumber].
+  /// The further numbers of an entry the edition prints as several hadiths
+  /// joined into one ("3993، 3994"), comma-separated in the order the
+  /// edition gives them ("3994", "953,955") — what
+  /// `tool/build_hadith_db_books9.py` stores past the first of its
+  /// `HadethNumbers`, which is [hadithNumber]. Null for the usual entry of
+  /// one number. Read through [hadithNumbers], never on its own.
+  ///
+  /// (A database built by the older `tool/build_hadith_db.py` held
+  /// sunnah.com's "Book N, Hadith M" here instead; [hadithNumbers] ignores
+  /// anything that is not a plain list of numbers.)
   final String? inBookReference;
+
+  static final RegExp _numberList = RegExp(r'^\s*\d+(\s*,\s*\d+)*\s*$');
+
+  /// Every number this entry carries, exactly as stored and in the stored
+  /// order: [hadithNumber], then those of the hadiths joined to it (see
+  /// [inBookReference]). Empty for a hadith with no number.
+  List<int> get hadithNumbers {
+    final first = hadithNumber;
+    if (first == null) return const [];
+    final more = inBookReference;
+    if (more == null || !_numberList.hasMatch(more)) return [first];
+    return [first, for (final n in more.split(',')) int.parse(n.trim())];
+  }
+
+  /// Whether [number] is one of [hadithNumbers] — so looking up 3994 finds
+  /// the entry it is joined into, numbered 3993.
+  bool hasNumber(int number) => hadithNumbers.contains(number);
+
+  /// [hadithNumbers] as printed: "3993" or, for joined hadiths,
+  /// "3993، 3994" ([separator] between them). Null with no number.
+  String? numberLabel({String separator = '، '}) {
+    final numbers = hadithNumbers;
+    return numbers.isEmpty ? null : numbers.join(separator);
+  }
+
+  /// [reference] with every number of a joined entry — "Sahih al-Bukhari
+  /// 3993, 3994" — for showing, sharing and copying. [reference] itself,
+  /// as stored, still names only the first.
+  String get citation {
+    final numbers = hadithNumbers;
+    if (numbers.length < 2) return reference;
+    return '$reference, ${numbers.skip(1).join(', ')}';
+  }
+
   final String? narrator;
   final String arabicText;
   final String? translationText;
@@ -64,6 +102,13 @@ class Hadith {
   /// only in a database built before keys existed.
   final String? hadithKey;
 
+  /// Where the printed edition has it, "volume/page" ("1/6").
+  final String? volumePage;
+
+  /// What kind of report it is, as the edition classes it — مرفوع, موقوف,
+  /// أثر مقطوع, قدسي.
+  final String? hadithType;
+
   const Hadith({
     required this.id,
     required this.bookId,
@@ -79,5 +124,7 @@ class Hadith {
     this.sanadText,
     this.note,
     this.hadithKey,
+    this.volumePage,
+    this.hadithType,
   });
 }

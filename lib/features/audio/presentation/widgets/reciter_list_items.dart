@@ -89,8 +89,8 @@ class CurrentReciterCard extends StatelessWidget {
   }
 }
 
-/// One reciter in a picker's list: monogram, name, a "Saved" tag when
-/// [isSaved], and a check when [isSelected].
+/// One reciter in a picker's list: monogram, name, a "New" tag when [isNew],
+/// a "Saved" tag when [isSaved], and a check when [isSelected].
 class ReciterRow extends StatelessWidget {
   const ReciterRow({
     super.key,
@@ -98,11 +98,13 @@ class ReciterRow extends StatelessWidget {
     required this.onTap,
     this.isSelected = false,
     this.isSaved = false,
+    this.isNew = false,
   });
 
   final String name;
   final bool isSelected;
   final bool isSaved;
+  final bool isNew;
   final VoidCallback onTap;
 
   @override
@@ -137,6 +139,13 @@ class ReciterRow extends StatelessWidget {
                     style: theme.textTheme.bodyLarge,
                   ),
                 ),
+                if (isNew) ...[
+                  const SizedBox(width: AppSpacing.sm),
+                  StatusPill(
+                    label: context.l10n.audioNewTag,
+                    tone: StatusTone.accent,
+                  ),
+                ],
                 if (isSaved) ...[
                   const SizedBox(width: AppSpacing.sm),
                   StatusPill(label: context.l10n.audioSavedTag),
@@ -200,7 +209,7 @@ String initialsOf(String name) {
   final first = words.first;
   final last = words.length > 1
       ? words.last.replaceFirst(
-          RegExp(r'^(al|as|az|ash|ad|ar|an|at|el)-', caseSensitive: false),
+          RegExp(r'^((al|as|az|ash|ad|ar|an|at|el)-|ال)', caseSensitive: false),
           '',
         )
       : '';
@@ -210,4 +219,4 @@ String initialsOf(String name) {
   ].join().toUpperCase();
 }
 
-const _titles = {'sheekh', 'sheikh', 'shaykh', 'sh.'};
+const _titles = {'sheekh', 'sheikh', 'shaykh', 'sh.', 'الشيخ'};

@@ -14,4 +14,9 @@ abstract class HadithProgressRepository {
 
   /// Stores [position] as the last hadith read, replacing any earlier one.
   Future<void> savePosition(HadithReadingPosition position);
+
+  /// Forgets the last hadith read — the reader's explicit "start from the
+  /// beginning": the Hadith tab opens on the Nine Books again until another
+  /// hadith is read.
+  Future<void> clearPosition();
 }

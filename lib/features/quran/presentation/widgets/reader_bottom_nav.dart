@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_remix/flutter_remix.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../../core/theme/app_tokens.dart';
@@ -8,24 +7,10 @@ import '../../../../core/widgets/nav_pill.dart';
 import '../../../../l10n/l10n.dart';
 import 'reader_glass_capsule.dart';
 
-/// An unselected destination's own ink — the chrome's muted
-/// [ReaderChromeColors.inactive] rather than the top bar's flat full-strength
-/// ink, so the bar reads as "one destination is active" instead of "every
-/// destination is the same weight and one happens to be green."
-///
-/// It used to be a fixed mid grey in both themes, which measured about
-/// 2.5:1 on the light bar's cream — under the 3:1 an icon has to hold. The
-/// chrome's own ink is warm like the paper it sits on and is held to that
-/// floor by `test/theme_contrast_test.dart`.
-Color _mutedInk(BuildContext context) =>
-    ReaderChromeColors.of(context).inactive;
-
 /// Where the bottom bar can take the reader.
 ///
-/// Five, in the order they're declared and drawn: the Mushaf, Fiqh al-Shafi'i, the
-/// tool catalogue, saved reading Sessions, and Hadith — Tools sits in the
-/// middle slot as the one destination reached about as often as either
-/// neighbour, rather than pinned to an edge. Audio's own controls live in
+/// Five, in the order they're declared and drawn: the Mushaf, the Library,
+/// Tools (Adawaat) in the middle, saved reading Sessions, and Hadith. Audio's own controls live in
 /// the floating mini player rather than a nav slot now that it has one;
 /// Surahs/Juz already open from the top bar's own index menu
 /// ([ReaderTopBar.onMenu]); Settings is a row inside [ReaderDestination.tools]
@@ -34,84 +19,56 @@ Color _mutedInk(BuildContext context) =>
 enum ReaderDestination {
   /// The Mushaf itself — the screen the bar is drawn on, and so the selected
   /// destination for as long as the reader is reading.
-  quran(
-    // The app's own launcher mark, not a glyph — a cropped, downscaled copy
-    // of `icon_foreground.png` (the launcher's transparent-background layer)
-    // kept as its own small asset rather than bundling the 1024×1024
-    // launcher source itself. Drawn flat black on the bar's own transparent
-    // glass rather than the launcher's black badge behind it, so it sits on
-    // the bar the way every other destination's glyph does instead of
-    // carrying its own opaque tile.
-    appIconAsset: 'assets/icon/quran-mark.png',
-  ),
+  quran('quran'),
 
-  /// Fiqh al-Shafi'i — the curriculum's levels and their books, see
-  /// `FiqhScreen`.
-  fiqh(icon: FlutterRemix.quill_pen_line),
+  /// Maktabada, the Library — Duruus, Muxaadaraat, Fiqh al-Shafi'i and the
+  /// day's reminder, see
+  /// `ToolsScreen` (and `FiqhScreen`, which every Fiqh screen marks as this
+  /// destination since Fiqh lives inside the Library).
+  tools('library'),
 
-  /// Maktabada, the Library — Duruus, Muxaadaraat and Adawaat (the tool
-  /// catalogue) plus the day's reminder, see `ToolsScreen`. One destination
-  /// rather than a slot per tool, which is what this bar had room for only
-  /// as long as the app had few enough tools to count on one hand.
-  tools(svgAsset: 'assets/icon/layout-dashboard.svg'),
+  /// Adawaat, the tool catalogue — the Activity Report, Tasbih, Adkar, the
+  /// Hijri calendar, Qibla and the Adhkar card; see
+  /// `AdawaatScreen`. The middle slot.
+  adawaat('tools'),
 
   /// Saved reading positions — see `ReadingSessionsScreen`.
-  sessions(
-    // stack_fill: the closest the icon font has to a "layers" mark — each
-    // saved session is its own stacked reading position, the way one layer
-    // sits behind another.
-    icon: FlutterRemix.stack_fill,
-  ),
+  sessions('sessions'),
 
-  /// The Hadith collections — see `HadithScreen`. A closed book: each of the
-  /// Nine Books is a collection to open, not a quote.
-  hadith(icon: FlutterRemix.book_line);
+  /// The Hadith collections — see `HadithScreen`.
+  hadith('hadith');
 
   /// The one word shown under the selected destination.
   String label(AppLocalizations l10n) => switch (this) {
     ReaderDestination.quran => l10n.appTitle,
-    ReaderDestination.fiqh => l10n.fiqhNavLabel,
+    ReaderDestination.adawaat => l10n.libraryTools,
     ReaderDestination.tools => l10n.libraryTitle,
     ReaderDestination.sessions => l10n.commonSessions,
     ReaderDestination.hadith => l10n.commonHadith,
   };
 
-  /// The glyph, from the app's icon font. Exactly one of [icon] and
-  /// [svgAsset] is given — the same rule [ReaderBarButton] draws the top
-  /// bar's own glyphs by.
-  final IconData? icon;
+  /// The glyph's base name under `assets/final-icons/svg/`. Each destination
+  /// ships four pre-coloured SVGs — `<name>_<active|inactive>_<light|dark>.svg`
+  /// — so the glyph is drawn as-is rather than tinted; see [glyphAsset].
+  final String iconName;
 
-  /// The glyph, as one of the app's own SVGs under `assets/icon/` — preferred
-  /// over [icon] wherever such an asset already exists, so the two bars draw
-  /// from the same set of hand-drawn glyphs rather than mixing in an icon
-  /// font's.
-  final String? svgAsset;
-
-  /// The app's own launcher icon, as a small raster asset — for [quran]
-  /// alone. Unlike [icon]/[svgAsset], always tinted the flat full-strength ink rather than
-  /// [_mutedInk]/primary: it is the app's own mark, not a state indicator,
-  /// so it keeps one fixed colour whether selected or not.
-  final String? appIconAsset;
+  /// The SVG for this destination in the given selection state and theme.
+  String glyphAsset({required bool active, required bool dark}) =>
+      'assets/final-icons/svg/${iconName}_${active ? 'active' : 'inactive'}_'
+      '${dark ? 'dark' : 'light'}.svg';
 
   /// What a screen reader announces. The visible [label] is one word because
   /// it has 11sp and a fifth of the screen to live in; the spoken label has
   /// no such budget and can say what the destination is.
   String semanticLabel(AppLocalizations l10n) => switch (this) {
     ReaderDestination.quran => l10n.navQuranSemantic,
-    ReaderDestination.fiqh => l10n.navFiqhSemantic,
+    ReaderDestination.adawaat => l10n.libraryTools,
     ReaderDestination.tools => l10n.navToolsSemantic,
     ReaderDestination.sessions => l10n.navSessionsSemantic,
     ReaderDestination.hadith => l10n.navHadithSemantic,
   };
 
-  const ReaderDestination({this.icon, this.svgAsset, this.appIconAsset})
-    : assert(
-        (icon == null ? 0 : 1) +
-                (svgAsset == null ? 0 : 1) +
-                (appIconAsset == null ? 0 : 1) ==
-            1,
-        'Give exactly one of icon, svgAsset or appIconAsset.',
-      );
+  const ReaderDestination(this.iconName);
 }
 
 /// The reader's bottom navigation bar: the same floating glass capsule the
@@ -184,28 +141,36 @@ class ReaderBottomNav extends StatelessWidget {
             : ReaderChromeMotion.hiddenDown,
         duration: AppMotion.duration(context, ReaderChromeMotion.slide),
         curve: ReaderChromeMotion.slideCurve,
-        child: IgnorePointer(
-          ignoring: !visible,
-          child: Padding(
-            padding: EdgeInsets.only(
-              left: ReaderChromeSizes.capsuleMargin,
-              right: ReaderChromeSizes.capsuleMargin,
-              bottom: bottomInset + ReaderChromeSizes.capsuleMargin,
-            ),
-            child: ReaderGlassCapsule(
-              colors: colors,
-              height: ReaderChromeSizes.bottomCapsuleHeight,
-              child: NavPillRow(
-                count: ReaderDestination.values.length,
-                selectedIndex: selected?.index,
-                itemBuilder: (context, index) {
-                  final destination = ReaderDestination.values[index];
-                  return _Destination(
-                    destination: destination,
-                    isSelected: destination == selected,
-                    onTap: () => onSelected(destination),
-                  );
-                },
+        // Faded as well as slid: on edge-to-edge phones the slide alone can
+        // leave the capsule's top edge and selected pill peeking up from
+        // under the gesture bar.
+        child: AnimatedOpacity(
+          opacity: visible ? 1 : 0,
+          duration: AppMotion.duration(context, ReaderChromeMotion.slide),
+          curve: ReaderChromeMotion.slideCurve,
+          child: IgnorePointer(
+            ignoring: !visible,
+            child: Padding(
+              padding: EdgeInsets.only(
+                left: ReaderChromeSizes.capsuleMargin,
+                right: ReaderChromeSizes.capsuleMargin,
+                bottom: bottomInset + ReaderChromeSizes.capsuleMargin,
+              ),
+              child: ReaderGlassCapsule(
+                colors: colors,
+                height: ReaderChromeSizes.bottomCapsuleHeight,
+                child: NavPillRow(
+                  count: ReaderDestination.values.length,
+                  selectedIndex: selected?.index,
+                  itemBuilder: (context, index) {
+                    final destination = ReaderDestination.values[index];
+                    return _Destination(
+                      destination: destination,
+                      isSelected: destination == selected,
+                      onTap: () => onSelected(destination),
+                    );
+                  },
+                ),
               ),
             ),
           ),
@@ -232,39 +197,16 @@ class _Destination extends StatelessWidget {
     // the selected destination, with a soft pill of the same colour behind
     // its icon; every other destination stays a muted, equal-weight ink.
     final primary = ReaderChromeColors.of(context).active;
-    final ink = isSelected ? primary : _mutedInk(context);
 
-    final appIconAsset = destination.appIconAsset;
-    final svgAsset = destination.svgAsset;
-    final Widget glyph;
-    if (appIconAsset != null) {
-      // Flat full-strength ink, not tinted to [ink] — the app's own mark
-      // keeps one colour rather than switching with selection, the same way
-      // a launcher icon itself never changes colour. The scheme's ink rather
-      // than fixed black, which vanished against the dark bar. Transparent everywhere
-      // outside the calligraphy itself (see the asset's own note), so
-      // nothing behind it reads as a background.
-      glyph = Image.asset(
-        appIconAsset,
-        width: ReaderChromeSizes.bottomNavIcon,
-        height: ReaderChromeSizes.bottomNavIcon,
-        color: Theme.of(context).colorScheme.onSurface,
-        colorBlendMode: BlendMode.srcIn,
-      );
-    } else if (svgAsset != null) {
-      glyph = SvgPicture.asset(
-        svgAsset,
-        width: ReaderChromeSizes.bottomNavIcon,
-        height: ReaderChromeSizes.bottomNavIcon,
-        colorFilter: ColorFilter.mode(ink, BlendMode.srcIn),
-      );
-    } else {
-      glyph = Icon(
-        destination.icon,
-        size: ReaderChromeSizes.bottomNavIcon,
-        color: ink,
-      );
-    }
+    // Pre-coloured per state and theme, so drawn untinted.
+    final glyph = SvgPicture.asset(
+      destination.glyphAsset(
+        active: isSelected,
+        dark: Theme.of(context).brightness == Brightness.dark,
+      ),
+      width: ReaderChromeSizes.bottomNavIcon,
+      height: ReaderChromeSizes.bottomNavIcon,
+    );
 
     return NavPillCell(
       glyph: glyph,

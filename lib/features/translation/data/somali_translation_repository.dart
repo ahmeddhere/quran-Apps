@@ -1,6 +1,7 @@
 import '../domain/translated_ayah.dart';
 import '../domain/translation_edition.dart';
 import '../domain/translation_repository.dart';
+import 'arabic_tafsir_editions.dart';
 import 'bundled_somali_translation.dart';
 
 /// Wraps the QuranEnc-backed [TranslationRepository] and makes Somali a
@@ -36,9 +37,13 @@ class SomaliTranslationRepository implements TranslationRepository {
         BundledSomaliTranslation.edition,
         for (final edition in editions)
           if (edition.languageIso.trim().toLowerCase() != 'so') edition,
+        ...ArabicTafsirEditions.all,
       ];
     } on TranslationUnavailable {
-      return const [BundledSomaliTranslation.edition];
+      return const [
+        BundledSomaliTranslation.edition,
+        ...ArabicTafsirEditions.all,
+      ];
     }
   }
 

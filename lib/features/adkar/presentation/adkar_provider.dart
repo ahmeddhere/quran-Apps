@@ -27,7 +27,21 @@ class AdkarProvider extends ChangeNotifier {
   final Map<String, int> _counts = {};
   late bool _showTranslation;
 
-  AdkarProvider(this._repository, {required this.categories}) {
+  /// Told of every counted tap (delta 1) and undo (-1), with whether the
+  /// dua is now complete — what feeds the Activity Report's Adkar log.
+  final void Function(
+    AdkarCategory category,
+    AdkarDhikr dhikr,
+    int delta, {
+    required bool categoryDone,
+  })?
+  onCounted;
+
+  AdkarProvider(
+    this._repository, {
+    required this.categories,
+    this.onCounted,
+  }) {
     _favoriteCategoryIds = _repository.getFavoriteCategoryIds();
     _showTranslation = _repository.getShowTranslation();
   }
@@ -107,6 +121,12 @@ class AdkarProvider extends ChangeNotifier {
     _counts[key] = next;
     notifyListeners();
     unawaited(_repository.saveCount(key, next));
+    onCounted?.call(
+      category,
+      dhikr,
+      1,
+      categoryDone: firstIncompleteIndex(category) == category.items.length,
+    );
     return target != null && next >= target;
   }
 
@@ -120,6 +140,7 @@ class AdkarProvider extends ChangeNotifier {
     _counts[key] = next;
     notifyListeners();
     unawaited(_repository.saveCount(key, next));
+    onCounted?.call(category, dhikr, -1, categoryDone: false);
   }
 
   void resetCategory(AdkarCategory category) {

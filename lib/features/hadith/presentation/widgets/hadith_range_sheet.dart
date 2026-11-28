@@ -103,7 +103,10 @@ class _HadithRangeSheetState extends State<HadithRangeSheet> {
   late bool _onlyRange = widget.onlyRange;
 
   String _label(AppLocalizations l10n, int index) {
-    final number = widget.hadiths[index].hadithNumber;
+    // Every number of a joined entry ("3993، 3994"), as the reader shows it.
+    final number = widget.hadiths[index].numberLabel(
+      separator: l10n.localeName == 'ar' ? '، ' : ', ',
+    );
     return number == null ? '${index + 1}' : l10n.hadithAudioNumber(number);
   }
 

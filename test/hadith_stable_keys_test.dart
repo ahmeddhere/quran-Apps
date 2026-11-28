@@ -11,6 +11,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:quran_app/core/database/app_database.dart';
+import 'package:quran_app/features/hadith/data/hadith_bookmark_table.dart';
 import 'package:quran_app/features/hadith/data/hadith_database_data_source.dart';
 import 'package:quran_app/features/hadith/data/hadith_note_table.dart';
 import 'package:quran_app/features/hadith/data/hadith_progress_repository_impl.dart';
@@ -32,6 +33,7 @@ List<SchemaMigration> get _userMigrations => [
   ...ReadingSessionTable.migrations,
   ...HadithNoteTable.migrations,
   ...HadithTagTable.migrations,
+  ...HadithBookmarkTable.migrations,
 ];
 
 /// The same migrations, cut off at [version] — an install that predates
@@ -69,22 +71,29 @@ void main() {
       expect(rows.first['d'], rows.first['n']);
     });
 
-    test('keys are sunnah.com permalinks, in all nine books', () async {
+    test('keys are <book>:<number> in all nine books, and the keys saved '
+        'before the Books9 rebuild still resolve', () async {
       final keys = await repository.getHadithsByKeys([
         'bukhari:1',
-        'bukhari:402b',
-        'muslim:8a',
+        'muslim:8',
         'abudawud:1',
         'tirmidhi:1',
         'nasai:1',
         'ibnmajah:1',
         'ahmad:1',
+        'malik:1',
+        'darimi:1',
+        // sunnah.com's lettered and compound keys, through hadith_key_alias.
+        'bukhari:402b',
+        'muslim:8a',
         'malik:book1,hadith1',
         'darimi:book0,hadith1',
       ]);
-      expect(keys, hasLength(10));
-      expect(keys['bukhari:402b']!.reference, 'Sahih al-Bukhari 402b');
-      expect(keys['muslim:8a']!.reference, 'Sahih Muslim 8a');
+      expect(keys, hasLength(13));
+      expect(keys['bukhari:402b']!.hadithKey, 'bukhari:402');
+      expect(keys['muslim:8a']!.id, keys['muslim:8']!.id);
+      expect(keys['malik:book1,hadith1']!.id, keys['malik:1']!.id);
+      expect(keys['darimi:book0,hadith1']!.id, keys['darimi:1']!.id);
       expect(
         keys.values.map((h) => h.bookId).toSet(),
         hasLength(9),
@@ -92,19 +101,22 @@ void main() {
       );
     });
 
-    test(
-      'a reference sunnah.com prints for two hadith gets two keys',
-      () async {
-        final rows = await hadithDb.query(
-          'hadith',
-          columns: ['id', 'hadith_key'],
-          where: 'reference = ?',
-          whereArgs: ['Sunan Ibn Majah 1928'],
-        );
-        expect(rows, hasLength(2));
-        expect(rows[0]['hadith_key'], isNot(rows[1]['hadith_key']));
-      },
-    );
+    test('a number the edition prints for several entries gets a key '
+        'each', () async {
+      final rows = await hadithDb.query(
+        'hadith',
+        columns: ['hadith_key'],
+        where: 'reference = ?',
+        whereArgs: ['Sahih al-Bukhari 62'],
+        orderBy: 'id',
+      );
+      expect(rows.map((r) => r['hadith_key']), [
+        'bukhari:62',
+        'bukhari:62#2',
+        'bukhari:62#3',
+        'bukhari:62#4',
+      ]);
+    });
 
     test('ids and keys resolve to each other both ways', () async {
       final byId = await repository.getHadithsByIds([1, 100, 40812]);
@@ -116,23 +128,28 @@ void main() {
       }
     });
 
-    test(
-      'the id numbering is epoch 1 — the one pre-key releases saved',
-      () async {
-        expect(await repository.getIdEpoch(), HadithRepository.legacyIdEpoch);
-      },
-    );
+    test('the id numbering is epoch 2 — the Books9 rebuild, so ids saved '
+        'before it are never trusted', () async {
+      expect(await repository.getIdEpoch(), 2);
+      expect(
+        await repository.getIdEpoch(),
+        isNot(HadithRepository.legacyIdEpoch),
+      );
+    });
 
-    test('hadith_grades: one record per stored grade, verbatim, with grader '
-        'and source; none for the ungraded books', () async {
+    test('hadith_grades: al-Albani\'s grading once per graded hadith, '
+        'verbatim, then the other scholars\' rulings; none for the '
+        'Sahihayn', () async {
       final counts = await hadithDb.rawQuery('''
         SELECT (SELECT count(*) FROM hadith WHERE grade IS NOT NULL) AS graded,
-               (SELECT count(*) FROM hadith_grades) AS records,
+               (SELECT count(*) FROM hadith_grades
+                  WHERE source = 'albani') AS albani,
                (SELECT count(*) FROM hadith_grades g JOIN hadith h
-                  ON h.id = g.hadith_id WHERE g.raw != h.grade) AS mismatched,
+                  ON h.id = g.hadith_id
+                  WHERE g.source = 'albani' AND g.raw != h.grade) AS mismatched,
                (SELECT count(*) FROM hadith_grades WHERE grader IS NULL) AS anonymous
       ''');
-      expect(counts.first['records'], counts.first['graded']);
+      expect(counts.first['albani'], counts.first['graded']);
       expect(counts.first['mismatched'], 0);
       expect(counts.first['anonymous'], 0);
 
@@ -145,11 +162,15 @@ void main() {
         'abudawud:1',
       ])).values.single;
       final grades = await repository.getGrades(abuDawud1);
-      expect(grades, hasLength(1));
-      expect(grades.single.hadithId, abuDawud1.id);
-      expect(grades.single.grader, 'Al-Albani');
-      expect(grades.single.source, 'sunnah.com');
-      expect(abuDawud1.grade, startsWith(grades.single.grade));
+      expect(grades.first.grader, 'الألباني');
+      expect(grades.first.source, 'albani');
+      expect(grades.first.grade, abuDawud1.grade);
+      expect(
+        grades.skip(1).where((g) => g.grader == 'الألباني'),
+        isEmpty,
+        reason: "al-Albani's verdict is never repeated from the rulings",
+      );
+      expect(grades.skip(1).map((g) => g.grader), contains('النووي'));
     });
   });
 
@@ -261,26 +282,36 @@ void main() {
         });
 
     test(
-      'backfills pre-v14 rows from their id, with the real hadith.db',
+      'moves rows saved under a sunnah.com key onto that hadith in the '
+      'Books9 numbering, with the real database',
       () async {
         final target = (await repository.getHadithsByKeys([
           'muslim:8a',
         ])).values.single;
+        // Saved by a release before the rebuild: the old key and an id
+        // that now names some other row.
+        const staleId = 3;
         await userDb.insert(HadithNoteTable.name, {
-          'hadith_id': target.id,
+          'hadith_id': staleId,
+          'hadith_key': 'muslim:8a',
           'text': 'n',
           'created_at': 1,
           'updated_at': 1,
         });
         await userDb.insert(HadithTagTable.name, {
           'tag_id': 1,
-          'hadith_id': target.id,
+          'hadith_id': staleId,
+          'hadith_key': 'muslim:8a',
           'created_at': 1,
         });
-        await insertSession(target.id);
-        await prefs.setString(
-          HadithProgressRepositoryImpl.lastHadithKey,
-          '${target.bookId}:${target.chapterId}:${target.id}',
+        await insertSession(staleId, key: 'muslim:8a');
+        await progress.savePosition(
+          const HadithReadingPosition(
+            bookId: 2,
+            chapterId: 1,
+            hadithId: staleId,
+            hadithKey: 'muslim:8a',
+          ),
         );
 
         final report = await HadithUserDataReconciler(

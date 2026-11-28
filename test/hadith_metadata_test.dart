@@ -49,44 +49,50 @@ void main() {
   tearDownAll(() async => db.close());
 
   group('related hadiths', () {
-    test('Sahih Muslim 8a lists its own lettered variants, by id', () async {
-      final hadith = await byReference('Sahih Muslim 8a');
-      final related = await repository.getRelatedNarrations(hadith);
+    test('the Books9 numbering prints no lettered variants, so no two '
+        'entries pair as one — not even one number printed four times '
+        '(Sahih al-Bukhari 62)', () async {
+      final lettered = await db.rawQuery(
+        'SELECT count(*) AS n FROM hadith '
+        "WHERE hadith_number IS NOT NULL AND reference GLOB '*[a-z]'",
+      );
+      expect(lettered.first['n'], 0);
 
-      expect(related, isNotEmpty);
-      for (final r in related) {
-        expect(r.id, isNot(hadith.id));
-        expect(r.bookId, hadith.bookId);
-        expect(r.chapterId, hadith.chapterId);
-        expect(r.reference, matches(RegExp(r'^Sahih Muslim 8\s*[a-z]')));
+      for (final index in [0, 1, 2, 3]) {
+        final hadith = await byReference('Sahih al-Bukhari 62', index: index);
+        expect(await repository.getRelatedNarrations(hadith), isEmpty);
       }
-      expect(related.map((r) => r.id).toSet(), hasLength(related.length));
+      expect(
+        await repository.getRelatedNarrations(
+          await byReference('Sahih Muslim 8'),
+        ),
+        isEmpty,
+      );
     });
 
-    test(
-      'a bare number links to its lettered sibling (Bukhari 402/402b)',
-      () async {
-        final hadith = await byReference('Sahih al-Bukhari 402');
-        final related = await repository.getRelatedNarrations(hadith);
-        expect(related.map((r) => r.reference), ['Sahih al-Bukhari 402b']);
-      },
-    );
-
-    test('two unrelated hadiths printed under one number are not related '
-        '(Ibn Majah 1928, Muwatta Malik 525)', () async {
-      for (final reference in [
-        'Sunan Ibn Majah 1928',
-        'Muwatta Malik Book 16, Hadith 525',
-      ]) {
-        final first = await byReference(reference);
-        final second = await byReference(reference, index: 1);
-        expect(first.id, isNot(second.id));
-        expect(first.chapterId, second.chapterId);
-        expect(first.hadithNumber, second.hadithNumber);
-
-        expect(await repository.getRelatedNarrations(first), isEmpty);
-        expect(await repository.getRelatedNarrations(second), isEmpty);
-      }
+    test('lettered references still pair the way sunnah.com printed '
+        'them', () {
+      expect(
+        areLetteredVariants(
+          _withReference(1, 'Sahih Muslim 8a'),
+          _withReference(2, 'Sahih Muslim 8b'),
+        ),
+        isTrue,
+      );
+      expect(
+        areLetteredVariants(
+          _withReference(1, 'Sahih al-Bukhari 402'),
+          _withReference(2, 'Sahih al-Bukhari 402b'),
+        ),
+        isTrue,
+      );
+      expect(
+        areLetteredVariants(
+          _withReference(1, 'Sunan Ibn Majah 1928'),
+          _withReference(2, 'Sunan Ibn Majah 1928'),
+        ),
+        isFalse,
+      );
     });
 
     test(
@@ -109,53 +115,25 @@ void main() {
       },
     );
 
-    test('in every one of the Nine Books, each related hadith is a true '
-        'variant, symmetric, and opens to the exact row', () async {
-      expect(books, hasLength(9));
-      for (final book in books) {
-        final hadiths = await repository.getHadithsForBook(book.id);
-        final byId = {for (final h in hadiths) h.id: h};
-        var links = 0;
-        for (final hadith in hadiths) {
-          final related = await repository.getRelatedNarrations(hadith);
-          expect(
-            related.map((r) => r.id).toSet(),
-            hasLength(related.length),
-            reason: '${hadith.reference}: duplicate rows',
-          );
-          for (final r in related) {
-            links++;
-            expect(areLetteredVariants(hadith, r), isTrue);
-            // The id resolves to that very row, in this book.
-            expect(byId[r.id]?.reference, r.reference);
-            final back = await repository.getRelatedNarrations(r);
-            expect(
-              back.map((b) => b.id),
-              contains(hadith.id),
-              reason:
-                  '${r.reference} does not link back to '
-                  '${hadith.reference}',
-            );
-          }
-        }
-        // ignore: avoid_print
-        print('${book.slug}: $links related links');
-      }
-    }, timeout: const Timeout(Duration(minutes: 5)));
   });
 
   group('baab names', () {
     test('an untitled باب is named as the continuation of the titled Baab '
-        'before it (Sahih al-Bukhari, Kitab 1, Baab 2)', () async {
+        'before it (Sahih al-Bukhari, كتاب الإيمان)', () async {
       final bukhari = books.firstWhere((b) => b.slug == 'bukhari');
       final chapters = await repository.getChapters(bukhari.id);
-      final baabs = await repository.getBaabs(chapters.first.id);
-      final first = baabs.firstWhere((b) => b.baabNumber == '1');
-      final second = baabs.firstWhere((b) => b.baabNumber == '2');
+      final baabs = await repository.getBaabs(chapters[1].id);
+      final untitled = baabs.indexWhere((b) => b.isUntitled);
+      expect(untitled, greaterThan(0), reason: 'fixture: an untitled باب');
+      final previous = baabs
+          .sublist(0, untitled)
+          .lastWhere((b) => !b.isUntitled);
 
-      expect(second.isUntitled, isTrue);
-      expect(second.titleAr, 'باب'); // stored value untouched
-      expect(second.displayTitle, 'تابع ${first.titleAr!.trim()}');
+      expect(baabs[untitled].titleAr, 'بَابٌ :'); // stored value untouched
+      expect(
+        baabs[untitled].displayTitle,
+        'تابع ${previous.titleAr!.trim()}',
+      );
     });
 
     test('across all Nine Books, no Baab holding hadiths is shown as a bare '
@@ -197,9 +175,10 @@ void main() {
 
   group('grade', () {
     test(
-      'is null for the collections that carry none — never inferred',
+      'is null for الصحيحان, which al-Albani does not grade — never '
+      'inferred',
       () async {
-        for (final slug in ['bukhari', 'muslim', 'malik', 'darimi']) {
+        for (final slug in ['bukhari', 'muslim']) {
           final book = books.firstWhere((b) => b.slug == slug);
           final hadiths = await repository.getHadithsForBook(book.id);
           expect(hadiths.map(HadithGrade.of).nonNulls, isEmpty, reason: slug);
@@ -208,20 +187,17 @@ void main() {
     );
 
     test(
-      'splits off the grader and loses nothing of the stored value',
+      "is al-Albani's verdict as printed, whole; a sunnah.com-style "
+      '"(grader)" still splits off',
       () async {
         final rows = await db.rawQuery(
           'SELECT DISTINCT grade FROM hadith WHERE grade IS NOT NULL',
         );
+        expect(rows, isNotEmpty);
         for (final row in rows) {
           final stored = row['grade']! as String;
           final grade = HadithGrade.of(_withGrade(stored))!;
-          expect(grade.grader, isNotNull, reason: stored);
-          expect(
-            '${grade.verdict} (${grade.grader})',
-            stored.trim(),
-            reason: stored,
-          );
+          expect(grade.verdict, stored.trim(), reason: stored);
         }
         final albani = HadithGrade.of(_withGrade('Hasan Sahih (Al-Albani)'))!;
         expect(albani.verdict, 'Hasan Sahih');
@@ -279,6 +255,20 @@ void main() {
     });
   });
 }
+
+/// A hadith of one chapter whose number is [reference]'s trailing number.
+Hadith _withReference(int id, String reference) => Hadith(
+  id: id,
+  bookId: 1,
+  chapterId: 1,
+  hadithNumber: int.parse(RegExp(r'(\d+)\D*$').firstMatch(reference)!.group(1)!),
+  reference: reference,
+  inBookReference: null,
+  narrator: null,
+  arabicText: 'نص',
+  translationText: null,
+  grade: null,
+);
 
 Hadith _withGrade(String grade) => Hadith(
   id: 1,

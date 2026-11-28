@@ -90,6 +90,9 @@ class AppPalette {
   static const Color narrator = Color(0xFF2E4BB8);
   static const Color companion = Color(0xFFA23B32);
 
+  /// A rare word (غريب) in a hadith's text — tap for its meaning.
+  static const Color gharib = Color(0xFF7B2FA8);
+
   /// The Mushaf page and its script: the app's own [paper], the script a
   /// soft navy-black rather than pure black.
   static const Color mushafPage = paper;
@@ -157,6 +160,7 @@ class AppPalette {
   /// soft coral that stays clear of both gold and body text.
   static const Color narratorNight = gold;
   static const Color companionNight = Color(0xFFF0A49A);
+  static const Color gharibNight = Color(0xFFD2A8F0);
 
   /// The Mushaf at night: the app background itself, with the warm
   /// off-white script — calm, never pure black or pure white.

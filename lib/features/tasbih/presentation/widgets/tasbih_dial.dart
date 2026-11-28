@@ -11,6 +11,8 @@ import '../../../../l10n/l10n.dart';
 /// counted beads sit apart from the rest — and long-press to undo a
 /// misclick.
 class TasbihDial extends StatelessWidget {
+  static const _maxBeads = 33;
+
   final int count;
   final int target;
   final VoidCallback onTap;
@@ -28,7 +30,13 @@ class TasbihDial extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final beadCount = target.clamp(8, 99);
+    // At most 33 beads, like a real misbaha — more than that and the ring
+    // packs into a solid band. A bigger target (88, 100…) fills the 33
+    // beads in proportion instead of one bead per tap.
+    final beadCount = target.clamp(8, _maxBeads);
+    final litBeads = target <= _maxBeads
+        ? count
+        : (count * beadCount / target).floor();
 
     return AspectRatio(
       aspectRatio: 1,
@@ -47,7 +55,7 @@ class TasbihDial extends StatelessWidget {
                     index: i,
                     beadCount: beadCount,
                     dialSize: size,
-                    filled: i < count,
+                    filled: i < litBeads,
                     color: scheme.primary,
                     unfilledColor: scheme.outlineVariant,
                     onTap: onTap,

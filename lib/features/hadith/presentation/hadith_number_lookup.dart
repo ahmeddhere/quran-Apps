@@ -41,10 +41,19 @@ HadithNumberTarget resolveHadithNumber(
   int number, {
   required int currentChapterId,
 }) {
-  final matches = <int>[
+  // The entries numbered [number] first; failing those, one it is joined
+  // into — 3994 opens the 3993 the edition prints it with. A number that is
+  // both (Muslim's "28، 728" beside 728's own entry) opens its own entry.
+  var matches = <int>[
     for (var i = 0; i < hadiths.length; i++)
       if (hadiths[i].hadithNumber == number) i,
   ];
+  if (matches.isEmpty) {
+    matches = [
+      for (var i = 0; i < hadiths.length; i++)
+        if (hadiths[i].hasNumber(number)) i,
+    ];
+  }
   if (matches.isEmpty) {
     return const HadithNumberTarget(matches: [], index: null);
   }

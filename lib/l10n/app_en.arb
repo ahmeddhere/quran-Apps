@@ -444,6 +444,8 @@
   "audioCurrentReciter": "Current reciter",
   "audioOnThisPhone": "On this phone",
   "audioSavedTag": "Saved",
+  "audioNewTag": "New",
+  "audioNewReciters": "New reciters",
   "tafsirNotAvailableYet": "Tafsiir for {surah}:{ayah} is not available yet.",
   "@tafsirNotAvailableYet": {
     "placeholders": {
@@ -1010,6 +1012,9 @@
   "tasbihPhrase": "Phrase",
   "tasbihArabicOptional": "Arabic (optional)",
   "tasbihTargetCount": "Target count",
+  "tasbihCountPerTap": "Count per tap",
+  "tasbihCountPerTapHint": "How much each tap adds — e.g. 10 when counting on all ten fingers at once.",
+  "tasbihCustomStep": "Custom",
   "tasbihOfTarget": "of {target}",
   "@tasbihOfTarget": {
     "placeholders": {
@@ -1823,5 +1828,164 @@
         "type": "String"
       }
     }
-  }
+  },
+  "prayerTimesTitle": "Prayer Times",
+  "prayerFajr": "Fajr",
+  "prayerSunrise": "Sunrise",
+  "prayerDhuhr": "Dhuhr",
+  "prayerAsr": "Asr",
+  "prayerMaghrib": "Maghrib",
+  "prayerIsha": "Isha",
+  "prayerTimesNext": "Next prayer",
+  "prayerTimesIn": "in {duration}",
+  "@prayerTimesIn": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "prayerTimesHoursMinutes": "{hours} h {minutes} min",
+  "@prayerTimesHoursMinutes": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      },
+      "minutes": {
+        "type": "String"
+      }
+    }
+  },
+  "prayerTimesMinutes": "{minutes} min",
+  "@prayerTimesMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "String"
+      }
+    }
+  },
+  "prayerTimesToday": "Today",
+  "prayerTimesMethod": "Calculation method",
+  "prayerAsrStandard": "Standard (Shafi'i, Maliki, Hanbali)",
+  "prayerAsrHanafi": "Hanafi",
+  "prayerMethodMwl": "Muslim World League",
+  "prayerMethodEgyptian": "Egyptian General Authority of Survey",
+  "prayerMethodUmmAlQura": "Umm al-Qura, Makkah",
+  "prayerMethodKarachi": "University of Islamic Sciences, Karachi",
+  "prayerMethodIsna": "Islamic Society of North America",
+  "prayerMethodGulf": "Gulf Region",
+  "prayerMethodKuwait": "Kuwait",
+  "prayerMethodQatar": "Qatar",
+  "prayerMethodSingapore": "Singapore",
+  "prayerMethodTurkey": "Turkey (Diyanet)",
+  "prayerTimesServiceOffBody": "Turn on location in your device settings so the prayer times can be worked out for where you are.",
+  "prayerTimesPermissionBody": "Prayer times need your location once to work out today's times here. Nothing is sent anywhere — the calculation happens entirely on this device.",
+  "prayerTimesPermissionDeniedBody": "Location access was turned off for this app. Enable it in Settings to see prayer times for where you are.",
+  "prayerTimesNote": "Times are calculated on this device. Your local mosque's timetable may differ by a few minutes.",
+  "prayerSetupTitle": "How should prayer times be calculated?",
+  "prayerSetupBody": "Choose the method your local mosque follows. You can change it any time.",
+  "prayerSetupSuggested": "Suggested for your area",
+  "prayerSetupConfirm": "Show prayer times",
+  "prayerAsrHanafiHint": "Later Asr, when a shadow is twice its object's length",
+  "prayerRegionMwl": "Europe, the Far East, parts of the Americas",
+  "prayerRegionEgyptian": "Africa, Syria, Iraq, Lebanon",
+  "prayerRegionUmmAlQura": "Saudi Arabia, Yemen",
+  "prayerRegionKarachi": "Pakistan, India, Bangladesh, Afghanistan",
+  "prayerRegionIsna": "United States, Canada",
+  "prayerRegionGulf": "UAE, Oman, Bahrain",
+  "prayerRegionKuwait": "Kuwait",
+  "prayerRegionQatar": "Qatar",
+  "prayerRegionSingapore": "Singapore, Malaysia, Indonesia",
+  "prayerRegionTurkey": "Turkey, the Balkans",
+  "prayerSettingsTitle": "Prayer settings",
+  "prayerSettingsMadhab": "Madhab (juristic school)",
+  "prayerSettingsPreferences": "Preferences",
+  "prayerNotifyTitle": "Prayer notifications",
+  "prayerNotifyBody": "Get notified when each prayer time begins",
+  "prayerAutoLocationTitle": "Auto-detect location",
+  "prayerAutoLocationBody": "Use GPS for accurate times",
+  "prayerSettingsSave": "Save settings",
+  "prayerNotificationBody": "It's time for {prayer}.",
+  "@prayerNotificationBody": {
+    "placeholders": {
+      "prayer": {
+        "type": "String"
+      }
+    }
+  },
+  "prayerTimesWeek": "This week",
+  "prayerTimesMonth": "This month",
+  "prayerScheduleFilter": "Show schedule for",
+  "prayerScheduleDay": "Day",
+  "prayerIqamahAt": "Iqamah {time}",
+  "@prayerIqamahAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "prayerIqamahIn": "Iqamah in {duration}",
+  "@prayerIqamahIn": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "prayerVoiceTitle": "Aadhan voice",
+  "prayerVoiceMakkah": "Makkah · Masjid al-Haram",
+  "prayerVoiceMadinah": "Madinah · Masjid an-Nabawi",
+  "prayerVoicePreview": "Play sample",
+  "prayerVoiceStop": "Stop",
+  "prayerVoiceMissing": "This voice's audio isn't in the app yet.",
+  "prayerAlertsTitle": "How to notify",
+  "prayerAlertsHint": "The same for all five prayers.",
+  "prayerAlertAdhan": "Aadhan sound",
+  "prayerAlertVibrate": "Vibrate only",
+  "prayerChannelAdhan": "Aadhan · {voice}",
+  "@prayerChannelAdhan": {
+    "placeholders": {
+      "voice": {
+        "type": "String"
+      }
+    }
+  },
+  "prayerChannelVibrate": "Prayer times · vibrate",
+  "prayerVoiceHargeisa": "Hargeisa · Ali Matan Mosque",
+  "prayerVoiceSyria": "Sabah Fakhri · Syria",
+  "prayerVoiceAaqib": "Aaqib Azeez",
+  "prayerVoiceArkani": "Ibrahim Al-Arkani",
+  "prayerVoiceQatami": "Nasser Al-Qatami",
+  "prayerVoiceKhatba": "Suhaib Khatba",
+  "prayerVoiceChebae": "Malek Chebae",
+  "prayerStyleHijazi": "Makkah",
+  "prayerStyleMadani": "Madani",
+  "prayerStyleGulf": "Gulf",
+  "prayerStyleLevantine": "Shami",
+  "prayerStyleOther": "Other",
+  "prayerFajrVoiceTitle": "Fajr Aadhan",
+  "prayerFajrVoiceHint": "Fajr always plays its own Aadhan, which adds “prayer is better than sleep”.",
+  "prayerFajrSame": "Same voice as the other prayers",
+  "prayerSectionCalculation": "Calculation",
+  "prayerSectionAadhan": "Aadhan",
+  "prayerSectionLocation": "Location",
+  "prayerVoiceUse": "Use this voice",
+  "prayerVoiceTapToHear": "Tap a voice to hear it",
+  "prayerAsrStandardShort": "Standard",
+  "prayerMaqamTitle": "Maqam",
+  "prayerColumnAdhan": "Aadhan",
+  "prayerColumnIqamah": "Iqamah",
+  "prayerAlertOff": "Off",
+  "prayerModeSilent": "Silent",
+  "prayerModeVibrate": "Vibration only",
+  "prayerModeSound": "Sound only",
+  "prayerModeSoundVibrate": "Sound + vibration",
+  "prayerStopAdhan": "Stop Aadhan",
+  "prayerStopAdhanHint": "To stop the Aadhan: tap its notification, press Stop Aadhan, or press a volume button.",
+  "prayerMethodAll": "All methods",
+  "prayerSegAdhan": "Aadhan",
+  "prayerSegSound": "Sound",
+  "prayerSegVibrate": "Vibrate",
+  "prayerSegSilent": "Silent"
 }

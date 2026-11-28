@@ -6,6 +6,7 @@ import '../core/theme/app_theme.dart';
 import '../core/theme/app_transitions.dart';
 import '../core/theme/mushaf_colors.dart';
 import '../core/utils/keep_screen_awake.dart';
+import '../core/widgets/system_nav_inset.dart';
 import '../features/activity/presentation/activity_provider.dart';
 import '../features/adkar/presentation/adkar_provider.dart';
 import '../features/audio/data/audio_download_controller.dart';
@@ -370,12 +371,18 @@ class QuranApp extends StatelessWidget {
                       //
                       // [NowPlayingFrame] pins the "now playing" bar above every
                       // screen while audio is playing or paused.
+                      //
+                      // [SystemNavInset] keeps everything — sheets and dialogs
+                      // too — above the system navigation bar.
                       builder: (context, child) => BackgroundAudioLocaleBinding(
                         handler: backgroundAudio,
-                        child: NowPlayingFrame(
-                          child: ColoredBox(
-                            color: MushafColors.of(context).pageBackground,
-                            child: child!,
+                        child: SystemNavInset(
+                          color: MushafColors.of(context).pageBackground,
+                          child: NowPlayingFrame(
+                            child: ColoredBox(
+                              color: MushafColors.of(context).pageBackground,
+                              child: child!,
+                            ),
                           ),
                         ),
                       ),

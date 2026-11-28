@@ -22,8 +22,8 @@ import 'translation_provider.dart';
 ///
 /// Distinct from `showTranslationPicker` (a bottom sheet used elsewhere, by
 /// the in-reader continuous Translation Mode) so that flow stays untouched.
-/// Resolves to the picked edition's key, or null if the screen was popped
-/// without a choice.
+/// Downloaded editions are ticked or unticked in place; several can be on.
+/// Resolves to null — the choice lives in [TranslationProvider.selectedKeys].
 class TranslationLanguageScreen extends StatefulWidget {
   const TranslationLanguageScreen({super.key});
 
@@ -62,27 +62,29 @@ class _TranslationLanguageScreenState extends State<TranslationLanguageScreen> {
     super.dispose();
   }
 
-  Future<void> _select(TranslationEdition edition) async {
+  /// A downloaded edition's tap ticks or unticks it — any number can be on at
+  /// once, and the reader shows all of them under each ayah. A tap on an
+  /// edition that is not downloaded only downloads it: downloading never
+  /// selects, so the tick is always the reader's own choice.
+  Future<void> _onTap(TranslationEdition edition) async {
     final provider = context.read<TranslationProvider>();
-    if (!provider.isDownloaded(edition.key)) {
-      // Already downloading (from an earlier tap) — its row already shows
-      // that; nothing more to do here.
-      if (provider.statusOf(edition.key) == EditionDownloadStatus.downloading) {
-        return;
-      }
-      await provider.downloadEdition(edition.key);
-      if (!mounted) return;
-      if (!provider.isDownloaded(edition.key)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(context.l10n.translationDownloadFailed(edition.name)),
-          ),
-        );
-        return;
-      }
+    if (provider.isDownloaded(edition.key)) {
+      await provider.toggleEdition(edition.key);
+      return;
     }
-    await provider.selectEdition(edition.key);
-    if (mounted) Navigator.of(context).pop(edition.key);
+    // Already downloading (from an earlier tap) — its row already shows that.
+    if (provider.statusOf(edition.key) == EditionDownloadStatus.downloading) {
+      return;
+    }
+    await provider.downloadEdition(edition.key);
+    if (!mounted) return;
+    if (!provider.isDownloaded(edition.key)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.l10n.translationDownloadFailed(edition.name)),
+        ),
+      );
+    }
   }
 
   List<TranslationEdition> _filtered(List<TranslationEdition> editions) {
@@ -99,7 +101,7 @@ class _TranslationLanguageScreenState extends State<TranslationLanguageScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<TranslationProvider>();
-    final selectedKey = provider.selectedEditionKey;
+    final selectedKeys = provider.selectedKeys;
 
     return Scaffold(
       appBar: AppBar(title: Text(context.l10n.translationChooseTitle)),
@@ -138,14 +140,14 @@ class _TranslationLanguageScreenState extends State<TranslationLanguageScreen> {
                 ),
               ),
             ),
-            Expanded(child: _body(provider, selectedKey)),
+            Expanded(child: _body(provider, selectedKeys)),
           ],
         ),
       ),
     );
   }
 
-  Widget _body(TranslationProvider provider, String? selectedKey) {
+  Widget _body(TranslationProvider provider, List<String> selectedKeys) {
     final editions = provider.editions;
 
     if (provider.editionsLoading && editions == null) {
@@ -185,11 +187,11 @@ class _TranslationLanguageScreenState extends State<TranslationLanguageScreen> {
         rows.add(
           _LanguageStatusTile(
             edition: edition,
-            isSelected: edition.key == selectedKey,
+            isSelected: selectedKeys.contains(edition.key),
             status: provider.statusOf(edition.key),
             progress: provider.downloadProgress(edition.key),
             hasError: provider.downloadError(edition.key) != null,
-            onTap: () => _select(edition),
+            onTap: () => _onTap(edition),
           ),
         );
       }
@@ -205,11 +207,11 @@ class _TranslationLanguageScreenState extends State<TranslationLanguageScreen> {
         rows.add(
           _LanguageStatusTile(
             edition: edition,
-            isSelected: edition.key == selectedKey,
+            isSelected: selectedKeys.contains(edition.key),
             status: provider.statusOf(edition.key),
             progress: provider.downloadProgress(edition.key),
             hasError: provider.downloadError(edition.key) != null,
-            onTap: () => _select(edition),
+            onTap: () => _onTap(edition),
           ),
         );
       }
@@ -330,9 +332,12 @@ class _LanguageStatusTile extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        edition.isRtl
-                            ? context.l10n.commonRightToLeft(edition.language)
-                            : edition.language,
+                        edition.subtitle ??
+                            (edition.isRtl
+                                ? context.l10n.commonRightToLeft(
+                                    edition.language,
+                                  )
+                                : edition.language),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
@@ -343,6 +348,7 @@ class _LanguageStatusTile extends StatelessWidget {
                 const SizedBox(width: AppSpacing.md),
                 _StatusIndicator(
                   status: status,
+                  isSelected: isSelected,
                   progress: progress,
                   hasError: hasError,
                 ),
@@ -357,11 +363,13 @@ class _LanguageStatusTile extends StatelessWidget {
 
 class _StatusIndicator extends StatelessWidget {
   final EditionDownloadStatus status;
+  final bool isSelected;
   final (int, int)? progress;
   final bool hasError;
 
   const _StatusIndicator({
     required this.status,
+    required this.isSelected,
     required this.progress,
     required this.hasError,
   });
@@ -371,10 +379,13 @@ class _StatusIndicator extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     switch (status) {
       case EditionDownloadStatus.downloaded:
+        // Downloaded is the row's section; the tick is the reader's choice.
         return Icon(
-          FlutterRemix.checkbox_circle_fill,
+          isSelected
+              ? FlutterRemix.checkbox_circle_fill
+              : FlutterRemix.checkbox_blank_circle_line,
           size: AppIconSize.listInline,
-          color: scheme.primary,
+          color: isSelected ? scheme.primary : scheme.outlineVariant,
         );
       case EditionDownloadStatus.downloading:
         final fraction = progress != null && progress!.$2 > 0

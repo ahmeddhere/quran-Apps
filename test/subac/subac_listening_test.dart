@@ -63,7 +63,7 @@ void main() {
 
   late FakeAudioPlayerEngine engine;
 
-  SubacController build(FakeEar ear, {bool tapsMic = true}) {
+  SubacController build(FakeEar ear) {
     final queue = AudioQueue(
       _reciter,
       const AyahPosition(1, 1),
@@ -81,12 +81,6 @@ void main() {
       ear: ear,
       words: FakeSource(),
     );
-    // A reader who taps the mic as soon as it is their turn.
-    if (tapsMic) {
-      c.addListener(() {
-        if (c.awaitingTap) c.startListening();
-      });
-    }
     return c;
   }
 
@@ -97,13 +91,15 @@ void main() {
   );
 
   /// Starts the session and lets the reciter finish ayah 1: the reader's turn
-  /// on ayah 2 is open.
+  /// on ayah 2 is open — its beep played, the mic open by itself.
   void toFirstTurn(FakeAsync async, SubacController c) {
     c.start(setup);
     async.flushMicrotasks();
     expect(c.aiActive, isTrue);
     expect(c.phase, SubacPhase.reciterPlaying);
     engine.fireCompleted();
+    async.flushMicrotasks();
+    async.elapse(SubacController.cueLead);
     async.flushMicrotasks();
   }
 
@@ -305,34 +301,31 @@ void main() {
     });
   });
 
-  test(
-    'pause drops the try and closes the mic; resume and a tap open it again',
-    () {
-      fakeAsync((async) {
-        final ear = FakeEar(script: [Try.silent, Try.good]);
-        final c = build(ear);
-        toFirstTurn(async, c);
+  test('pause drops the try and closes the mic; resume opens it again', () {
+    fakeAsync((async) {
+      final ear = FakeEar(script: [Try.silent, Try.good]);
+      final c = build(ear);
+      toFirstTurn(async, c);
 
-        c.pause();
-        async.flushMicrotasks();
-        expect(c.isListening, isFalse);
-        expect(c.ownsMic, isFalse);
-        async.elapse(const Duration(seconds: 30));
-        expect(c.phase, SubacPhase.userReading, reason: 'paused means paused');
+      c.pause();
+      async.flushMicrotasks();
+      expect(c.isListening, isFalse);
+      expect(c.ownsMic, isFalse);
+      async.elapse(const Duration(seconds: 30));
+      expect(c.phase, SubacPhase.userReading, reason: 'paused means paused');
 
-        c.resume();
-        async.flushMicrotasks();
-        expect(c.isListening, isTrue);
-        expect(c.recallTry, 1, reason: 'the dropped try does not count');
-        async.elapse(const Duration(seconds: 1) + SubacController.endGrace);
-        async.flushMicrotasks();
-        expect(c.grades[(1, 2)], HifzAyahGrade.good);
+      c.resume();
+      async.flushMicrotasks();
+      expect(c.isListening, isTrue);
+      expect(c.recallTry, 1, reason: 'the dropped try does not count');
+      async.elapse(const Duration(seconds: 1) + SubacController.endGrace);
+      async.flushMicrotasks();
+      expect(c.grades[(1, 2)], HifzAyahGrade.good);
 
-        c.stop();
-        async.flushMicrotasks();
-      });
-    },
-  );
+      c.stop();
+      async.flushMicrotasks();
+    });
+  });
 
   test(
     'a session that ends with weak ayahs: ↻ goes over just them, after their ayah before',
@@ -351,8 +344,12 @@ void main() {
         expect(c.currentAyah, const AyahPosition(1, 3));
         engine.fireCompleted();
         async.flushMicrotasks();
-        // Ayah 4 (the last) said right.
-        async.elapse(const Duration(seconds: 1) + SubacController.endGrace);
+        // Ayah 4 (the last) said right, once the beep has played.
+        async.elapse(
+          SubacController.cueLead +
+              const Duration(seconds: 1) +
+              SubacController.endGrace,
+        );
         async.flushMicrotasks();
         expect(c.phase, SubacPhase.completed);
         expect(c.recalledCount, 2);
@@ -369,6 +366,8 @@ void main() {
         );
         expect(c.total, 2);
         engine.fireCompleted();
+        async.flushMicrotasks();
+        async.elapse(SubacController.cueLead);
         async.flushMicrotasks();
         expect(c.currentAyah, const AyahPosition(1, 2));
         expect(c.isListening, isTrue);
@@ -402,20 +401,45 @@ void main() {
     });
   });
 
-  test("the reader's turn waits, mic closed, until they tap it", () {
+  test("no tap: the reader's turn beeps, then the mic opens by itself", () {
     fakeAsync((async) {
       final ear = FakeEar();
-      final c = build(ear, tapsMic: false);
-      toFirstTurn(async, c);
-      expect(c.phase, SubacPhase.userReading);
-      expect(c.awaitingTap, isTrue);
-      async.elapse(const Duration(seconds: 30));
-      expect(ear.turns, 0, reason: 'no mic until the tap');
-      expect(c.awaitingTap, isTrue);
-
-      c.startListening();
+      final c = build(ear);
+      c.start(setup);
       async.flushMicrotasks();
-      expect(c.awaitingTap, isFalse);
+      engine.fireCompleted();
+      async.flushMicrotasks();
+      expect(c.phase, SubacPhase.userReading);
+      expect(c.isStartingMic, isTrue, reason: 'the beep is playing');
+      expect(c.isListening, isFalse);
+      expect(ear.turns, 0, reason: 'the mic waits for the beep to end');
+
+      async.elapse(SubacController.cueLead);
+      async.flushMicrotasks();
+      expect(c.isStartingMic, isFalse);
+      expect(c.isListening, isTrue);
+      expect(ear.turns, 1);
+      c.stop();
+      async.flushMicrotasks();
+    });
+  });
+
+  test('a pause during the beep keeps the mic shut until Resume', () {
+    fakeAsync((async) {
+      final ear = FakeEar();
+      final c = build(ear);
+      c.start(setup);
+      async.flushMicrotasks();
+      engine.fireCompleted();
+      async.flushMicrotasks();
+      c.pause();
+      async.flushMicrotasks();
+      async.elapse(const Duration(seconds: 5));
+      expect(ear.turns, 0, reason: 'paused means paused');
+      expect(c.isStartingMic, isFalse);
+
+      c.resume();
+      async.flushMicrotasks();
       expect(c.isListening, isTrue);
       expect(ear.turns, 1);
       c.stop();

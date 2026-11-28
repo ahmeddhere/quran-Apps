@@ -25,7 +25,10 @@ class AudioDownloadException implements Exception {
 /// this (the download strategy, the queue, the player) works in terms of
 /// reciters and local files, never a URL directly.
 class HttpAudioDownloader
-    implements AudioRangeDownloader, AbortableAudioDownloader {
+    implements
+        AudioRangeDownloader,
+        AbortableAudioDownloader,
+        ProgressAudioDownloader {
   /// How long the server has to start answering.
   static const Duration defaultConnectTimeout = Duration(seconds: 20);
 
@@ -76,6 +79,12 @@ class HttpAudioDownloader
   Future<Uint8List> download(Uri url) => _fetch(url);
 
   @override
+  Future<Uint8List> downloadWithProgress(
+    Uri url,
+    void Function(int received, int? total) onBytes,
+  ) => _fetch(url, onBytes: onBytes);
+
+  @override
   Future<Uint8List> downloadRange(Uri url, int start, int end) async {
     final bytes = await _fetch(url, range: (start, end));
     // A server that ignores Range answers 200 with the whole file.
@@ -89,7 +98,11 @@ class HttpAudioDownloader
     );
   }
 
-  Future<Uint8List> _fetch(Uri url, {(int, int)? range}) async {
+  Future<Uint8List> _fetch(
+    Uri url, {
+    (int, int)? range,
+    void Function(int received, int? total)? onBytes,
+  }) async {
     final request = http.Request('GET', url);
     if (range != null) {
       request.headers['Range'] = 'bytes=${range.$1}-${range.$2}';
@@ -118,6 +131,7 @@ class HttpAudioDownloader
     try {
       await for (final chunk in response.stream.timeout(_idleTimeout)) {
         body.add(chunk);
+        onBytes?.call(body.length, response.contentLength);
       }
     } on TimeoutException catch (error) {
       throw AudioDownloadException(

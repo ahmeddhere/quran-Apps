@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:quran_app/core/database/app_database.dart';
 import 'package:quran_app/features/audio/data/audio_playback_service.dart';
 import 'package:quran_app/features/audio/data/audio_queue.dart';
+import 'package:quran_app/features/audio/data/per_ayah_tafsir_reciters.dart';
 import 'package:quran_app/features/audio/data/playback_state_repository.dart';
 import 'package:quran_app/features/audio/data/quran_audio_handler.dart';
 import 'package:quran_app/features/audio/data/tafsir_audio_config.dart';
@@ -152,13 +153,13 @@ void main() {
   /// and crossing a surah boundary.
   Future<void> seedTimings() async {
     await timings.ensureReciter(
-      id: TafsirReciterTable.aliMohamedSalahId,
-      name: TafsirReciterTable.aliMohamedSalahName,
+      id: TafsirReciterTable.abdiqaniCayniId,
+      name: TafsirReciterTable.abdiqaniCayniName,
     );
     Future<void> insert(String file, int surah, int ayah, int start, int end) =>
         db.insert(TafsirTimingTable.name, {
           TafsirTimingTable.columnReciterId:
-              TafsirReciterTable.aliMohamedSalahId,
+              TafsirReciterTable.abdiqaniCayniId,
           TafsirTimingTable.columnFileName: file,
           TafsirTimingTable.columnSurahNumber: surah,
           TafsirTimingTable.columnAyahNumber: ayah,
@@ -191,7 +192,7 @@ void main() {
       directory: Directory('${tempDir.path}/tafsir'),
       client: downloader,
       config: TafsirAudioConfig(
-        baseUrl: Uri.parse('https://example.test/Tafsiir/Sh_Ali_Mohamed_Salah'),
+        baseUrl: Uri.parse('https://example.test/Tafsiir/Sh_Abdiqani_Cayni'),
       ),
       // These tests assert the first failure, not the retries behind it.
       maxAttempts: 1,
@@ -230,7 +231,7 @@ void main() {
   group('timing lookup', () {
     test('is keyed on reciter, surah and ayah', () async {
       final timing = await timings.timingFor(
-        reciterId: TafsirReciterTable.aliMohamedSalahId,
+        reciterId: TafsirReciterTable.abdiqaniCayniId,
         surahNumber: 1,
         ayahNumber: 2,
       );
@@ -251,7 +252,7 @@ void main() {
         );
         expect(
           await timings.timingFor(
-            reciterId: TafsirReciterTable.aliMohamedSalahId,
+            reciterId: TafsirReciterTable.abdiqaniCayniId,
             surahNumber: 1,
             ayahNumber: 4,
           ),
@@ -267,24 +268,24 @@ void main() {
 
       final reciters = await tafsir.reciters();
 
-      expect(reciters.map((r) => r.name), ['Sheekh Ali Mohamed Salah']);
+      expect(reciters.map((r) => r.name), ['Sheekh Abdiqani Cayni']);
     });
 
-    test('the controller identifies Sheekh Ali Mohamed Salah', () {
-      expect(tafsir.reciterId, TafsirReciterTable.aliMohamedSalahId);
-      expect(tafsir.reciterName, 'Sheekh Ali Mohamed Salah');
+    test('the controller identifies Sheekh Abdiqani Cayni', () {
+      expect(tafsir.reciterId, TafsirReciterTable.abdiqaniCayniId);
+      expect(tafsir.reciterName, 'Sheekh Abdiqani Cayni');
     });
   });
 
   group('URL construction', () {
     test('is the configured base plus the file name, percent-encoded', () {
       final config = TafsirAudioConfig(
-        baseUrl: Uri.parse('https://example.test/Tafsiir/Sh_Ali_Mohamed_Salah'),
+        baseUrl: Uri.parse('https://example.test/Tafsiir/Sh_Abdiqani_Cayni'),
       );
 
       expect(
         config.urlFor('Tafsiirka Xisbiga 14- aad.mp3').toString(),
-        'https://example.test/Tafsiir/Sh_Ali_Mohamed_Salah/'
+        'https://example.test/Tafsiir/Sh_Abdiqani_Cayni/'
         'Tafsiirka%20Xisbiga%2014-%20aad.mp3',
       );
     });
@@ -307,17 +308,30 @@ void main() {
       // document root; cleartext is no longer permitted for this host.
       expect(url.scheme, 'https');
       expect(url.host, '212.47.78.160');
-      expect(url.path, '/Tafsiir/Sh_Ali_Mohamed_Salah/a.mp3');
+      expect(url.path, '/Tafsiir/1/a.mp3');
+    });
+
+    test('per-ayah sheikhs are requested by id, numbered on from 1', () {
+      final paths = [
+        for (final sheikh in PerAyahTafsirReciters.all)
+          sheikh.audioConfig.urlFor('001001.mp3').path,
+      ];
+      expect(paths, [
+        for (var id = 2; id <= 7; id++) '/Tafsiir/$id/001001.mp3',
+      ]);
+      // A choice saved under the old ids lands on the same sheikh.
+      expect(PerAyahTafsirReciters.currentIdFor(202), 3);
+      expect(PerAyahTafsirReciters.currentIdFor(1), 1);
     });
 
     test('requests the timing file name exactly as the data spells it', () {
       final config = TafsirAudioConfig(
-        baseUrl: Uri.parse('http://example.test/Tafsiir/Sh_Ali_Mohamed_Salah'),
+        baseUrl: Uri.parse('http://example.test/Tafsiir/Sh_Abdiqani_Cayni'),
       );
 
       expect(
         config.urlFor('Tafsiirka Xisbiga 23-aad.mp3').toString(),
-        'http://example.test/Tafsiir/Sh_Ali_Mohamed_Salah/'
+        'http://example.test/Tafsiir/Sh_Abdiqani_Cayni/'
         'Tafsiirka%20Xisbiga%2023-aad.mp3',
       );
     });
@@ -542,7 +556,7 @@ void main() {
     test('names the tafsir reciter for the player to show', () async {
       await tafsir.playAyah(1, 1);
 
-      expect(playback.tafsirReciterName, 'Sheekh Ali Mohamed Salah');
+      expect(playback.tafsirReciterName, 'Sheekh Abdiqani Cayni');
 
       await tafsir.stop();
       expect(playback.tafsirReciterName, isNull);
@@ -838,7 +852,7 @@ void main() {
       await tafsir.togglePlayPause();
       expect(playback.state, PlaybackState.playing);
       expect(playback.isPlayingSegment, isTrue);
-      expect(playback.tafsirReciterName, 'Sheekh Ali Mohamed Salah');
+      expect(playback.tafsirReciterName, 'Sheekh Abdiqani Cayni');
       expect(engine.loadedPaths, hasLength(loadsBefore), reason: 'no reload');
       expect(playback.currentAyah, 1);
     });
@@ -1048,7 +1062,7 @@ void main() {
     addTearDown(published.dispose);
 
     await tafsir.playAyah(1, 1);
-    expect(published.value.tafsirReciterName, 'Sheekh Ali Mohamed Salah');
+    expect(published.value.tafsirReciterName, 'Sheekh Abdiqani Cayni');
     // The recitation reciter is untouched underneath it — the player falls back
     // to that name once tafsir stops.
     expect(published.value.reciter!.name, 'Test Reciter');
@@ -1096,7 +1110,7 @@ void main() {
 
       final item = handler.mediaItem.value!;
       expect(item.title, 'Surah 1, Ayah 2');
-      expect(item.artist, 'Sheekh Ali Mohamed Salah (Tafsir)');
+      expect(item.artist, 'Sheekh Abdiqani Cayni (Tafsir)');
       await handler.close();
     });
 
@@ -1217,8 +1231,8 @@ void main() {
     test('is offered after the timed sheikhs', () async {
       expect(await perAyah.reciters(), [
         const TafsirReciter(
-          id: TafsirReciterTable.aliMohamedSalahId,
-          name: TafsirReciterTable.aliMohamedSalahName,
+          id: TafsirReciterTable.abdiqaniCayniId,
+          name: TafsirReciterTable.abdiqaniCayniName,
         ),
         dirir,
       ]);
@@ -1269,11 +1283,11 @@ void main() {
       expect(playback.state, PlaybackState.stopped);
     });
 
-    test('Sheekh Ali still plays his timed span', () async {
+    test('Sheekh Abdiqani still plays his timed span', () async {
       await perAyah.selectReciter(
         const TafsirReciter(
-          id: TafsirReciterTable.aliMohamedSalahId,
-          name: TafsirReciterTable.aliMohamedSalahName,
+          id: TafsirReciterTable.abdiqaniCayniId,
+          name: TafsirReciterTable.abdiqaniCayniName,
         ),
       );
       await perAyah.playAyah(1, 2);
@@ -1368,17 +1382,192 @@ void main() {
       expect(fetched().length, lessThanOrEqualTo(2));
     });
 
-    test('Sheekh Ali downloads only the file holding the ayah', () async {
+    test('Sheekh Abdiqani downloads only the file holding the ayah', () async {
       await perAyah.selectReciter(
         const TafsirReciter(
-          id: TafsirReciterTable.aliMohamedSalahId,
-          name: TafsirReciterTable.aliMohamedSalahName,
+          id: TafsirReciterTable.abdiqaniCayniId,
+          name: TafsirReciterTable.abdiqaniCayniName,
         ),
       );
       await perAyah.playAyah(1, 1);
       await settle();
 
       expect(fetched(), ['hizb one.mp3']);
+    });
+  });
+
+  // Several sheikhs: each explains an ayah as many times as his entry says,
+  // then the next does, and only after the last does the ayah change.
+  group('several sheikhs', () {
+    const first = TafsirReciter(
+      id: TafsirReciterTable.abdiqaniCayniId,
+      name: TafsirReciterTable.abdiqaniCayniName,
+    );
+    const second = TafsirReciter(id: 9, name: 'Sheekh Second');
+
+    setUp(() async {
+      await timings.ensureReciter(id: second.id, name: second.name);
+      Future<void> insert(int surah, int ayah, int start, int end) =>
+          db.insert(TafsirTimingTable.name, {
+            TafsirTimingTable.columnReciterId: second.id,
+            TafsirTimingTable.columnFileName: 'second.mp3',
+            TafsirTimingTable.columnSurahNumber: surah,
+            TafsirTimingTable.columnAyahNumber: ayah,
+            TafsirTimingTable.columnStartMs: start,
+            TafsirTimingTable.columnEndMs: end,
+          });
+      await insert(1, 1, 100, 200);
+      await insert(1, 2, 200, 300);
+    });
+
+    /// Who is sounding, and which ayah and pass: "<id>@<ayah>#<pass>".
+    String at() =>
+        '${tafsir.reciterId}@${playback.currentAyah}#${tafsir.voicePass}';
+
+    Future<void> finishPass() async {
+      engine.fireCompleted();
+      await settle();
+    }
+
+    test('plays each sheikh his count of times before the next ayah', () async {
+      await tafsir.setLineup(const [
+        TafsirLineupEntry(first, 2),
+        TafsirLineupEntry(second, 3),
+      ]);
+      await tafsir.playAyah(1, 1);
+
+      final seen = [at()];
+      for (var i = 0; i < 5; i++) {
+        await finishPass();
+        seen.add(at());
+      }
+
+      expect(seen, ['1@1#1', '1@1#2', '9@1#1', '9@1#2', '9@1#3', '1@2#1']);
+    });
+
+    test('a sheikh without the ayah is skipped for it', () async {
+      await tafsir.setLineup(const [
+        TafsirLineupEntry(second),
+        TafsirLineupEntry(first),
+      ]);
+      // 1:3 exists only for Sheekh Abdiqani.
+      await tafsir.playAyah(1, 3);
+      expect(tafsir.reciterId, first.id);
+    });
+
+    test('Pause and Play resume the same pass, not the sequence', () async {
+      await tafsir.setLineup(const [
+        TafsirLineupEntry(first, 2),
+        TafsirLineupEntry(second),
+      ]);
+      await tafsir.playAyah(1, 1);
+      await finishPass();
+      expect(at(), '1@1#2');
+
+      await tafsir.togglePlayPause();
+      expect(playback.state, PlaybackState.paused);
+      expect(at(), '1@1#2');
+      await tafsir.togglePlayPause();
+      expect(playback.state, PlaybackState.playing);
+      expect(at(), '1@1#2');
+
+      await finishPass();
+      expect(at(), '9@1#1');
+    });
+
+    test('Next goes to the next ayah, from the first sheikh', () async {
+      await tafsir.setLineup(const [
+        TafsirLineupEntry(first, 2),
+        TafsirLineupEntry(second, 2),
+      ]);
+      await tafsir.playAyah(1, 1);
+      await finishPass();
+      await finishPass();
+      expect(at(), '9@1#1');
+
+      await tafsir.next();
+      expect(at(), '1@2#1');
+    });
+
+    test('Previous goes to the previous ayah, from the first sheikh', () async {
+      await tafsir.setLineup(const [
+        TafsirLineupEntry(first),
+        TafsirLineupEntry(second, 2),
+      ]);
+      await tafsir.playAyah(1, 2);
+      await finishPass();
+      expect(at(), '9@2#1');
+
+      await tafsir.previous();
+      expect(at(), '1@1#1');
+    });
+
+    test('Repeat is how many times each sheikh explains the ayah', () async {
+      playback.queue.setAyahRepeatCount(2);
+      await tafsir.setLineup(const [
+        TafsirLineupEntry(first),
+        TafsirLineupEntry(second),
+      ]);
+      await tafsir.playAyah(1, 1);
+
+      final seen = [at()];
+      for (var i = 0; i < 4; i++) {
+        await finishPass();
+        seen.add(at());
+      }
+
+      expect(seen, ['1@1#1', '1@1#2', '9@1#1', '9@1#2', '1@2#1']);
+    });
+
+    test('Repeat forever goes round the lineup on the ayah', () async {
+      playback.queue.setAyahRepeatCount(AudioQueue.infiniteRepeat);
+      await tafsir.setLineup(const [
+        TafsirLineupEntry(first),
+        TafsirLineupEntry(second),
+      ]);
+      await tafsir.playAyah(1, 1);
+
+      final seen = [at()];
+      for (var i = 0; i < 4; i++) {
+        await finishPass();
+        seen.add(at());
+      }
+
+      expect(seen, ['1@1#1', '9@1#1', '1@1#1', '9@1#1', '1@1#1']);
+    });
+
+    test('a lineup change mid-ayah restarts it from the new first', () async {
+      await tafsir.playAyah(1, 1);
+      await tafsir.setLineup(const [
+        TafsirLineupEntry(second),
+        TafsirLineupEntry(first),
+      ]);
+      expect(at(), '9@1#1');
+    });
+
+    test('one sheikh with a lineup of one behaves as before', () async {
+      await tafsir.setLineup(const [TafsirLineupEntry(first)]);
+      await tafsir.playAyah(1, 1);
+      await finishPass();
+      expect(at(), '1@2#1');
+    });
+
+    test('the lineup is reported for saving', () async {
+      List<TafsirLineupEntry>? saved;
+      final remembering = TafsirPlaybackController(
+        playback: playback,
+        timings: timings,
+        store: store,
+        onLineupChosen: (lineup) => saved = lineup,
+      );
+      await remembering.setLineup(const [
+        TafsirLineupEntry(first, 2),
+        TafsirLineupEntry(second, 4),
+      ]);
+      expect(saved, const [
+        TafsirLineupEntry(first, 2),
+        TafsirLineupEntry(second, 4),
+      ]);
     });
   });
 }

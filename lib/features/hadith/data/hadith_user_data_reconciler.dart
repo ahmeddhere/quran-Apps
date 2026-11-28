@@ -6,6 +6,7 @@ import '../../tags/data/hadith_tag_table.dart';
 import '../domain/hadith_progress_repository.dart';
 import '../domain/hadith_reading_position.dart';
 import '../domain/hadith_repository.dart';
+import 'hadith_bookmark_table.dart';
 import 'hadith_note_table.dart';
 
 /// What one [HadithUserDataReconciler.run] did, per store.
@@ -82,6 +83,7 @@ class HadithUserDataReconciler {
     final tables = [
       (HadithNoteTable.name, false),
       (HadithTagTable.name, false),
+      (HadithBookmarkTable.name, false),
       (ReadingSessionTable.name, true),
     ];
     for (final (table, isSession) in tables) {
@@ -113,7 +115,7 @@ class HadithUserDataReconciler {
     required bool isSession,
     required bool trustIds,
   }) async {
-    // The column names are the same in all three tables.
+    // The column names are the same in every one of these tables.
     const id = 'hadith_id';
     const key = 'hadith_key';
     final hasHadith = isSession ? ' AND $id IS NOT NULL' : '';

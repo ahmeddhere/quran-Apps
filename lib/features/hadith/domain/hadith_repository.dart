@@ -3,10 +3,11 @@ import 'hadith_baab.dart';
 import 'hadith_book.dart';
 import 'hadith_chapter.dart';
 import 'hadith_grade_record.dart';
+import 'hadith_markup.dart';
 import 'hadith_scholarly.dart';
 
-/// Reads the Nine Books from `assets/hadith.db` — see `HadithDatabase` and
-/// `tool/build_hadith_db.py`. Books and chapters are cheap enough (9 books,
+/// Reads the Nine Books from the bundled database — see `HadithDatabase`
+/// and `tool/build_hadith_db_books9.py`. Books and chapters are cheap enough (9 books,
 /// low thousands of chapters total) to load eagerly at startup; hadith lists
 /// and search are queried lazily per screen, since the underlying corpus is
 /// ~62,000 rows of Arabic and English text.
@@ -32,12 +33,11 @@ abstract class HadithRepository {
 
   Future<Hadith?> getHadith(int id);
 
-  /// The "Today's Reminder" hadith for [dayIndex] — one of the short Sahih
-  /// al-Bukhari/Muslim hadiths whose matn was split from its sanad, picked
-  /// as [dayIndex] modulo how many there are, so any day number maps to one
-  /// and consecutive days walk through the pool. Null only when the
-  /// database holds none.
-  Future<Hadith?> getDailyHadith(int dayIndex);
+  /// The "Today's Reminder" hadith for [dayIndex] — one of the short
+  /// hadiths whose matn was split from its sanad, from [bookId] when given
+  /// or any book otherwise, picked as [dayIndex] modulo how many there are,
+  /// so any index maps to one. Null only when that pool is empty.
+  Future<Hadith?> getDailyHadith(int dayIndex, {int? bookId});
 
   /// The hadiths whose row ids are in [ids], by id; unknown ids are absent.
   Future<Map<int, Hadith>> getHadithsByIds(Iterable<int> ids);
@@ -80,8 +80,8 @@ abstract class HadithRepository {
   /// side of asserting two unrelated hadiths are "related".
   Future<List<Hadith>> getRelatedNarrations(Hadith hadith);
 
-  /// [hadith]'s narrator chain in chain order — `sunnah_narrator_ahadith`.
-  /// Empty when the data records none (Muwatta Malik, Musnad Ahmad).
+  /// [hadith]'s narrator chain in chain order — `hadith_chain`, the
+  /// narrators its own text marks. Empty when it names none.
   Future<List<HadithChainLink>> getChain(Hadith hadith);
 
   /// Narrator [narratorId]'s profile, or null when there is none.
@@ -90,17 +90,22 @@ abstract class HadithRepository {
   /// What the critics said of narrator [narratorId].
   Future<List<NarratorCriticOpinion>> getCriticOpinions(int narratorId);
 
-  /// [hadith]'s gradings as sunnah.com prints them, with Arabic verdicts.
-  Future<List<SunnahGrade>> getSunnahGrades(Hadith hadith);
-
-  /// The narrations sunnah.com groups with [hadith] (its clusters) and its
-  /// own lettered variants, each once, classed by Companion — see
-  /// [RelatedNarrationKind]. Never inferred beyond that.
+  /// The narrations of the Nine Books the edition's takhrij links with
+  /// [hadith], each once, classed by Companion — see [RelatedNarrationKind].
   Future<List<RelatedNarration>> getRelatedHadiths(Hadith hadith);
 
-  /// What sunnah.com prints after [hadith]'s stored text — see
-  /// [HadithFullText].
-  Future<HadithFullText> getHadithText(Hadith hadith);
+  /// Where [hadith]'s isnad, matn and marked words are — see
+  /// [HadithMarkup]. Null when the data has no markup for it.
+  Future<HadithMarkup?> getMarkup(Hadith hadith);
+
+  /// The commentary (شرح) the edition prints under [hadith], or null.
+  Future<String?> getSharh(Hadith hadith);
+
+  /// The meaning of rare word [gharibId] — see [HadithSpanKind.gharib].
+  Future<String?> getGharibMeaning(int gharibId);
+
+  /// The edition's footnote [footnoteId] — see [HadithSpanKind.footnote].
+  Future<String?> getFootnote(int footnoteId);
 
   /// Hadiths whose Arabic or English text matches [query] — a plain
   /// substring match against text normalized the same way

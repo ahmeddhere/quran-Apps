@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
@@ -37,24 +38,46 @@ class BundledDatabase {
     final documentsDir = await getApplicationDocumentsDirectory();
     final dbPath = p.join(documentsDir.path, fileName);
     final file = File(dbPath);
+    final stampFile = File('$dbPath.stamp');
 
-    final assetBytes = await rootBundle.load(assetPath);
-    final assetLength = assetBytes.lengthInBytes;
+    // Loading the asset to learn its size reads (and inflates) the whole
+    // file — hundreds of MB — which cost seconds on every launch. The asset
+    // can only change when the app is installed or updated, so that check
+    // runs once per install: the install's stamp, saved after it, skips it
+    // on every launch after.
+    final stamp = await _installStamp();
+    final checked =
+        stamp != null &&
+        file.existsSync() &&
+        stampFile.existsSync() &&
+        stampFile.readAsStringSync() == stamp;
 
-    var needsCopy = true;
-    if (file.existsSync()) {
-      needsCopy = await file.length() != assetLength;
-    }
+    if (!checked) {
+      final assetBytes = await rootBundle.load(assetPath);
+      final assetLength = assetBytes.lengthInBytes;
 
-    if (needsCopy) {
-      await file.parent.create(recursive: true);
-      await file.writeAsBytes(
-        assetBytes.buffer.asUint8List(assetBytes.offsetInBytes, assetLength),
-        flush: true,
-      );
-      debugPrint(
-        'BundledDatabase: copied ${assetLength ~/ 1024} KB to $dbPath',
-      );
+      var needsCopy = true;
+      if (file.existsSync()) {
+        needsCopy = await file.length() != assetLength;
+      }
+
+      if (needsCopy) {
+        await file.parent.create(recursive: true);
+        await file.writeAsBytes(
+          assetBytes.buffer.asUint8List(assetBytes.offsetInBytes, assetLength),
+          flush: true,
+        );
+        debugPrint(
+          'BundledDatabase: copied ${assetLength ~/ 1024} KB to $dbPath',
+        );
+      }
+      if (stamp != null) {
+        try {
+          await stampFile.writeAsString(stamp, flush: true);
+        } on FileSystemException catch (error) {
+          debugPrint('BundledDatabase: stamp not saved ($error)');
+        }
+      }
     }
 
     for (final legacy in _legacyFiles) {
@@ -63,5 +86,22 @@ class BundledDatabase {
     }
 
     return openDatabase(dbPath, readOnly: true);
+  }
+
+  /// This install of the app — changes with every install and update — or
+  /// null when the platform cannot say, which keeps the full asset check.
+  static Future<String?> _installStamp() async {
+    try {
+      final info = await PackageInfo.fromPlatform().timeout(
+        const Duration(seconds: 2),
+      );
+      final updated = info.updateTime ?? info.installTime;
+      if (updated == null) return null;
+      return '${info.version}+${info.buildNumber}'
+          '@${updated.millisecondsSinceEpoch}';
+    } on Object catch (error) {
+      debugPrint('BundledDatabase: no install stamp ($error)');
+      return null;
+    }
   }
 }

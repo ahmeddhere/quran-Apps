@@ -17,7 +17,7 @@ void main() {
     databaseFactory = databaseFactoryFfi;
   });
 
-  const reciter = TafsirReciterTable.aliMohamedSalahId;
+  const reciter = TafsirReciterTable.abdiqaniCayniId;
   final allMigrations = [
     ...TafsirReciterTable.migrations,
     ...TafsirTimingTable.migrations,
@@ -45,7 +45,7 @@ void main() {
     // table's unique key keeps the first of each.
     expect(await timings.countForReciter(reciter), 6235);
     expect(
-      await timings.countRecitersNamed(TafsirReciterTable.aliMohamedSalahName),
+      await timings.countRecitersNamed(TafsirReciterTable.abdiqaniCayniName),
       1,
     );
     final others = await db.query(

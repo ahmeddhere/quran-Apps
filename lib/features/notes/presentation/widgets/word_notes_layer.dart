@@ -45,12 +45,17 @@ class WordNotesLayer extends StatefulWidget {
   /// delete the note.
   final ValueChanged<WordBbox>? onEditNote;
 
+  /// Called with the word whose popup just opened, and with null when it
+  /// closes — lets the page show that one word on its own while its note is up.
+  final ValueChanged<WordBbox?>? onOpenWordChanged;
+
   const WordNotesLayer({
     super.key,
     required this.notes,
     required this.layout,
     required this.renderedSize,
     this.onEditNote,
+    this.onOpenWordChanged,
   });
 
   @override
@@ -99,6 +104,7 @@ class _WordNotesLayerState extends State<WordNotesLayer> {
       // popup empty, so the portal is put away straight after it.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_open == null && _portal.isShowing) _portal.hide();
+        if (_open == null && mounted) widget.onOpenWordChanged?.call(null);
       });
     } else if (current.text != open.note.text) {
       _open = (note: current, box: open.box);
@@ -125,6 +131,7 @@ class _WordNotesLayerState extends State<WordNotesLayer> {
     _dismissTimer = Timer(WordNotesLayer.autoDismissAfter, _dismiss);
     setState(() => _open = (note: note, box: box));
     _portal.show();
+    widget.onOpenWordChanged?.call(box);
   }
 
   void _dismiss() {
@@ -133,6 +140,7 @@ class _WordNotesLayerState extends State<WordNotesLayer> {
     if (!mounted || _open == null) return;
     _portal.hide();
     setState(() => _open = null);
+    widget.onOpenWordChanged?.call(null);
   }
 
   void _edit() {

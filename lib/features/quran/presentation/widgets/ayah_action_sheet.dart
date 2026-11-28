@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_remix/flutter_remix.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -149,30 +149,39 @@ class _AyahActionSheet extends StatelessWidget {
                     label: isPlaying
                         ? context.l10n.commonPause
                         : context.l10n.ayahActionTilawa,
-                    button: PlayPauseButton(
-                      isPlaying: isPlaying,
-                      progress: playProgress,
-                      size: _ActionTile.tileSize,
-                      iconSize: AppIconSize.appBar,
-                      iconColor: scheme.primary,
-                      tooltip: isPlaying
-                          ? context.l10n.commonPause
-                          : context.l10n.ayahActionPlayTooltip,
-                      onTap: () => _selectAndClose(context, onPlayTap),
-                    ),
+                    // Idle, Tilawa wears the same duotone glyph as its
+                    // neighbours; playing or downloading, it hands over to
+                    // PlayPauseButton for the pause glyph and progress ring.
+                    button: isPlaying || playProgress != null
+                        ? PlayPauseButton(
+                            isPlaying: isPlaying,
+                            progress: playProgress,
+                            size: _ActionTile.tileSize,
+                            iconSize: AppIconSize.appBar,
+                            iconColor: scheme.primary,
+                            tooltip: isPlaying
+                                ? context.l10n.commonPause
+                                : context.l10n.ayahActionPlayTooltip,
+                            onTap: () => _selectAndClose(context, onPlayTap),
+                          )
+                        : _SvgTileButton(
+                            glyph: 'tilawa',
+                            tooltip: context.l10n.ayahActionPlayTooltip,
+                            onTap: () => _selectAndClose(context, onPlayTap),
+                          ),
                   ),
                   _ActionTile(
                     label: context.l10n.ayahActionTafsir,
-                    button: _IconTileButton(
-                      icon: FlutterRemix.book_open_line,
+                    button: _SvgTileButton(
+                      glyph: 'tafsir',
                       tooltip: context.l10n.ayahActionTafsirTooltip,
                       onTap: () => _selectAndClose(context, onTafsirTap),
                     ),
                   ),
                   _ActionTile(
                     label: context.l10n.ayahActionTarjuma,
-                    button: _IconTileButton(
-                      icon: FlutterRemix.global_line,
+                    button: _SvgTileButton(
+                      glyph: 'tarjuma',
                       tooltip: context.l10n.commonTranslation,
                       onTap: () => _selectAndClose(context, onTranslateTap),
                     ),
@@ -184,24 +193,24 @@ class _AyahActionSheet extends StatelessWidget {
                 tiles: [
                   _ActionTile(
                     label: context.l10n.tasmeeName,
-                    button: _IconTileButton(
-                      icon: FlutterRemix.user_voice_line,
+                    button: _SvgTileButton(
+                      glyph: 'memorization',
                       tooltip: context.l10n.ayahActionTasmeeTooltip,
                       onTap: () => _selectAndClose(context, onTasmeeTap),
                     ),
                   ),
                   _ActionTile(
                     label: context.l10n.subacName,
-                    button: _IconTileButton(
-                      icon: FlutterRemix.repeat_2_line,
+                    button: _SvgTileButton(
+                      glyph: 'subac',
                       tooltip: context.l10n.ayahActionSubacTooltip,
                       onTap: () => _selectAndClose(context, onSubacTap),
                     ),
                   ),
                   _ActionTile(
                     label: context.l10n.ayahActionHifz,
-                    button: _IconTileButton(
-                      icon: FlutterRemix.mic_line,
+                    button: _SvgTileButton(
+                      glyph: 'macalin',
                       tooltip: context.l10n.ayahActionHifzTooltip,
                       onTap: () => _selectAndClose(context, onHifzTap),
                     ),
@@ -213,24 +222,24 @@ class _AyahActionSheet extends StatelessWidget {
                 tiles: [
                   _ActionTile(
                     label: context.l10n.commonShare,
-                    button: _IconTileButton(
-                      icon: FlutterRemix.share_line,
+                    button: _SvgTileButton(
+                      glyph: 'share',
                       tooltip: context.l10n.ayahActionShareTooltip,
                       onTap: () => _selectAndClose(context, onShareTap),
                     ),
                   ),
                   _ActionTile(
                     label: context.l10n.commonTag,
-                    button: _IconTileButton(
-                      icon: FlutterRemix.price_tag_3_line,
+                    button: _SvgTileButton(
+                      glyph: 'tag',
                       tooltip: context.l10n.ayahActionTagTooltip,
                       onTap: () => _selectAndClose(context, onTagTap),
                     ),
                   ),
                   _ActionTile(
                     label: context.l10n.commonNote,
-                    button: _IconTileButton(
-                      icon: FlutterRemix.file_edit_line,
+                    button: _SvgTileButton(
+                      glyph: 'note',
                       tooltip: context.l10n.ayahActionNoteTooltip,
                       onTap: onNoteTap == null
                           ? null
@@ -309,33 +318,44 @@ class _ActionTile extends StatelessWidget {
   }
 }
 
-/// A plain icon button filling an [_ActionTile] square — Tafsir, Tarjuma,
-/// Tasmee', Subac, Share, Copy, Tag and Note all look like this; only their icon,
-/// tooltip and tap differ. Disabled (and dimmed) when [onTap] is null, which
-/// only happens for Note in the theoretical case of a selection without a
-/// resolved word.
-class _IconTileButton extends StatelessWidget {
-  final IconData icon;
+/// A glyph button filling an [_ActionTile] square — every tile but a playing
+/// Tilawa looks like this; only the glyph, tooltip and tap differ.
+///
+/// [glyph] names a navy + gold duotone SVG in `assets/ayah-actions/`, drawn
+/// pre-coloured per theme (`<glyph>_<light|dark>.svg`) the way the bottom
+/// nav's glyphs are: the gold accent and the knockouts (baked to
+/// [AppColors.tint]) can't come from a single tint colour. Disabled (and
+/// dimmed) when [onTap] is null, which only happens for Note in the
+/// theoretical case of a selection without a resolved word.
+class _SvgTileButton extends StatelessWidget {
+  static const double glyphSize = 30;
+
+  final String glyph;
   final String tooltip;
   final VoidCallback? onTap;
 
-  const _IconTileButton({
-    required this.icon,
+  const _SvgTileButton({
+    required this.glyph,
     required this.tooltip,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return SizedBox.square(
       dimension: _ActionTile.tileSize,
       child: IconButton(
         padding: EdgeInsets.zero,
-        iconSize: AppIconSize.appBar,
-        color: scheme.primary,
         tooltip: tooltip,
-        icon: Icon(icon),
+        icon: Opacity(
+          opacity: onTap == null ? 0.38 : 1,
+          child: SvgPicture.asset(
+            'assets/ayah-actions/${glyph}_${dark ? 'dark' : 'light'}.svg',
+            width: glyphSize,
+            height: glyphSize,
+          ),
+        ),
         onPressed: onTap,
       ),
     );

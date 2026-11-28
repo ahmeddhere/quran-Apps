@@ -18,7 +18,6 @@ Future<void> showHadithBottomSheet(
   required VoidCallback onGoToHadithNumber,
   required VoidCallback onCopyTakhrij,
   required VoidCallback onShare,
-  required VoidCallback onCreateFolder,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -28,7 +27,6 @@ Future<void> showHadithBottomSheet(
       onGoToHadithNumber: onGoToHadithNumber,
       onCopyTakhrij: onCopyTakhrij,
       onShare: onShare,
-      onCreateFolder: onCreateFolder,
     ),
     sheetAnimationStyle: AnimationStyle(
       duration: AppMotion.duration(context, AppMotion.slow),
@@ -45,7 +43,6 @@ class _HadithBottomSheet extends StatelessWidget {
   final VoidCallback onGoToHadithNumber;
   final VoidCallback onCopyTakhrij;
   final VoidCallback onShare;
-  final VoidCallback onCreateFolder;
 
   const _HadithBottomSheet({
     required this.onSearchInBook,
@@ -53,12 +50,11 @@ class _HadithBottomSheet extends StatelessWidget {
     required this.onGoToHadithNumber,
     required this.onCopyTakhrij,
     required this.onShare,
-    required this.onCreateFolder,
   });
 
   /// Closes the sheet before running [action] — the same rule
   /// `showHadithActionSheet` follows, so an action that opens its own
-  /// dialog/sheet (search, jump-to-number, the folder-name prompt) never
+  /// dialog/sheet (search, jump-to-number) never
   /// races this one for the screen.
   static void _selectAndClose(BuildContext context, VoidCallback action) {
     Navigator.of(context).pop();
@@ -112,12 +108,6 @@ class _HadithBottomSheet extends StatelessWidget {
               label: context.l10n.hadithShare,
               icon: FlutterRemix.share_forward_line,
               onTap: () => _selectAndClose(context, onShare),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            ActionButton(
-              label: context.l10n.hadithCreateFolder,
-              icon: FlutterRemix.folder_add_line,
-              onTap: () => _selectAndClose(context, onCreateFolder),
             ),
           ],
         ),

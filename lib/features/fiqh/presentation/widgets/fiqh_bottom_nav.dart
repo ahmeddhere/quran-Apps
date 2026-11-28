@@ -11,20 +11,21 @@ import '../fiqh_sessions_screen.dart';
 /// Fiqh is the active section on all of them, so its Sessions slot opens the
 /// *Fiqh* sessions ([FiqhSessionsScreen]) rather than leaving for the
 /// Mushaf's — the section the reader is in decides the kind of session, and
-/// resuming one stays inside Fiqh. Its Fiqh slot returns to the levels list;
-/// every other slot leaves the section through [onSwitchDestination].
+/// resuming one stays inside Fiqh. Fiqh lives inside the Library, so the
+/// Library slot is the one lit on Fiqh screens; it and every other slot
+/// leave the section through [onSwitchDestination].
 class FiqhBottomNav extends StatelessWidget {
   /// See [FiqhScreen.onSwitchDestination].
   final ValueChanged<ReaderDestination> onSwitchDestination;
 
-  /// [ReaderDestination.fiqh], or [ReaderDestination.sessions] on the Fiqh
-  /// sessions screen itself.
+  /// [ReaderDestination.tools] (the Library), or [ReaderDestination.sessions]
+  /// on the Fiqh sessions screen itself.
   final ReaderDestination selected;
 
   const FiqhBottomNav({
     super.key,
     required this.onSwitchDestination,
-    this.selected = ReaderDestination.fiqh,
+    this.selected = ReaderDestination.tools,
   });
 
   void _onSelected(BuildContext context, ReaderDestination destination) {
@@ -32,8 +33,6 @@ class FiqhBottomNav extends StatelessWidget {
       return;
     }
     switch (destination) {
-      case ReaderDestination.fiqh:
-        Navigator.of(context).popUntil(FiqhScreen.isFiqhRoot);
       case ReaderDestination.sessions:
         unawaited(
           FiqhSessionsScreen.open(
@@ -42,6 +41,7 @@ class FiqhBottomNav extends StatelessWidget {
           ),
         );
       case ReaderDestination.quran ||
+          ReaderDestination.adawaat ||
           ReaderDestination.tools ||
           ReaderDestination.hadith:
         onSwitchDestination(destination);

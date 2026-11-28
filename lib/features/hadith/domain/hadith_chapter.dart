@@ -16,6 +16,11 @@ class HadithChapter {
   /// in tests without one.
   final String? sourceId;
 
+  /// The Kitab heading's full wording where [titleAr] had to be shortened
+  /// for lists (it ends "…" there) — what the reader's Kitab page shows.
+  /// Null when [titleAr] is already the whole heading.
+  final String? introAr;
+
   const HadithChapter({
     required this.id,
     required this.bookId,
@@ -23,6 +28,7 @@ class HadithChapter {
     required this.titleAr,
     required this.titleEn,
     this.sourceId,
+    this.introAr,
   });
 
   /// The Kitab number exactly as sunnah.com prints it — "35b" for Nasa'i's

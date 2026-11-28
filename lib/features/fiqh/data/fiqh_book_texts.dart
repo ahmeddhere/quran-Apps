@@ -23,6 +23,8 @@ class FiqhBookTexts {
     'عمدة السالك وعدة الناسك': '03_umdat_al_salik',
     'كفاية الأخيار في حل غاية الاختصار': '04_kifayat_al_akhyar',
     'منهاج الطالبين — (حفظاً أو قراءة بضبط)': '01_minhaj_al_talibin',
+    // Added by tool/add_kanz_to_db.py, not build_fiqh_db.py.
+    'كنز الراغبين': '02_kanz_al_raghibin',
     'مغني المحتاج': '03_mughni_al_muhtaj',
     'تحفة المحتاج — (ابن حجر الهيتمي)': '01_tuhfat_al_muhtaj',
     'روضة الطالبين وعمدة المفتين — (للإمام النووي)': '02_rawdat_al_talibin',

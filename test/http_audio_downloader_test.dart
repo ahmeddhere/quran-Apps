@@ -48,6 +48,27 @@ void main() {
       expect(bytes, Uint8List.fromList([1, 2, 3]));
     });
 
+    test('reports bytes as they arrive, with the whole length', () async {
+      final client = MockClient.streaming((request, _) async {
+        final body = Stream<List<int>>.fromIterable([
+          [1, 2],
+          [3, 4],
+          [5],
+        ]);
+        return http.StreamedResponse(body, 200, contentLength: 5);
+      });
+      final downloader = HttpAudioDownloader(client: client);
+      final reports = <(int, int?)>[];
+
+      final bytes = await downloader.downloadWithProgress(
+        Uri.parse('https://example.com/002.mp3'),
+        (received, total) => reports.add((received, total)),
+      );
+
+      expect(bytes, Uint8List.fromList([1, 2, 3, 4, 5]));
+      expect(reports, [(2, 5), (4, 5), (5, 5)]);
+    });
+
     test('throws for a non-200 status', () async {
       final client = MockClient(
         (request) async => http.Response('not found', 404),

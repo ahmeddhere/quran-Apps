@@ -22,6 +22,18 @@ abstract class AbortableAudioDownloader implements AudioDownloader {
   void abortInFlight();
 }
 
+/// An [AudioDownloader] that can say how far a fetch has got — what lets a
+/// gapless reciter's surah, one file of up to ~124 MB, show its progress as it
+/// arrives instead of sitting at 0 until the whole of it is in.
+abstract class ProgressAudioDownloader implements AudioDownloader {
+  /// [download], calling [onBytes] as bytes arrive with how many are in so
+  /// far and the whole length — null when the server does not say.
+  Future<Uint8List> downloadWithProgress(
+    Uri url,
+    void Function(int received, int? total) onBytes,
+  );
+}
+
 abstract class AudioRangeDownloader implements AudioDownloader {
   /// Bytes [start] to [end], inclusive, of the file at [url].
   Future<Uint8List> downloadRange(Uri url, int start, int end);

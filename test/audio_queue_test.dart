@@ -420,5 +420,27 @@ void main() {
       q.playNextAyah();
       expect(q.isOutOfBounds, isTrue);
     });
+
+    test('a jump inside the range keeps it', () {
+      final q = queue(start: whole.start, end: whole.end);
+      q.setRange(AyahPosition(2, 1), AyahPosition(2, 3));
+      q.playAt(2, 2);
+      expect(q.rangeFirst, AyahPosition(2, 1));
+      expect(q.rangeLast, AyahPosition(2, 3));
+      q.playNextAyah();
+      q.playNextAyah();
+      expect(q.isOutOfBounds, isTrue);
+    });
+
+    test('a jump outside the range drops it, never returning to it', () {
+      final q = queue(start: whole.start, end: whole.end);
+      q.setRange(AyahPosition(2, 1), AyahPosition(2, 2), setRepeat: 3);
+      q.playAt(3, 1);
+      expect(q.rangeFirst, isNull);
+      expect(q.rangeLast, isNull);
+      expect(q.rangeRepeatCount, 1);
+      q.playPreviousAyah();
+      expect((q.currentSurah, q.currentAyah), (2, 5));
+    });
   });
 }

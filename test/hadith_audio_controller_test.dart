@@ -6,8 +6,10 @@ import 'package:http/testing.dart';
 import 'package:quran_app/features/audio/data/tafsir_audio_store.dart';
 import 'package:quran_app/features/hadith/data/hadith_audio_config.dart';
 import 'package:quran_app/features/hadith/data/hadith_audio_controller.dart';
+import 'package:quran_app/features/hadith/data/hadith_audio_file_numbers.dart';
 import 'package:quran_app/features/hadith/domain/hadith.dart';
 import 'package:quran_app/features/hadith/domain/hadith_book.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fake_audio_player_engine.dart';
 
@@ -33,6 +35,20 @@ Hadith _hadith(int id, int? number) => Hadith(
   arabicText: 'نص',
   translationText: null,
   grade: null,
+);
+
+Hadith _keyed(int number, String key) => Hadith(
+  id: 1,
+  bookId: 2,
+  chapterId: 1,
+  hadithNumber: number,
+  reference: 'Sahih Muslim $number',
+  inBookReference: null,
+  narrator: null,
+  arabicText: 'نص',
+  translationText: null,
+  grade: null,
+  hadithKey: key,
 );
 
 Future<void> settle() async {
@@ -86,26 +102,66 @@ void main() {
       );
     });
 
-    test('only the books whose files match their hadith numbers', () {
+    test('every book with a folder on the server, Darimi has none', () {
       expect(HadithAudioConfig.sources.keys, {
         'bukhari',
+        'muslim',
         'abudawud',
         'tirmidhi',
         'nasai',
         'ibnmajah',
+        'malik',
         'ahmad',
       });
-      // No folder on the server (Darimi), or files numbered by another
-      // count that would play the wrong hadith (Muslim, Malik).
-      for (final slug in ['darimi', 'muslim', 'malik']) {
-        expect(HadithAudioConfig.sourceFor(slug), isNull, reason: slug);
-        expect(
-          HadithAudioController.canPlay(_book(slug), _hadith(1, 1)),
-          isFalse,
-          reason: slug,
-        );
-      }
+      expect(HadithAudioConfig.sourceFor('darimi'), isNull);
+      expect(
+        HadithAudioController.canPlay(_book('darimi'), _hadith(1, 1)),
+        isFalse,
+      );
     });
+
+    test('most books find a file by the hadith number itself', () {
+      expect(HadithAudioConfig.fileNumberOf('bukhari', _hadith(1, 6)), 6);
+      expect(
+        HadithAudioConfig.fileNumberOf('bukhari', _hadith(1, null)),
+        isNull,
+      );
+    });
+
+    test('Muslim and Malik find their Shamela-numbered file by hadith key', () {
+      // Abdul-Baqi 9 in the DB is Shamela 97 on the server (Kitab al-Iman
+      // begins at 93).
+      expect(
+        HadithAudioConfig.fileNumberOf('muslim', _keyed(9, 'muslim:9')),
+        97,
+      );
+      expect(muslimAudioFileNumbers['muslim:9'], 97);
+      expect(malikAudioFileNumbers, isNotEmpty);
+      // Not by the number: hadith 9 without its key has no file.
+      expect(HadithAudioConfig.fileNumberOf('muslim', _hadith(1, 9)), isNull);
+      expect(
+        HadithAudioController.canPlay(_book('muslim'), _hadith(1, 9)),
+        isFalse,
+      );
+      // A key the table leaves out (no confident match) has no file.
+      expect(
+        HadithAudioConfig.fileNumberOf('malik', _keyed(1, 'malik:none')),
+        isNull,
+      );
+    });
+
+    test(
+      'a mapped hadith fetches its Shamela file but keeps its own number',
+      () {
+        final track = HadithAudioTrack(_book('muslim'), _keyed(9, 'muslim:9'));
+        expect(track.number, 9);
+        expect(track.fileNumber, 97);
+        expect(
+          config.urlFor('muslim', track.fileNumber).toString(),
+          'https://example.org/Hadith_audio/muslim/0097.mp3',
+        );
+      },
+    );
 
     test('defaults to the capital-H folder on the project server', () {
       expect(
@@ -484,6 +540,113 @@ void main() {
 
       await controller.play(_bukhari, _hadith(11, 2));
       expect(engine.speedCalls.last, 1.25);
+    });
+
+    test('with the reader list, playback carries on until Stop', () async {
+      controller = build((_) async => http.Response.bytes([1], 200));
+      final list = [
+        _hadith(101, 1),
+        _hadith(102, null), // no recording: passed over
+        _hadith(103, 3),
+        _hadith(104, 4),
+      ];
+
+      await controller.play(_bukhari, list[0], playlist: list);
+      await finish();
+      expect(controller.phase, HadithAudioPhase.playing);
+      expect(controller.track!.number, 3);
+
+      await controller.stop();
+      expect(controller.isActive, isFalse);
+      expect(controller.track!.number, 3);
+    });
+
+    test('carries on to the end of the list, then goes idle', () async {
+      controller = build((_) async => http.Response.bytes([1], 200));
+      final list = [_hadith(101, 1), _hadith(102, 2)];
+
+      await controller.play(_bukhari, list[0], playlist: list);
+      await finish();
+      expect(controller.track!.number, 2);
+      await finish();
+      expect(controller.phase, HadithAudioPhase.idle);
+    });
+
+    test('Repeat plays each hadith its times, then moves on', () async {
+      controller = build((_) async => http.Response.bytes([1], 200));
+      controller.setEachRepeat(2);
+      final list = [_hadith(101, 1), _hadith(102, 2)];
+
+      await controller.play(_bukhari, list[0], playlist: list);
+      await finish();
+      expect(controller.track!.number, 1);
+      await finish();
+      expect(controller.track!.number, 2);
+    });
+
+    test('a hadith missing on the server is skipped, not a stop', () async {
+      controller = build(
+        (request) async => request.url.path.endsWith('0002.mp3')
+            ? http.Response('', 404)
+            : http.Response.bytes([1], 200),
+      );
+      final list = [_hadith(101, 1), _hadith(102, 2), _hadith(103, 3)];
+
+      await controller.play(_bukhari, list[0], playlist: list);
+      await finish();
+      await settle();
+      expect(controller.phase, HadithAudioPhase.playing);
+      expect(controller.track!.number, 3);
+    });
+
+    test('next and previous move through the list', () async {
+      controller = build((_) async => http.Response.bytes([1], 200));
+      final list = [_hadith(101, 1), _hadith(102, 2), _hadith(103, 3)];
+
+      await controller.play(_bukhari, list[1], playlist: list);
+      expect(controller.hasPrevious, isTrue);
+      expect(controller.hasNext, isTrue);
+
+      await controller.next();
+      expect(controller.track!.number, 3);
+      expect(controller.hasNext, isFalse);
+      await controller.next();
+      expect(controller.track!.number, 3);
+
+      await controller.previous();
+      await controller.previous();
+      expect(controller.track!.number, 1);
+      expect(controller.phase, HadithAudioPhase.playing);
+    });
+
+    test('speed and Repeat are kept for the next session', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      controller = HadithAudioController(
+        engine: engine,
+        cacheDirectory: cache,
+        client: MockClient((_) async => http.Response.bytes([1], 200)),
+        prefs: prefs,
+      );
+      await controller.setSpeed(1.5);
+      controller.setEachRepeat(3);
+      await controller.close();
+
+      engine = FakeAudioPlayerEngine()
+        ..durationsToReturn = [const Duration(seconds: 42)];
+      controller = HadithAudioController(
+        engine: engine,
+        cacheDirectory: cache,
+        client: MockClient((_) async => http.Response.bytes([1], 200)),
+        config: HadithAudioConfig(
+          baseUrl: Uri.parse('https://example.org/Hadith_audio'),
+        ),
+        prefs: prefs,
+      );
+      expect(controller.speed, 1.5);
+      expect(controller.eachRepeat, 3);
+      await controller.play(_bukhari, _hadith(10, 1));
+      expect(engine.speedCalls.last, 1.5);
     });
   });
 }

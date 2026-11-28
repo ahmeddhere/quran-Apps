@@ -15,6 +15,7 @@ import '../domain/free_space_provider.dart';
 import '../domain/playback_state.dart';
 import '../domain/storage_checker.dart';
 import 'audio_playback_service.dart';
+import 'audio_queue.dart';
 import 'gapped_download_strategy.dart';
 import 'playback_state_repository.dart';
 
@@ -52,7 +53,180 @@ class AudioDownloadController extends ChangeNotifier {
     required this.downloader,
     required this.freeSpaceProvider,
     required this.downloadRegistry,
-  });
+  }) {
+    playback.addListener(_onPlaybackChanged);
+  }
+
+  @override
+  void dispose() {
+    playback.removeListener(_onPlaybackChanged);
+    super.dispose();
+  }
+
+  // ---- continuous playback ------------------------------------------------
+
+  /// How many pages past the one sounding are fetched in the background.
+  static const int _lookaheadPages = 3;
+
+  /// How long after a failed look-ahead before it is tried again.
+  static const Duration _prefetchRetryAfter = Duration(seconds: 30);
+
+  /// True from a play started here until the reader stops: the session is
+  /// meant to run on through every page, so reaching audio that is not on disk
+  /// means "fetch it and carry on", not "stop".
+  bool _continuous = false;
+
+  /// The page whose look-ahead window has been fetched (or found cached), and
+  /// the queue it was fetched for — a reciter switch replaces the queue.
+  int? _prefetchedFor;
+  AudioQueue? _prefetchQueue;
+  DateTime? _prefetchRetryAt;
+  bool _prefetching = false;
+  bool _prefetchCancel = false;
+  Completer<void>? _prefetchFinished;
+  bool _continuing = false;
+
+  void _onPlaybackChanged() {
+    // Subac / Macalin clips and tafsir segments drive the player their own way.
+    if (playback.isPlayingSingleAyah || playback.isPlayingSegment) return;
+    switch (playback.state) {
+      case PlaybackState.playing:
+        try {
+          _maybePrefetch();
+        } on Object catch (error) {
+          // A look-ahead must never be able to break playback.
+          debugPrint('AudioDownloadController: look-ahead skipped: $error');
+        }
+      case PlaybackState.stopped:
+        if (playback.isCurrentAudioMissing) {
+          // The queue ran into an ayah that is not on disk: not a Stop.
+          if (_continuous) unawaited(_continueAfterMissing());
+        } else {
+          // A Stop (or the end of the last page): the session is over.
+          _continuous = false;
+          unawaited(_stopPrefetch());
+        }
+      case PlaybackState.paused:
+      case PlaybackState.preparing:
+        break;
+    }
+  }
+
+  /// Fetches the [_lookaheadPages] pages after the one now sounding, in the
+  /// background, once per page. Files already on disk are skipped, and the
+  /// last page of the session (or of the selected range) has nothing ahead.
+  void _maybePrefetch() {
+    if (_prefetching || _continuing || _busy) return;
+    final retryAt = _prefetchRetryAt;
+    if (retryAt != null && DateTime.now().isBefore(retryAt)) return;
+    final surah = playback.currentSurah;
+    final ayah = playback.currentAyah;
+    if (surah == null || ayah == null) return;
+    final queue = playback.queue;
+    if (!identical(queue, _prefetchQueue)) _prefetchedFor = null;
+    final page = quranMetadata.pageForAyah(surah, ayah);
+    if (page == _prefetchedFor) return;
+    final last = queue.rangeLast ?? queue.endAyah;
+    final lastPage = quranMetadata.pageForAyah(last.surah, last.ayah);
+    final through = [
+      page + _lookaheadPages,
+      lastPage,
+      quranMetadata.getPages().length,
+    ].reduce((a, b) => a < b ? a : b);
+    if (through <= page) {
+      _prefetchedFor = page;
+      _prefetchQueue = queue;
+      return;
+    }
+    unawaited(_prefetchPages(page, page + 1, through, queue));
+  }
+
+  Future<void> _prefetchPages(
+    int page,
+    int fromPage,
+    int toPage,
+    AudioQueue queue,
+  ) async {
+    _prefetching = true;
+    _prefetchCancel = false;
+    final finished = _prefetchFinished = Completer<void>();
+    var done = false;
+    try {
+      final range = DownloadRange.pages(fromPage, toPage, quranMetadata);
+      final directory = queue.audioDirectory;
+      final strategy = GappedDownloadStrategy(
+        startSurah: range.startSurah,
+        startAyah: range.startAyah,
+        endSurah: range.endSurah,
+        endAyah: range.endAyah,
+        reciter: queue.reciter,
+        destinationDirectory: directory,
+        downloader: downloader,
+        quranMetadata: quranMetadata,
+        storageChecker: StorageChecker(
+          freeSpaceProvider: freeSpaceProvider,
+          path: directory.path,
+        ),
+        downloadRegistry: downloadRegistry,
+        isCancelled: () => _prefetchCancel,
+      );
+      if (strategy.estimatedBytesRequired() == 0) {
+        done = true; // all cached already
+      } else {
+        done = await DownloadKeepAlive.instance.track(
+          'Downloading recitation',
+          (report) => strategy.downloadFiles(),
+        );
+      }
+    } catch (error) {
+      debugPrint(
+        'AudioDownloadController: look-ahead of $fromPage-$toPage: $error',
+      );
+    } finally {
+      if (done && !_prefetchCancel) {
+        _prefetchedFor = page;
+        _prefetchQueue = queue;
+      } else if (!_prefetchCancel) {
+        // Failed (offline, no space…): playback is untouched, and the page is
+        // fetched on demand when reached; try the look-ahead again shortly.
+        _prefetchRetryAt = DateTime.now().add(_prefetchRetryAfter);
+      }
+      _prefetching = false;
+      _prefetchFinished = null;
+      finished.complete();
+    }
+  }
+
+  /// Calls off a look-ahead in flight and waits for it to let go of the files.
+  Future<void> _stopPrefetch() async {
+    if (!_prefetching) return;
+    _prefetchCancel = true;
+    final downloader = this.downloader;
+    if (downloader is AbortableAudioDownloader) downloader.abortInFlight();
+    await _prefetchFinished?.future;
+  }
+
+  /// The queue stopped on an ayah whose audio is not downloaded — the look-ahead
+  /// was behind (slow link) or failed. Fetches it as for any Play, with the
+  /// player shown preparing meanwhile, and carries on from there. If that fails
+  /// the session stays stopped on that ayah; pressing Play retries it and shows
+  /// the reason.
+  Future<void> _continueAfterMissing() async {
+    if (_continuing || _busy) return;
+    _continuing = true;
+    final surah = playback.queue.currentSurah;
+    final ayah = playback.queue.currentAyah;
+    try {
+      await playAyah(surah, ayah);
+    } catch (error) {
+      _continuous = false;
+      debugPrint(
+        'AudioDownloadController: could not continue at $surah:$ayah: $error',
+      );
+    } finally {
+      _continuing = false;
+    }
+  }
 
   AudioDownloadProgress? _progress;
 
@@ -124,7 +298,10 @@ class AudioDownloadController extends ChangeNotifier {
         queue.currentSurah,
         queue.currentAyah,
       );
-      if (positionPage != pageNumber) {
+      // Stopped (the mini player's Stop) always starts over at the top of the
+      // page; only a paused session on this very page is left to resume.
+      if (playback.state == PlaybackState.stopped ||
+          positionPage != pageNumber) {
         final page = quranMetadata.getPage(pageNumber);
         queue.playAt(page.startSurahId, page.startAyahNumber);
       }
@@ -154,6 +331,7 @@ class AudioDownloadController extends ChangeNotifier {
     _playRun++;
     // The old reciter's files are no use now; wait for that run to let go.
     cancelDownload();
+    if (_prefetching) await _stopPrefetch();
     while (_busy) {
       await _runFinished?.future;
     }
@@ -222,6 +400,9 @@ class AudioDownloadController extends ChangeNotifier {
     }
     // `play()` ignores preparing; hand it a stopped session to start from.
     await playback.stop();
+    // From here the session runs on through the pages until Stop; set after
+    // the stop above, which the playback listener reads as the end of one.
+    _continuous = true;
     return true;
   }
 
@@ -292,6 +473,10 @@ class AudioDownloadController extends ChangeNotifier {
     required int endSurah,
     required int endAyah,
   }) async {
+    // A background look-ahead gives way: it would be fetching the same files.
+    // Only awaited when one is running: awaiting always would yield before
+    // [_busy] is set, and a second tap could slip in.
+    if (_prefetching) await _stopPrefetch();
     if (_busy) return;
     _busy = true;
     _runFinished = Completer<void>();
@@ -308,8 +493,10 @@ class AudioDownloadController extends ChangeNotifier {
         destinationDirectory: directory,
         downloader: downloader,
         quranMetadata: quranMetadata,
-        // What a gapless reciter's ayahs are cut out of their surah files by.
-        timings: playback.queue.timings,
+        // No timings: a gapless reciter always fetches whole surah files, even
+        // for a page or a juz. An ayah cut out on its own is a separate file,
+        // and the player can only run on from one ayah into the next without a
+        // gap inside one surah file (see `AudioQueue.continuousEndFor`).
         storageChecker: StorageChecker(
           freeSpaceProvider: freeSpaceProvider,
           path: directory.path,
@@ -320,6 +507,19 @@ class AudioDownloadController extends ChangeNotifier {
             reciterId: reciter.id,
             completed: completed,
             total: total,
+          );
+          notifyListeners();
+        },
+        // Within a file too: one gapless surah is a single file, and without
+        // this the bar would sit at 0 until the audio starts playing.
+        onFraction: (fraction) {
+          final p = _progress;
+          if (p == null) return;
+          _progress = AudioDownloadProgress(
+            reciterId: p.reciterId,
+            completed: p.completed,
+            total: p.total,
+            exactFraction: fraction,
           );
           notifyListeners();
         },
@@ -352,7 +552,7 @@ class AudioDownloadController extends ChangeNotifier {
         (report) {
           void onChange() {
             final p = _progress;
-            report(p == null || p.total == 0 ? null : p.completed / p.total);
+            report(p == null || p.total == 0 ? null : p.fraction);
           }
 
           addListener(onChange);

@@ -50,12 +50,17 @@ import 'support/reader_screen_providers.dart';
 
 /// Stands in for the platform's wakelock, which is a method channel with
 /// nothing behind it in a widget test. See keep_screen_awake_test.dart for the
-/// widget's own behaviour; here it is only the reader's use of it under test.
+/// app-wide holder's own behaviour; here it is only checked that the reader
+/// leaves the lock to it.
 class _RecordingWakelock extends WakelockPlusPlatformInterface {
   bool held = false;
+  final List<bool> requests = <bool>[];
 
   @override
-  Future<void> toggle({required bool enable}) async => held = enable;
+  Future<void> toggle({required bool enable}) async {
+    requests.add(enable);
+    held = enable;
+  }
 
   @override
   Future<bool> get enabled async => held;
@@ -368,7 +373,11 @@ void main() {
 
   // ---- staying awake ------------------------------------------------------
 
-  testWidgets('the reader holds the screen awake in either orientation', (
+  // The screen is held awake app-wide, by one KeepScreenAwake above the
+  // navigator. A reader that took or dropped the lock itself would fight it —
+  // popping the reader used to release the lock out from under the screen
+  // beneath — so the reader must leave it alone in every orientation.
+  testWidgets('the reader leaves the app-wide screen wakelock alone', (
     tester,
   ) async {
     final platform = _RecordingWakelock();
@@ -380,24 +389,11 @@ void main() {
 
     await pumpReader(tester, initialPage: 10, size: portrait);
     await tester.pumpAndSettle();
-    expect(
-      platform.held,
-      isTrue,
-      reason: 'a page can be read for minutes without being touched',
-    );
-
     await rotateTo(tester, landscape);
     await tester.pumpAndSettle();
-    expect(
-      platform.held,
-      isTrue,
-      reason: 'turning the device must not let the screen start dimming',
-    );
-
-    // Gone with the reader: the index is a list that gets scrolled, and has no
-    // claim on the screen the way an open Mushaf page does.
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
-    expect(platform.held, isFalse);
+
+    expect(platform.requests, isEmpty);
   });
 }

@@ -49,6 +49,38 @@ android {
         multiDexEnabled = true
     }
 
+    // 64-bit ARM phones only. A plain `flutter build apk` otherwise packs
+    // arm64, armv7 and x86_64 copies of Flutter, ONNX Runtime and LiveKit's
+    // WebRTC (~126 MB, stored uncompressed), of which a phone runs one. Done
+    // here because Flutter overrides abiFilters and the target-platform
+    // property. For old 32-bit phones drop the armeabi-v7a line (+37 MB);
+    // x86_64 is emulators only.
+    packaging {
+        jniLibs {
+            excludes += setOf("lib/x86_64/**", "lib/armeabi-v7a/**")
+            // Two copies of ONNX Runtime arrive: the `onnxruntime` Dart
+            // package's own (ORT 1.15, 4 KB-aligned, which Android 15+ flags
+            // as not 16 KB-compatible) and the official one extracted below.
+            // The app's own source set is merged first, so this keeps that one.
+            pickFirsts += setOf("lib/arm64-v8a/libonnxruntime.so")
+            // Store the .so files compressed (~72 MB → ~30 MB of APK). They
+            // are unpacked once at install instead of mapped from the APK;
+            // the APK people download is the size that matters here.
+            useLegacyPackaging = true
+        }
+    }
+
+    // The official ONNX Runtime build, 16 KB-aligned, in place of the copy the
+    // `onnxruntime` package (1.4.1) bundles. Its Dart bindings ask for C API
+    // version 15, which every later runtime still serves.
+    sourceSets {
+        getByName("main") {
+            // A plain path: AGP 9 refuses a Provider here. Filled by
+            // extractOnnxRuntime16k, at the bottom of this file.
+            jniLibs.srcDir(layout.buildDirectory.get().dir("onnxruntime-16k/jni").asFile)
+        }
+    }
+
     signingConfigs {
         if (keystorePropertiesFile.exists()) {
             create("release") {
@@ -77,8 +109,28 @@ kotlin {
     }
 }
 
+// Only the AAR file itself, never on the classpath: just its arm64 native
+// library is wanted (see the jniLibs source dir above), not its Java API.
+val onnxRuntimeAar: Configuration by configurations.creating {
+    isTransitive = false
+}
+
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    onnxRuntimeAar("com.microsoft.onnxruntime:onnxruntime-android:1.31.1@aar")
+}
+
+val extractOnnxRuntime16k by tasks.registering(Copy::class) {
+    from({ zipTree(onnxRuntimeAar.singleFile) }) {
+        include("jni/arm64-v8a/libonnxruntime.so")
+    }
+    into(layout.buildDirectory.dir("onnxruntime-16k"))
+}
+
+tasks.configureEach {
+    if (name.startsWith("merge") && name.endsWith("JniLibFolders")) {
+        dependsOn(extractOnnxRuntime16k)
+    }
 }
 
 flutter {

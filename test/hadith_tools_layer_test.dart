@@ -9,6 +9,8 @@ import 'package:provider/provider.dart';
 import 'package:quran_app/features/hadith/domain/hadith.dart';
 import 'package:quran_app/features/hadith/domain/hadith_book.dart';
 import 'package:quran_app/features/hadith/domain/hadith_chapter.dart';
+import 'package:quran_app/features/hadith/domain/hadith_grade_record.dart';
+import 'package:quran_app/features/hadith/domain/hadith_markup.dart';
 import 'package:quran_app/features/hadith/domain/hadith_note_repository.dart';
 import 'package:quran_app/features/hadith/domain/hadith_scholarly.dart';
 import 'package:quran_app/features/hadith/presentation/hadith_page.dart';
@@ -110,6 +112,21 @@ const variantB = Hadith(
   hadithKey: 'bukhari:8b',
 );
 
+/// abudawud8's matn, then what follows it: the narration's continuation and
+/// the compiler's own words, with his وفي الباب.
+const abudawud8Matn = 'نص أبي داود';
+const abudawud8Text =
+    '$abudawud8Matn\n'
+    'قَالَ مُسَدَّدٌ فَحَدَّثْتُ بِهِ يَحْيَى فَأَنْكَرَهُ ‏.‏ قَالَ أَبُو دَاوُدَ وَفِي '
+    'الْبَابِ عَنْ أَبِي هُرَيْرَةَ وَأَنَسٍ ‏.‏ وَالْعَمَلُ عَلَى هَذَا';
+const abudawud8Markup = HadithMarkup(
+  text: abudawud8Text,
+  isnadEnd: 0,
+  matnStart: 0,
+  matnEnd: abudawud8Matn.length,
+  spans: [],
+);
+
 /// Same number as the variants, another book — never related to them; and
 /// the one carrying a compiler's remark.
 const abudawud8 = Hadith(
@@ -120,7 +137,7 @@ const abudawud8 = Hadith(
   reference: 'Sunan Abi Dawud 8',
   inBookReference: 'Book 2, Hadith 8',
   narrator: 'Abu Hurairah',
-  arabicText: 'نص أبي داود',
+  arabicText: abudawud8Text,
   translationText: 'Abu Dawud text.',
   grade: 'Sahih (Darussalam)',
   note: 'Abu Dawud said: a remark of the compiler.',
@@ -203,30 +220,27 @@ void main() {
                     NarratorCriticOpinion(critic: 'ابن حجر', opinion: 'صحابي'),
                   ],
                 },
-                sunnahGrades: const {
+                grades: const {
                   'bukhari:8a': [
-                    SunnahGrade(
-                      gradeEn: 'Hasan Sahih',
-                      gradedByEn: 'Al-Albani',
-                      gradeAr: 'حسن صحيح',
-                      gradedByAr: 'الألباني',
+                    HadithGradeRecord(
+                      hadithId: 200,
+                      grader: 'الألباني',
+                      grade: 'حسن صحيح',
+                      detail: null,
+                      source: 'albani',
                     ),
-                  ],
-                  'bukhari:8b': [
-                    SunnahGrade(
-                      gradeEn: null,
-                      gradedByEn: null,
-                      gradeAr: 'صحيح دون جملة',
-                      gradedByAr: 'الألباني',
+                    HadithGradeRecord(
+                      hadithId: 200,
+                      grader: 'النووي',
+                      grade: 'صحيح رواه أبو داود بإسناد صحيح',
+                      detail: 'الخلاصة (1/ 149)',
+                      source: 'ahkam',
                     ),
                   ],
                 },
-                fullTexts: const {
-                  'abudawud:8': HadithFullText(
-                    arabicAfter:
-                        'قَالَ مُسَدَّدٌ فَحَدَّثْتُ بِهِ يَحْيَى فَأَنْكَرَهُ ‏.‏ قَالَ أَبُو دَاوُدَ وَفِي الْبَابِ عَنْ أَبِي هُرَيْرَةَ وَأَنَسٍ ‏.‏ وَالْعَمَلُ عَلَى هَذَا',
-                    englishFull: null,
-                  ),
+                markups: const {'abudawud:8': abudawud8Markup},
+                sharh: const {
+                  'abudawud:8': 'قوله ( نص ) أي ما رواه المصنف بإسناده',
                 },
                 related: const {
                   'bukhari:8a': [
@@ -383,7 +397,7 @@ void main() {
   testWidgets('the page shows book and number', (tester) async {
     await pumpReader(tester, hadithId: variantA.id);
     expect(find.text('صحيح البخاري'), findsWidgets);
-    expect(find.text('حديث رقم 8'), findsOneWidget);
+    expect(find.textContaining('حديث : 8', findRichText: true), findsOneWidget);
   });
 
   group('the bar shows what each tool holds', () {
@@ -436,7 +450,13 @@ void main() {
         find.text('وَفِي الْبَابِ عَنْ أَبِي هُرَيْرَةَ وَأَنَسٍ'),
         findsOneWidget,
       );
-      expect(find.text('قال المصنف'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: sheet(HadithTool.takhrij),
+          matching: find.text('قال المصنف'),
+        ),
+        findsOneWidget,
+      );
       // Not "no shawahid" when the compiler names some.
       expect(find.text('لا توجد شواهد لهذا الحديث'), findsNothing);
     });
@@ -503,29 +523,22 @@ void main() {
     });
   });
 
-  testWidgets('حكم: the stored grade record, grader and source, with '
-      "sunnah.com's Arabic verdict", (tester) async {
+  testWidgets('حكم: every grading, its grader, and the book a ruling is '
+      'quoted from', (tester) async {
     await pumpReader(tester, hadithId: variantA.id);
     await tap(tester, button(HadithTool.hukm));
-    expect(find.text('Hasan Sahih'), findsOneWidget);
-    expect(find.text('حسن صحيح'), findsOneWidget);
-    expect(
-      find.textContaining('Al-Albani', findRichText: true),
-      findsOneWidget,
-    );
-    expect(
-      find.textContaining('sunnah.com', findRichText: true),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('حكم: an Arabic-only sunnah.com verdict gets its own card', (
-    tester,
-  ) async {
-    await pumpReader(tester, hadithId: variantB.id);
-    await tap(tester, button(HadithTool.hukm));
-    expect(find.text('صحيح دون جملة'), findsOneWidget);
+    final verdicts = tester
+        .widgetList<SelectableText>(find.byKey(const Key('hadith-grade')))
+        .map((t) => t.data);
+    // After الصحيحان's own صحيح (key hadith-grade-ar), each grader's.
+    expect(find.byKey(const Key('hadith-grade-ar')), findsOneWidget);
+    expect(verdicts, ['حسن صحيح', 'صحيح رواه أبو داود بإسناد صحيح']);
     expect(find.textContaining('الألباني', findRichText: true), findsOneWidget);
+    expect(find.textContaining('النووي', findRichText: true), findsOneWidget);
+    expect(
+      find.textContaining('الخلاصة (1/ 149)', findRichText: true),
+      findsOneWidget,
+    );
   });
 
   group('رواة', () {
@@ -594,20 +607,50 @@ void main() {
       );
     });
 
-    testWidgets("the rest of the narration under تتمة, the compiler's own "
-        'words once under تعليق المصنف', (tester) async {
+    testWidgets("the edition's sharh first, then the compiler's own words "
+        'once under تعليق المصنف; the narration stays on the page', (
+      tester,
+    ) async {
       await pumpReader(tester, book: abudawud, hadithId: abudawud8.id);
+      // What follows the matn stays part of the hadith on the page, on its
+      // own line after it.
+      final page = tester
+          .widget<RichText>(
+            find.descendant(
+              of: find.byKey(const Key('hadith-text')),
+              matching: find.byType(RichText),
+            ),
+          )
+          .text
+          .toPlainText();
+      expect(page, contains('$abudawud8Matn\nقَالَ مُسَدَّدٌ'));
+
       await tap(tester, button(HadithTool.sharh));
-      expect(find.text('تتمة نص الحديث'), findsOneWidget);
-      final after = tester.widget<SelectableText>(
-        find.byKey(const Key('hadith-sharh-after')),
+      expect(
+        find.descendant(
+          of: sheet(HadithTool.sharh),
+          matching: find.text('الشرح'),
+        ),
+        findsOneWidget,
       );
-      expect(after.data, startsWith('قَالَ مُسَدَّدٌ'));
-      expect(after.data, isNot(contains('أَبُو دَاوُدَ')));
+      expect(
+        tester
+            .widget<SelectableText>(find.byKey(const Key('hadith-sharh-text')))
+            .data,
+        'قوله ( نص ) أي ما رواه المصنف بإسناده',
+      );
       final remark = tester.widget<SelectableText>(
         find.byKey(const Key('hadith-sharh-compiler-remark')),
       );
       expect(remark.data, startsWith('قَالَ أَبُو دَاوُدَ'));
+      expect(
+        tester.getTopLeft(find.byKey(const Key('hadith-sharh-text'))).dy,
+        lessThan(
+          tester
+              .getTopLeft(find.byKey(const Key('hadith-sharh-compiler-remark')))
+              .dy,
+        ),
+      );
     });
 
     testWidgets('nothing on record: says so, invents nothing', (tester) async {

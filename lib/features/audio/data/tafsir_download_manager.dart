@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/platform/download_keep_alive.dart';
 import '../domain/ayah_position.dart';
@@ -57,14 +58,32 @@ class TafsirDownloadManager extends ChangeNotifier {
   final FreeSpaceProvider _freeSpace;
   final int reciterId;
 
+  /// Where an unfinished [downloadAll] is remembered, so a run the system
+  /// killed resumes on the next launch ([resumePending]).
+  final SharedPreferences? _prefs;
+  static const String pendingKey = 'tafsir_download_all_pending';
+
   TafsirDownloadManager({
     required TafsirAudioStore store,
     required TafsirTimingDatabaseDataSource timings,
     required FreeSpaceProvider freeSpace,
-    this.reciterId = TafsirReciterTable.aliMohamedSalahId,
+    SharedPreferences? prefs,
+    this.reciterId = TafsirReciterTable.abdiqaniCayniId,
   }) : _store = store,
        _timings = timings,
-       _freeSpace = freeSpace;
+       _freeSpace = freeSpace,
+       _prefs = prefs;
+
+  /// Carries on a [downloadAll] the app was closed or killed during, from
+  /// the parts already on the phone. A no-op when none was.
+  Future<void> resumePending() async {
+    if (_prefs?.getBool(pendingKey) != true) return;
+    try {
+      await downloadAll();
+    } on Object catch (error) {
+      debugPrint('TafsirDownloadManager: resume failed ($error)');
+    }
+  }
 
   List<TafsirPart>? _parts;
   final Set<String> _downloaded = {};
@@ -190,6 +209,8 @@ class TafsirDownloadManager extends ChangeNotifier {
     _cancelRequested = false;
     _lastFailure = null;
     notifyListeners();
+    await _prefs?.setBool(pendingKey, true);
+    var finished = false;
     try {
       await _keepAlive('Downloading Tafsiir', () => allProgress, () async {
         for (final part in queue) {
@@ -199,9 +220,27 @@ class TafsirDownloadManager extends ChangeNotifier {
           notifyListeners();
         }
       });
+      finished = !_cancelRequested;
+      if (finished) {
+        DownloadKeepAlive.instance.notifyFinished(
+          'Tafsiir',
+          'Download complete',
+        );
+      }
     } on TafsirDownloadCancelled {
       // Asked for — nothing to report.
+    } on TafsirDownloadException {
+      // Left for the next launch to pick up, as for a run the system killed:
+      // a phone that was offline has usually come back by then.
+      finished = false;
+      DownloadKeepAlive.instance.notifyFinished(
+        'Tafsiir',
+        'Download stopped — open the app to retry',
+      );
+      rethrow;
     } finally {
+      // Kept only for a run that did not end on purpose.
+      if (finished || _cancelRequested) await _prefs?.remove(pendingKey);
       _downloadingAll = false;
       _runTotal = 0;
       _runDone = 0;

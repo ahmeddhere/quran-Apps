@@ -2,9 +2,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart' as crypto;
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+
+import '../../../core/platform/download_keep_alive.dart';
 
 /// Where the on-device recognition model lives and how it gets there.
 ///
@@ -54,55 +57,151 @@ class HifzModelStore {
     return file.existsSync() && await file.length() == sizeBytes;
   }
 
+  /// How long the connection may go without a byte before the try is given
+  /// up on — an idle limit, not a total one: the file takes minutes on a slow
+  /// link while making steady progress.
+  static const Duration idleTimeout = Duration(seconds: 30);
+
+  /// Tries before giving up; each continues from what already arrived.
+  static const int maxAttempts = 5;
+
+  /// One download at a time, across every store: the launch-time [prefetch]
+  /// and a Hifz/Subac screen each make their own store, and two downloads into
+  /// the same `.part` would corrupt it. Static so a later caller joins.
+  static Future<File>? _inFlight;
+
+  /// Everyone waiting on [_inFlight] who wants progress — so a screen that
+  /// joins the background download mid-way still shows its bar.
+  static final Set<void Function(double)> _listeners = {};
+
+  /// The last progress reported, handed to a caller who joins mid-way.
+  static double? _lastProgress;
+
   /// Downloads and verifies the model, reporting progress in 0..1.
-  Future<File> download({void Function(double progress)? onProgress}) async {
+  ///
+  /// Held as a foreground service (see [DownloadKeepAlive]) so it goes on
+  /// with the app backgrounded. A dropped or stalled connection is retried
+  /// from where the `.part` stopped, with a `Range` request, so 132 MB is not
+  /// fetched again from the start — nor after the app is closed mid-way.
+  Future<File> download({void Function(double progress)? onProgress}) {
+    if (onProgress != null) {
+      _listeners.add(onProgress);
+      final last = _lastProgress;
+      if (_inFlight != null && last != null) onProgress(last);
+    }
+    final run = _inFlight ??= DownloadKeepAlive.instance
+        .track(
+          'Downloading the Hifz model',
+          (report) => _downloadWithRetries((fraction) {
+            _lastProgress = fraction;
+            report(fraction);
+            for (final listener in _listeners.toList()) {
+              listener(fraction);
+            }
+          }),
+        )
+        .whenComplete(() {
+          _inFlight = null;
+          _lastProgress = null;
+        });
+    return onProgress == null
+        ? run
+        : run.whenComplete(() => _listeners.remove(onProgress));
+  }
+
+  /// Fetches the model in the background if it is not on the device yet, so
+  /// Hifz, Subac and Tasmee' find it ready instead of waiting on 132 MB the
+  /// first time they are opened. Never throws: a failure is logged and left
+  /// for the next launch, or for [download] when a screen needs the model.
+  Future<void> prefetch() async {
+    try {
+      if (!isConfigured || await isInstalled()) return;
+      await download();
+      debugPrint('Hifz: model downloaded in the background');
+    } on Object catch (error) {
+      debugPrint('Hifz: background model download failed ($error)');
+    }
+  }
+
+  Future<File> _downloadWithRetries(
+    void Function(double progress) onProgress,
+  ) async {
     if (!isConfigured) throw const HifzModelNotConfigured();
     final file = await modelFile();
     await file.parent.create(recursive: true);
     final part = File('${file.path}.part');
-
-    final response = await _client.send(
-      http.Request('GET', Uri.parse(modelUrl)),
-    );
-    if (response.statusCode != 200) {
-      throw HttpException(
-        'HTTP ${response.statusCode}',
-        uri: Uri.parse(modelUrl),
-      );
-    }
-    final total = response.contentLength ?? sizeBytes;
-    final sink = part.openWrite();
-    final hashSink = _DigestSink();
-    final hasher = crypto.sha256.startChunkedConversion(hashSink);
-    var received = 0;
-    try {
-      await for (final chunk in response.stream) {
-        sink.add(chunk);
-        hasher.add(chunk);
-        received += chunk.length;
-        onProgress?.call(total > 0 ? (received / total).clamp(0.0, 1.0) : 0);
+    for (var attempt = 1; ; attempt++) {
+      try {
+        await _fetchInto(part, onProgress);
+        break;
+      } on Object catch (error) {
+        if (attempt >= maxAttempts) rethrow;
+        debugPrint('Hifz: model download attempt $attempt failed ($error)');
+        await Future<void>.delayed(Duration(seconds: 3 * attempt));
       }
-    } finally {
-      await sink.close();
-      hasher.close();
     }
-    if (hashSink.value.toString() != sha256) {
+    if (!await _hashMatches(part)) {
       await part.delete();
       throw const HifzModelCorrupt();
     }
     if (file.existsSync()) await file.delete();
     return part.rename(file.path);
   }
-}
 
-class _DigestSink implements Sink<crypto.Digest> {
-  late crypto.Digest value;
+  /// Fetches whatever [part] does not hold yet.
+  Future<void> _fetchInto(
+    File part,
+    void Function(double progress) onProgress,
+  ) async {
+    var existing = part.existsSync() ? await part.length() : 0;
+    if (existing > sizeBytes) {
+      await part.delete();
+      existing = 0;
+    }
+    if (existing == sizeBytes) return;
+    final request = http.Request('GET', Uri.parse(modelUrl));
+    if (existing > 0) request.headers['Range'] = 'bytes=$existing-';
+    final response = await _client.send(request).timeout(idleTimeout);
+    final resumed = response.statusCode == 206;
+    if (response.statusCode == 416) {
+      await response.stream.drain<void>();
+      await part.delete();
+      throw const HttpException('stale partial model discarded');
+    }
+    if (response.statusCode != 200 && !resumed) {
+      await response.stream.drain<void>().catchError((_) {});
+      throw HttpException(
+        'HTTP ${response.statusCode}',
+        uri: Uri.parse(modelUrl),
+      );
+    }
+    // A 200 is the whole file: the server ignored the range.
+    if (!resumed) existing = 0;
+    final sink = part.openWrite(
+      mode: resumed ? FileMode.append : FileMode.write,
+    );
+    var received = existing;
+    try {
+      await for (final chunk in response.stream.timeout(idleTimeout)) {
+        sink.add(chunk);
+        received += chunk.length;
+        onProgress((received / sizeBytes).clamp(0.0, 1.0));
+      }
+      await sink.flush();
+    } finally {
+      await sink.close();
+    }
+    if (received != sizeBytes) {
+      throw HttpException('model ended after $received of $sizeBytes bytes');
+    }
+  }
 
-  @override
-  void add(crypto.Digest data) => value = data;
-
-  @override
-  void close() {}
+  /// Whether [part] is the published model — read back from disk, since a
+  /// resumed download only streamed its later bytes.
+  Future<bool> _hashMatches(File part) async {
+    final digest = await crypto.sha256.bind(part.openRead()).first;
+    return digest.toString() == sha256;
+  }
 }
 
 class HifzModelNotConfigured implements Exception {

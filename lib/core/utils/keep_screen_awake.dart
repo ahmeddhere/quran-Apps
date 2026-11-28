@@ -3,32 +3,40 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
-/// Holds the platform's screen wakelock for as long as its subtree is on
-/// screen and the app is in the foreground.
+/// Holds the screen awake for the whole app, for as long as it is open.
 ///
-/// Reading a Mushaf page is the one thing this app does where the screen can
-/// be looked at for minutes without being touched, which is exactly what the
-/// system's idle timer reads as "nobody is here" — so the display dims and
-/// locks mid-ayah and the reader has to unlock the phone to carry on. Holding
-/// the wakelock for the duration of the reader removes that.
+/// Mounted exactly once, in `QuranApp`, *above* the `MaterialApp` — so it
+/// outlives every route and every first-launch stage (download → language →
+/// permissions → reader), each of which swaps the `MaterialApp` out wholesale.
+/// No screen holds or releases the lock itself.
 ///
-/// It is a widget rather than a call in the reader's `initState`, so the
-/// wakelock's lifetime *is* the reader's presence on screen: it is taken when
-/// the reader is pushed and released when it is popped, including when the pop
-/// is a back gesture or an exception unwinding the route, with nothing to
-/// remember to pair up.
+/// ### Why one holder and not one per screen
+/// The platform has a single lock — on Android `FLAG_KEEP_SCREEN_ON` on the
+/// activity's window, on iOS `isIdleTimerDisabled` — but per-screen holders
+/// each kept their own idea of whether it was held. Whichever was disposed
+/// last won: popping the Hadith reader back to the Mushaf released the lock
+/// the Mushaf still believed it had, and on first launch the download screen's
+/// release left the language and permission steps with none at all. That was
+/// the "screen turns off only the first time" bug.
 ///
-/// ### Rotation
-/// Turning the device does not remount this widget — the reader's [State]
-/// survives a rotation, and so does this one — so the
-/// lock taken in portrait is the same lock still held in landscape. Nothing
-/// here is re-requested, and there is no window between the two orientations
-/// where the screen is free to sleep.
+/// ### Before the first frame
+/// `MainActivity.onCreate` sets the same window flag natively, so on Android
+/// the screen is held from the moment the activity exists — before Dart has
+/// run — and this widget only has to keep it that way.
 ///
 /// ### Leaving the app
-/// The lock is dropped whenever the app stops being the resumed app and taken
-/// again when it comes back, so backgrounding the reader never leaves another
-/// app — or the lock screen — held awake by it.
+/// Nothing is released on `inactive`, `hidden` or `paused`. Both platform
+/// locks are scoped to the app's own window: they stop applying the moment it
+/// is no longer in front, so a backgrounded app never holds the device awake.
+/// Releasing on `inactive` was actively harmful — that is the state under a
+/// system permission dialog or a pulled-down notification shade, when the app
+/// is still on screen. On every return to `resumed` the lock is re-asserted,
+/// which covers an activity recreated while the engine lived on.
+///
+/// ### Rotation
+/// A rotation remounts nothing above the navigator and changes no lifecycle
+/// state, so the lock is not re-requested and there is no moment in either
+/// orientation where the idle timer runs.
 class KeepScreenAwake extends StatefulWidget {
   final Widget child;
 
@@ -40,57 +48,41 @@ class KeepScreenAwake extends StatefulWidget {
 
 class _KeepScreenAwakeState extends State<KeepScreenAwake>
     with WidgetsBindingObserver {
-  /// Whether the screen should be held awake as of right now.
-  bool _shouldHold = true;
-
-  /// What the platform was last told, so a lifecycle change that does not
-  /// actually change the answer costs nothing.
-  bool _held = false;
-
-  /// The platform calls run one after another rather than concurrently: each
-  /// one is a `Future`, and a rotation or a fast app switch can ask for the
-  /// opposite twice before the first has landed. Chaining them means the last
-  /// request always wins, instead of the slowest.
+  /// The platform calls run one after another rather than concurrently, so a
+  /// fast app switch ends on the last request rather than the slowest.
   Future<void> _pending = Future<void>.value();
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _sync();
+    _request(true);
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
-    // Only the resumed app holds the screen awake. Every other state —
-    // inactive, hidden, paused, detached — means the reader is not what is
-    // being looked at.
-    _shouldHold = state == AppLifecycleState.resumed;
-    _sync();
+    if (state == AppLifecycleState.resumed) _request(true);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _shouldHold = false;
-    // Nothing below touches the element, so the release is safe to let finish
-    // after this State is gone.
-    _sync();
+    // Only reached when the app itself is torn down (or a test unmounts it).
+    // Nothing below touches the element, so it is safe to finish after this
+    // State is gone.
+    _request(false);
     super.dispose();
   }
 
-  void _sync() {
+  void _request(bool enable) {
     _pending = _pending.then((_) async {
-      final target = _shouldHold;
-      if (target == _held) return;
       try {
-        await WakelockPlus.toggle(enable: target);
-        _held = target;
+        await WakelockPlus.toggle(enable: enable);
       } catch (error) {
         // A platform with no wakelock to give — or a plugin that is not
-        // registered, as in a widget test — must not take the reader down
-        // with it. The screen behaves as it did before; reading is unaffected.
+        // registered, as in a widget test — must not take the app down with
+        // it. The screen behaves as it did before; nothing else is affected.
       }
     });
   }

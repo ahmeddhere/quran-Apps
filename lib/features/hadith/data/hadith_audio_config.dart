@@ -1,7 +1,10 @@
+import '../domain/hadith.dart';
+import 'hadith_audio_file_numbers.dart';
+
 /// Where the app reaches the recorded hadith audio.
 ///
 /// Files live on the project's own server, one folder per book (see
-/// [sourceFor]), each named by `Hadith.hadithNumber`: Sahih al-Bukhari 1 is
+/// [sourceFor]), most named by `Hadith.hadithNumber`: Sahih al-Bukhari 1 is
 /// `Hadith_audio/bukhari/0001.mp3`, Musnad Ahmad 1 is
 /// `Hadith_audio/musnad-ahmad/r00001.ogg`. The folder is `Hadith_audio` with
 /// a capital H — the server is case-sensitive, and `hadith_audio` is a 404.
@@ -37,19 +40,21 @@ class HadithAudioConfig {
 
   /// The books with recordings on the server, by `HadithBook.slug`.
   ///
-  /// Only books whose file numbers were checked to be `Hadith.hadithNumber`
-  /// — file size against the length of the hadith's text, across the whole
-  /// folder. Left out, so no Play button shows: Sunan ad-Darimi (no folder),
-  /// and Sahih Muslim and Muwatta Malik, whose files are numbered by another
-  /// count (Muslim's by narration, every 421a/b/c apart; Malik's straight
-  /// through the book, where `hadithNumber` restarts at each kitab) and would
-  /// play the wrong hadith.
+  /// Most books' files are named by `Hadith.hadithNumber` — checked by file
+  /// size against the length of each hadith's text, across the whole folder.
+  /// Sahih Muslim and Muwatta Malik are numbered by al-Maktaba al-Shamela's
+  /// count instead (Muslim's one file per chain, 93–7563), so they look their
+  /// files up by `Hadith.hadithKey` in a generated table
+  /// ([HadithAudioSource.fileNumbers]); a hadith the table leaves out had no
+  /// confident match and gets no Play button. Sunan ad-Darimi has no folder.
   static const Map<String, HadithAudioSource> sources = {
     'bukhari': HadithAudioSource('bukhari'),
+    'muslim': HadithAudioSource('muslim', fileNumbers: muslimAudioFileNumbers),
     'abudawud': HadithAudioSource('abudawud'),
     'tirmidhi': HadithAudioSource('tirmidhi'),
     'nasai': HadithAudioSource('nasai'),
     'ibnmajah': HadithAudioSource('ibnmajah'),
+    'malik': HadithAudioSource('malik', fileNumbers: malikAudioFileNumbers),
     'ahmad': HadithAudioSource(
       'musnad-ahmad',
       prefix: 'r',
@@ -60,6 +65,11 @@ class HadithAudioConfig {
 
   /// Where book [bookSlug]'s recordings are, or null for a book with none.
   static HadithAudioSource? sourceFor(String bookSlug) => sources[bookSlug];
+
+  /// The number [hadith]'s recording is stored under in book [bookSlug]'s
+  /// folder, or null when it has none.
+  static int? fileNumberOf(String bookSlug, Hadith hadith) =>
+      sourceFor(bookSlug)?.fileNumberFor(hadith);
 
   /// The file name hadith [number] is stored under in the usual layout: four
   /// digits, zero-padded (`1` -> `0001.mp3`). A number past 9999 keeps all
@@ -101,12 +111,26 @@ class HadithAudioSource {
 
   final String extension;
 
+  /// For a book numbered by another edition's count: each hadith's file
+  /// number by `Hadith.hadithKey`. Null when files are named by
+  /// `Hadith.hadithNumber`.
+  final Map<String, int>? fileNumbers;
+
   const HadithAudioSource(
     this.folder, {
     this.prefix = '',
     this.digits = 4,
     this.extension = 'mp3',
+    this.fileNumbers,
   });
+
+  /// The number [hadith]'s file is stored under, or null when it has none.
+  int? fileNumberFor(Hadith hadith) {
+    final table = fileNumbers;
+    if (table == null) return hadith.hadithNumber;
+    final key = hadith.hadithKey;
+    return key == null ? null : table[key];
+  }
 
   /// `(1)` -> `0001.mp3`, or `r00001.ogg` for Musnad Ahmad.
   String fileNameFor(int number) =>

@@ -4,6 +4,8 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../../core/notifications/notification_router.dart';
+
 /// Schedules (or cancels) the one local notification behind Settings' Notify
 /// switch: a reminder that fires once the reader's chosen time has passed on
 /// a day they haven't touched their active `ReadingSession`.
@@ -42,6 +44,8 @@ class KhatmaReminderService {
         iOS: DarwinInitializationSettings(),
         macOS: DarwinInitializationSettings(),
       ),
+      // The plugin keeps only the latest callback: pass the router's on.
+      onDidReceiveNotificationResponse: NotificationRouter.instance.onResponse,
     );
     if (Platform.isAndroid) {
       await _plugin
@@ -111,6 +115,7 @@ class KhatmaReminderService {
         // to ask for the exact-alarm permission Android 12+ gates behind an
         // extra user prompt, and "roughly on time" is fine for this.
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: NotificationRouter.quranPayload,
       );
     } catch (_) {
       // Swallowed — see the note above.

@@ -10,9 +10,11 @@ import '../../../core/widgets/loading_view.dart';
 import '../../../core/widgets/sheet_body.dart';
 import '../../../l10n/l10n.dart';
 import '../../quran/domain/quran_metadata_repository.dart';
+import '../../quran/presentation/quran_labels.dart';
 import '../data/tafsir_audio_store.dart';
 import '../data/tafsir_download_manager.dart';
 import '../data/tafsir_timing_table.dart';
+import '../domain/reciter_names.dart';
 import 'audio_download_error_message.dart';
 import 'widgets/circular_status_icon.dart';
 
@@ -24,7 +26,7 @@ String formatStorageSize(int bytes) {
   return '${(bytes / mb).round()} MB';
 }
 
-/// Sheekh Ali Mohamed Salah's tafsir, part by part: download every part at
+/// Sheekh Abdiqani Cayni's tafsir, part by part: download every part at
 /// once, or download and delete them one at a time — the same shape as
 /// `ReciterSurahsScreen` is for a reciter's Surahs.
 ///
@@ -143,7 +145,7 @@ class _TafsirDownloadsScreenState extends State<TafsirDownloadsScreen> {
     final surahs = context.read<QuranMetadataRepository>().getSurahs();
 
     String ayahLabel(int surah, int ayah) =>
-        '${surahs[surah - 1].transliteration} $ayah';
+        '${surahs[surah - 1].localizedName(l10n)} ${localizeDigits('$ayah', l10n)}';
 
     return Scaffold(
       appBar: AppBar(
@@ -297,7 +299,10 @@ class _DownloadAllRow extends StatelessWidget {
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
-                      TafsirReciterTable.aliMohamedSalahName,
+                      reciterDisplayName(
+                        TafsirReciterTable.abdiqaniCayniName,
+                        l10n,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: muted,
@@ -375,8 +380,11 @@ class _PartRow extends StatelessWidget {
                     const SizedBox(height: AppSpacing.xs),
                     Text(
                       isDownloading
-                          ? l10n.audioDownloadingPercent(
-                              (progress! * 100).round(),
+                          ? localizeDigits(
+                              l10n.audioDownloadingPercent(
+                                (progress! * 100).round(),
+                              ),
+                              l10n,
                             )
                           : range,
                       maxLines: 1,

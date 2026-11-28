@@ -234,7 +234,7 @@ class _HadithSessionTileState extends State<_HadithSessionTile> {
         final label = switch (snapshot.connectionState) {
           ConnectionState.done when hadith == null =>
             context.l10n.sessionsHadithUnavailable,
-          ConnectionState.done => hadith!.reference,
+          ConnectionState.done => hadith!.citation,
           _ => null,
         };
         return SessionListTile(

@@ -1,5 +1,5 @@
 """Generate lib/features/audio/data/tafsir_timing_seed_data.dart from a
-Sheekh Ali Mohamed Salah timing file (JSON), so the timings live only in the
+Sheekh Abdiqani Cayni timing file (JSON), so the timings live only in the
 user database — no timing file is bundled in the app's assets.
 
 Every record is written as the JSON has it — nothing is corrected, filtered or
@@ -23,7 +23,7 @@ import json
 import os
 import sys
 
-RECITER_ID = 1  # TafsirReciterTable.aliMohamedSalahId
+RECITER_ID = 1  # TafsirReciterTable.abdiqaniCayniId
 ROWS_PER_STATEMENT = 400  # under SQLite's 500-row limit for one VALUES list
 
 here = os.path.dirname(os.path.abspath(__file__))
@@ -82,7 +82,7 @@ with open(out, 'w', encoding='utf-8', newline='\n') as f:
     f.write('// Regenerate with: python tool/generate_tafsir_timing_seed.py '
             '[path/to/Quran_timing.json]\n\n')
     f.write('/// Plain SQL INSERT statements that put every tafsir timing for\n')
-    f.write('/// Sheekh Ali Mohamed Salah into `tafsir_timings` — see\n')
+    f.write('/// Sheekh Abdiqani Cayni into `tafsir_timings` — see\n')
     f.write('/// `TafsirTimingTable.migrations`, which runs them, so the timings\n')
     f.write('/// live only in the user database with no timing file in assets.\n')
     f.write(f'const int tafsirTimingSeedRecordCount = {len(records)};\n\n')

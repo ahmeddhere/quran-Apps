@@ -76,6 +76,8 @@ class AudioManagerController {
     Reciter reciter,
     Surah surah, {
     void Function(int completed, int total)? onProgress,
+    void Function(double fraction)? onFraction,
+    bool Function()? isCancelled,
   }) => GappedDownloadStrategy(
     startSurah: surah.number,
     startAyah: 1,
@@ -91,6 +93,8 @@ class AudioManagerController {
     ),
     downloadRegistry: downloads,
     onProgress: onProgress,
+    onFraction: onFraction,
+    isCancelled: isCancelled,
   );
 
   /// A strategy that downloads every remaining ayah of every Surah, for
@@ -99,6 +103,8 @@ class AudioManagerController {
   DownloadStrategy strategyForAllSurahs(
     Reciter reciter, {
     void Function(int completed, int total)? onProgress,
+    void Function(double fraction)? onFraction,
+    bool Function()? isCancelled,
   }) {
     final surahs = quranMetadata.getSurahs();
     final last = surahs.last;
@@ -117,6 +123,8 @@ class AudioManagerController {
       ),
       downloadRegistry: downloads,
       onProgress: onProgress,
+      onFraction: onFraction,
+      isCancelled: isCancelled,
     );
   }
 

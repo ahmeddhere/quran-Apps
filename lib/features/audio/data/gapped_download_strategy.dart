@@ -83,12 +83,27 @@ class GappedDownloadStrategy implements DownloadStrategy {
   /// downloaded — with the running count and [fileCount].
   final void Function(int completed, int total)? onProgress;
 
+  /// The whole run's progress, 0..1, including how far into the file in
+  /// flight it has got when [downloader] can say ([ProgressAudioDownloader]).
+  /// What a progress bar wants: a gapless reciter's surah is one file, so a
+  /// count of files ([onProgress]) would read 0 until it is all in. Called at
+  /// most once per tenth of a percent, and once after every file.
+  final void Function(double fraction)? onFraction;
+
   /// Polled before each file this run would otherwise fetch. Once it
   /// answers true, [downloadFiles] stops without fetching anything more —
   /// files already resolved before that point are left on disk, exactly as
   /// a genuine failure partway through would. Left null (the default) to
   /// never cancel.
   final bool Function()? isCancelled;
+
+  /// Tries per file before the run gives up on it. A phone on mobile data
+  /// drops the odd connection — a lift, a cell handover — and a run of
+  /// thousands of files (a whole reciter) must not end at the first one.
+  final int maxAttempts;
+
+  /// Pause before a retry, multiplied by the attempt number.
+  final Duration retryDelay;
 
   GappedDownloadStrategy({
     required this.startSurah,
@@ -102,10 +117,14 @@ class GappedDownloadStrategy implements DownloadStrategy {
     this.storageChecker,
     this.downloadRegistry,
     this.onProgress,
+    this.onFraction,
     this.isCancelled,
     this.timings,
     this.extension = 'mp3',
-  }) : assert(allowedExtensions.contains(extension));
+    this.maxAttempts = 4,
+    this.retryDelay = const Duration(seconds: 2),
+  }) : assert(allowedExtensions.contains(extension)),
+       assert(maxAttempts >= 1);
 
   /// Filename -> source URL, in download order. A `Map` rather than a list
   /// of pairs so the shared Bismillah entry naturally collapses to one
@@ -172,35 +191,52 @@ class GappedDownloadStrategy implements DownloadStrategy {
               audioFileExists(destinationDirectory, slice.surahFile));
       if (!present) {
         var target = p.join(destinationDirectory.path, entry.key);
-        final Uint8List bytes;
-        try {
-          final layout = slice == null ? null : await _layoutOf(entry.value);
-          if (slice == null) {
-            bytes = await downloader.download(entry.value);
-          } else if (layout == null) {
-            // Not cuttable by time: the whole surah file, which then serves
-            // every other ayah of it in this run too.
-            bytes = await downloader.download(entry.value);
-            target = p.join(destinationDirectory.path, slice.surahFile);
-          } else {
-            final (start, end) = layout.byteRange(slice.startMs, slice.endMs);
-            bytes = await (downloader as AudioRangeDownloader).downloadRange(
-              entry.value,
-              start,
-              end,
+        Uint8List? bytes;
+        for (var attempt = 1; bytes == null; attempt++) {
+          try {
+            final layout = slice == null ? null : await _layoutOf(entry.value);
+            if (slice == null) {
+              bytes = await _downloadWhole(entry.value, completed, total);
+            } else if (layout == null) {
+              // Not cuttable by time: the whole surah file, which then serves
+              // every other ayah of it in this run too.
+              bytes = await _downloadWhole(entry.value, completed, total);
+              target = p.join(destinationDirectory.path, slice.surahFile);
+            } else {
+              final (start, end) = layout.byteRange(slice.startMs, slice.endMs);
+              bytes = await (downloader as AudioRangeDownloader).downloadRange(
+                entry.value,
+                start,
+                end,
+              );
+            }
+          } catch (error) {
+            // Logged: a run that ends here otherwise leaves no trace of why
+            // the reciter's audio never arrived.
+            debugPrint(
+              'GappedDownloadStrategy: ${entry.key} attempt $attempt failed '
+              '($error)',
             );
+            // A cancel aborts the file in flight, which lands here too: stop
+            // rather than fetch it again.
+            if (attempt >= maxAttempts || (isCancelled?.call() ?? false)) {
+              return false;
+            }
+            await Future<void>.delayed(retryDelay * attempt);
+            if (isCancelled?.call() ?? false) return false;
           }
-        } catch (error) {
-          // Logged: a run that ends here otherwise leaves no trace of why the
-          // reciter's audio never arrived.
-          debugPrint('GappedDownloadStrategy: ${entry.key} failed ($error)');
-          return false;
         }
         // Written beside the real name and renamed into place, so a run
         // killed mid-write (a whole surah can be over 100 MB) never leaves a
         // truncated file that [audioFileExists] would take as downloaded.
         final partial = await File('$target.part').writeAsBytes(bytes);
-        await partial.rename(target);
+        try {
+          await partial.rename(target);
+        } on FileSystemException {
+          // Another run (Play while a whole reciter downloads) fetched the
+          // same file and renamed the shared `.part` into place first.
+          if (!File(target).existsSync()) rethrow;
+        }
       }
       // Logged every time this run confirms the file is there — freshly
       // written above, or already on disk from an earlier run — not only
@@ -213,9 +249,28 @@ class GappedDownloadStrategy implements DownloadStrategy {
       );
       completed++;
       onProgress?.call(completed, total);
+      onFraction?.call(completed / total);
     }
 
     return true;
+  }
+
+  /// The whole file at [url], reporting [onFraction] as its bytes arrive —
+  /// [completed] of [total] files are already in.
+  Future<Uint8List> _downloadWhole(Uri url, int completed, int total) {
+    final report = onFraction;
+    final downloader = this.downloader;
+    if (report == null || downloader is! ProgressAudioDownloader) {
+      return downloader.download(url);
+    }
+    var lastPermille = -1;
+    return downloader.downloadWithProgress(url, (received, length) {
+      if (length == null || length <= 0) return;
+      final permille = (received * 1000 ~/ length).clamp(0, 1000);
+      if (permille == lastPermille) return;
+      lastPermille = permille;
+      report((completed + permille / 1000) / total);
+    });
   }
 
   /// [url]'s layout, fetched once per run; null when it cannot be read or

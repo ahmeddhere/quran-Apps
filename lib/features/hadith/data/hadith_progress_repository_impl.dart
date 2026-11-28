@@ -56,4 +56,7 @@ class HadithProgressRepositoryImpl implements HadithProgressRepository {
       ?position.hadithKey,
     ].join(':'),
   );
+
+  @override
+  Future<void> clearPosition() => _prefs.remove(lastHadithKey);
 }

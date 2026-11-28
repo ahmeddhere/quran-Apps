@@ -63,6 +63,25 @@ void main() {
     expect(provider.selectedEdition?.isRtl, isTrue);
   });
 
+  test('toggleEdition keeps several editions loaded and persists them', () async {
+    final provider = build(FakeTranslationRepository());
+    await provider.loadEditions();
+    await provider.toggleEdition('urdu_junagarhi');
+    expect(provider.selectedKeys, ['english_saheeh', 'urdu_junagarhi']);
+
+    await provider.ensureSuraLoaded(1);
+    expect(provider.suraTranslationsFor('english_saheeh', 1), isNotNull);
+    expect(provider.suraTranslationsFor('urdu_junagarhi', 1), isNotNull);
+    expect(
+      await SettingsRepositoryImpl(prefs).getSelectedTranslation(),
+      'english_saheeh,urdu_junagarhi',
+    );
+
+    await provider.toggleEdition('english_saheeh');
+    expect(provider.selectedKeys, ['urdu_junagarhi']);
+    expect(provider.suraTranslationsFor('english_saheeh', 1), isNull);
+  });
+
   test('a failed surah load is recorded and retryable', () async {
     final repo = FakeTranslationRepository()..offline = true;
     final provider = build(repo);

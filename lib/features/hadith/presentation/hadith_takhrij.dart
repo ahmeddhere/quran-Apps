@@ -18,7 +18,10 @@ class HadithTakhrij {
   final String? chapterTitle;
   final int? volume;
   final int? page;
-  final int? hadithNumber;
+
+  /// Every number of the entry, as printed ("3993، 3994") — see
+  /// [Hadith.numberLabel].
+  final String? hadithNumber;
   final String? grade;
   final String reference;
 
@@ -44,9 +47,9 @@ class HadithTakhrij {
       chapterTitle: chapter?.displayTitle,
       volume: null,
       page: null,
-      hadithNumber: hadith.hadithNumber,
+      hadithNumber: hadith.numberLabel(),
       grade: hadith.grade,
-      reference: hadith.reference,
+      reference: hadith.citation,
     );
   }
 
@@ -66,33 +69,20 @@ class HadithTakhrij {
   }
 }
 
-/// "كتاب 1: كتاب بدء الوحى" — [chapter]'s heading with its sunnah.com Kitab
-/// number ("35b" kept as is), or "كتاب: المقدمة" for an introduction,
-/// which sunnah.com leaves unnumbered.
-///
-/// Labelled كتاب: `HadithChapter` is sunnah.com's own "Book N" division
-/// within a collection — the كتاب level of Book → Kitab → Baab → Hadith,
-/// with its باب level below it (see [hadithBaabHeading]).
-String hadithChapterHeading(HadithChapter chapter) {
-  final number = chapter.numberLabel;
-  return number == null
-      ? 'كتاب: ${chapter.displayTitle}'
-      : 'كتاب $number: ${chapter.displayTitle}';
-}
+/// [chapter]'s heading exactly as the edition prints it ("كتاب : الإيمان",
+/// "مسند أبي بكر الصديق") — no number or "كتاب" added in front, since the
+/// title already says what it is.
+String hadithChapterHeading(HadithChapter chapter) => chapter.displayTitle;
 
-/// "باب 12: باب ..." — [baab]'s heading with sunnah.com's own Baab number,
-/// or "باب: ..." where sunnah.com prints none (Malik's Kitab 42 and 49).
-String hadithBaabHeading(HadithBaab baab) {
-  final number = baab.baabNumber;
-  return number == null
-      ? 'باب: ${baab.displayTitle}'
-      : 'باب $number: ${baab.displayTitle}';
-}
+/// [baab]'s heading as the edition prints it ("باب : …"), or "تابع …" for
+/// an untitled one — see [HadithBaab.displayTitle].
+String hadithBaabHeading(HadithBaab baab) => baab.displayTitle;
 
-/// "حديث رقم 1" — [Hadith.hadithNumber], the one number the app identifies
-/// a hadith by, wherever a hadith number is shown. A hadith with no number
-/// (rare — see [Hadith.hadithNumber]) has no number to show.
+/// "حديث رقم 1" — or, for hadiths the edition joins into one entry, every
+/// number it stores for them ("حديث رقم 3993، 3994"; see
+/// [Hadith.hadithNumbers]) — wherever a hadith number is shown. A hadith
+/// with no number (rare — see [Hadith.hadithNumber]) has no number to show.
 String? hadithNumberLine(Hadith hadith) {
-  final number = hadith.hadithNumber;
+  final number = hadith.numberLabel();
   return number == null ? null : 'حديث رقم $number';
 }

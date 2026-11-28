@@ -50,7 +50,8 @@ bool areLetteredVariants(Hadith a, Hadith b) {
 /// trailing parentheses — "Sahih (Darussalam)" reads as [verdict] "Sahih"
 /// by [grader] "Darussalam". Both are verbatim substrings of the stored
 /// value; a grade with no trailing parenthetical keeps it whole as
-/// [verdict] with no [grader].
+/// [verdict] with no [grader] — as does an Arabic one, whose parentheses
+/// quote the hadith ("صحيح، وقوله ( … )"), never name a grader.
 class HadithGrade {
   final String verdict;
   final String? grader;
@@ -65,7 +66,9 @@ class HadithGrade {
     final stored = hadith.grade?.trim();
     if (stored == null || stored.isEmpty) return null;
     final match = RegExp(r'^(.*\S)\s*\(([^()]+)\)\s*$').firstMatch(stored);
-    if (match == null) return HadithGrade(verdict: stored, grader: null);
+    if (match == null || match.group(2)!.contains(RegExp('[ء-ي]'))) {
+      return HadithGrade(verdict: stored, grader: null);
+    }
     return HadithGrade(
       verdict: match.group(1)!,
       grader: match.group(2)!.trim(),

@@ -1,18 +1,28 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/loading_view.dart';
-import '../../../../core/widgets/section_header.dart';
 import '../../../../l10n/l10n.dart';
 import '../../data/tafsir_playback_controller.dart';
+import '../../domain/reciter_names.dart';
 import '../../domain/tafsir_reciter.dart';
 import 'reciter_list_items.dart';
 
 /// The Sheikh picker for Tafsiir audio: Tafsiir Shuyuukh only, read from
 /// [TafsirPlaybackController.reciters] — never the Qur'an reciter list that
-/// `ReciterPickerSheet` shows. With a single Sheikh it lists that one; more
-/// appear here as they are seeded, with no change to this sheet.
+/// `ReciterPickerSheet` shows.
+///
+/// A tap ticks a Sheikh, or unticks him; the number on a ticked one is his
+/// turn on each ayah. One ticked is the ordinary single-Sheikh session; at
+/// least one always stays ticked. The choice is applied as the sheet closes,
+/// so ticking several restarts the ayah once rather than at every tap. How
+/// many times each one explains the ayah is the player's Repeat setting.
 class TafsirReciterPickerSheet extends StatefulWidget {
   const TafsirReciterPickerSheet({super.key});
 
@@ -39,16 +49,39 @@ class _TafsirReciterPickerSheetState extends State<TafsirReciterPickerSheet> {
   late final TafsirPlaybackController _tafsir;
   late final Future<List<TafsirReciter>> _reciters;
 
+  /// The lineup being ticked, in tick order.
+  late List<TafsirLineupEntry> _chosen;
+
   @override
   void initState() {
     super.initState();
     _tafsir = context.read<TafsirPlaybackController?>()!;
     _reciters = _tafsir.reciters();
+    _chosen = [..._tafsir.lineup];
   }
 
-  Future<void> _select(TafsirReciter reciter) async {
-    Navigator.of(context).pop();
-    await _tafsir.selectReciter(reciter);
+  @override
+  void dispose() {
+    if (!listEquals(_chosen, _tafsir.lineup)) {
+      unawaited(_tafsir.setLineup(_chosen));
+    }
+    super.dispose();
+  }
+
+  int _indexOf(TafsirReciter reciter) =>
+      _chosen.indexWhere((entry) => entry.reciter.id == reciter.id);
+
+  void _toggle(TafsirReciter reciter) {
+    final at = _indexOf(reciter);
+    // The last one ticked stays: there is always a Sheikh to play.
+    if (at >= 0 && _chosen.length == 1) return;
+    setState(() {
+      if (at >= 0) {
+        _chosen = [..._chosen]..removeAt(at);
+      } else {
+        _chosen = [..._chosen, TafsirLineupEntry(reciter)];
+      }
+    });
   }
 
   @override
@@ -56,8 +89,6 @@ class _TafsirReciterPickerSheetState extends State<TafsirReciterPickerSheet> {
     final theme = Theme.of(context);
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
 
-    // The Qur'an reciter picker's layout, without its search: there are only
-    // ever a handful of Shuyuukh, so the sheet is as tall as they need.
     return SafeArea(
       top: false,
       bottom: false,
@@ -86,39 +117,101 @@ class _TafsirReciterPickerSheetState extends State<TafsirReciterPickerSheet> {
                   child: LoadingView(),
                 );
               }
-              final reciters = snapshot.data!;
-              TafsirReciter? active;
-              for (final reciter in reciters) {
-                if (reciter.id == _tafsir.reciterId) active = reciter;
-              }
-              final others = [
-                for (final reciter in reciters)
-                  if (reciter != active) reciter,
-              ];
               return Flexible(
                 child: ListView(
                   shrinkWrap: true,
                   padding: EdgeInsets.only(bottom: bottomInset + AppSpacing.sm),
                   children: [
-                    if (active != null)
-                      CurrentReciterCard(
-                        name: active.name,
-                        onTap: () => Navigator.of(context).pop(),
+                    for (final reciter in snapshot.data!)
+                      _SheikhRow(
+                        name: reciterDisplayName(reciter.name, context.l10n),
+                        order: _indexOf(reciter) < 0
+                            ? null
+                            : _indexOf(reciter) + 1,
+                        onTap: () => _toggle(reciter),
                       ),
-                    if (others.isNotEmpty) ...[
-                      SectionHeader(context.l10n.audioAllReciters),
-                      for (final reciter in others)
-                        ReciterRow(
-                          name: reciter.name,
-                          onTap: () => _select(reciter),
-                        ),
-                    ],
                   ],
                 ),
               );
             },
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A Sheikh in the picker: a numbered badge (his turn on each ayah) when
+/// ticked, an empty circle when not.
+class _SheikhRow extends StatelessWidget {
+  const _SheikhRow({
+    required this.name,
+    required this.order,
+    required this.onTap,
+  });
+
+  final String name;
+
+  /// 1-based turn in the lineup, or null when he is not ticked.
+  final int? order;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = AppColors.of(context);
+    final chosen = order != null;
+    return Semantics(
+      selected: chosen,
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.xl,
+              vertical: AppSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                ReciterMonogram(
+                  name,
+                  background: chosen ? colors.actionFill : colors.tint,
+                  foreground: chosen
+                      ? colors.onActionFill
+                      : theme.colorScheme.primary,
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyLarge,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                if (chosen)
+                  CircleAvatar(
+                    radius: 12,
+                    backgroundColor: colors.accent,
+                    child: Text(
+                      '$order',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: colors.onActionFill,
+                      ),
+                    ),
+                  )
+                else
+                  Icon(
+                    FlutterRemix.checkbox_blank_circle_line,
+                    color: theme.colorScheme.outline,
+                  ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

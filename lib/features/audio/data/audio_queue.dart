@@ -84,6 +84,23 @@ class AudioQueue {
     rangeRepeatCount = 1;
   }
 
+  /// Drops the range when [position] lies outside it: a reader who jumps to
+  /// another ayah has made that ayah the selection, and a range left over
+  /// from before would pull Play, Next and Previous back to where it was.
+  /// A jump inside the range keeps it. Tafsir, which never moves the queue,
+  /// calls this for its own jumps; [playAt] does for recitation's.
+  void dropRangeUnlessContains(AyahPosition position) {
+    final first = rangeFirst;
+    final last = rangeLast;
+    if (first == null || last == null) return;
+    if (_compare(position, first) < 0 || _compare(position, last) > 0) {
+      clearRange();
+    }
+  }
+
+  static int _compare(AyahPosition a, AyahPosition b) =>
+      a.surah != b.surah ? a.surah - b.surah : a.ayah - b.ayah;
+
   /// Tafsir's counterpart of the loop in [playNextAyah]: true when the range
   /// has another pass left, using one up.
   bool takeRangeRepeat() {
@@ -155,9 +172,13 @@ class AudioQueue {
   }
 
   /// Jumps directly to [surah]/[ayah], resetting any repeat in progress —
-  /// the same way tapping a different ayah in the reader would.
+  /// the same way tapping a different ayah in the reader would — and
+  /// dropping a selected range it lands outside of (see
+  /// [dropRangeUnlessContains]).
   void playAt(int surah, int ayah) {
-    _moveTo(AyahPosition(surah, ayah));
+    final position = AyahPosition(surah, ayah);
+    dropRangeUnlessContains(position);
+    _moveTo(position);
     _ayahRepeatsRemaining = ayahRepeatCount;
     _rangeRepeatsRemaining = rangeRepeatCount;
     _outOfBounds = false;
@@ -274,6 +295,36 @@ class AudioQueue {
     // file is the ayah.
     final path = _existingPathFor(surah, ayah);
     return path == null ? null : (path: path, start: null, end: null);
+  }
+
+  /// Where a gapless run starting at [surah]/[ayah] can end, in the surah
+  /// file's own time — or null when there is no run to make.
+  ///
+  /// A run is the stretch of the surah file the player can keep sounding
+  /// without stopping between ayahs: from [surah]/[ayah] on through every
+  /// following ayah of the same surah that [playNextAyah] would move to
+  /// anyway. So it needs a [Reciter.isGapless] reciter whose whole surah file
+  /// is on disk (ayahs cut out on their own are separate files), no ayah
+  /// repeat (a repeat goes back, not on), and a timing for every ayah in it;
+  /// it stops at the surah's last ayah or the range's, whichever comes first.
+  /// The playback service moves the queue as the run passes each ayah's end.
+  Duration? continuousEndFor(int surah, int ayah) {
+    final timings = this.timings;
+    if (!reciter.isGapless || timings == null || ayahRepeatCount != 1) {
+      return null;
+    }
+    final clip = clipFor(surah, ayah);
+    // Bounds are null for an ayah cut out on its own: no surah file to run on.
+    if (clip == null || clip.end == null) return null;
+    final ayahCount = _surahs.firstWhere((s) => s.number == surah).ayahCount;
+    var end = clip.end!;
+    for (var next = ayah + 1; next <= ayahCount; next++) {
+      if (AyahPosition(surah, next - 1) == _last) break;
+      final span = timings.spanOf(reciter.id, surah, next);
+      if (span == null) break;
+      end = span.end;
+    }
+    return end;
   }
 
   /// The local path to the shared Bismillah clip — see

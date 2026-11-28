@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 /// Keeps the app alive while downloads run, so they carry on when the reader
@@ -31,9 +32,16 @@ class DownloadKeepAlive {
   /// that updates its notification many times a second.
   static const Duration _minInterval = Duration(milliseconds: 800);
 
+  /// How long the service outlives the last download before it stops. One
+  /// download often follows another (a queue, a retry, Play after a bulk
+  /// run), and Android 12+ refuses to start a foreground service from the
+  /// background: stopping in between would leave the next one unprotected.
+  static const Duration _stopGrace = Duration(seconds: 5);
+
   final Map<Object, _Task> _tasks = {};
   DateTime _lastSent = DateTime.fromMillisecondsSinceEpoch(0);
   Timer? _pending;
+  Timer? _stopTimer;
 
   /// Runs [body] with the keep-alive held. [report] publishes progress as a
   /// 0–1 fraction (null = unknown); [label] says what is downloading.
@@ -42,6 +50,8 @@ class DownloadKeepAlive {
     Future<T> Function(void Function(double? fraction) report) body,
   ) async {
     unawaited(_askNotificationPermission());
+    _stopTimer?.cancel();
+    _stopTimer = null;
     final key = Object();
     final task = _tasks[key] = _Task(label);
     _push(force: true);
@@ -55,11 +65,29 @@ class DownloadKeepAlive {
       if (_tasks.isEmpty) {
         _pending?.cancel();
         _pending = null;
-        unawaited(_invoke('stop'));
+        _stopTimer?.cancel();
+        // Nothing to stop off Android, and a pending Timer fails a test.
+        if (_isSupported) {
+          _stopTimer = Timer(_stopGrace, () {
+            _stopTimer = null;
+            if (_tasks.isEmpty) unawaited(_invoke('stop'));
+          });
+        }
       } else {
         _push(force: true);
       }
     }
+  }
+
+  /// Tells the reader a download they started has ended, when they are not
+  /// looking at the app to see it there — a progress notification that just
+  /// vanishes would leave them wondering whether it finished. Silent, and
+  /// skipped while the app is in front, where the screen already says so.
+  void notifyFinished(String title, String text) {
+    if (!_isSupported) return;
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state == null || state == AppLifecycleState.resumed) return;
+    unawaited(_invoke('finished', {'title': title, 'text': text}));
   }
 
   bool _askedPermission = false;

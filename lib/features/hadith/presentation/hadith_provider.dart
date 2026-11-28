@@ -8,6 +8,7 @@ import '../domain/hadith_baab.dart';
 import '../domain/hadith_book.dart';
 import '../domain/hadith_chapter.dart';
 import '../domain/hadith_grade_record.dart';
+import '../domain/hadith_markup.dart';
 import '../domain/hadith_metadata.dart';
 import '../domain/hadith_progress_repository.dart';
 import '../domain/hadith_reading_position.dart';
@@ -105,6 +106,34 @@ class HadithProvider extends ChangeNotifier {
     return hadith;
   }
 
+  /// The hadith the Hadith tab reopens on — the last one read, kept across
+  /// tab switches and restarts — re-read from the database, with its book.
+  /// Null on a device that has read nothing yet (or after
+  /// [clearLastPosition]), and when that hadith can no longer be found:
+  /// the tab then opens on the Nine Books, as on the very first launch.
+  Future<(HadithBook, Hadith)?> resumeTarget() async {
+    final position = _lastPosition;
+    if (position == null) return null;
+    final Hadith? hadith;
+    try {
+      hadith = await resolvePosition(position);
+    } on Object catch (error) {
+      debugPrint('HadithProvider: last hadith not restored ($error)');
+      return null;
+    }
+    if (hadith == null) return null;
+    final book = books.where((b) => b.id == hadith!.bookId).firstOrNull;
+    return book == null ? null : (book, hadith);
+  }
+
+  /// Forgets the last hadith read — the Nine Books' explicit "start from the
+  /// beginning". Only this resets it: leaving the section, switching tabs
+  /// or restarting the app never does.
+  Future<void> clearLastPosition() async {
+    _lastPosition = null;
+    await _progress?.clearPosition();
+  }
+
   /// Persists the tracked position immediately, without waiting out the
   /// debounce — what the reader does as it closes, so leaving the screen
   /// can't outrun the write.
@@ -161,10 +190,10 @@ class HadithProvider extends ChangeNotifier {
 
   Future<Hadith?> getHadith(int id) => _repository.getHadith(id);
 
-  /// The "Today's Reminder" hadith for [dayIndex] — see
-  /// `HadithRepository.getDailyHadith`.
-  Future<Hadith?> dailyHadith(int dayIndex) =>
-      _repository.getDailyHadith(dayIndex);
+  /// The "Today's Reminder" hadith for [dayIndex], from [bookId] when
+  /// given — see `HadithRepository.getDailyHadith`.
+  Future<Hadith?> dailyHadith(int dayIndex, {int? bookId}) =>
+      _repository.getDailyHadith(dayIndex, bookId: bookId);
 
   /// The hadith whose stable `hadith_key` is [key], or null when the
   /// database has none — what opening a hadith by key resolves through.
@@ -190,21 +219,27 @@ class HadithProvider extends ChangeNotifier {
   Future<List<NarratorCriticOpinion>> criticOpinions(int narratorId) =>
       _repository.getCriticOpinions(narratorId);
 
-  /// [hadith]'s gradings as sunnah.com prints them, Arabic included.
-  Future<List<SunnahGrade>> sunnahGradesFor(Hadith hadith) =>
-      _repository.getSunnahGrades(hadith);
-
-  /// The narrations grouped with [hadith] — see
+  /// The narrations the takhrij links with [hadith] — see
   /// `HadithRepository.getRelatedHadiths`.
   Future<List<RelatedNarration>> relatedHadiths(Hadith hadith) =>
       _remember(_relatedCache, hadith.id, () {
         return _repository.getRelatedHadiths(hadith);
       });
 
-  /// What sunnah.com prints after [hadith]'s stored text — the compiler's
-  /// own words — see `HadithRepository.getHadithText`.
-  Future<HadithFullText> hadithText(Hadith hadith) =>
-      _remember(_textCache, hadith.id, () => _repository.getHadithText(hadith));
+  /// Where [hadith]'s isnad, matn and marked words are — see
+  /// `HadithRepository.getMarkup`.
+  Future<HadithMarkup?> markupFor(Hadith hadith) =>
+      _remember(_markupCache, hadith.id, () => _repository.getMarkup(hadith));
+
+  /// The شرح printed under [hadith], or null.
+  Future<String?> sharhFor(Hadith hadith) =>
+      _remember(_sharhCache, hadith.id, () => _repository.getSharh(hadith));
+
+  Future<String?> gharibMeaning(int gharibId) =>
+      _repository.getGharibMeaning(gharibId);
+
+  Future<String?> footnote(int footnoteId) =>
+      _repository.getFootnote(footnoteId);
 
   /// What each study tool holds for [hadith] — see [HadithToolSummary].
   /// [chapter] and [bookSlug] are [hadith]'s own, for the Baab tarjama and
@@ -217,15 +252,19 @@ class HadithProvider extends ChangeNotifier {
     final related = await relatedHadiths(hadith);
     final chain = await chainFor(hadith);
     final grades = await gradesFor(hadith);
-    final sunnahGrades = grades.isEmpty
-        ? await sunnahGradesFor(hadith)
-        : const <SunnahGrade>[];
-    final text = await hadithText(hadith);
+    final sharh = await sharhFor(hadith);
+    final markup = await markupFor(hadith);
     final baabId = hadith.baabId;
     final baab = chapter == null || baabId == null
         ? null
         : (await baabsFor(chapter)).where((b) => b.id == baabId).firstOrNull;
     bool filled(String? s) => s != null && s.trim().isNotEmpty;
+    final remark = markup == null
+        ? null
+        : splitCompilerRemark(
+            markup.slice(markup.tail),
+            bookSlug,
+          ).compilerRemark;
     return HadithToolSummary(
       related: related.length,
       mutabaat: related
@@ -239,22 +278,23 @@ class HadithProvider extends ChangeNotifier {
           chain.isNotEmpty ||
           filled(hadith.sanadText) ||
           filled(hadith.narrator),
-      hasGrade:
-          isSahihayn(bookSlug) || grades.isNotEmpty || sunnahGrades.isNotEmpty,
+      hasGrade: isSahihayn(bookSlug) || grades.isNotEmpty,
       hasSharh:
-          filled(text.arabicAfter) ||
+          filled(sharh) ||
+          filled(remark) ||
           compilerNoteOf(hadith, bookSlug) != null ||
           filled(baab?.introAr) ||
           filled(baab?.introEn),
     );
   });
 
-  /// The last few hadiths' related lists and tool summaries: swiping back
-  /// and forth, or opening تخريج on the hadith just summarized, never
-  /// queries twice. Bounded — the oldest entry goes first.
+  /// The last few hadiths' related lists, markup, شرح and tool summaries:
+  /// swiping back and forth, or opening a tool on the hadith just
+  /// summarized, never queries twice. Bounded — the oldest entry goes first.
   final Map<int, Future<List<RelatedNarration>>> _relatedCache = {};
   final Map<int, Future<HadithToolSummary>> _summaryCache = {};
-  final Map<int, Future<HadithFullText>> _textCache = {};
+  final Map<int, Future<HadithMarkup?>> _markupCache = {};
+  final Map<int, Future<String?>> _sharhCache = {};
 
   static Future<T> _remember<T>(
     Map<int, Future<T>> cache,

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -127,7 +128,7 @@ void main() {
     );
 
     test(
-      'playing again from paused restarts the ayah from the beginning',
+      'playing again from paused resumes the ayah in place, not from the top',
       () async {
         writeAyahFile(2, 1);
         final engine = FakeAudioPlayerEngine();
@@ -141,9 +142,11 @@ void main() {
         await service.play();
 
         expect(service.state, PlaybackState.playing);
-        expect(engine.loadedPaths, hasLength(2));
-        expect(engine.loadedPaths.last, endsWith('002001.mp3'));
+        // Not loaded again: the paused clip simply carries on.
+        expect(engine.loadedPaths, hasLength(1));
         expect(engine.playCalls, 2);
+        expect(service.currentSurah, 2);
+        expect(service.currentAyah, 1);
       },
     );
 
@@ -168,6 +171,33 @@ void main() {
         expect(engine.loadedPaths.last, endsWith('002002.mp3'));
         expect(service.currentSurah, 2);
         expect(service.currentAyah, 2);
+      },
+    );
+
+    test(
+      'the old clip finishing while a new ayah prepares does not take over',
+      () async {
+        writeAyahFile(2, 1);
+        writeAyahFile(2, 2);
+        final engine = FakeAudioPlayerEngine();
+        final queue = makeQueue(
+          start: AyahPosition(2, 1),
+          end: AyahPosition(3, 3),
+        );
+        final service = AudioPlaybackService(queue: queue, engine: engine);
+
+        await service.play();
+        // A new range picked at 3:1, whose audio is still downloading.
+        queue.setRange(AyahPosition(3, 1), AyahPosition(3, 3));
+        service.beginPreparing(surah: 3, ayah: 1);
+        engine.fireCompleted();
+        await pump();
+
+        expect(engine.pauseCalls, 1);
+        expect(service.state, PlaybackState.preparing);
+        expect(engine.loadedPaths, hasLength(1));
+        expect((queue.currentSurah, queue.currentAyah), (3, 1));
+        expect((service.currentSurah, service.currentAyah), (3, 1));
       },
     );
   });
@@ -252,6 +282,48 @@ void main() {
 
       expect(service.state, PlaybackState.stopped);
       expect(engine.stopCalls, 1);
+    });
+
+    test('stop while a file is still loading is not followed by it '
+        'playing', () async {
+      writeAyahFile(2, 1);
+      final engine = _SlowLoadEngine();
+      final service = AudioPlaybackService(
+        queue: makeQueue(start: AyahPosition(2, 1), end: AyahPosition(2, 5)),
+        engine: engine,
+      );
+
+      final starting = service.play();
+      await Future<void>.delayed(Duration.zero);
+      expect(service.state, PlaybackState.preparing);
+      await service.stop();
+      engine.gate.complete();
+      await starting;
+
+      expect(service.state, PlaybackState.stopped);
+      expect(engine.playCalls, 0);
+    });
+
+    test('pause while a file is still loading leaves it paused', () async {
+      writeAyahFile(2, 1);
+      final engine = _SlowLoadEngine();
+      final service = AudioPlaybackService(
+        queue: makeQueue(start: AyahPosition(2, 1), end: AyahPosition(2, 5)),
+        engine: engine,
+      );
+
+      final starting = service.play();
+      await Future<void>.delayed(Duration.zero);
+      await service.pause();
+      engine.gate.complete();
+      await starting;
+
+      expect(service.state, PlaybackState.paused);
+      expect(engine.playCalls, 0);
+
+      await service.play();
+      expect(service.state, PlaybackState.playing);
+      expect(engine.playCalls, 1);
     });
   });
 
@@ -547,4 +619,17 @@ void main() {
       expect(engine.loadedPaths, isEmpty);
     });
   });
+}
+
+/// Holds every [load] open until [gate] completes, so a test can act while a
+/// file is still loading.
+class _SlowLoadEngine extends FakeAudioPlayerEngine {
+  final Completer<void> gate = Completer<void>();
+
+  @override
+  Future<Duration?> load(String path) async {
+    final duration = await super.load(path);
+    await gate.future;
+    return duration;
+  }
 }

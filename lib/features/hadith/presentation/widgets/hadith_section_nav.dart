@@ -45,7 +45,7 @@ class HadithSectionNav extends StatelessWidget {
         unawaited(_openSessions(context));
       case ReaderDestination.quran ||
           ReaderDestination.tools ||
-          ReaderDestination.fiqh:
+          ReaderDestination.adawaat:
         onSwitchDestination(destination);
     }
   }

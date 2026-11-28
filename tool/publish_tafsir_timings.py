@@ -23,7 +23,7 @@ Usage:
         Once: print the commands that put the keys on the server.
 
     python tool/publish_tafsir_timings.py build path/to/Quran_timing.json
-        [--reciter-id 1] [--reciter-name "Sheekh Ali Mohamed Salah"] [--upload]
+        [--reciter-id 1] [--reciter-name "Sheekh Abdiqani Cayni"] [--upload]
         Every time timings change: seal each audio file's timings into its own
         .bin in tool/tafsir_timing_publish/ and update manifest.json. Only files
         whose timings changed get a new .bin, and phones download only those.
@@ -75,8 +75,8 @@ NONCE_LEN = 16
 TAG_LEN = 32
 
 FIELDS = ('file_name', 'surah_number', 'ayah_number', 'start_ms', 'end_ms')
-DEFAULT_RECITER_ID = 1  # TafsirReciterTable.aliMohamedSalahId
-DEFAULT_RECITER_NAME = 'Sheekh Ali Mohamed Salah'
+DEFAULT_RECITER_ID = 1  # TafsirReciterTable.abdiqaniCayniId
+DEFAULT_RECITER_NAME = 'Sheekh Abdiqani Cayni'
 
 # The app's GaplessReciters: id -> name. The id is what the app looks the
 # timings up by, so it must match lib/features/audio/data/gapless_reciters.dart.
@@ -84,15 +84,31 @@ RECITATION_RECITERS = {
     101: 'Abdullah Awad Al-Juhany',
     102: 'Abdulaziz Az-Zahrani',
     103: 'Abdur-Rashid Sufi',
+    41: 'Minshawi Murattal',
+    42: 'Badr Al-Turki',
+    43: "Tawfeeq As-Sawa'igh",
+    44: 'Alijon Qari',
+    45: 'Ahmad Tahoun',
+    46: 'Raad Al-Kurdi',
+    47: 'Abdulrahman Al-Shahat',
+    48: 'Bandar Baleela',
+    49: 'Farman Shawani',
+    50: 'Peshawa Al-Kurdi',
 }
 # The one file name every recitation reciter's timings are published under —
 # RecitationTimingDatabaseDataSource.fileName in the app.
 RECITATION_FILE = 'ayah_timings'
 
-# Where each reciter's timing files sit under SERVER_DIR (and OUT_DIR) —
-# the same folder names as his audio under Apache's /Tafsiir/.
+# Where each reciter's timing files sit under SERVER_DIR (and OUT_DIR). These
+# keep the old named folder: the manifest already points at the blobs there,
+# and /var/lib/timing is not the web root the audio moved in.
 RECITER_FOLDERS = {
-    1: 'Tafsiir/Sh_Ali_Mohamed_Salah',
+    1: 'Tafsiir/Sh_Abdiqani_Cayni',
+}
+# Where each reciter's audio is under Apache's /Tafsiir/: his id, the same
+# folder the app requests (TafsirAudioConfig, PerAyahTafsirReciters).
+AUDIO_FOLDERS = {
+    1: 'Tafsiir/1',
 }
 
 
@@ -303,8 +319,11 @@ def cmd_build(args):
         args.reciter_name = name
         # The audio is on other hosts, so there is no listing to check against.
         args.skip_audio_check = True
-        # Named like the tafsir folders (Tafsiir/Sh_Ali_Mohamed_Salah), not numbered.
-        folder = 'Recitation/' + name.replace(' ', '_')
+        # Named like the tafsir folders (Tafsiir/Sh_Abdiqani_Cayni), not numbered.
+        # Only [A-Za-z0-9_-] survive: the folder goes into a shell command on
+        # the server, where an apostrophe (Sawa'igh) would break it.
+        import re
+        folder = 'Recitation/' + re.sub(r'[^A-Za-z0-9_-]', '', name.replace(' ', '_'))
         manifest_name = 'recitation_manifest.json'
         published = os.path.join(OUT_DIR, f'published_recitation_{args.reciter_id}.json')
     else:
@@ -328,7 +347,10 @@ def cmd_build(args):
             errors.append(f'{where}: a number is not a whole number: {r}')
             continue
         surah, ayah = r['surah_number'], r['ayah_number']
-        if not 1 <= surah <= 114 or not 1 <= ayah <= AYAH_COUNTS[surah - 1]:
+        # Recitation sets may carry ayah 0: the Basmala/lead-in before ayah 1.
+        # The app stores it and never seeks to it, so it is kept as given.
+        first_ayah = 0 if recitation else 1
+        if not 1 <= surah <= 114 or not first_ayah <= ayah <= AYAH_COUNTS[surah - 1]:
             errors.append(f'{where}: {surah}:{ayah} is not an ayah'
                           + (f' (surah {surah} has {AYAH_COUNTS[surah - 1]})'
                              if 1 <= surah <= 114 else ''))
@@ -353,14 +375,15 @@ def cmd_build(args):
     # whole file silent on every phone. A name that differs only in case is
     # corrected to the server's.
     if not args.skip_audio_check:
-        audio = audio_files(folder)
+        audio_folder = AUDIO_FOLDERS.get(args.reciter_id, folder)
+        audio = audio_files(audio_folder)
         by_lower = {n.lower(): n for n in audio}
         fixed = {}
         for row in rows:
             real = by_lower.get(row[0].lower())
             if real is None:
                 errors.append(f'{row[0]}: no such audio file on the server '
-                              f'({AUDIO_BASE}{folder}/)')
+                              f'({AUDIO_BASE}{audio_folder}/)')
                 by_lower[row[0].lower()] = row[0]  # report it once
             elif real != row[0]:
                 fixed[row[0]] = real
@@ -481,10 +504,11 @@ def cmd_build(args):
     print(f'reciter {args.reciter_id}: {len(rows)} timings in {len(files)} files '
           f'({SERVER_DIR}/{folder}/); {len(changed)} changed, '
           f'{len(removed_names)} removed')
-    if recitation and len(rows) < sum(AYAH_COUNTS):
+    real_ayahs = sum(1 for r in rows if r[2] >= 1)  # [name, surah, ayah, ...]; not ayah 0
+    if recitation and real_ayahs < sum(AYAH_COUNTS):
         # Not an error — an ayah without a timing just will not play — but
         # worth seeing before it ships.
-        print(f'note: {sum(AYAH_COUNTS) - len(rows)} of {sum(AYAH_COUNTS)} '
+        print(f'note: {sum(AYAH_COUNTS) - real_ayahs} of {sum(AYAH_COUNTS)} '
               'ayahs have no timing and will not play for this reciter')
     for blob in changed:
         print(f'  changed  {blob.rsplit("/", 1)[1]}')

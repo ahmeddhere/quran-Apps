@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#000000</color>
+    <!-- The Mushaf page's paper (AppPalette.mushafPage): the window behind the
+         app while it starts, so launch goes splash, paper, page. -->
+    <color name="launch_paper">#FDF6E7</color>
 </resources>

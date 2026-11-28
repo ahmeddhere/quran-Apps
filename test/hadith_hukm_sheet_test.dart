@@ -176,15 +176,17 @@ void main() {
     expect(find.textContaining('في الصحيحين'), findsNothing);
   });
 
-  testWidgets('every grader of the hadith, verbatim, with source', (
-    tester,
-  ) async {
+  testWidgets('every grader of the hadith, verbatim, with the book it is '
+      'quoted from', (tester) async {
     await _openHukm(tester, _GradedRepository(), _book, 1);
 
     expect(find.byKey(const Key('hadith-grade')), findsNWidgets(2));
     expect(find.text('Sahih'), findsOneWidget);
     expect(find.text('Hasan'), findsOneWidget);
-    expect(find.text('[Bukhari 3615 and Muslim 2009]'), findsOneWidget);
+    expect(
+      find.textContaining('[Bukhari 3615 and Muslim 2009]', findRichText: true),
+      findsOneWidget,
+    );
     expect(
       find.textContaining('Darussalam', findRichText: true),
       findsOneWidget,
@@ -192,10 +194,6 @@ void main() {
     expect(
       find.textContaining('Al-Albani', findRichText: true),
       findsOneWidget,
-    );
-    expect(
-      find.textContaining('sunnah.com', findRichText: true),
-      findsNWidgets(2),
     );
     expect(find.text("Da'if"), findsNothing);
   });

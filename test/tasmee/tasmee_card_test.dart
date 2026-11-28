@@ -45,7 +45,7 @@ void main() {
   }
 
   for (final locale in const [Locale('en'), Locale('ar'), Locale('so')]) {
-    testWidgets('start, recite, fix, go on — ${locale.languageCode}', (
+    testWidgets('hands-free: recite, fix, go on — ${locale.languageCode}', (
       tester,
     ) async {
       await pump(tester, locale);
@@ -55,26 +55,23 @@ void main() {
       unawaited(
         tasmee.start(const AyahPosition(1, 1), const AyahPosition(1, 2)),
       );
-      await tester.pumpAndSettle();
-      expect(find.byTooltip(l10n.tasmeeStart), findsOneWidget);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      // No button to start: the mic is on by itself.
+      expect(find.byIcon(FlutterRemix.mic_fill), findsOneWidget);
+      expect(find.byTooltip(l10n.tasmeeStart), findsNothing);
       expect(find.byIcon(FlutterRemix.eye_line), findsNothing);
 
-      await tester.tap(find.byTooltip(l10n.tasmeeStart));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.byIcon(FlutterRemix.mic_fill), findsOneWidget);
       await tester.pump(const Duration(seconds: 1));
       await tester.tap(find.byTooltip(l10n.hifzDoneTurn));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      // Done mid-ayah: the mic closes; the mic button goes on from the word.
-      expect(find.byTooltip(l10n.tasmeeStart), findsOneWidget);
-      await tester.tap(find.byTooltip(l10n.tasmeeStart));
-      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      // Done mid-ayah: the word is marked and the mic stays on for it.
+      expect(tasmee.mistakes, 1);
+      expect(find.byIcon(FlutterRemix.mic_fill), findsOneWidget);
       await tester.pump(const Duration(seconds: 2));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.byTooltip(l10n.tasmeeRepeatAyah), findsOneWidget);
-      expect(find.byTooltip(l10n.hifzMovingOn), findsOneWidget);
+      // Fixed: straight on to the next ayah, no tap.
+      expect(tasmee.currentIndex, 1);
+      expect(find.byIcon(FlutterRemix.mic_fill), findsOneWidget);
 
       await tester.tap(find.byTooltip(l10n.hifzStopLesson));
       await tester.pumpAndSettle();

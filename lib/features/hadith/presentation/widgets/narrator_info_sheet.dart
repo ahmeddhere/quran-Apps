@@ -73,7 +73,9 @@ class _NarratorProfileBody extends StatelessWidget {
     final tiles = [
       if (profile.kunya case final v?) ('الكنية', v),
       if (profile.generation case final v?) ('الطبقة', '$v'),
+      if (profile.birthYear case final v?) ('المولد', '$v هـ'),
       if (profile.deathYear case final v?) ('الوفاة', '$v هـ'),
+      if (profile.deathPlace case final v?) ('مكان الوفاة', v),
       if (profile.residence case final v?) ('بلد الإقامة', v),
       if (profile.epithet case final v?) ('اللقب', v),
     ];
@@ -81,6 +83,7 @@ class _NarratorProfileBody extends StatelessWidget {
       if (profile.lineage case final v?) ('الاسم الكامل', v),
       if (profile.altName case final v?) ('ويقال', v),
       if (profile.nasab case final v?) ('النسب والنسبة', v),
+      if (profile.notes case final v?) ('شيوخه والرواة عنه', v),
     ];
 
     return ListView(

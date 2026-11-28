@@ -25,11 +25,11 @@ void main() {
 
     // Seeded by the v12 migration — nothing inserts him at runtime.
     final reciters = await db.query(TafsirReciterTable.name);
-    expect(reciters.single['id'], TafsirReciterTable.aliMohamedSalahId);
-    expect(reciters.single['name'], 'Sheekh Ali Mohamed Salah');
+    expect(reciters.single['id'], TafsirReciterTable.abdiqaniCayniId);
+    expect(reciters.single['name'], 'Sheekh Abdiqani Cayni');
 
     final row = {
-      'reciter_id': TafsirReciterTable.aliMohamedSalahId,
+      'reciter_id': TafsirReciterTable.abdiqaniCayniId,
       'file_name': '001.mp3',
       'surah_number': 1,
       'ayah_number': 1,
@@ -57,4 +57,29 @@ void main() {
 
     await db.close();
   });
+
+  test(
+    'a device that has the sheikh under his first name is put right',
+    () async {
+      // As a device seeded before the rename holds him.
+      final db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
+      await db.execute(
+        'CREATE TABLE ${TafsirReciterTable.name} (id INTEGER PRIMARY KEY, '
+        'name TEXT NOT NULL)',
+      );
+      await db.insert(TafsirReciterTable.name, {
+        'id': TafsirReciterTable.abdiqaniCayniId,
+        'name': 'Sheekh Ali Mohamed Salah',
+      });
+      final rename = TafsirReciterTable.migrations.singleWhere(
+        (m) => m.version == 20,
+      );
+      for (final statement in rename.statements) {
+        await db.execute(statement);
+      }
+      final reciters = await db.query(TafsirReciterTable.name);
+      expect(reciters.single['name'], 'Sheekh Abdiqani Cayni');
+      await db.close();
+    },
+  );
 }

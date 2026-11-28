@@ -11,6 +11,10 @@ import sys
 
 SOURCES = ["quran", "hadith", "fiqh_books"]
 
+# Derived tables the app rebuilds on the phone, so the APK leaves them out:
+# hadith_search (normalized search text) — see hadith_search_index.dart.
+SKIP_TABLES = {"hadith_search"}
+
 
 def main(src_dir: str, out: str) -> None:
     if os.path.exists(out):
@@ -22,6 +26,7 @@ def main(src_dir: str, out: str) -> None:
             "SELECT type, name, sql FROM src.sqlite_master "
             "WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%'"
         ).fetchall()
+        objs = [o for o in objs if o[1] not in SKIP_TABLES]
         for typ, _, sql in (o for o in objs if o[0] == "table"):
             db.execute(sql)
         for _, tname, _ in (o for o in objs if o[0] == "table"):

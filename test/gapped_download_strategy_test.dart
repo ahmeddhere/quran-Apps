@@ -70,6 +70,7 @@ void main() {
     onProgress: onProgress,
     storageChecker: storageChecker,
     downloadRegistry: downloadRegistry,
+    retryDelay: Duration.zero,
   );
 
   group('fileCount', () {
@@ -215,6 +216,47 @@ void main() {
       // Stopped at the failure: the file before it landed, the one after did not.
       expect(File('${tempDir.path}/009001.mp3').existsSync(), isTrue);
       expect(File('${tempDir.path}/009003.mp3').existsSync(), isFalse);
+    });
+  });
+
+  group('retrying', () {
+    test('a file whose connection drops is fetched again, and the run '
+        'completes', () async {
+      final flakyUrl = '${_reciter.baseUrl}009002.mp3';
+      final downloader = FakeAudioDownloader(flakyUrls: {flakyUrl: 2});
+      final s = strategy(
+        startSurah: 9,
+        startAyah: 1,
+        endSurah: 9,
+        endAyah: 3,
+        downloader: downloader,
+      );
+
+      expect(await s.downloadFiles(), isTrue);
+      expect(
+        downloader.calledUrls.where((u) => u.toString() == flakyUrl),
+        hasLength(3),
+      );
+      expect(File('${tempDir.path}/009003.mp3').existsSync(), isTrue);
+    });
+
+    test('a file that keeps failing is tried maxAttempts times, then the run '
+        'stops', () async {
+      final failingUrl = '${_reciter.baseUrl}009002.mp3';
+      final downloader = FakeAudioDownloader(failingUrls: {failingUrl});
+      final s = strategy(
+        startSurah: 9,
+        startAyah: 1,
+        endSurah: 9,
+        endAyah: 3,
+        downloader: downloader,
+      );
+
+      expect(await s.downloadFiles(), isFalse);
+      expect(
+        downloader.calledUrls.where((u) => u.toString() == failingUrl),
+        hasLength(s.maxAttempts),
+      );
     });
   });
 

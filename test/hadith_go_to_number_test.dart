@@ -130,7 +130,7 @@ void main() {
 
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.text('نص الزكاة السابع أ'), findsOneWidget);
-    expect(find.text('حديث رقم 7'), findsOneWidget);
+    expect(find.textContaining('حديث : 7', findRichText: true), findsOneWidget);
   });
 
   testWidgets('a number restarting per chapter opens this chapter\'s one', (

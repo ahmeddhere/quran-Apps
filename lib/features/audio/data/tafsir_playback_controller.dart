@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../settings/domain/download_amount.dart';
 import '../domain/audio_download_progress.dart';
+import '../domain/ayah_position.dart';
 import '../domain/download_range.dart';
 import '../domain/playback_state.dart';
 import '../domain/tafsir_reciter.dart';
@@ -58,14 +59,25 @@ class TafsirPlaybackController extends ChangeNotifier {
   final TafsirTimingDatabaseDataSource _timings;
   final TafsirAudioStore _store;
 
-  /// The reciter every bundled timing belongs to — the same id the import
-  /// seeded, so the lookup here and the rows there can never disagree.
-  int _reciterId;
-  String _reciterName;
+  /// The sheikhs the session plays, in turn, each with the number of times he
+  /// explains an ayah before the next one does. One entry is the ordinary
+  /// single-sheikh session; never empty. Switched by [setLineup] and
+  /// [selectReciter].
+  List<TafsirLineupEntry> _lineup;
+  List<TafsirLineupEntry> get lineup => List.unmodifiable(_lineup);
 
-  /// The Sheikh the session plays — switched by [selectReciter].
-  int get reciterId => _reciterId;
-  String get reciterName => _reciterName;
+  /// Which sheikh of [_lineup] is sounding (or, when idle, 0 — the first), and
+  /// which of his passes at the ayah this is (1-based).
+  int _voiceIx = 0;
+  int _voicePass = 1;
+
+  /// The sheikh sounding now — the first of the lineup while nothing plays.
+  int get reciterId => _lineup[_voiceIx].reciter.id;
+  String get reciterName => _lineup[_voiceIx].reciter.name;
+
+  /// Which pass of the sounding sheikh this is, and how many he makes.
+  int get voicePass => _voicePass;
+  int get voiceRepeats => _lineup[_voiceIx].repeats;
 
   /// Every Tafsiir Sheikh available to choose from. Tafsiir only, never the
   /// Qur'an reciters; with one Sheikh seeded the list simply has one entry.
@@ -78,17 +90,41 @@ class TafsirPlaybackController extends ChangeNotifier {
   /// Switches to [reciter]. When an ayah's tafsir is playing, that same ayah
   /// restarts in the new Sheikh's voice; if he has no timing for it the
   /// session ends, as for any ayah without a timing.
-  Future<void> selectReciter(TafsirReciter reciter) async {
-    if (reciter.id == _reciterId) return;
-    final current = _current;
+  Future<void> selectReciter(TafsirReciter reciter) =>
+      setLineup([TafsirLineupEntry(reciter)]);
+
+  /// Plays with [lineup]: each sheikh in turn explains an ayah as many times
+  /// as his entry says, then the next sheikh does, and only after the last one
+  /// does the session move on to the next ayah. One entry is the plain
+  /// single-sheikh session. A sheikh listed twice counts once; repeats are
+  /// held to 1–[TafsirLineupEntry.maxRepeats].
+  ///
+  /// When an ayah is playing, it restarts from the first sheikh of the new
+  /// lineup; if none has it the session ends, as for any ayah without a timing.
+  Future<void> setLineup(List<TafsirLineupEntry> lineup) async {
+    final seen = <int>{};
+    final next = [
+      for (final entry in lineup)
+        if (seen.add(entry.reciter.id)) entry.withRepeats(entry.repeats),
+    ];
+    if (next.isEmpty || listEquals(next, _lineup)) return;
+    // The ayah the session is on, even while its file is still downloading
+    // (when [_current] is not yet set) — null when no session is running.
+    final at = _isActive ? _intent : null;
+    // Retire the old session at once: its download is dropped and any
+    // continuation still in flight abandons itself instead of playing.
+    _session++;
     _cancelPrefetch();
-    _reciterId = reciter.id;
-    _reciterName = reciter.name;
-    _onReciterChosen?.call(reciter);
+    _lineup = next;
+    _voiceIx = 0;
+    _voicePass = 1;
+    _downloadProgress = null;
+    _onReciterChosen?.call(next.first.reciter);
+    _onLineupChosen?.call(next);
     notifyListeners();
-    if (current == null) return;
+    if (at == null) return;
     try {
-      await playAyah(current.surahNumber, current.ayahNumber);
+      await playAyah(at.$1, at.$2);
     } on TafsirUnavailableException catch (error) {
       debugPrint('TafsirPlaybackController: $error');
     }
@@ -108,23 +144,33 @@ class TafsirPlaybackController extends ChangeNotifier {
     Map<TafsirReciter, TafsirAudioStore> perAyahReciters = const {},
     DownloadAmount Function()? downloadAmount,
     void Function(TafsirReciter reciter)? onReciterChosen,
-    int reciterId = TafsirReciterTable.aliMohamedSalahId,
-    String reciterName = TafsirReciterTable.aliMohamedSalahName,
-  }) : _reciterId = reciterId,
-       _reciterName = reciterName,
+    void Function(List<TafsirLineupEntry> lineup)? onLineupChosen,
+    int reciterId = TafsirReciterTable.abdiqaniCayniId,
+    String reciterName = TafsirReciterTable.abdiqaniCayniName,
+  }) : _lineup = [
+         TafsirLineupEntry(TafsirReciter(id: reciterId, name: reciterName)),
+       ],
        _playback = playback,
        _timings = timings,
        _store = store,
        _perAyah = perAyahReciters,
        _downloadAmount = downloadAmount,
-       _onReciterChosen = onReciterChosen;
+       _onReciterChosen = onReciterChosen,
+       _onLineupChosen = onLineupChosen;
 
-  /// Told of each Sheikh [selectReciter] switches to, so the choice can be
-  /// kept for the next launch.
+  /// Told of the lead Sheikh each switch of lineup brings, so the choice can
+  /// be kept for the next launch.
   final void Function(TafsirReciter reciter)? _onReciterChosen;
+
+  /// Told of the whole lineup — every sheikh and his repeats — on each switch.
+  final void Function(List<TafsirLineupEntry> lineup)? _onLineupChosen;
 
   final Map<TafsirReciter, TafsirAudioStore> _perAyah;
   final DownloadAmount Function()? _downloadAmount;
+
+  /// The per-ayah sheikhs and the store each one's files download into — what
+  /// the Audio Manager counts and deletes.
+  Map<TafsirReciter, TafsirAudioStore> get perAyahReciters => _perAyah;
 
   /// The range [_prefetchAround] is fetching, or last fetched; null when none.
   DownloadRange? _prefetchRange;
@@ -135,6 +181,85 @@ class TafsirPlaybackController extends ChangeNotifier {
   void _cancelPrefetch() {
     _prefetchRun++;
     _prefetchRange = null;
+    _timedAheadPage = null;
+  }
+
+  /// How many pages past the one sounding are fetched in the background.
+  static const int _lookaheadPages = 3;
+
+  /// The page whose look-ahead (see [_prefetchTimedAhead]) has been started.
+  int? _timedAheadPage;
+
+  /// For a timed sheikh, whose files each hold a whole hizb: fetches the files
+  /// the next [_lookaheadPages] pages are in, in the background, once per page,
+  /// so reaching the next hizb finds it on disk instead of waiting on a 50 MB
+  /// download. The file playing is already here, and one already on disk — or
+  /// already being fetched — costs nothing (see [TafsirAudioStore.ensureDownloaded]).
+  /// A failure is left for playback to retry when it gets there.
+  void _prefetchTimedAhead(TafsirTiming now) {
+    final timedIds = [
+      for (final entry in _lineup)
+        if (_perAyahStoreOf(entry.reciter.id) == null) entry.reciter.id,
+    ];
+    if (timedIds.isEmpty) return;
+    final quran = _playback.queue.quranMetadata;
+    final page = quran.pageForAyah(now.surahNumber, now.ayahNumber);
+    if (_timedAheadPage == page) return;
+    _timedAheadPage = page;
+    var last = page + _lookaheadPages;
+    final totalPages = quran.getPages().length;
+    if (last > totalPages) last = totalPages;
+    if (last <= page) return; // the final page: nothing ahead
+    // Not bumped: that would drop a file the previous page's look-ahead is
+    // still fetching. Only [_cancelPrefetch] ends this.
+    final run = _prefetchRun;
+    final ahead = DownloadRange.pages(page + 1, last, quran);
+    final probes = <(int, int)>[
+      for (var n = page + 1; n <= last; n++)
+        (quran.getPage(n).startSurahId, quran.getPage(n).startAyahNumber),
+      (ahead.endSurah, ahead.endAyah),
+    ];
+    unawaited(() async {
+      try {
+        for (final reciter in timedIds) {
+          await _fetchAheadFiles(probes, now.fileName, reciter, run);
+        }
+      } on Object catch (error) {
+        debugPrint('TafsirPlaybackController: look-ahead: $error');
+      }
+    }());
+  }
+
+  Future<void> _fetchAheadFiles(
+    List<(int, int)> probes,
+    String playingFile,
+    int reciter,
+    int run,
+  ) async {
+    final files = <String>{};
+    for (final (s, a) in probes) {
+      final timing = await _timings.timingFor(
+        reciterId: reciter,
+        surahNumber: s,
+        ayahNumber: a,
+      );
+      if (run != _prefetchRun) return;
+      if (timing != null && timing.fileName != playingFile) {
+        files.add(timing.fileName);
+      }
+    }
+    for (final file in files) {
+      try {
+        await _store.ensureDownloaded(
+          file,
+          isCancelled: () => run != _prefetchRun,
+          keepAliveLabel: 'Downloading Tafsiir',
+        );
+      } catch (error) {
+        if (run != _prefetchRun) return;
+        debugPrint('TafsirPlaybackController: look-ahead of $file: $error');
+      }
+    }
   }
 
   /// Fetches the per-ayah sheikh's files for the Download amount range around
@@ -147,17 +272,29 @@ class TafsirPlaybackController extends ChangeNotifier {
   /// try again when it gets there.
   void _prefetchAround(int surah, int ayah) {
     final amount = _downloadAmount?.call();
-    final store = _perAyahStore;
-    if (amount == null || store == null) return;
+    // Every per-ayah sheikh of the lineup, so each is on disk by the time his
+    // turn on an ayah comes.
+    final stores = <TafsirAudioStore>[];
+    for (final entry in _lineup) {
+      final perAyah = _perAyahStoreOf(entry.reciter.id);
+      if (perAyah != null) stores.add(perAyah);
+    }
+    if (amount == null || stores.isEmpty) return;
+    final quran = _playback.queue.quranMetadata;
     final current = _prefetchRange;
-    if (current != null && _contains(current, surah, ayah)) return;
+    if (current != null &&
+        _contains(current, surah, ayah) &&
+        !_lookaheadShort(current, surah, ayah)) {
+      return;
+    }
 
-    final range = DownloadRange.forAmount(
+    final base = DownloadRange.forAmount(
       amount,
       surah: surah,
       ayah: ayah,
-      quranMetadata: _playback.queue.quranMetadata,
+      quranMetadata: quran,
     );
+    final range = _withLookahead(base, surah, ayah);
     final run = ++_prefetchRun;
     _prefetchRange = range;
     final ayahs = _ayahsIn(range);
@@ -166,17 +303,65 @@ class TafsirPlaybackController extends ChangeNotifier {
     unawaited(() async {
       for (final (s, a) in ordered) {
         if (run != _prefetchRun) return;
-        try {
-          await store.ensureDownloaded(
-            PerAyahTafsirReciter.fileNameFor(s, a),
-            isCancelled: () => run != _prefetchRun,
-          );
-        } catch (error) {
+        for (final store in stores) {
           if (run != _prefetchRun) return;
-          debugPrint('TafsirPlaybackController: prefetch of $s:$a: $error');
+          try {
+            await store.ensureDownloaded(
+              PerAyahTafsirReciter.fileNameFor(s, a),
+              isCancelled: () => run != _prefetchRun,
+            );
+          } catch (error) {
+            if (run != _prefetchRun) return;
+            debugPrint('TafsirPlaybackController: prefetch of $s:$a: $error');
+          }
         }
       }
     }());
+  }
+
+  /// Whether [current], though it holds [surah]:[ayah], ends fewer than
+  /// [_lookaheadPages] pages past it — and so should be fetched again, wider.
+  /// False when that cannot be told: the extra look-ahead is optional.
+  bool _lookaheadShort(DownloadRange current, int surah, int ayah) {
+    try {
+      final quran = _playback.queue.quranMetadata;
+      final page = quran.pageForAyah(surah, ayah);
+      final endPage = quran.pageForAyah(current.endSurah, current.endAyah);
+      return endPage - page < _lookaheadPages &&
+          endPage < quran.getPages().length;
+    } on Object {
+      return false;
+    }
+  }
+
+  /// [base] stretched to reach at least [_lookaheadPages] pages past the one
+  /// [surah]:[ayah] is on (or to the end of the Mushaf); [base] itself if it
+  /// already does, or if the pages cannot be worked out.
+  DownloadRange _withLookahead(DownloadRange base, int surah, int ayah) {
+    try {
+      final quran = _playback.queue.quranMetadata;
+      final page = quran.pageForAyah(surah, ayah);
+      final totalPages = quran.getPages().length;
+      final aheadPage = page + _lookaheadPages > totalPages
+          ? totalPages
+          : page + _lookaheadPages;
+      final ahead = DownloadRange.pages(page, aheadPage, quran);
+      if (_compare((ahead.endSurah, ahead.endAyah), (
+            base.endSurah,
+            base.endAyah,
+          )) <=
+          0) {
+        return base;
+      }
+      return DownloadRange(
+        startSurah: base.startSurah,
+        startAyah: base.startAyah,
+        endSurah: ahead.endSurah,
+        endAyah: ahead.endAyah,
+      );
+    } on Object {
+      return base;
+    }
   }
 
   static bool _contains(DownloadRange range, int surah, int ayah) {
@@ -199,21 +384,25 @@ class TafsirPlaybackController extends ChangeNotifier {
         (s, a),
   ];
 
-  /// The selected sheikh's store, when he is a per-ayah one.
-  TafsirAudioStore? get _perAyahStore {
+  /// [reciterId]'s store, when he is a per-ayah sheikh; null for a timed one.
+  TafsirAudioStore? _perAyahStoreOf(int reciterId) {
     for (final MapEntry(key: reciter, value: store) in _perAyah.entries) {
-      if (reciter.id == _reciterId) return store;
+      if (reciter.id == reciterId) return store;
     }
     return null;
   }
 
-  /// [surah]:[ayah] for the selected sheikh — a timing for a timed one; for a
-  /// per-ayah one, the ayah's own file, played whole (only [TafsirTiming.fileName]
-  /// and the ayah are read for it), or null past the end of the surah.
-  Future<TafsirTiming?> _timingFor(int surah, int ayah) async {
-    if (_perAyahStore == null) {
+  /// [surah]:[ayah] for the sheikh at [voice] of the lineup — a timing for a
+  /// timed one; for a per-ayah one, the ayah's own file, played whole (only
+  /// [TafsirTiming.fileName] and the ayah are read for it), or null past the
+  /// end of the surah.
+  Future<TafsirTiming?> _timingFor(int voice, int surah, int ayah) async {
+    // The lineup may have been replaced while an earlier lookup awaited.
+    if (voice >= _lineup.length) return null;
+    final id = _lineup[voice].reciter.id;
+    if (_perAyahStoreOf(id) == null) {
       return _timings.timingFor(
-        reciterId: reciterId,
+        reciterId: id,
         surahNumber: surah,
         ayahNumber: ayah,
       );
@@ -228,18 +417,50 @@ class TafsirPlaybackController extends ChangeNotifier {
     );
   }
 
-  /// The ayah before [surah]:[ayah] for the selected sheikh, or null at 1:1.
-  Future<TafsirTiming?> _timingBefore(int surah, int ayah) async {
-    if (_perAyahStore == null) {
+  /// The ayah before [surah]:[ayah] for the sheikh at [voice], or null at 1:1.
+  Future<TafsirTiming?> _timingBefore(int voice, int surah, int ayah) async {
+    if (voice >= _lineup.length) return null;
+    final id = _lineup[voice].reciter.id;
+    if (_perAyahStoreOf(id) == null) {
       return _timings.timingBefore(
-        reciterId: reciterId,
+        reciterId: id,
         surahNumber: surah,
         ayahNumber: ayah,
       );
     }
-    if (ayah > 1) return _timingFor(surah, ayah - 1);
-    if (surah > 1) return _timingFor(surah - 1, _ayahCount(surah - 1));
+    if (ayah > 1) return _timingFor(voice, surah, ayah - 1);
+    if (surah > 1) {
+      return _timingFor(voice, surah - 1, _ayahCount(surah - 1));
+    }
     return null;
+  }
+
+  /// The first sheikh of the lineup, from [from] on, who has [surah]:[ayah] —
+  /// and his timing for it. A sheikh without the ayah is skipped for it, never
+  /// guessed at; null when none of them has it.
+  Future<(int, TafsirTiming)?> _voiceFor(
+    int surah,
+    int ayah, {
+    int from = 0,
+  }) async {
+    for (var voice = from; voice < _lineup.length; voice++) {
+      final timing = await _timingFor(voice, surah, ayah);
+      if (timing != null) return (voice, timing);
+    }
+    return null;
+  }
+
+  /// The latest ayah before [surah]:[ayah] that any sheikh of the lineup has,
+  /// or null when none has an earlier one.
+  Future<(int, int)?> _ayahBefore(int surah, int ayah) async {
+    (int, int)? best;
+    for (var voice = 0; voice < _lineup.length; voice++) {
+      final timing = await _timingBefore(voice, surah, ayah);
+      if (timing == null) continue;
+      final at = (timing.surahNumber, timing.ayahNumber);
+      if (best == null || _compare(at, best) > 0) best = at;
+    }
+    return best;
   }
 
   /// [surah]'s ayah count, or 0 for a number that is not a surah.
@@ -262,6 +483,11 @@ class TafsirPlaybackController extends ChangeNotifier {
   bool _isActive = false;
   bool get isActive => _isActive;
 
+  /// The surah:ayah the session is on or about to play — set as soon as it is
+  /// asked for, before any lookup or download, so a Sheikh switch mid-load
+  /// still knows where to restart.
+  (int, int)? _intent;
+
   /// The ayah whose tafsir is playing, published for anything that wants to
   /// label the session; the ayah the *player* shows comes from
   /// [AudioPlaybackService] itself, as it does for recitation.
@@ -278,13 +504,8 @@ class TafsirPlaybackController extends ChangeNotifier {
   AudioDownloadProgress? _downloadProgress;
   AudioDownloadProgress? get downloadProgress => _downloadProgress;
 
-  /// How many times the current ayah's tafsir has played through, counting the
-  /// pass in progress — measured against the player's Repeat setting (see
-  /// [_repeatCount]) when a pass ends.
-  int _passesPlayed = 0;
-
-  /// The Repeat setting [_passesPlayed] is being counted against, so a change
-  /// made mid-ayah is noticed when the pass ends.
+  /// How many passes the sounding sheikh's [_voicePass] is counted against —
+  /// kept so a Repeat change made mid-pass is noticed when the pass ends.
   int _passesTarget = 1;
 
   /// Plays [surah]:[ayah]'s tafsir, downloading its file first if needed.
@@ -295,15 +516,20 @@ class TafsirPlaybackController extends ChangeNotifier {
   /// always replaces the previous session rather than layering onto it.
   Future<void> playAyah(int surah, int ayah) async {
     final session = ++_session;
+    _intent = (surah, ayah);
+    // The queue's position is not moved for tafsir, so its range is not
+    // dropped for a jump outside it unless done here.
+    _playback.queue.dropRangeUnlessContains(AyahPosition(surah, ayah));
     _isActive = true;
     notifyListeners();
     await _playback.stop();
     if (session != _session) return;
 
-    final timing = await _timingFor(surah, ayah);
+    // Always from the lead sheikh: a fresh ayah starts the lineup over.
+    final hit = await _voiceFor(surah, ayah);
     // Stopped, or replaced by another tap, during the lookup.
     if (session != _session) return;
-    if (timing == null) {
+    if (hit == null) {
       _isActive = false;
       _current = null;
       notifyListeners();
@@ -311,7 +537,7 @@ class TafsirPlaybackController extends ChangeNotifier {
         'Tafsiir for $surah:$ayah is not available yet.',
       );
     }
-    await _play(timing, session);
+    await _play(hit.$2, session, voice: hit.$1);
   }
 
   /// Stops playback and cancels any automatic continuation, including one
@@ -320,7 +546,10 @@ class TafsirPlaybackController extends ChangeNotifier {
     _session++;
     _cancelPrefetch();
     _isActive = false;
+    _intent = null;
     _current = null;
+    _voiceIx = 0;
+    _voicePass = 1;
     _downloadProgress = null;
     await _playback.stop();
     notifyListeners();
@@ -367,10 +596,16 @@ class TafsirPlaybackController extends ChangeNotifier {
         first.ayah == current.ayahNumber;
     final before = atRangeStart
         ? null
-        : await _timingBefore(current.surahNumber, current.ayahNumber);
+        : await _ayahBefore(current.surahNumber, current.ayahNumber);
     if (session != _session) return;
+    // The previous ayah — or this one again at the start — from the lead
+    // sheikh: going back always begins that ayah's lineup afresh.
+    final target = before ?? (current.surahNumber, current.ayahNumber);
+    final hit = await _voiceFor(target.$1, target.$2);
+    if (session != _session) return;
+    if (hit == null) return;
     try {
-      await _play(before ?? current, session);
+      await _play(hit.$2, session, voice: hit.$1);
     } on TafsirUnavailableException catch (error) {
       debugPrint('TafsirPlaybackController: $error');
     }
@@ -381,28 +616,77 @@ class TafsirPlaybackController extends ChangeNotifier {
   /// either. 1 is no repeat; [AudioQueue.infiniteRepeat] repeats forever.
   int get _repeatCount => _playback.queue.ayahRepeatCount;
 
-  /// What follows an ayah whose segment has just played out: the same ayah
-  /// again while the Repeat setting has passes left, otherwise the next ayah.
+  /// How many times the sheikh at [voice] explains an ayah: the Repeat setting
+  /// (once under Repeat forever, where the lineup itself goes round), times
+  /// his own lineup count.
+  int _voiceTarget(int voice) {
+    final repeat = _repeatCount;
+    final each = repeat == AudioQueue.infiniteRepeat || repeat < 1 ? 1 : repeat;
+    return each * _lineup[voice].repeats;
+  }
+
+  /// What follows an ayah whose segment has just played out: the same sheikh
+  /// again while he has passes left, then the next sheikh of the lineup, and
+  /// after the last of them the next ayah.
   ///
   /// A Repeat change made during the ayah applies the way it does for
   /// recitation (`AudioQueue.setAyahRepeatCount`): the pass that was playing
   /// counts as the first of the new count.
-  Future<void> _afterSegment(TafsirTiming played, int session) async {
+  Future<void> _afterSegment(
+    TafsirTiming played,
+    int session,
+    int voice,
+  ) async {
     if (session != _session) return;
-    final target = _repeatCount;
+
+    // 1. The sheikh who just finished makes his own further passes first: the
+    // Repeat setting is how many times each sheikh explains the ayah. Repeat
+    // forever plays each once, and the lineup goes round on the ayah forever.
+    final repeat = _repeatCount;
+    final repeatForever = repeat == AudioQueue.infiniteRepeat;
+    final target = _voiceTarget(voice);
     if (target != _passesTarget) {
       _passesTarget = target;
-      _passesPlayed = 1;
+      _voicePass = 1;
     }
-    final repeatForever = target == AudioQueue.infiniteRepeat;
-    if (repeatForever || _passesPlayed < target) {
-      _passesPlayed++;
+    if (_voicePass < target) {
       try {
-        await _play(played, session, isRepeat: true);
+        await _play(played, session, voice: voice, voicePass: _voicePass + 1);
       } on TafsirUnavailableException catch (error) {
         debugPrint('TafsirPlaybackController: $error');
       }
       return;
+    }
+
+    // 2. Then the next sheikh of the lineup who has this ayah takes it.
+    final nextVoice = await _voiceFor(
+      played.surahNumber,
+      played.ayahNumber,
+      from: voice + 1,
+    );
+    if (session != _session) return;
+    if (nextVoice != null) {
+      try {
+        await _play(nextVoice.$2, session, voice: nextVoice.$1);
+      } on TafsirUnavailableException catch (error) {
+        debugPrint('TafsirPlaybackController: $error');
+      }
+      return;
+    }
+
+    // 3. Every sheikh has had his turn: on to the next ayah — or, under Repeat
+    // forever, round the lineup on this one again.
+    if (repeatForever) {
+      final again = await _voiceFor(played.surahNumber, played.ayahNumber);
+      if (session != _session) return;
+      if (again != null) {
+        try {
+          await _play(again.$2, session, voice: again.$1);
+        } on TafsirUnavailableException catch (error) {
+          debugPrint('TafsirPlaybackController: $error');
+        }
+        return;
+      }
     }
     await _playNextAfter(played, session);
   }
@@ -410,20 +694,23 @@ class TafsirPlaybackController extends ChangeNotifier {
   /// Loads [timing]'s file and plays its span, arranging for what follows it —
   /// see [_afterSegment].
   ///
-  /// [isRepeat] marks another pass of the same ayah under Repeat, which keeps
-  /// counting passes; anything else is a new ayah and starts the count over.
+  /// [voice] is the lineup sheikh whose recording [timing] is, and [voicePass]
+  /// which of his passes at the ayah this is; pass 1 starts his count over.
   Future<void> _play(
     TafsirTiming timing,
     int session, {
-    bool isRepeat = false,
+    required int voice,
+    int voicePass = 1,
   }) async {
-    if (!isRepeat) {
-      _passesPlayed = 1;
-      _passesTarget = _repeatCount;
-    }
     // A session that has been stopped or replaced must not touch the player: it
     // would leave it "preparing" for audio that is never coming.
     if (session != _session) return;
+    if (voicePass == 1) _passesTarget = _voiceTarget(voice);
+    _voiceIx = voice;
+    _voicePass = voicePass;
+    final voiceReciter = _lineup[voice].reciter;
+    final voiceStore = _perAyahStoreOf(voiceReciter.id);
+    _intent = (timing.surahNumber, timing.ayahNumber);
     // Live from here, not only once the audio starts: the reader keeps the
     // controller up through a download, and between ayahs there is no brief
     // "stopped" for the controls to react to.
@@ -433,11 +720,12 @@ class TafsirPlaybackController extends ChangeNotifier {
     );
     final String path;
     try {
-      path = await (_perAyahStore ?? _store).ensureDownloaded(
+      path = await (voiceStore ?? _store).ensureDownloaded(
         timing.fileName,
         onProgress: _reportProgress,
         // Stop, or another ayah started, drops the file mid-download.
         isCancelled: () => session != _session,
+        keepAliveLabel: 'Downloading Tafsiir',
       );
     } catch (error) {
       // Stopped, or superseded, mid-download — the download was dropped on
@@ -463,16 +751,22 @@ class TafsirPlaybackController extends ChangeNotifier {
 
     _current = timing;
     notifyListeners();
-    _prefetchAround(timing.surahNumber, timing.ayahNumber);
+    // Background fetches: whatever goes wrong in them must not touch playback.
+    try {
+      _prefetchAround(timing.surahNumber, timing.ayahNumber);
+      _prefetchTimedAhead(timing);
+    } on Object catch (error) {
+      debugPrint('TafsirPlaybackController: look-ahead skipped: $error');
+    }
     await _playback.playSegment(
       path: path,
       surah: timing.surahNumber,
       ayah: timing.ayahNumber,
       start: Duration(milliseconds: timing.startMs),
       // A per-ayah sheikh's file is the ayah: played to its own end.
-      end: _perAyahStore == null ? Duration(milliseconds: timing.endMs) : null,
-      onEnded: () => unawaited(_afterSegment(timing, session)),
-      reciterName: reciterName,
+      end: voiceStore == null ? Duration(milliseconds: timing.endMs) : null,
+      onEnded: () => unawaited(_afterSegment(timing, session, voice)),
+      reciterName: voiceReciter.name,
     );
   }
 
@@ -546,21 +840,23 @@ class TafsirPlaybackController extends ChangeNotifier {
         last.ayah == played.ayahNumber;
     if (atRangeEnd && _playback.queue.takeRangeRepeat()) {
       final first = _playback.queue.rangeFirst!;
-      final again = await _timingFor(first.surah, first.ayah);
+      final again = await _voiceFor(first.surah, first.ayah);
       if (session != _session) return;
       if (again != null) {
         try {
-          await _play(again, session);
+          await _play(again.$2, session, voice: again.$1);
         } on TafsirUnavailableException catch (error) {
           debugPrint('TafsirPlaybackController: $error');
         }
         return;
       }
     }
+    // The next ayah is whatever any sheikh of the lineup has, and it starts
+    // with the first of them that does.
     final next = atRangeEnd
         ? null
-        : await _timingFor(played.surahNumber, played.ayahNumber + 1) ??
-              await _timingFor(played.surahNumber + 1, 1);
+        : await _voiceFor(played.surahNumber, played.ayahNumber + 1) ??
+              await _voiceFor(played.surahNumber + 1, 1);
     if (session != _session) return;
 
     if (next == null) {
@@ -569,6 +865,8 @@ class TafsirPlaybackController extends ChangeNotifier {
       if (stopAtEnd) await _playback.stop();
       _isActive = false;
       _current = null;
+      _voiceIx = 0;
+      _voicePass = 1;
       notifyListeners();
       debugPrint(
         'TafsirPlaybackController: no timing after '
@@ -578,11 +876,28 @@ class TafsirPlaybackController extends ChangeNotifier {
     }
 
     try {
-      await _play(next, session);
+      await _play(next.$2, session, voice: next.$1);
     } on TafsirUnavailableException catch (error) {
       // A continuation has no caller to throw to; the session ends where the
       // audio ran out, with the reason in the log rather than as a crash.
       debugPrint('TafsirPlaybackController: $error');
+      // A dropped connection often comes straight back: try the next ayah once
+      // more before giving up, unless Stop was pressed meanwhile.
+      final failure = error.downloadFailure;
+      final transient =
+          failure == TafsirDownloadFailure.noInternet ||
+          failure == TafsirDownloadFailure.tooSlow ||
+          failure == TafsirDownloadFailure.serverUnavailable ||
+          failure == TafsirDownloadFailure.interrupted;
+      if (!transient) return;
+      await Future<void>.delayed(const Duration(seconds: 3));
+      if (session != _session) return;
+      _isActive = true;
+      try {
+        await _play(next.$2, session, voice: next.$1);
+      } on TafsirUnavailableException catch (retryError) {
+        debugPrint('TafsirPlaybackController: retry failed: $retryError');
+      }
     }
   }
 }

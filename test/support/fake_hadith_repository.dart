@@ -3,6 +3,7 @@ import 'package:quran_app/features/hadith/domain/hadith_baab.dart';
 import 'package:quran_app/features/hadith/domain/hadith_book.dart';
 import 'package:quran_app/features/hadith/domain/hadith_chapter.dart';
 import 'package:quran_app/features/hadith/domain/hadith_grade_record.dart';
+import 'package:quran_app/features/hadith/domain/hadith_markup.dart';
 import 'package:quran_app/features/hadith/domain/hadith_metadata.dart';
 import 'package:quran_app/features/hadith/domain/hadith_repository.dart';
 import 'package:quran_app/features/hadith/domain/hadith_scholarly.dart';
@@ -15,13 +16,20 @@ class FakeHadithRepository implements HadithRepository {
   final List<HadithBaab> baabs;
   final List<Hadith> hadiths;
 
-  /// The `sunnah_*` data, by hadith key / narrator id.
+  /// The scholarly data, by hadith key / narrator id / gharib or
+  /// footnote id.
   final Map<String, List<HadithChainLink>> chains;
   final Map<int, NarratorProfile> narrators;
   final Map<int, List<NarratorCriticOpinion>> criticOpinions;
-  final Map<String, List<SunnahGrade>> sunnahGrades;
   final Map<String, List<RelatedNarration>> related;
-  final Map<String, HadithFullText> fullTexts;
+  final Map<String, HadithMarkup> markups;
+  final Map<String, String> sharh;
+  final Map<int, String> gharib;
+  final Map<int, String> footnotes;
+
+  /// Gradings by hadith key; a hadith absent here is graded from its own
+  /// stored [Hadith.grade].
+  final Map<String, List<HadithGradeRecord>> grades;
 
   FakeHadithRepository({
     this.books = const [],
@@ -31,9 +39,12 @@ class FakeHadithRepository implements HadithRepository {
     this.chains = const {},
     this.narrators = const {},
     this.criticOpinions = const {},
-    this.sunnahGrades = const {},
     this.related = const {},
-    this.fullTexts = const {},
+    this.markups = const {},
+    this.sharh = const {},
+    this.gharib = const {},
+    this.footnotes = const {},
+    this.grades = const {},
   });
 
   @override
@@ -64,8 +75,12 @@ class FakeHadithRepository implements HadithRepository {
   }
 
   @override
-  Future<Hadith?> getDailyHadith(int dayIndex) async =>
-      hadiths.isEmpty ? null : hadiths[dayIndex % hadiths.length];
+  Future<Hadith?> getDailyHadith(int dayIndex, {int? bookId}) async {
+    final pool = bookId == null
+        ? hadiths
+        : hadiths.where((h) => h.bookId == bookId).toList();
+    return pool.isEmpty ? null : pool[dayIndex % pool.length];
+  }
 
   /// What [getIdEpoch] answers — null, like a database that predates it,
   /// unless a test sets it.
@@ -90,6 +105,7 @@ class FakeHadithRepository implements HadithRepository {
   /// builds `hadith_grades`.
   @override
   Future<List<HadithGradeRecord>> getGrades(Hadith hadith) async {
+    if (grades[hadith.hadithKey] case final stored?) return stored;
     final grade = HadithGrade.of(hadith);
     if (grade == null) return const [];
     return [
@@ -124,20 +140,25 @@ class FakeHadithRepository implements HadithRepository {
       criticOpinions[narratorId] ?? const [];
 
   @override
-  Future<List<SunnahGrade>> getSunnahGrades(Hadith hadith) async =>
-      sunnahGrades[hadith.hadithKey] ?? const [];
-
-  @override
   Future<List<RelatedNarration>> getRelatedHadiths(Hadith hadith) async =>
       related[hadith.hadithKey] ?? const [];
 
   @override
-  Future<HadithFullText> getHadithText(Hadith hadith) async =>
-      fullTexts[hadith.hadithKey] ?? HadithFullText.none;
+  Future<HadithMarkup?> getMarkup(Hadith hadith) async =>
+      markups[hadith.hadithKey];
+
+  @override
+  Future<String?> getSharh(Hadith hadith) async => sharh[hadith.hadithKey];
+
+  @override
+  Future<String?> getGharibMeaning(int gharibId) async => gharib[gharibId];
+
+  @override
+  Future<String?> getFootnote(int footnoteId) async => footnotes[footnoteId];
 
   @override
   Future<List<Hadith>> searchByNumber(int number, {int limit = 50}) async =>
-      hadiths.where((h) => h.hadithNumber == number).take(limit).toList();
+      hadiths.where((h) => h.hasNumber(number)).take(limit).toList();
 
   @override
   Future<List<Hadith>> searchNarrators(String query, {int limit = 50}) async {

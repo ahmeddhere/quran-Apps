@@ -1,8 +1,9 @@
 // The Tasmee' (recite-from-memory) session flow, with a fake ear (mic +
-// speech model) on a fake clock: words appear only in order, a word not
-// right holds back the rest until it is said again — the mic staying open —
-// the second miss on a word gives it as a hint, and what the Mushaf page
-// hides.
+// speech model) on a fake clock: hands-free — the mic opens once and stays
+// open from ayah to ayah — words appear only in order, a word not right
+// holds back the rest until it is said again, the second miss on a word
+// gives it as a hint, an ayah with three mistakes is recited again, and what
+// the Mushaf page hides.
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quran_app/features/audio/domain/ayah_position.dart';
@@ -28,32 +29,35 @@ void main() {
   /// The fake reader speaks a second in; a pause then counts them stuck.
   const untilSilence = Duration(milliseconds: 4400);
 
-  test('each ayah waits for the reader; right first time moves on', () {
+  /// Three mistakes in one ayah: a word missed, then given as a hint after
+  /// a second miss, then the next word missed — then said right.
+  const threeMistakes = [Try.bad, Try.firstWrong, Try.bad, Try.good];
+
+  test('the mic opens by itself and goes on from ayah to ayah', () {
     fakeAsync((async) {
       setUpSession();
       tasmee.start(a1, a2);
       async.flushMicrotasks();
-      expect(tasmee.phase, TasmeePhase.ready);
+      expect(tasmee.phase, TasmeePhase.listening, reason: 'no tap to start');
+      expect(ear.turns, 1);
       expect(tasmee.current!.isShown(0), isFalse, reason: 'hidden at first');
-      async.elapse(const Duration(seconds: 30));
-      expect(ear.turns, 0, reason: 'no mic until the reader starts');
 
-      tasmee.listen();
       async.elapse(const Duration(seconds: 1));
       expect(tasmee.current!.isShown(2), isTrue, reason: 'said right: shown');
       async.elapse(TasmeeController.endGrace);
-      async.flushMicrotasks();
-      expect(tasmee.phase, TasmeePhase.ayahDone);
-      expect(tasmee.current!.grade, SubacRecallGrade.good);
-      expect(tasmee.mistakes, 0);
+      expect(tasmee.current!.ayah, a2, reason: 'on to the next, no tap');
+      expect(tasmee.phase, TasmeePhase.listening);
+      expect(tasmee.isRevealed(1, 1), isTrue);
+      expect(tasmee.ownsMic, isTrue, reason: 'the mic never closed');
+      expect(ear.rematches, 1);
 
-      tasmee.next();
-      expect(tasmee.current!.ayah, a2);
-      tasmee.listen();
       async.elapse(const Duration(seconds: 2));
-      tasmee.next();
+      async.flushMicrotasks();
       expect(tasmee.phase, TasmeePhase.done);
       expect(tasmee.tally, (good: 2, fixed: 0, hinted: 0));
+      expect(tasmee.mistakes, 0);
+      expect(ear.turns, 1, reason: 'one mic opening for the whole session');
+      expect(tasmee.ownsMic, isFalse, reason: 'closed at the end');
     });
   });
 
@@ -62,7 +66,6 @@ void main() {
       setUpSession(script: [Try.bad, Try.good]);
       tasmee.start(a1, a1);
       async.flushMicrotasks();
-      tasmee.listen();
       async.elapse(untilSilence);
       final ayah = tasmee.current!;
       expect(tasmee.phase, TasmeePhase.listening, reason: 'mic still open');
@@ -76,7 +79,7 @@ void main() {
 
       async.elapse(const Duration(seconds: 2));
       async.flushMicrotasks();
-      expect(tasmee.phase, TasmeePhase.ayahDone);
+      expect(tasmee.phase, TasmeePhase.done);
       expect(ayah.grade, SubacRecallGrade.fixed);
       expect(ear.turns, 1);
     });
@@ -87,7 +90,6 @@ void main() {
       setUpSession(script: [Try.skipSecond, Try.silent]);
       tasmee.start(a1, a1);
       async.flushMicrotasks();
-      tasmee.listen();
       async.elapse(const Duration(seconds: 1));
       async.flushMicrotasks();
       final ayah = tasmee.current!;
@@ -107,7 +109,6 @@ void main() {
       setUpSession(script: [Try.firstWrong, Try.firstWrong, Try.good]);
       tasmee.start(a1, a1);
       async.flushMicrotasks();
-      tasmee.listen();
       async.elapse(untilSilence);
       final ayah = tasmee.current!;
       expect(ayah.isShown(0), isFalse);
@@ -127,67 +128,107 @@ void main() {
 
       async.elapse(const Duration(seconds: 2));
       async.flushMicrotasks();
-      expect(tasmee.phase, TasmeePhase.ayahDone);
+      expect(tasmee.phase, TasmeePhase.done);
       expect(ayah.grade, SubacRecallGrade.hinted);
       expect(ear.turns, 1, reason: 'one mic opening for the whole ayah');
       expect(tasmee.weakAyahs, [a1]);
     });
   });
 
-  test('a try with no voice at all is not counted; it waits again', () {
+  test('silence before the reader begins costs nothing; the mic waits', () {
     fakeAsync((async) {
       setUpSession(script: [Try.silent]);
       tasmee.start(a1, a1);
       async.flushMicrotasks();
-      tasmee.listen();
-      async.elapse(
-        TasmeeController.noVoiceTimeout + const Duration(milliseconds: 400),
-      );
-      expect(tasmee.phase, TasmeePhase.ready);
+      async.elapse(const Duration(seconds: 30));
+      expect(tasmee.phase, TasmeePhase.listening, reason: 'still listening');
+      expect(tasmee.ownsMic, isTrue);
       expect(tasmee.current!.misses, isEmpty);
       expect(tasmee.mistakes, 0);
     });
   });
 
-  test('Done mid-ayah closes the mic; a tap goes on from the word', () {
+  test('a pause at the start of the next ayah is not a mistake', () {
+    fakeAsync((async) {
+      setUpSession(script: [Try.good, Try.silent]);
+      tasmee.start(a1, a2);
+      async.flushMicrotasks();
+      async.elapse(const Duration(seconds: 2));
+      expect(tasmee.current!.ayah, a2);
+      async.elapse(const Duration(seconds: 20));
+      expect(tasmee.mistakes, 0, reason: "the last ayah's voice is not this");
+      expect(tasmee.phase, TasmeePhase.listening);
+    });
+  });
+
+  test('three mistakes in an ayah: shown in full, then recited again', () {
+    fakeAsync((async) {
+      setUpSession(script: threeMistakes);
+      tasmee.start(a1, a1);
+      async.flushMicrotasks();
+      async.elapse(const Duration(seconds: 20));
+      expect(tasmee.mistakes, 3);
+      expect(tasmee.phase, TasmeePhase.ayahDone, reason: 'a look before');
+      expect(tasmee.isRevealed(1, 1), isTrue, reason: 'shown in full');
+      expect(tasmee.ownsMic, isTrue, reason: 'the mic stays open');
+
+      async.elapse(TasmeeController.reviewPause);
+      expect(tasmee.phase, TasmeePhase.listening, reason: 'again, by itself');
+      expect(tasmee.current!.attempt, 2);
+      expect(tasmee.isRevealed(1, 1), isFalse, reason: 'covered again');
+
+      async.elapse(const Duration(seconds: 2));
+      async.flushMicrotasks();
+      expect(tasmee.phase, TasmeePhase.done);
+      expect(tasmee.current!.grade, SubacRecallGrade.fixed);
+      expect(tasmee.weakAyahs, [a1], reason: 'it needed a repeat');
+      expect(ear.turns, 1);
+    });
+  });
+
+  test('fewer than three mistakes: straight on to the next ayah', () {
+    fakeAsync((async) {
+      setUpSession(script: [Try.bad, Try.good]);
+      tasmee.start(a1, a2);
+      async.flushMicrotasks();
+      async.elapse(untilSilence + const Duration(seconds: 2));
+      expect(tasmee.current!.ayah, a2);
+      expect(tasmee.phase, TasmeePhase.listening);
+    });
+  });
+
+  test('the repeat can be skipped', () {
+    fakeAsync((async) {
+      setUpSession(script: threeMistakes);
+      tasmee.start(a1, a2);
+      async.flushMicrotasks();
+      async.elapse(const Duration(seconds: 20));
+      expect(tasmee.phase, TasmeePhase.ayahDone);
+      tasmee.next();
+      expect(tasmee.current!.ayah, a2);
+      expect(tasmee.phase, TasmeePhase.listening);
+      async.elapse(TasmeeController.reviewPause);
+      expect(tasmee.current!.ayah, a2, reason: 'the repeat is called off');
+    });
+  });
+
+  test('Done ends the try at once; the mic stays open', () {
     fakeAsync((async) {
       setUpSession(script: [Try.bad, Try.good]);
       tasmee.start(a1, a1);
       async.flushMicrotasks();
-      tasmee.listen();
       async.elapse(const Duration(seconds: 1));
       tasmee.finishTry();
-      async.flushMicrotasks();
-      expect(tasmee.phase, TasmeePhase.ready);
+      async.elapse(TasmeeController.endGrace);
+      expect(tasmee.phase, TasmeePhase.listening);
       expect(tasmee.mistakes, 1);
       expect(tasmee.current!.cursor, 1);
+      expect(ear.rematches, 1, reason: 'goes on from the word, mic open');
 
-      tasmee.listen();
       async.elapse(const Duration(seconds: 2));
       async.flushMicrotasks();
-      expect(tasmee.phase, TasmeePhase.ayahDone);
+      expect(tasmee.phase, TasmeePhase.done);
       expect(tasmee.current!.grade, SubacRecallGrade.fixed);
-    });
-  });
-
-  test('an ayah can be repeated from a clean slate', () {
-    fakeAsync((async) {
-      setUpSession(script: [Try.bad, Try.good, Try.good]);
-      tasmee.start(a1, a1);
-      async.flushMicrotasks();
-      tasmee.listen();
-      async.elapse(untilSilence + const Duration(seconds: 2));
-      async.flushMicrotasks();
-      expect(tasmee.current!.grade, SubacRecallGrade.fixed);
-
-      tasmee.repeatAyah();
-      async.flushMicrotasks();
-      expect(tasmee.phase, TasmeePhase.ready);
-      expect(tasmee.current!.isShown(0), isFalse, reason: 'hidden again');
-      tasmee.listen();
-      async.elapse(const Duration(seconds: 2));
-      async.flushMicrotasks();
-      expect(tasmee.current!.grade, SubacRecallGrade.good);
     });
   });
 
@@ -196,20 +237,16 @@ void main() {
       setUpSession(script: [Try.good, Try.bad, Try.good]);
       tasmee.start(a1, a2);
       async.flushMicrotasks();
-      tasmee.listen();
       async.elapse(const Duration(seconds: 2));
-      async.flushMicrotasks();
-      tasmee.next();
-      tasmee.listen();
       async.elapse(untilSilence + const Duration(seconds: 2));
       async.flushMicrotasks();
-      tasmee.next();
       expect(tasmee.phase, TasmeePhase.done);
       expect(tasmee.weakAyahs, [a2]);
 
       tasmee.startWeak();
       async.flushMicrotasks();
       expect(tasmee.recalls.map((r) => r.ayah), [a2]);
+      expect(tasmee.phase, TasmeePhase.listening);
     });
   });
 
@@ -224,7 +261,6 @@ void main() {
       expect(tasmee.hiddenWordsOf(1, 1), {1, 2, 3});
       expect(tasmee.hiddenWordsOf(1, 2), isNull, reason: 'wholly covered');
 
-      tasmee.listen();
       async.elapse(untilSilence);
       expect(tasmee.hiddenWordsOf(1, 1), {2, 3});
       expect(tasmee.marks[(1, 1, 1)], HifzWordStatus.correct);
@@ -233,6 +269,7 @@ void main() {
       tasmee.stop();
       async.flushMicrotasks();
       expect(tasmee.isActive, isFalse);
+      expect(tasmee.ownsMic, isFalse);
       expect(tasmee.isRevealed(1, 2), isTrue);
       expect(tasmee.marks, isEmpty);
     });
@@ -254,7 +291,6 @@ void main() {
       setUpSession(script: [Try.bad, Try.good]);
       tasmee.start(a1, a1);
       async.flushMicrotasks();
-      tasmee.listen();
       async.elapse(untilSilence);
       final ayah = tasmee.current!;
       expect(ayah.cursor, 1);
@@ -273,7 +309,6 @@ void main() {
       setUpSession(script: [Try.bad, Try.silent]);
       tasmee.start(a1, a1);
       async.flushMicrotasks();
-      tasmee.listen();
       async.elapse(untilSilence);
       expect(tasmee.mistakes, 1);
       async.elapse(const Duration(seconds: 6));

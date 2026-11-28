@@ -21,12 +21,18 @@ class TranslationEdition {
   /// etc., `'ltr'` otherwise. Drives the row's [Directionality].
   final String direction;
 
+  /// Optional second line shown under [name] in the pickers, in the edition's
+  /// own script (e.g. the Arabic title under an English one). When null the
+  /// pickers show the language name instead.
+  final String? subtitle;
+
   const TranslationEdition({
     required this.key,
     required this.name,
     required this.language,
     required this.languageIso,
     required this.direction,
+    this.subtitle,
   });
 
   bool get isRtl => direction.toLowerCase() == 'rtl';
@@ -37,6 +43,7 @@ class TranslationEdition {
     'language': language,
     'languageIso': languageIso,
     'direction': direction,
+    if (subtitle != null) 'subtitle': subtitle,
   };
 
   factory TranslationEdition.fromJson(Map<String, Object?> json) =>
@@ -46,6 +53,7 @@ class TranslationEdition {
         language: json['language']! as String,
         languageIso: json['languageIso']! as String,
         direction: json['direction']! as String,
+        subtitle: json['subtitle'] as String?,
       );
 
   @override

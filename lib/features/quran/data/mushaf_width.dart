@@ -43,15 +43,22 @@ abstract final class MushafWidth {
   /// answered in logical pixels), while `physicalSize` always is, so the larger
   /// of the two shortest sides is taken.
   static int forDisplay() {
+    final shortest = displayShortestSide();
+    return shortest == null ? buckets.last : forShortestSide(shortest);
+  }
+
+  /// The screen's shorter physical side, in pixels, or null when it cannot be
+  /// told — what every set chooses its width from.
+  static double? displayShortestSide() {
     final view = ui.PlatformDispatcher.instance.implicitView;
     final sides = <double>[
       ?view?.display.size.shortestSide,
       ?view?.physicalSize.shortestSide,
     ];
-    if (sides.isEmpty) return buckets.last;
+    if (sides.isEmpty) return null;
     final shortest = sides.reduce(math.max);
-    if (!shortest.isFinite || shortest <= 0) return buckets.last;
-    return forShortestSide(shortest);
+    if (!shortest.isFinite || shortest <= 0) return null;
+    return shortest;
   }
 
   /// Lines on a page. The two opening pages have eight and sit in the middle of

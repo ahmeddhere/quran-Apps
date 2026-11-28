@@ -55,6 +55,7 @@ void main() {
   late AudioPlaybackService playback;
   late PlaybackStateRepository repo;
   late QuranAudioHandler handler;
+  late DateTime now;
 
   final metadata = FakeQuranMetadataRepository([_surah(1, 7), _surah(2, 5)]);
 
@@ -82,6 +83,7 @@ void main() {
       engine: engine,
     );
     repo = PlaybackStateRepository(playback);
+    now = DateTime(2026);
     handler = QuranAudioHandler(
       playbackState: repo,
       downloads: buildTestAudioDownloadController(
@@ -91,6 +93,7 @@ void main() {
         appSettings: appSettings,
       ),
       metadata: metadata,
+      clock: () => now,
     );
   });
 
@@ -110,7 +113,7 @@ void main() {
   test(
     'play from the notification starts recitation and describes it',
     () async {
-      await handler.play();
+      await handler.playFromMediaId('resume');
       await settle();
 
       expect(playback.state, PlaybackState.playing);
@@ -128,7 +131,7 @@ void main() {
   );
 
   test('pause keeps the session up, showing Play', () async {
-    await handler.play();
+    await handler.playFromMediaId('resume');
     await settle();
     await handler.pause();
     await settle();
@@ -141,7 +144,7 @@ void main() {
   });
 
   test('next and previous move through the same queue', () async {
-    await handler.play();
+    await handler.playFromMediaId('resume');
     await settle();
     await handler.skipToNext();
     await settle();
@@ -153,7 +156,7 @@ void main() {
   });
 
   test('a Bismillah is titled as the ayah it opens', () async {
-    await handler.play();
+    await handler.playFromMediaId('resume');
     await settle();
 
     // Surah 2, ayah 1 opens with the Bismillah, which has no ayah of its own:
@@ -164,7 +167,7 @@ void main() {
   });
 
   test('an ayah finishing on its own advances the notification', () async {
-    await handler.play();
+    await handler.playFromMediaId('resume');
     await settle();
     engine.fireCompleted(); // the Bismillah
     await settle();
@@ -178,7 +181,7 @@ void main() {
   });
 
   test('stop ends the session and takes the notification down', () async {
-    await handler.play();
+    await handler.playFromMediaId('resume');
     await settle();
     await handler.stop();
     await settle();
@@ -191,7 +194,7 @@ void main() {
   });
 
   test('seek bar moves the clip and republishes the position', () async {
-    await handler.play();
+    await handler.playFromMediaId('resume');
     await settle();
     await handler.seek(const Duration(seconds: 12));
     await settle();
@@ -200,7 +203,7 @@ void main() {
   });
 
   test('ordinary position ticks are not pushed to the platform', () async {
-    await handler.play();
+    await handler.playFromMediaId('resume');
     await settle();
     final emitted = <media.PlaybackState>[];
     final subscription = handler.playbackState.skip(1).listen(emitted.add);
@@ -242,7 +245,7 @@ void main() {
   test(
     'swiping the app away ends a paused session but not a playing one',
     () async {
-      await handler.play();
+      await handler.playFromMediaId('resume');
       await settle();
       await handler.onTaskRemoved();
       expect(playback.state, PlaybackState.playing);
@@ -254,25 +257,277 @@ void main() {
     },
   );
 
-  test('a call pauses, and its end does not resume', () async {
-    await handler.play();
-    await settle();
+  group('Play from outside the app', () {
+    Future<void> startByHand() async {
+      await handler.playFromMediaId('resume');
+      await settle();
+    }
 
-    handler.onInterruption(
+    Future<void> root() =>
+        handler.getChildren(media.AudioService.browsableRootId);
+
+    test('never starts a session in a fresh process', () async {
+      await handler.play();
+      await handler.click();
+      await handler.playFromSearch('');
+      await settle();
+      expect(playback.state, PlaybackState.stopped);
+      expect(engine.playCalls, 0);
+
+      // Not straight after the car connects, and not later either.
+      await root();
+      await handler.play();
+      now = now.add(const Duration(minutes: 5));
+      await handler.play();
+      await settle();
+      expect(playback.state, PlaybackState.stopped);
+      expect(engine.playCalls, 0);
+    });
+
+    test('resumes a paused session', () async {
+      await startByHand();
+      await handler.pause();
+      await settle();
+      await handler.play();
+      await settle();
+      expect(playback.state, PlaybackState.playing);
+    });
+
+    test('starts again what the listener just stopped', () async {
+      await startByHand();
+      await handler.stop();
+      await settle();
+      expect(
+        await handler.getChildren(media.AudioService.recentRootId),
+        isEmpty,
+      );
+      await handler.play();
+      await settle();
+      expect(playback.state, PlaybackState.playing);
+    });
+
+    test('a car connecting does not resume what was paused', () async {
+      await startByHand();
+      await handler.pause();
+      await settle();
+
+      await root();
+      await handler.play();
+      await handler.click();
+      now = now.add(const Duration(seconds: 14));
+      await handler.play();
+      await settle();
+      expect(playback.state, PlaybackState.paused);
+
+      // The listener pressing Play in the car afterwards is obeyed.
+      now = now.add(const Duration(seconds: 2));
+      await handler.play();
+      await settle();
+      expect(playback.state, PlaybackState.playing);
+    });
+
+    test('a car connecting does not restart what was stopped', () async {
+      await startByHand();
+      await handler.stop();
+      await settle();
+
+      await root();
+      await handler.play();
+      now = now.add(const Duration(minutes: 5));
+      await handler.play();
+      await handler.click();
+      await settle();
+      expect(playback.state, PlaybackState.stopped);
+
+      // Picked by hand from the car's list, it plays.
+      await handler.playFromMediaId('surah:2');
+      await settle();
+      expect(playback.state, PlaybackState.playing);
+    });
+
+    test('a car connecting mid-recitation leaves Pause and Play '
+        'working', () async {
+      await startByHand();
+      await root();
+      expect(playback.state, PlaybackState.playing);
+      await handler.pause();
+      await settle();
+      await handler.play();
+      await settle();
+      expect(playback.state, PlaybackState.playing);
+    });
+
+    test('playing by hand ends the hold a connection began', () async {
+      await startByHand();
+      await handler.pause();
+      await settle();
+      await root();
+      await startByHand();
+      await handler.pause();
+      await settle();
+      await handler.play();
+      await settle();
+      expect(playback.state, PlaybackState.playing);
+    });
+
+    test('is ignored just after an audio output connects or drops', () async {
+      await startByHand();
+      await handler.pause();
+      await settle();
+
+      handler.onRouteChanged();
+      await handler.play();
+      // A Pause key from a dropping device arrives as a toggle.
+      await handler.click();
+      await settle();
+      expect(playback.state, PlaybackState.paused);
+
+      now = now.add(const Duration(seconds: 6));
+      await handler.click();
+      await settle();
+      expect(playback.state, PlaybackState.playing);
+    });
+
+    test('headphones dropping pause, and a stray key does not undo '
+        'it', () async {
+      await startByHand();
+      handler.onBecomingNoisy();
+      await handler.click();
+      await settle();
+      expect(playback.state, PlaybackState.paused);
+    });
+  });
+
+  group('a phone call', () {
+    void callStarts() => handler.onInterruption(
       AudioInterruptionEvent(true, AudioInterruptionType.pause),
     );
-    await settle();
-    expect(playback.state, PlaybackState.paused);
-
-    handler.onInterruption(
+    void callEnds() => handler.onInterruption(
       AudioInterruptionEvent(false, AudioInterruptionType.pause),
     );
-    await settle();
-    expect(playback.state, PlaybackState.paused);
+
+    test('pauses, and its end resumes exactly where it paused', () async {
+      await handler.playFromMediaId('resume');
+      await settle();
+      final loads = engine.loadedPaths.length;
+
+      callStarts();
+      await settle();
+      expect(playback.state, PlaybackState.paused);
+
+      callEnds();
+      await settle();
+      expect(playback.state, PlaybackState.playing);
+      // Resumed, not restarted: no clip loaded again, no seek to the top.
+      expect(engine.loadedPaths.length, loads);
+      expect(engine.seekCalls, isEmpty);
+    });
+
+    test('a second focus loss in the same call still resumes', () async {
+      await handler.playFromMediaId('resume');
+      await settle();
+      callStarts();
+      await settle();
+      callStarts();
+      await settle();
+      callEnds();
+      await settle();
+      expect(playback.state, PlaybackState.playing);
+    });
+
+    test('paused by hand before the call: stays paused', () async {
+      await handler.playFromMediaId('resume');
+      await settle();
+      await handler.pause();
+      await settle();
+
+      callStarts();
+      await settle();
+      callEnds();
+      await settle();
+      expect(playback.state, PlaybackState.paused);
+    });
+
+    test('paused by hand during the call: stays paused', () async {
+      await handler.playFromMediaId('resume');
+      await settle();
+      callStarts();
+      await settle();
+      await handler.pause();
+      callEnds();
+      await settle();
+      expect(playback.state, PlaybackState.paused);
+    });
+
+    test(
+      'played and paused again by hand during the call: stays paused',
+      () async {
+        await handler.playFromMediaId('resume');
+        await settle();
+        callStarts();
+        await settle();
+        await repo.resume();
+        await settle();
+        await repo.pause();
+        await settle();
+        callEnds();
+        await settle();
+        expect(playback.state, PlaybackState.paused);
+      },
+    );
+
+    test('stopped during the call: stays stopped', () async {
+      await handler.playFromMediaId('resume');
+      await settle();
+      callStarts();
+      await settle();
+      // Stop from the reader's own bar, not through the handler.
+      await repo.stop();
+      await settle();
+      callEnds();
+      await settle();
+      expect(playback.state, PlaybackState.stopped);
+    });
+
+    test('headphones pulled out during the call: stays paused', () async {
+      await handler.playFromMediaId('resume');
+      await settle();
+      callStarts();
+      await settle();
+      handler.onBecomingNoisy();
+      callEnds();
+      await settle();
+      expect(playback.state, PlaybackState.paused);
+    });
+
+    test('a screen that kept its session paused wins', () async {
+      await handler.playFromMediaId('resume');
+      await settle();
+      callStarts();
+      await settle();
+      QuranAudioHandler.keepPausedAfterInterruption();
+      callEnds();
+      await settle();
+      expect(playback.state, PlaybackState.paused);
+    });
+
+    test('a focus lost for good never resumes', () async {
+      await handler.playFromMediaId('resume');
+      await settle();
+      handler.onInterruption(
+        AudioInterruptionEvent(true, AudioInterruptionType.unknown),
+      );
+      await settle();
+      handler.onInterruption(
+        AudioInterruptionEvent(false, AudioInterruptionType.unknown),
+      );
+      await settle();
+      expect(playback.state, PlaybackState.paused);
+    });
   });
 
   test('losing audio focus for good pauses too', () async {
-    await handler.play();
+    await handler.playFromMediaId('resume');
     await settle();
     handler.onInterruption(
       AudioInterruptionEvent(true, AudioInterruptionType.unknown),
@@ -282,7 +537,7 @@ void main() {
   });
 
   test('a duck is left to the platform', () async {
-    await handler.play();
+    await handler.playFromMediaId('resume');
     await settle();
     handler.onInterruption(
       AudioInterruptionEvent(true, AudioInterruptionType.duck),
@@ -292,11 +547,91 @@ void main() {
   });
 
   test('headphones pulled out pause rather than play aloud', () async {
-    await handler.play();
+    await handler.playFromMediaId('resume');
     await settle();
     handler.onBecomingNoisy();
     await settle();
     expect(playback.state, PlaybackState.paused);
+  });
+
+  group('Android Auto browsing', () {
+    test(
+      'the root offers the surahs, and resume once something played',
+      () async {
+        var root = await handler.getChildren(
+          media.AudioService.browsableRootId,
+        );
+        expect(root.map((item) => item.id), ['surahs']);
+        expect(root.single.playable, isFalse);
+        expect(
+          await handler.getChildren(media.AudioService.recentRootId),
+          isEmpty,
+        );
+
+        await handler.playFromMediaId('resume');
+        await settle();
+        root = await handler.getChildren(media.AudioService.browsableRootId);
+        expect(root.map((item) => item.id), ['resume', 'surahs']);
+        expect(root.first.title, 'Surah 2, Ayah 1');
+        final recent = await handler.getChildren(
+          media.AudioService.recentRootId,
+        );
+        expect(recent.single.id, 'resume');
+      },
+    );
+
+    test('lists every surah as playable', () async {
+      final surahs = await handler.getChildren('surahs');
+      expect(surahs.map((item) => item.id), ['surah:1', 'surah:2']);
+      expect(surahs.last.title, '2. Surah 2');
+      expect(surahs.every((item) => item.playable ?? false), isTrue);
+      expect((await handler.getMediaItem('surah:2'))!.title, '2. Surah 2');
+      expect(await handler.getMediaItem('surah:999'), isNull);
+    });
+
+    test('picking a surah plays it from its first ayah', () async {
+      await handler.playFromMediaId('surah:2');
+      await settle();
+      expect(playback.state, PlaybackState.playing);
+      expect(playback.currentSurah, 2);
+      expect(playback.currentAyah, 1);
+      expect(handler.mediaItem.value!.title, 'Surah 2, Ayah 1');
+    });
+
+    test('resume carries on the paused session', () async {
+      await handler.playFromMediaId('resume');
+      await settle();
+      await handler.pause();
+      await settle();
+      await handler.playFromMediaId('resume');
+      await settle();
+      expect(playback.state, PlaybackState.playing);
+    });
+
+    test('the session advertises browsing and voice play', () async {
+      await handler.playFromMediaId('resume');
+      await settle();
+      expect(
+        handler.playbackState.value.systemActions,
+        containsAll([
+          media.MediaAction.playFromMediaId,
+          media.MediaAction.playFromSearch,
+        ]),
+      );
+    });
+
+    test('voice search matches a surah by number or name', () async {
+      expect(handler.matchSurah('2')?.number, 2);
+      expect(handler.matchSurah('surah 2')?.number, 2);
+      expect(handler.matchSurah('Surah 1')?.number, 1);
+      expect(handler.matchSurah('nothing like it'), isNull);
+      expect(handler.matchSurah(''), isNull);
+
+      await handler.playFromSearch('surah 2');
+      await settle();
+      expect(playback.state, PlaybackState.playing);
+      expect(playback.currentSurah, 2);
+    });
   });
 
   group('with a hadith recording', () {
@@ -368,7 +703,9 @@ void main() {
       final state = withHadith.playbackState.value;
       expect(state.playing, isTrue);
       expect(state.controls, contains(media.MediaControl.pause));
-      expect(state.controls, isNot(contains(media.MediaControl.skipToNext)));
+      // Recitation's own controls: previous and next move through hadiths.
+      expect(state.controls, contains(media.MediaControl.skipToNext));
+      expect(state.controls, contains(media.MediaControl.skipToPrevious));
 
       await withHadith.pause();
       expect(hadith.phase, HadithAudioPhase.paused);
@@ -388,8 +725,9 @@ void main() {
       );
     });
 
-    test('a call pauses the hadith, and its end does not resume', () async {
+    test('a call pauses the hadith, and its end resumes it', () async {
       await hadith.play(book, first);
+      await settle();
       withHadith.onInterruption(
         AudioInterruptionEvent(true, AudioInterruptionType.pause),
       );
@@ -400,7 +738,24 @@ void main() {
         AudioInterruptionEvent(false, AudioInterruptionType.pause),
       );
       await settle();
-      expect(hadith.phase, HadithAudioPhase.paused);
+      expect(hadith.phase, HadithAudioPhase.playing);
+    });
+
+    test('a hadith stopped during the call stays stopped', () async {
+      await hadith.play(book, first);
+      await settle();
+      withHadith.onInterruption(
+        AudioInterruptionEvent(true, AudioInterruptionType.pause),
+      );
+      await settle();
+      await hadith.stop();
+      await settle();
+      withHadith.onInterruption(
+        AudioInterruptionEvent(false, AudioInterruptionType.pause),
+      );
+      await settle();
+      expect(hadith.isActive, isFalse);
+      expect(playback.state, isNot(PlaybackState.playing));
     });
 
     test(

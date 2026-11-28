@@ -108,6 +108,8 @@ class HadithBaabListScreen extends StatelessWidget {
       book: book,
       initialHadithId: first.id,
       onSwitchDestination: onSwitchDestination,
+      // The Baab's (or Kitab's) own title page first, then its hadith.
+      openAtSectionStart: true,
     );
   }
 

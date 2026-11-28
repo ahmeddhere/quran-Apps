@@ -2,14 +2,134 @@
   "format": 3,
   "reciters": [
     {
+      "id": 41,
+      "name": "Minshawi Murattal",
+      "files": [
+        {
+          "name": "ayah_timings",
+          "version": "36bc18206c05ea4f337b3a4b5fb11f35ae19481f53c63369f961b3fec4ddb000",
+          "records": 6236,
+          "blob": "Recitation/Minshawi_Murattal/ayah_timings.36bc18206c05ea4f.bin"
+        }
+      ]
+    },
+    {
+      "id": 42,
+      "name": "Badr Al-Turki",
+      "files": [
+        {
+          "name": "ayah_timings",
+          "version": "6c729ec44e2bab4cb404636c00269ffbc77b08112e29581ee028c68c836a0676",
+          "records": 6236,
+          "blob": "Recitation/Badr_Al-Turki/ayah_timings.6c729ec44e2bab4c.bin"
+        }
+      ]
+    },
+    {
+      "id": 43,
+      "name": "Tawfeeq As-Sawa'igh",
+      "files": [
+        {
+          "name": "ayah_timings",
+          "version": "a8116b545cf71bb405b69d77a55b1c68e872d6d49b325f76dca7e21f017499ab",
+          "records": 6236,
+          "blob": "Recitation/Tawfeeq_As-Sawaigh/ayah_timings.a8116b545cf71bb4.bin"
+        }
+      ]
+    },
+    {
+      "id": 44,
+      "name": "Alijon Qari",
+      "files": [
+        {
+          "name": "ayah_timings",
+          "version": "cf4547f6126d0a97f59422942032068b21ab712e89f626e285bec73e2cd17d7b",
+          "records": 6236,
+          "blob": "Recitation/Alijon_Qari/ayah_timings.cf4547f6126d0a97.bin"
+        }
+      ]
+    },
+    {
+      "id": 45,
+      "name": "Ahmad Tahoun",
+      "files": [
+        {
+          "name": "ayah_timings",
+          "version": "d1f7aa3790631e16732d3fcb2668c7134a8e79b0c157cbdd8ba3276d9e01b713",
+          "records": 6236,
+          "blob": "Recitation/Ahmad_Tahoun/ayah_timings.d1f7aa3790631e16.bin"
+        }
+      ]
+    },
+    {
+      "id": 46,
+      "name": "Raad Al-Kurdi",
+      "files": [
+        {
+          "name": "ayah_timings",
+          "version": "9d27eb808f4ed725cfe18c4e8a69c9bf606b6ecbb8de074300bf85d8c46bf22f",
+          "records": 6236,
+          "blob": "Recitation/Raad_Al-Kurdi/ayah_timings.9d27eb808f4ed725.bin"
+        }
+      ]
+    },
+    {
+      "id": 47,
+      "name": "Abdulrahman Al-Shahat",
+      "files": [
+        {
+          "name": "ayah_timings",
+          "version": "772f1de0eb2d8cb238618c1b10f7e6a2e5a44a662ebdca841d7535bc8ba3b998",
+          "records": 6236,
+          "blob": "Recitation/Abdulrahman_Al-Shahat/ayah_timings.772f1de0eb2d8cb2.bin"
+        }
+      ]
+    },
+    {
+      "id": 48,
+      "name": "Bandar Baleela",
+      "files": [
+        {
+          "name": "ayah_timings",
+          "version": "a798f18100713dd06548a07e23ddac49a7c426965baec49df818edc1a867eaa8",
+          "records": 6236,
+          "blob": "Recitation/Bandar_Baleela/ayah_timings.a798f18100713dd0.bin"
+        }
+      ]
+    },
+    {
+      "id": 49,
+      "name": "Farman Shawani",
+      "files": [
+        {
+          "name": "ayah_timings",
+          "version": "90dd4f707fd4ee1eb6651a22e4c48595854aa39991a062ec84c9e41638763757",
+          "records": 6236,
+          "blob": "Recitation/Farman_Shawani/ayah_timings.90dd4f707fd4ee1e.bin"
+        }
+      ]
+    },
+    {
+      "id": 50,
+      "name": "Peshawa Al-Kurdi",
+      "files": [
+        {
+          "name": "ayah_timings",
+          "version": "abb2b19d94378efa5a63f91ab43321ab75fd666454010f138752beb4df468b83",
+          "records": 6236,
+          "blob": "Recitation/Peshawa_Al-Kurdi/ayah_timings.abb2b19d94378efa.bin"
+        }
+      ]
+    },
+    {
       "id": 101,
       "name": "Abdullah Awad Al-Juhany",
       "files": [
         {
           "name": "ayah_timings",
-          "version": "fa2efa22d60236846525249ead74a860018cad41c06228e1c99dca0a2941adf7",
-          "records": 6236,
-          "blob": "Recitation/Abdullah_Awad_Al-Juhany/ayah_timings.fa2efa22d6023684.bin"
+          "version": "d646d4aa3a59d4526f02fc04cf6f63ffa72797e923ffd350457a2b82932de9f2",
+          "records": 6339,
+          "blob": "Recitation/Abdullah_Awad_Al-Juhany/ayah_timings.d646d4aa3a59d452.bin"
         }
       ]
     },
@@ -19,9 +139,9 @@
       "files": [
         {
           "name": "ayah_timings",
-          "version": "05210dd306d57e054436bf55e73fd87472dd2e57b99f3df6f705aa0709166a3d",
+          "version": "5b47f0ea58a155cffbaa727a81ba26df47402d10dd599dbd28c51e26efa6432d",
           "records": 6236,
-          "blob": "Recitation/Abdulaziz_Az-Zahrani/ayah_timings.05210dd306d57e05.bin"
+          "blob": "Recitation/Abdulaziz_Az-Zahrani/ayah_timings.5b47f0ea58a155cf.bin"
         }
       ]
     },
@@ -31,9 +151,9 @@
       "files": [
         {
           "name": "ayah_timings",
-          "version": "d9377cf4fe27d7cb5e1b1df0852e26f748201386d34f709bbd5e941ef27a0f77",
+          "version": "0b24d2d1e487130c721e8e14a1821f84b2c3ba2b7f33af13dbb20f86b8a3d141",
           "records": 6236,
-          "blob": "Recitation/Abdur-Rashid_Sufi/ayah_timings.d9377cf4fe27d7cb.bin"
+          "blob": "Recitation/Abdur-Rashid_Sufi/ayah_timings.0b24d2d1e487130c.bin"
         }
       ]
     }

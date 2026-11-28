@@ -8,6 +8,7 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../quran/domain/quran_metadata_repository.dart';
 import '../../../quran/domain/surah.dart';
+import '../../../quran/presentation/quran_labels.dart';
 import '../../data/playback_state_repository.dart';
 import '../../domain/ayah_position.dart';
 import '../../domain/playback_speed.dart';
@@ -106,7 +107,8 @@ class AyahRangeSheet extends StatefulWidget {
 class _AyahRangeSheetState extends State<AyahRangeSheet> {
   static const _infinite = PlaybackStateRepository.infiniteAyahRepeat;
   static const _repeats = [_infinite, 1, 2, 3, 5];
-  static String _repeatText(int v) => v == _infinite ? '∞' : '$v';
+  static String _repeatText(int v, AppLocalizations l10n) =>
+      v == _infinite ? '∞' : localizeDigits('$v', l10n);
 
   late final List<Surah> _surahs;
   late AyahPosition _from;
@@ -172,7 +174,7 @@ class _AyahRangeSheetState extends State<AyahRangeSheet> {
                         child: RangeEndTile(
                           label: l10n.audioRangeFrom,
                           value:
-                              '${_surah(_from.surah).transliteration} ${_from.ayah}',
+                              '${_surah(_from.surah).localizedName(l10n)} ${localizeDigits('${_from.ayah}', l10n)}',
                           selected: !_editingTo,
                           onTap: () => _select(false),
                         ),
@@ -182,7 +184,7 @@ class _AyahRangeSheetState extends State<AyahRangeSheet> {
                         child: RangeEndTile(
                           label: l10n.audioRangeTo,
                           value:
-                              '${_surah(_to.surah).transliteration} ${_to.ayah}',
+                              '${_surah(_to.surah).localizedName(l10n)} ${localizeDigits('${_to.ayah}', l10n)}',
                           selected: _editingTo,
                           onTap: () => _select(true),
                         ),
@@ -201,7 +203,7 @@ class _AyahRangeSheetState extends State<AyahRangeSheet> {
                             initialIndex: active.surah - 1,
                             count: _surahs.length,
                             label: (i) =>
-                                '${_surahs[i].number}. ${_surahs[i].transliteration}',
+                                '${localizeDigits('${_surahs[i].number}', l10n)}. ${_surahs[i].localizedName(l10n)}',
                             onChanged: (i) =>
                                 _set(AyahPosition(_surahs[i].number, 1)),
                           ),
@@ -211,7 +213,7 @@ class _AyahRangeSheetState extends State<AyahRangeSheet> {
                             key: ValueKey('ayah-$_editingTo-${active.surah}'),
                             initialIndex: active.ayah - 1,
                             count: surah.ayahCount,
-                            label: (i) => '${i + 1}',
+                            label: (i) => localizeDigits('${i + 1}', l10n),
                             onChanged: (i) =>
                                 _set(AyahPosition(active.surah, i + 1)),
                           ),
@@ -228,7 +230,7 @@ class _AyahRangeSheetState extends State<AyahRangeSheet> {
                             label: l10n.audioRangeSetRepeat,
                             values: _repeats,
                             value: _setRepeat,
-                            text: _repeatText,
+                            text: (v) => _repeatText(v, l10n),
                             onChanged: (v) => setState(() => _setRepeat = v),
                           ),
                         ),
@@ -238,7 +240,7 @@ class _AyahRangeSheetState extends State<AyahRangeSheet> {
                             label: l10n.audioRangeEachRepeat,
                             values: _repeats,
                             value: _eachRepeat,
-                            text: _repeatText,
+                            text: (v) => _repeatText(v, l10n),
                             onChanged: (v) => setState(() => _eachRepeat = v),
                           ),
                         ),
@@ -248,7 +250,7 @@ class _AyahRangeSheetState extends State<AyahRangeSheet> {
                             label: l10n.audioRangeSpeed,
                             values: supportedPlaybackSpeeds,
                             value: _speed,
-                            text: (v) => '$v×',
+                            text: (v) => localizeDigits('$v×', l10n),
                             onChanged: (v) => setState(() => _speed = v),
                           ),
                         ),

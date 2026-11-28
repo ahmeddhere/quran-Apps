@@ -69,6 +69,7 @@ import '../features/hadith/data/hadith_note_table.dart';
 import '../features/hadith/data/hadith_progress_repository_impl.dart';
 import '../features/hadith/data/hadith_repository_impl.dart';
 import '../features/hadith/data/hadith_search_history.dart';
+import '../features/hadith/data/hadith_search_index.dart';
 import '../features/hadith/data/hadith_user_data_reconciler.dart';
 import '../features/hadith/domain/hadith.dart';
 import '../features/hadith/domain/hadith_baab.dart';
@@ -416,9 +417,21 @@ class AppDependencies {
     // rather than adding its own wait at the end.
     final adkarCategoriesFuture = adkar.loadCategories();
 
-    final hadith = HadithRepositoryImpl(
-      HadithDatabaseDataSource(hadithDatabase),
+    // Hadith search reads an index the phone builds once from the bundled
+    // text (the APK leaves it out). Built a few seconds after launch, off
+    // the start-up path, so a first search usually finds it ready.
+    final hadithSource = HadithDatabaseDataSource(
+      hadithDatabase,
+      searchIndex: HadithSearchIndex(
+        hadithDatabase,
+        directory: p.dirname(hadithDatabase.path),
+      ),
     );
+    Future<void>.delayed(
+      const Duration(seconds: 5),
+      hadithSource.warmSearch,
+    ).ignore();
+    final hadith = HadithRepositoryImpl(hadithSource);
     // Same reasoning as adkarCategoriesFuture above.
     final hadithBooksFuture = hadith.getBooks();
 
@@ -1081,7 +1094,7 @@ class _InMemoryHadithRepository implements HadithRepository {
   Future<Hadith?> getHadith(int id) async => null;
 
   @override
-  Future<Hadith?> getDailyHadith(int dayIndex) async => null;
+  Future<Hadith?> getDailyHadith(int dayIndex, {int? bookId}) async => null;
 
   @override
   Future<Map<int, Hadith>> getHadithsByIds(Iterable<int> ids) async => const {};

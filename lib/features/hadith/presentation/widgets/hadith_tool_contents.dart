@@ -186,8 +186,11 @@ class HadithCitation extends StatelessWidget {
               ),
           ],
           const SizedBox(height: AppSpacing.xs),
+          // Every number of a joined entry in one reference ("Sahih
+          // al-Bukhari 3993, 3994"), rather than the further ones as a bare
+          // figure on a line of their own.
           Text(
-            hadith.reference,
+            hadith.citation,
             key: const Key('hadith-citation-reference'),
             textDirection: TextDirection.ltr,
             textAlign: TextAlign.right,
@@ -195,17 +198,6 @@ class HadithCitation extends StatelessWidget {
               color: colors.onSurfaceMuted,
             ),
           ),
-          if (hadith.inBookReference case final inBook?
-              when inBook.trim().isNotEmpty)
-            Text(
-              inBook,
-              key: const Key('hadith-citation-in-book'),
-              textDirection: TextDirection.ltr,
-              textAlign: TextAlign.right,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colors.onSurfaceMuted,
-              ),
-            ),
         ],
       ),
     );
@@ -639,14 +631,10 @@ class HadithHukm extends StatefulWidget {
   State<HadithHukm> createState() => _HadithHukmState();
 }
 
-/// One card of [HadithHukm]: a `hadith_grades` row, a sunnah.com grading,
-/// or both for the same grader — or, with [sahihayn] set, الصحيحان's own
-/// verdict for a hadith of [HadithBook] (neither of the others).
-typedef _GradeCard = ({
-  HadithGradeRecord? stored,
-  SunnahGrade? sunnah,
-  HadithBook? sahihayn,
-});
+/// One card of [HadithHukm]: a `hadith_grades` row — al-Albani's grading or
+/// another scholar's ruling, with the book it is quoted from — or, with
+/// [sahihayn] set, الصحيحان's own verdict for a hadith of [HadithBook].
+typedef _GradeCard = ({HadithGradeRecord? stored, HadithBook? sahihayn});
 
 class _HadithHukmState extends State<HadithHukm> {
   late final Future<List<_GradeCard>> _cards = _load();
@@ -654,29 +642,12 @@ class _HadithHukmState extends State<HadithHukm> {
   Future<List<_GradeCard>> _load() async {
     final provider = context.read<HadithProvider>();
     final hadith = widget.target.hadith;
-    final stored = [
-      for (final g in await provider.gradesFor(hadith))
-        if (g.hadithId == hadith.id) g,
-    ];
-    final sunnah = [...await provider.sunnahGradesFor(hadith)];
     final book = widget.target.book;
-    final cards = <_GradeCard>[
-      if (isSahihayn(book.slug)) (stored: null, sunnah: null, sahihayn: book),
+    return [
+      if (isSahihayn(book.slug)) (stored: null, sahihayn: book),
+      for (final g in await provider.gradesFor(hadith))
+        if (g.hadithId == hadith.id) (stored: g, sahihayn: null),
     ];
-    for (final g in stored) {
-      // The sunnah.com grading by the same grader, used once.
-      final match = sunnah
-          .where((s) => s.gradedByEn != null && s.gradedByEn == g.grader)
-          .firstOrNull;
-      if (match != null) sunnah.remove(match);
-      cards.add((stored: g, sunnah: match, sahihayn: null));
-    }
-    for (final s in sunnah) {
-      if ((s.gradeEn ?? s.gradeAr) != null) {
-        cards.add((stored: null, sunnah: s, sahihayn: null));
-      }
-    }
-    return cards;
   }
 
   @override
@@ -735,9 +706,9 @@ StatusTone gradeTone(String verdict) {
   return StatusTone.neutral;
 }
 
-/// One grading, verdict first: the Arabic verdict large in the reading
-/// face, the English beneath it, a bar in the verdict's tone along its
-/// start edge, and who graded it.
+/// One grading, verdict first: the verdict large in the reading face, a bar
+/// in its tone along the start edge, who graded it and where it is quoted
+/// from.
 class _GradeHero extends StatelessWidget {
   final _GradeCard card;
 
@@ -749,18 +720,16 @@ class _GradeHero extends StatelessWidget {
     final colors = HadithReaderColors.of(context);
     final status = AppColors.of(context);
     final sahihayn = card.sahihayn;
-    final gradeAr = sahihayn != null ? 'صحيح' : card.sunnah?.gradeAr;
-    final gradeEn = sahihayn != null
-        ? null
-        : card.stored?.grade ?? card.sunnah?.gradeEn;
-    final tone = gradeTone(gradeAr ?? gradeEn ?? '');
+    final verdict = sahihayn != null ? 'صحيح' : card.stored?.grade;
+    final tone = gradeTone(verdict ?? '');
     final bar = switch (tone) {
       StatusTone.success => status.success,
       StatusTone.error => theme.colorScheme.error,
       _ => colors.onSurfaceMuted,
     };
-    final graderEn = card.stored?.grader ?? card.sunnah?.gradedByEn;
-    final graderAr = card.sunnah?.gradedByAr;
+    // A verdict quoted at length ("صحيح رواه أبو داود…") reads as text, a
+    // one-word one as a heading.
+    final long = (verdict?.length ?? 0) > 40;
 
     return Container(
       decoration: BoxDecoration(
@@ -779,45 +748,22 @@ class _GradeHero extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (gradeAr != null)
-                      Text(
-                        gradeAr,
-                        key: const Key('hadith-grade-ar'),
-                        style: ReadingType.arabicTitle.copyWith(
-                          color: colors.onChipFill,
-                          height: 1.5,
+                    if (verdict != null)
+                      SelectableText(
+                        verdict,
+                        // الصحيحان's own verdict apart from a grader's.
+                        key: Key(
+                          sahihayn != null ? 'hadith-grade-ar' : 'hadith-grade',
                         ),
-                      ),
-                    // Graders' verdicts are English ("Hasan Sahih"), as
-                    // stored.
-                    if (gradeEn != null)
-                      Text(
-                        gradeEn,
-                        key: const Key('hadith-grade'),
-                        textDirection: TextDirection.ltr,
-                        textAlign: TextAlign.right,
                         style:
-                            (gradeAr == null
-                                    ? theme.textTheme.headlineSmall
-                                    : theme.textTheme.titleMedium)
-                                ?.copyWith(
-                                  color: gradeAr == null
-                                      ? colors.onChipFill
-                                      : colors.onSurfaceMuted,
-                                  fontWeight: FontWeight.w700,
+                            (long
+                                    ? ReadingType.arabic
+                                    : ReadingType.arabicTitle)
+                                .copyWith(
+                                  color: colors.onChipFill,
+                                  height: long ? 1.9 : 1.5,
                                 ),
                       ),
-                    if (card.stored?.detail case final detail?) ...[
-                      const SizedBox(height: AppSpacing.sm),
-                      Text(
-                        detail,
-                        textDirection: TextDirection.ltr,
-                        textAlign: TextAlign.right,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: colors.onChipFill,
-                        ),
-                      ),
-                    ],
                     if (sahihayn != null)
                       // The collection's verdict, not a grader's.
                       Text(
@@ -834,19 +780,16 @@ class _GradeHero extends StatelessWidget {
                         color: colors.onSurfaceMuted.withValues(alpha: 0.2),
                       ),
                       const SizedBox(height: AppSpacing.md),
-                      // The grader as stored, else as sunnah.com names them
-                      // (Arabic for an Arabic-only verdict: "الألباني").
                       _LabelledLine(
                         label: 'المُحكِّم',
-                        value: graderEn ?? graderAr ?? '—',
-                        latinValue: graderEn != null,
+                        value: card.stored?.grader ?? '—',
                       ),
-                      const SizedBox(height: AppSpacing.xs),
-                      _LabelledLine(
-                        label: 'المصدر',
-                        value: card.stored?.source ?? 'sunnah.com',
-                        latinValue: true,
-                      ),
+                      // The book the ruling is quoted from ("الخلاصة (1/
+                      // 149)"); al-Albani's carries none.
+                      if (card.stored?.detail case final detail?) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        _LabelledLine(label: 'المصدر', value: detail),
+                      ],
                     ],
                   ],
                 ),
@@ -1142,7 +1085,11 @@ class HadithRawah extends StatelessWidget {
           ),
         if (hasNarrator) ...[
           const SizedBox(height: AppSpacing.md),
-          _LabelledLine(label: 'الراوي', value: narrator, latinValue: true),
+          _LabelledLine(
+            label: 'الراوي',
+            value: narrator,
+            latinValue: !RegExp('[ء-ي]').hasMatch(narrator),
+          ),
         ],
       ],
     );
@@ -1153,13 +1100,12 @@ class HadithRawah extends StatelessWidget {
 // شرح
 // ---------------------------------------------------------------------------
 
-/// شرح: the explanatory text `assets/hadith.db` really holds for this
-/// hadith — the compiler's own remark on it ([compilerNoteOf], "Abu Dawud
-/// said: …") and the ترجمة of its باب (the compiler's heading text and the
-/// verses/athar he gives under it, `hadith_baabs.intro_ar`), each labelled
-/// with what it is. The database carries no separate sharh (Fath al-Bari
-/// and the like): nothing is written in its place, and a hadith with
-/// neither says so.
+/// شرح: the explanatory text the database holds for this hadith — the
+/// edition's own commentary printed under it (`hadith_sharh`), the ترجمة of
+/// its باب (the compiler's heading text and the verses/athar he gives under
+/// it, `hadith_baabs.intro_ar`) and the compiler's own remark on it ("قال
+/// أبو عيسى …", [compilerNoteOf]), each labelled with what it is. A hadith
+/// with none of them says so.
 class HadithSharh extends StatefulWidget {
   final HadithToolTarget target;
 
@@ -1169,17 +1115,30 @@ class HadithSharh extends StatefulWidget {
   State<HadithSharh> createState() => _HadithSharhState();
 }
 
-class _HadithSharhState extends State<HadithSharh> {
-  late final Future<(HadithBaab?, HadithFullText)> _data = _load();
+/// What [HadithSharh] shows: the Baab, the commentary and the text after
+/// the matn.
+typedef _SharhData = ({HadithBaab? baab, String? sharh, String? tail});
 
-  Future<(HadithBaab?, HadithFullText)> _load() async {
+class _HadithSharhState extends State<HadithSharh> {
+  late final Future<_SharhData> _data = _load();
+
+  Future<_SharhData> _load() async {
     final provider = context.read<HadithProvider>();
-    final text = await provider.hadithText(widget.target.hadith);
+    final hadith = widget.target.hadith;
+    final sharh = await provider.sharhFor(hadith);
+    final markup = await provider.markupFor(hadith);
+    final tail = markup?.slice(markup.tail);
     final chapter = widget.target.chapter;
-    final baabId = widget.target.hadith.baabId;
-    if (chapter == null || baabId == null) return (null, text);
+    final baabId = hadith.baabId;
+    if (chapter == null || baabId == null) {
+      return (baab: null, sharh: sharh, tail: tail);
+    }
     final baabs = await provider.baabsFor(chapter);
-    return (baabs.where((b) => b.id == baabId).firstOrNull, text);
+    return (
+      baab: baabs.where((b) => b.id == baabId).firstOrNull,
+      sharh: sharh,
+      tail: tail,
+    );
   }
 
   @override
@@ -1199,30 +1158,28 @@ class _HadithSharhState extends State<HadithSharh> {
       ),
     );
 
-    return FutureBuilder<(HadithBaab?, HadithFullText)>(
+    return FutureBuilder<_SharhData>(
       future: _data,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
           return const _Loading();
         }
-        final baab = snapshot.data?.$1;
-        // The narration's closing words stay together under تتمة; a remark
-        // confirmed to be the compiler's own goes under تعليق المصنف, once
-        // (see `splitCompilerRemark`). The reader shows only the narration.
-        final tail = splitCompilerRemark(
-          snapshot.data?.$2.arabicAfter,
+        final baab = snapshot.data?.baab;
+        final sharh = snapshot.data?.sharh?.trim();
+        final hasSharh = sharh != null && sharh.isNotEmpty;
+        // A remark confirmed to be the compiler's own (see
+        // `splitCompilerRemark`) — the reader shows it after the matn too.
+        final remark = splitCompilerRemark(
+          snapshot.data?.tail,
           widget.target.book.slug,
-        );
-        final after = tail.narration;
-        final remark = tail.compilerRemark;
-        final hasAfter = after != null;
+        ).compilerRemark;
         final hasNote = note != null || remark != null;
         final introAr = baab?.introAr?.trim();
         final introEn = baab?.introEn?.trim();
         final hasIntro =
             (introAr != null && introAr.isNotEmpty) ||
             (introEn != null && introEn.isNotEmpty);
-        if (!hasNote && !hasIntro && !hasAfter) {
+        if (!hasNote && !hasIntro && !hasSharh) {
           return const HadithToolEmpty(
             'لا يوجد شرح لهذا الحديث في قاعدة البيانات',
           );
@@ -1231,23 +1188,21 @@ class _HadithSharhState extends State<HadithSharh> {
           key: const Key('hadith-sharh'),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // The rest of the narration as sunnah.com prints it, which the
-            // stored text cut off: the hadith's own closing words ("فسكت"),
-            // other narrators' wordings.
-            if (hasAfter) ...[
-              heading('تتمة نص الحديث'),
+            // The edition's commentary, paragraph by paragraph as printed:
+            // the word explained ("قوله ( … )"), then its explanation.
+            if (hasSharh) ...[
+              heading('الشرح'),
               _Panel(
                 child: SelectableText(
-                  after,
-                  key: const Key('hadith-sharh-after'),
+                  sharh,
+                  key: const Key('hadith-sharh-text'),
                   style: ReadingType.arabic.copyWith(
                     color: colors.onChipFill,
+                    fontSize: 19,
                     height: 1.9,
                   ),
                 ),
               ),
-              const SizedBox(height: AppSpacing.sm),
-              _LabelledLine(label: 'المصدر', value: widget.target.book.nameAr),
               if (hasIntro || hasNote) const SizedBox(height: AppSpacing.xl),
             ],
             if (hasIntro) ...[

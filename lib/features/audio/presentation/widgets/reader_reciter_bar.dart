@@ -8,6 +8,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/mushaf_colors.dart';
 import '../../../../l10n/l10n.dart';
+import '../../../quran/presentation/quran_labels.dart';
 import '../../../subac/data/subac_controller.dart';
 import '../../../subac/domain/subac_phase.dart';
 import '../../data/audio_download_controller.dart';
@@ -15,6 +16,7 @@ import '../../data/playback_state_repository.dart';
 import '../../domain/audio_download_progress.dart';
 import '../../domain/playback_state.dart';
 import '../../domain/playback_status.dart';
+import '../../domain/reciter_names.dart';
 import '../audio_download_error_message.dart';
 import 'play_pause_button.dart';
 import 'reciter_picker_sheet.dart';
@@ -143,8 +145,12 @@ class ReaderReciterBar extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          status.reciter?.name ??
-                              context.l10n.audioSelectReciter,
+                          status.reciter == null
+                              ? context.l10n.audioSelectReciter
+                              : reciterDisplayName(
+                                  status.reciter!.name,
+                                  context.l10n,
+                                ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(
@@ -186,7 +192,10 @@ class ReaderReciterBar extends StatelessWidget {
                             if (status.speed != 1.0) ...[
                               const SizedBox(width: AppSpacing.sm),
                               _SpeedBadge(
-                                label: '${_formatSpeed(status.speed)}×',
+                                label: localizeDigits(
+                                  '${_formatSpeed(status.speed)}×',
+                                  context.l10n,
+                                ),
                                 color: onBar,
                               ),
                             ],
@@ -225,7 +234,12 @@ class ReaderReciterBar extends StatelessWidget {
     AudioDownloadProgress? progress,
   ) {
     if (progress != null) {
-      return l10n.audioDownloadingProgress(progress.completed, progress.total);
+      return localizeDigits(
+        // A percent, not a file count: a gapless surah is one file, and
+        // "0/1" would not move until the whole of it was in.
+        l10n.audioDownloadingPercent((progress.fraction * 100).floor()),
+        l10n,
+      );
     }
     if (status.reciter == null) return l10n.audioTapToChooseReciter;
     // The speed, when it is off 1×, is shown as its own badge beside this

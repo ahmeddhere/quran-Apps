@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../theme/app_tokens.dart';
 import '../theme/directional_icons.dart';
@@ -12,6 +13,13 @@ import 'accent_tile.dart';
 /// the second and every later visit.
 class AppMenuEntry {
   final IconData icon;
+
+  /// A pre-coloured duotone glyph drawn in place of [icon]: an asset path
+  /// without its theme suffix, e.g. `assets/ayah-actions/tafsir`, completed
+  /// with `_light.svg` or `_dark.svg`. Used where a menu repeats the ayah
+  /// action sheet's tiles, so the same action wears the same glyph in both.
+  final String? svgGlyph;
+
   final String label;
 
   /// One short line under [label] saying what the action does. Optional, but
@@ -35,6 +43,7 @@ class AppMenuEntry {
     required this.onSelected,
     this.description,
     this.toggled,
+    this.svgGlyph,
   });
 }
 
@@ -301,11 +310,18 @@ class _MenuRow extends StatelessWidget {
               child: Row(
                 children: [
                   AccentTile(
-                    child: Icon(
-                      entry.icon,
-                      size: AppIconSize.listInline,
-                      color: scheme.primary,
-                    ),
+                    child: entry.svgGlyph == null
+                        ? Icon(
+                            entry.icon,
+                            size: AppIconSize.listInline,
+                            color: scheme.primary,
+                          )
+                        : SvgPicture.asset(
+                            '${entry.svgGlyph}_'
+                            '${theme.brightness == Brightness.dark ? 'dark' : 'light'}.svg',
+                            width: AppIconSize.listInline,
+                            height: AppIconSize.listInline,
+                          ),
                   ),
                   const SizedBox(width: AppSpacing.lg),
                   Expanded(

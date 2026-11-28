@@ -101,12 +101,10 @@ void main() {
       expect(names.toSet().length, names.length);
     });
 
-    test('is ordered A-Z by name, and id is exactly that position', () {
-      final names = EveryAyahReciters.all.map((r) => r.name).toList();
-      final sorted = [...names]
-        ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-      expect(names, sorted);
-
+    // Not A-Z any more: a rename (id 28 → "Minshawi Mujawwad") can't move an
+    // entry, since its id is its download folder and saved choice. The lists
+    // sort by name at display time (`ReciterRepositoryImpl`).
+    test('id is exactly its position', () {
       for (final (index, reciter) in EveryAyahReciters.all.indexed) {
         expect(reciter.id, index + 1, reason: reciter.name);
       }

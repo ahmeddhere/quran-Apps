@@ -17,7 +17,7 @@ import 'package:flutter/foundation.dart';
 class WordNote {
   /// The character ceiling enforced on [text] — short enough for a glance,
   /// long enough for a reminder like "mercy, not anger".
-  static const int maxLength = 20;
+  static const int maxLength = 25;
 
   /// Row id, assigned by the database. Null before the note is stored.
   final int? id;

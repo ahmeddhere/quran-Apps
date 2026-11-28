@@ -127,8 +127,8 @@ class _SubacFloatingBannerState extends State<SubacFloatingBanner> {
 ///
 ///  * the reciter's turn → headphones;
 ///  * your turn, timed → a mic in a ring that runs down with the time left;
-///  * your turn, listened → the red mic light, its halo following your
-///    voice, and ✓ to say you are done;
+///  * your turn, listened → a beep, then — no tap — the red mic light, its
+///    halo following your voice, and ✓ to say you are done (Tasmee's mic);
 ///  * a try with words to fix → ↻ (say it again);
 ///  * the end → a check, or with listening "7/10" and ↻ for the weak ayahs.
 ///
@@ -176,7 +176,7 @@ class _SubacTurnBannerState extends State<SubacTurnBanner> {
       final label = model != null
           ? l10n.macalinDownloading((model * 100).round())
           : audio != null
-          ? l10n.audioDownloadingProgress(audio.completed, audio.total)
+          ? l10n.audioDownloadingPercent((audio.fraction * 100).floor())
           : l10n.subacGettingReady;
       return _Shell(
         label: label,
@@ -300,31 +300,14 @@ class _SubacTurnBannerState extends State<SubacTurnBanner> {
       );
     }
 
-    // Your turn, listened to, before you start: the mic, to tap when ready.
-    if (phase == SubacPhase.userReading &&
-        subac.aiActive &&
-        subac.awaitingTap) {
-      return _Shell(
-        label: l10n.subacYourTurn,
-        children: [
-          MacalinRoundButton(
-            icon: FlutterRemix.mic_line,
-            tooltip: l10n.subacYourTurn,
-            onPressed: () => unawaited(subac.startListening()),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          position,
-          pauseButton,
-          stop,
-        ],
-      );
-    }
-
-    // Your turn, listened to: the mic light and ✓.
+    // Your turn, listened to: the mic light and ✓, as in Tasmee'. No tap to
+    // start — the beep plays and the mic opens by itself; the light is
+    // already up while the beep plays.
     if (phase == SubacPhase.userReading && subac.aiActive) {
       final Widget state;
       final String label;
-      if (subac.isListening && subac.voiceLevel != null) {
+      final micUp = subac.isListening || subac.isStartingMic;
+      if (micUp && subac.voiceLevel != null) {
         state = MacalinListeningMic(
           level: subac.voiceLevel!,
           label: l10n.macalinListening,
@@ -354,7 +337,7 @@ class _SubacTurnBannerState extends State<SubacTurnBanner> {
         label: label,
         children: [
           state,
-          if (subac.isListening) ...[
+          if (micUp) ...[
             const SizedBox(width: AppSpacing.sm),
             MacalinRoundButton(
               icon: FlutterRemix.check_line,

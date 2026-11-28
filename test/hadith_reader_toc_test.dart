@@ -112,7 +112,17 @@ void main() {
       await tester.tap(find.textContaining('الإيمان').last);
       await tester.pumpAndSettle();
 
-      // Straight into the reader at the chapter's first hadith.
+      // Into the reader on the chapter's title page; the next page is its
+      // first hadith.
+      expect(
+        find.byKey(const Key('hadith-section-title-page')),
+        findsOneWidget,
+      );
+      await tester.drag(
+        find.byKey(const Key('hadith-reader-page-view')),
+        const Offset(600, 0),
+      );
+      await tester.pumpAndSettle();
       expect(find.text(hadith2.arabicText), findsOneWidget);
       // The translation is off by default (toggled from the reader's
       // globe button), so only the Arabic is on screen.
@@ -147,6 +157,12 @@ void main() {
       await tester.tap(find.textContaining('الإيمان').last);
       await tester.pumpAndSettle();
 
+      // The chapter's title page, then its first hadith.
+      await tester.drag(
+        find.byKey(const Key('hadith-reader-page-view')),
+        const Offset(600, 0),
+      );
+      await tester.pumpAndSettle();
       expect(find.text(hadith2.arabicText), findsOneWidget);
       expect(find.text(hadith2.translationText!), findsNothing);
     },

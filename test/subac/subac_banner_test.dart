@@ -80,10 +80,6 @@ void main() {
       ear: ear,
       words: FakeSource(),
     );
-    // A reader who taps the mic as soon as it is their turn.
-    subac.addListener(() {
-      if (subac.awaitingTap) subac.startListening();
-    });
     addTearDown(subac.dispose);
     await tester.pumpWidget(
       MaterialApp(

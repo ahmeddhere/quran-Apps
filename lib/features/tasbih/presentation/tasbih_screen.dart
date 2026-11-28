@@ -1,16 +1,20 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/sheet_body.dart';
 import '../../../l10n/l10n.dart';
-import '../domain/tasbih_dhikr.dart';
+import '../domain/tasbih_period.dart';
+import 'tasbih_feedback.dart';
 import 'tasbih_provider.dart';
+import 'widgets/tasbih_dhikr_picker.dart';
 import 'widgets/tasbih_dial.dart';
+import 'widgets/tasbih_labels.dart';
+import 'widgets/tasbih_step_picker.dart';
 
 /// The dhikr counter: pick a phrase, tap the dial to count, watch loops,
 /// lifetime total and streak build up. All progress is per-device and
@@ -30,176 +34,199 @@ class TasbihScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(FlutterRemix.list_check_2),
-          tooltip: context.l10n.tasbihChooseDhikr,
-          onPressed: () => _showDhikrListSheet(context, provider),
-        ),
-        title: Text(context.l10n.tasbihTitle),
-        actions: [
-          IconButton(
-            icon: const Icon(FlutterRemix.settings_3_line),
-            tooltip: context.l10n.commonSettings,
-            onPressed: () => _showSettingsSheet(context, provider),
-          ),
-          IconButton(
-            icon: const Icon(FlutterRemix.close_line),
-            tooltip: context.l10n.commonClose,
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-        ],
-      ),
-      body: SheetBody(
-        child: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.xl,
-              AppSpacing.lg,
-              AppSpacing.xl,
-              AppSpacing.xxl,
+    final resets = tasbihResetsLabel(
+      context,
+      provider.period.nextStartAfter(provider.now),
+      provider.now,
+    );
+
+    return _RefreshOnResume(
+      provider: provider,
+      child: Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: Text(context.l10n.tasbihTitle),
+          actions: [
+            // Reset sits in the top bar so it is always in view, never
+            // below the dial where it would need a scroll to reach.
+            IconButton(
+              icon: const Icon(FlutterRemix.restart_line),
+              tooltip: context.l10n.commonReset,
+              onPressed: provider.total == 0
+                  ? null
+                  : () => _confirmReset(context, provider),
             ),
-            children: [
-              Text(
-                provider.activeDhikr.nameIn(context),
-                textAlign: TextAlign.center,
-                style: theme.textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: scheme.primary,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xxl),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _StatColumn(
-                    label: context.l10n.tasbihLoops,
-                    value: '${provider.loops}',
+            IconButton(
+              icon: const Icon(FlutterRemix.settings_3_line),
+              tooltip: context.l10n.commonSettings,
+              onPressed: () => _showSettingsSheet(context, provider),
+            ),
+            IconButton(
+              icon: const Icon(FlutterRemix.close_line),
+              tooltip: context.l10n.commonClose,
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ],
+        ),
+        body: SheetBody(
+          child: SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final info = _infoChildren(context, provider, resets);
+                final dial = TasbihDial(
+                  count: provider.count,
+                  target: provider.target,
+                  onTap: () => _handleTap(context, provider),
+                  onLongPress: provider.decrement,
+                );
+                final hint = Text(
+                  context.l10n.tasbihHint,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
                   ),
-                  _StatColumn(
-                    label: context.l10n.tasbihTotalCount,
-                    value:
-                        '${provider.loops * provider.target + provider.count}',
+                );
+
+                // Landscape: a square dial as wide as the screen would be
+                // far taller than it, running off-screen so taps fell on
+                // the list instead. Give the dial its own pane, sized to
+                // the height, beside the scrolling info.
+                if (constraints.maxWidth > constraints.maxHeight) {
+                  return Row(
+                    children: [
+                      Expanded(
+                        child: ListView(
+                          padding: const EdgeInsets.all(AppSpacing.xl),
+                          children: info,
+                        ),
+                      ),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.lg),
+                          child: Column(
+                            children: [
+                              Expanded(child: Center(child: dial)),
+                              const SizedBox(height: AppSpacing.sm),
+                              hint,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                }
+
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.xl,
+                    AppSpacing.xxxl,
+                    AppSpacing.xl,
+                    AppSpacing.xxl,
                   ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  _StatPill(
-                    icon: FlutterRemix.fire_fill,
-                    iconColor: Colors.deepOrange,
-                    label: '${provider.streak}',
-                    background: Colors.deepOrange.withValues(alpha: 0.12),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  _StatPill(
-                    icon: FlutterRemix.trophy_fill,
-                    iconColor: scheme.tertiary,
-                    label:
-                        '${provider.milestoneProgress} / ${TasbihProvider.milestoneStep}',
-                    background: scheme.tertiary.withValues(alpha: 0.12),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.xxl),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _QuickAction(
-                    icon: FlutterRemix.refresh_line,
-                    label: context.l10n.commonReset,
-                    onTap: () => _confirmReset(context, provider),
-                  ),
-                  _QuickAction(
-                    icon: provider.vibrateEnabled
-                        ? FlutterRemix.volume_vibrate_line
-                        : FlutterRemix.smartphone_line,
-                    label: context.l10n.tasbihVibrate,
-                    active: provider.vibrateEnabled,
-                    onTap: () => provider.setVibrateEnabled(
-                      value: !provider.vibrateEnabled,
-                    ),
-                  ),
-                  _QuickAction(
-                    icon: provider.soundEnabled
-                        ? FlutterRemix.volume_up_line
-                        : FlutterRemix.volume_mute_line,
-                    label: context.l10n.tasbihSound,
-                    active: provider.soundEnabled,
-                    onTap: () =>
-                        provider.setSoundEnabled(value: !provider.soundEnabled),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.xxl),
-              SizedBox(
-                height: 44,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: provider.presets.length + 1,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(width: AppSpacing.sm),
-                  itemBuilder: (context, index) {
-                    if (index == provider.presets.length) {
-                      return _AddDhikrChip(
-                        onTap: () => _showAddDhikrDialog(context, provider),
-                      );
-                    }
-                    final dhikr = provider.presets[index];
-                    final selected = dhikr.id == provider.activeDhikr.id;
-                    return _DhikrChip(
-                      label: dhikr.nameIn(context),
-                      selected: selected,
-                      onTap: () => provider.selectDhikr(dhikr.id),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xxxl),
-              TasbihDial(
-                count: provider.count,
-                target: provider.target,
-                onTap: () => _handleTap(context, provider),
-                onLongPress: provider.decrement,
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              Text(
-                context.l10n.tasbihHint,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ],
+                  children: [
+                    ...info,
+                    const SizedBox(height: AppSpacing.xxxl + AppSpacing.lg),
+                    dial,
+                    const SizedBox(height: AppSpacing.xxl),
+                    hint,
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),
     );
   }
 
+  /// Everything above the dial: the phrase, its reset schedule, the stats
+  /// and the dhikr picker.
+  List<Widget> _infoChildren(
+    BuildContext context,
+    TasbihProvider provider,
+    String? resets,
+  ) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return [
+      Text(
+        provider.activeDhikr.nameIn(context),
+        textAlign: TextAlign.center,
+        style: theme.textTheme.headlineMedium?.copyWith(
+          fontWeight: FontWeight.w800,
+          color: scheme.primary,
+        ),
+      ),
+      if (resets != null) ...[
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          '${provider.period.label(context)} · $resets',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+      const SizedBox(height: AppSpacing.xxxl),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          _StatColumn(
+            label: context.l10n.tasbihLoops,
+            value: '${provider.loops}',
+          ),
+          _StatColumn(
+            label: context.l10n.tasbihTotalCount,
+            value: '${provider.total}',
+          ),
+        ],
+      ),
+      const SizedBox(height: AppSpacing.xl),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _StatPill(
+            icon: FlutterRemix.fire_fill,
+            iconColor: Colors.deepOrange,
+            label: '${provider.streak}',
+            background: Colors.deepOrange.withValues(alpha: 0.12),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          _StatPill(
+            icon: FlutterRemix.trophy_fill,
+            iconColor: scheme.tertiary,
+            label:
+                '${_fmt(context, provider.lifetimeTotal)} / ${_fmt(context, provider.nextMilestone)}',
+            background: scheme.tertiary.withValues(alpha: 0.12),
+            onTap: () => _showMilestonesSheet(context),
+          ),
+        ],
+      ),
+      const SizedBox(height: AppSpacing.xxxl + AppSpacing.sm),
+      TasbihDhikrField(
+        provider: provider,
+        onAddCustom: () => _showAddDhikrDialog(context, provider),
+      ),
+    ];
+  }
+
   void _handleTap(BuildContext context, TasbihProvider provider) {
     final loopCompleted = provider.increment();
-    if (loopCompleted) {
+    final milestone = provider.lastMilestoneReached;
+    if (milestone != null) {
       unawaited(_celebrateLoop(provider));
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            context.l10n.tasbihLoopComplete(
-              provider.activeDhikr.nameIn(context),
-              provider.target,
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              context.l10n.tasbihMilestoneReached(_fmt(context, milestone)),
             ),
+            duration: const Duration(seconds: 3),
           ),
-          duration: const Duration(seconds: 1),
-        ),
-      );
-    } else {
-      if (provider.vibrateEnabled) unawaited(HapticFeedback.selectionClick());
-      if (provider.soundEnabled) {
-        unawaited(SystemSound.play(SystemSoundType.click));
-      }
+        );
+    } else if (loopCompleted) {
+      unawaited(_celebrateLoop(provider));
     }
   }
 
@@ -208,15 +235,101 @@ class TasbihScreen extends StatelessWidget {
   /// already gives: a heavier vibration pattern and two clicks in quick
   /// succession instead of one.
   Future<void> _celebrateLoop(TasbihProvider provider) async {
-    if (provider.vibrateEnabled) {
-      unawaited(HapticFeedback.heavyImpact());
-      unawaited(HapticFeedback.vibrate());
-    }
-    if (provider.soundEnabled) {
-      await SystemSound.play(SystemSoundType.click);
-      await Future.delayed(const Duration(milliseconds: 120));
-      await SystemSound.play(SystemSoundType.click);
-    }
+    if (provider.vibrateEnabled) unawaited(TasbihFeedback.vibrate());
+    if (provider.soundEnabled) unawaited(TasbihFeedback.beep());
+  }
+
+  /// The trophy badge's detail: lifetime total, progress to the next rung,
+  /// and the whole ladder with the rungs already passed ticked off.
+  void _showMilestonesSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: Consumer<TasbihProvider>(
+          builder: (context, provider, _) {
+            final theme = Theme.of(context);
+            final scheme = theme.colorScheme;
+            final next = provider.nextMilestone;
+            final total = provider.lifetimeTotal;
+            return SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.xl,
+                0,
+                AppSpacing.xl,
+                AppSpacing.xl,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    context.l10n.tasbihLifetimeTotal,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  Text(
+                    _fmt(context, total),
+                    style: theme.textTheme.displaySmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: scheme.primary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  ClipRRect(
+                    borderRadius: AppRadius.large,
+                    child: LinearProgressIndicator(
+                      value: provider.milestoneFraction,
+                      minHeight: 10,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    context.l10n.tasbihMilestoneNext(
+                      _fmt(context, next - total),
+                      _fmt(context, next),
+                    ),
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
+                  Text(
+                    context.l10n.tasbihMilestones,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  for (final m in TasbihProvider.milestones)
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        total >= m
+                            ? FlutterRemix.trophy_fill
+                            : FlutterRemix.lock_line,
+                        color: total >= m
+                            ? scheme.tertiary
+                            : scheme.onSurfaceVariant,
+                      ),
+                      title: Text(
+                        _fmt(context, m),
+                        style: TextStyle(
+                          fontWeight: total >= m
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                        ),
+                      ),
+                      trailing: total >= m
+                          ? Icon(FlutterRemix.check_line, color: scheme.primary)
+                          : null,
+                    ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
   }
 
   Future<void> _confirmReset(
@@ -245,113 +358,111 @@ class TasbihScreen extends StatelessWidget {
     if (confirmed ?? false) provider.reset();
   }
 
-  void _showDhikrListSheet(BuildContext context, TasbihProvider provider) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) {
-        return SafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              for (final dhikr in provider.presets)
-                ListTile(
-                  title: Text(dhikr.nameIn(context)),
-                  subtitle: Text(
-                    dhikr.translation.isEmpty || _isArabic(context)
-                        ? context.l10n.tasbihTarget(dhikr.defaultTarget)
-                        : dhikr.translation,
-                  ),
-                  trailing: dhikr.id == provider.activeDhikr.id
-                      ? Icon(
-                          FlutterRemix.check_line,
-                          color: Theme.of(sheetContext).colorScheme.primary,
-                        )
-                      : null,
-                  onTap: () {
-                    provider.selectDhikr(dhikr.id);
-                    Navigator.of(sheetContext).pop();
-                  },
-                ),
-              ListTile(
-                leading: const Icon(FlutterRemix.add_line),
-                title: Text(context.l10n.tasbihAddCustom),
-                onTap: () {
-                  Navigator.of(sheetContext).pop();
-                  _showAddDhikrDialog(context, provider);
-                },
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
+  /// Settings hold how a tap is felt and heard, and how much a tap adds to
+  /// the active dhikr (each dhikr keeps its own). Targets live in each
+  /// dhikr's editor and Reset sits on the counter itself.
   void _showSettingsSheet(BuildContext context, TasbihProvider provider) {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (sheetContext) {
         return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.xl,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.lg,
               0,
-              AppSpacing.xl,
-              AppSpacing.xl,
+              AppSpacing.lg,
+              AppSpacing.xl + MediaQuery.viewInsetsOf(sheetContext).bottom,
             ),
             child: Consumer<TasbihProvider>(
               builder: (context, provider, _) {
+                final theme = Theme.of(context);
+                final scheme = theme.colorScheme;
                 return Column(
                   mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      provider.activeDhikr.nameIn(context),
-                      style: Theme.of(context).textTheme.titleMedium,
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.xs,
+                        0,
+                        AppSpacing.xs,
+                        AppSpacing.lg,
+                      ),
+                      child: Text(
+                        context.l10n.commonSettings,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(context.l10n.tasbihVibrateOnTap),
-                      value: provider.vibrateEnabled,
-                      onChanged: (value) =>
-                          provider.setVibrateEnabled(value: value),
+                    Material(
+                      color: scheme.surfaceContainerLowest,
+                      borderRadius: AppRadius.large,
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
+                          _SettingSwitch(
+                            icon: FlutterRemix.smartphone_line,
+                            title: context.l10n.tasbihVibrateOnTap,
+                            value: provider.vibrateEnabled,
+                            onChanged: (value) =>
+                                provider.setVibrateEnabled(value: value),
+                          ),
+                          Divider(
+                            height: 1,
+                            indent: AppSpacing.lg + 40 + AppSpacing.md,
+                            color: scheme.outlineVariant,
+                          ),
+                          _SettingSwitch(
+                            icon: FlutterRemix.volume_up_line,
+                            title: context.l10n.tasbihSoundOnTap,
+                            value: provider.soundEnabled,
+                            onChanged: (value) =>
+                                provider.setSoundEnabled(value: value),
+                          ),
+                        ],
+                      ),
                     ),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(context.l10n.tasbihSoundOnTap),
-                      value: provider.soundEnabled,
-                      onChanged: (value) =>
-                          provider.setSoundEnabled(value: value),
+                    const SizedBox(height: AppSpacing.xxl),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xs,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            context.l10n.tasbihCountPerTap,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            provider.activeDhikr.nameIn(context),
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: scheme.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            context.l10n.tasbihCountPerTapHint,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    Text(
-                      context.l10n.tasbihTargetForDhikr,
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Row(
-                      children: [
-                        IconButton(
-                          icon: const Icon(FlutterRemix.subtract_line),
-                          onPressed: provider.target > 1
-                              ? () => provider.setTarget(provider.target - 1)
-                              : null,
-                        ),
-                        Expanded(
-                          child: Text(
-                            '${provider.target}',
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(FlutterRemix.add_line),
-                          onPressed: () =>
-                              provider.setTarget(provider.target + 1),
-                        ),
-                      ],
+                    TasbihStepPicker(
+                      key: ValueKey(provider.activeDhikr.id),
+                      value: provider.step,
+                      onChanged: (step) =>
+                          provider.setStepFor(provider.activeDhikr.id, step),
                     ),
                   ],
                 );
@@ -370,34 +481,51 @@ class TasbihScreen extends StatelessWidget {
     final transliterationController = TextEditingController();
     final arabicController = TextEditingController();
     final targetController = TextEditingController(text: '33');
+    var period = TasbihPeriod.none;
 
     final saved = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(context.l10n.tasbihAddCustom),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: transliterationController,
-              decoration: InputDecoration(labelText: context.l10n.tasbihPhrase),
-              textCapitalization: TextCapitalization.sentences,
-            ),
-            TextField(
-              controller: arabicController,
-              decoration: InputDecoration(
-                labelText: context.l10n.tasbihArabicOptional,
+        scrollable: true,
+        content: StatefulBuilder(
+          builder: (context, setDialogState) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: transliterationController,
+                decoration: InputDecoration(
+                  labelText: context.l10n.tasbihPhrase,
+                ),
+                textCapitalization: TextCapitalization.sentences,
               ),
-              textDirection: TextDirection.rtl,
-            ),
-            TextField(
-              controller: targetController,
-              decoration: InputDecoration(
-                labelText: context.l10n.tasbihTargetCount,
+              TextField(
+                controller: arabicController,
+                decoration: InputDecoration(
+                  labelText: context.l10n.tasbihArabicOptional,
+                ),
+                textDirection: TextDirection.rtl,
               ),
-              keyboardType: TextInputType.number,
-            ),
-          ],
+              TextField(
+                controller: targetController,
+                decoration: InputDecoration(
+                  labelText: context.l10n.tasbihTargetCount,
+                ),
+                keyboardType: TextInputType.number,
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Text(
+                context.l10n.tasbihResetSchedule,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              TasbihPeriodOptions(
+                value: period,
+                onChanged: (p) => setDialogState(() => period = p),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -420,22 +548,87 @@ class TasbihScreen extends StatelessWidget {
         transliteration: label,
         arabicText: arabicController.text.trim(),
         target: target < 1 ? 33 : target,
+        period: period,
       );
     }
   }
 }
 
-bool _isArabic(BuildContext context) =>
-    Localizations.localeOf(context).languageCode == 'ar';
+String _fmt(BuildContext context, int n) => tasbihFmt(context, n);
 
-extension on TasbihDhikr {
-  /// The name this dhikr goes by in the interface language: its Arabic
-  /// script in Arabic (falling back to the typed phrase for a custom dhikr
-  /// saved without Arabic), the transliteration in Somali and English.
-  String nameIn(BuildContext context) =>
-      _isArabic(context) && arabicText.isNotEmpty
-      ? arabicText
-      : transliteration;
+/// Re-reads the counter when the app returns to the foreground, so a daily,
+/// weekly or monthly reset that fell while the phone slept shows at once.
+class _RefreshOnResume extends StatefulWidget {
+  final TasbihProvider provider;
+  final Widget child;
+
+  const _RefreshOnResume({required this.provider, required this.child});
+
+  @override
+  State<_RefreshOnResume> createState() => _RefreshOnResumeState();
+}
+
+class _RefreshOnResumeState extends State<_RefreshOnResume> {
+  late final AppLifecycleListener _listener;
+
+  @override
+  void initState() {
+    super.initState();
+    _listener = AppLifecycleListener(onResume: widget.provider.refresh);
+  }
+
+  @override
+  void dispose() {
+    _listener.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// One switch in the settings group: an icon in a tinted tile, the label,
+/// and the switch — the whole row toggles it.
+class _SettingSwitch extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  const _SettingSwitch({
+    required this.icon,
+    required this.title,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return SwitchListTile(
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.xs,
+      ),
+      secondary: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: colors.tint,
+          borderRadius: AppRadius.medium,
+        ),
+        child: Icon(icon, size: AppIconSize.listInline, color: colors.accent),
+      ),
+      title: Text(
+        title,
+        style: Theme.of(
+          context,
+        ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+      ),
+      value: value,
+      onChanged: onChanged,
+    );
+  }
 }
 
 class _StatColumn extends StatelessWidget {
@@ -472,158 +665,42 @@ class _StatPill extends StatelessWidget {
   final Color iconColor;
   final Color background;
   final String label;
+  final VoidCallback? onTap;
 
   const _StatPill({
     required this.icon,
     required this.iconColor,
     required this.background,
     required this.label,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: AppRadius.large,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: AppIconSize.small, color: iconColor),
-          const SizedBox(width: AppSpacing.xs),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: iconColor,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _QuickAction extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool active;
-
-  const _QuickAction({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.active = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Column(
-      children: [
-        Material(
-          color: active
-              ? scheme.primary.withValues(alpha: 0.12)
-              : scheme.surfaceContainerHighest,
-          shape: const CircleBorder(),
-          child: InkWell(
-            onTap: onTap,
-            customBorder: const CircleBorder(),
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Icon(
-                icon,
-                size: AppIconSize.appBar,
-                color: active ? scheme.primary : scheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        Text(label, style: Theme.of(context).textTheme.bodySmall),
-      ],
-    );
-  }
-}
-
-class _DhikrChip extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _DhikrChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Material(
-      color: selected ? scheme.primary : scheme.surface,
+      color: background,
       borderRadius: AppRadius.large,
       child: InkWell(
         onTap: onTap,
         borderRadius: AppRadius.large,
-        child: Container(
+        child: Padding(
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
+            horizontal: AppSpacing.md,
             vertical: AppSpacing.sm,
           ),
-          decoration: BoxDecoration(
-            borderRadius: AppRadius.large,
-            border: Border.all(
-              color: selected
-                  ? Colors.transparent
-                  : scheme.outlineVariant.withValues(alpha: 0.6),
-            ),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              color: selected ? scheme.onPrimary : scheme.onSurface,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _AddDhikrChip extends StatelessWidget {
-  final VoidCallback onTap;
-
-  const _AddDhikrChip({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.surface,
-      borderRadius: AppRadius.large,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: AppRadius.large,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          decoration: BoxDecoration(
-            borderRadius: AppRadius.large,
-            border: Border.all(
-              color: scheme.outlineVariant.withValues(alpha: 0.6),
-            ),
-          ),
-          child: Icon(
-            FlutterRemix.add_line,
-            size: AppIconSize.listInline,
-            color: scheme.onSurfaceVariant,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: AppIconSize.small, color: iconColor),
+              const SizedBox(width: AppSpacing.xs),
+              Text(
+                label,
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: iconColor,
+                ),
+              ),
+            ],
           ),
         ),
       ),

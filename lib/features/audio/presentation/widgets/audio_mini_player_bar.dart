@@ -11,6 +11,7 @@ import '../../../../core/theme/reader_chrome_tokens.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../quran/domain/quran_metadata_repository.dart';
 import '../../../quran/domain/surah.dart';
+import '../../../quran/presentation/quran_labels.dart';
 import '../../data/audio_download_controller.dart';
 import '../../data/playback_state_repository.dart';
 import '../../data/tafsir_playback_controller.dart';
@@ -20,6 +21,7 @@ import '../../domain/ayah_position.dart';
 import '../../domain/playback_speed.dart';
 import '../../domain/playback_state.dart';
 import '../../domain/playback_status.dart';
+import '../../domain/reciter_names.dart';
 import '../audio_download_error_message.dart';
 import 'ayah_range_sheet.dart';
 import 'play_pause_button.dart';
@@ -125,12 +127,18 @@ class AudioMiniPlayerBar extends StatelessWidget {
 
   /// Opens the From → To picker; Play applies the range to Tafsiir and
   /// recitation alike and starts at its first ayah, Reset drops it.
+  ///
+  /// From opens on the ayah being heard, not the last range's start: picking
+  /// a range after moving on must start from where the reader is now. To
+  /// keeps the last range's end while that still lies at or after From.
   Future<void> _openRangePicker(BuildContext context) async {
     final repo = context.read<PlaybackStateRepository>();
+    final first = repo.value.currentAyah ?? repo.queuePosition;
+    final last = repo.rangeLast;
     final choice = await AyahRangeSheet.show(
       context,
-      first: repo.rangeFirst ?? repo.value.currentAyah ?? repo.queuePosition,
-      last: repo.rangeLast,
+      first: first,
+      last: last != null && !_isBefore(last, first) ? last : null,
       setRepeat: repo.rangeRepeat,
       eachRepeat: repo.value.ayahRepeatCount,
       speed: repo.value.speed,
@@ -188,16 +196,27 @@ class AudioMiniPlayerBar extends StatelessWidget {
     }
   }
 
+  static bool _isBefore(AyahPosition a, AyahPosition b) =>
+      a.surah < b.surah || (a.surah == b.surah && a.ayah < b.ayah);
+
   Future<void> _togglePlayPause(BuildContext context) async {
     final tafsir = _activeTafsir(context);
-    final range = context.read<PlaybackStateRepository>().rangeFirst;
-    final stopped =
-        context.read<PlaybackStateRepository>().value.state ==
-        PlaybackState.stopped;
-    // A range is set and nothing is paused mid-way: start it at its first ayah.
-    if (range != null && stopped) {
-      await _playRangeStart(context, range);
-      return;
+    final repo = context.read<PlaybackStateRepository>();
+    final first = repo.rangeFirst;
+    final last = repo.rangeLast;
+    final stopped = repo.value.state == PlaybackState.stopped;
+    // A range is set, nothing is paused mid-way, and the reader is still on
+    // its pages: start it at its first ayah. Turned elsewhere, Play is for
+    // the page in front of them — never a jump back to the old range.
+    if (first != null && last != null && stopped) {
+      final metadata = context.read<QuranMetadataRepository>();
+      final onRange =
+          pageNumber >= metadata.pageForAyah(first.surah, first.ayah) &&
+          pageNumber <= metadata.pageForAyah(last.surah, last.ayah);
+      if (onRange) {
+        await _playRangeStart(context, first);
+        return;
+      }
     }
     if (tafsir != null) {
       await tafsir.togglePlayPause();
@@ -323,10 +342,14 @@ class AudioMiniPlayerBar extends StatelessWidget {
                     // Tafsir first: while one is playing it is the
                     // voice being heard, and the chosen recitation
                     // reciter is not sounding at all.
-                    tafsirReciterName ??
-                        (hasReciter
-                            ? status.reciter!.name
-                            : context.l10n.appTitle),
+                    tafsirReciterName != null
+                        ? reciterDisplayName(tafsirReciterName, context.l10n)
+                        : (hasReciter
+                              ? reciterDisplayName(
+                                  status.reciter!.name,
+                                  context.l10n,
+                                )
+                              : context.l10n.appTitle),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -340,9 +363,9 @@ class AudioMiniPlayerBar extends StatelessWidget {
                       // tafsir alike — it follows the queue as the
                       // player moves on.
                       ayahNumber == null
-                          ? surah.transliteration
-                          : '${surah.transliteration} · '
-                                '${context.l10n.commonAyahNumber(ayahNumber)}',
+                          ? surah.localizedName(context.l10n)
+                          : '${surah.localizedName(context.l10n)} · '
+                                '${localizeDigits(context.l10n.commonAyahNumber(ayahNumber), context.l10n)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -584,7 +607,7 @@ class MiniPlayerSpeedButton extends StatelessWidget {
           ),
         ),
         child: Text(
-          '${_formatSpeed(speed)}×',
+          localizeDigits('${_formatSpeed(speed)}×', context.l10n),
           style: Theme.of(context).textTheme.labelMedium?.copyWith(
             color: textColor,
             fontWeight: FontWeight.w600,
@@ -647,12 +670,14 @@ class MiniPlayerRepeatButton extends StatelessWidget {
     final disabled = onTap == null;
     final tint = disabled ? color.withValues(alpha: 0.35) : color;
     final isInfinite = count == PlaybackStateRepository.infiniteAyahRepeat;
-    final badgeText = isInfinite ? '∞' : (count > 1 ? '$count' : null);
     final l10n = context.l10n;
+    final badgeText = isInfinite
+        ? '∞'
+        : (count > 1 ? localizeDigits('$count', l10n) : null);
     final nextCount = _next(count);
     final nextLabel = nextCount == PlaybackStateRepository.infiniteAyahRepeat
         ? '∞'
-        : '$nextCount×';
+        : localizeDigits('$nextCount×', l10n);
     final tooltip = tooltipFor != null
         ? tooltipFor!(count, nextLabel)
         : isInfinite
@@ -662,7 +687,7 @@ class MiniPlayerRepeatButton extends StatelessWidget {
             count,
             _next(count) == PlaybackStateRepository.infiniteAyahRepeat
                 ? '∞'
-                : '${_next(count)}×',
+                : nextLabel,
           )
         : l10n.audioRepeatOff;
 

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Declares the app to Android Auto as a media app: the car browses and
+     plays through the same audio_service MediaBrowserService the phone's
+     notification uses (QuranAudioHandler.getChildren). -->
+<automotiveApp>
+    <uses name="media" />
+</automotiveApp>

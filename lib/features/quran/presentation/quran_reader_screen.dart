@@ -9,6 +9,7 @@ import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/mushaf.dart';
+import '../../../core/notifications/notification_router.dart';
 import '../../../core/platform/phone_call_state.dart';
 import '../../../core/platform/turn_cue_player.dart';
 import '../../../core/platform/volume_key_navigation.dart';
@@ -40,6 +41,7 @@ import '../../hifz/data/hifz_model_store.dart';
 import '../../hifz/data/hifz_teacher.dart';
 import '../../hifz/presentation/widgets/macalin_card.dart';
 import '../../notes/presentation/widgets/word_notes_layer.dart';
+import '../../prayer_times/presentation/prayer_times_screen.dart';
 import '../../reading_progress/presentation/reading_progress_provider.dart';
 import '../../sessions/presentation/reading_session_provider.dart';
 import '../../sessions/presentation/reading_sessions_screen.dart';
@@ -1227,6 +1229,12 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _chrome.addListener(_onChromeChanged);
+    // A tapped notification opens its own section — see [NotificationRouter].
+    // A cold-start tap is already pending by the time the reader exists.
+    NotificationRouter.instance.pending.addListener(_openNotificationTarget);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _openNotificationTarget(),
+    );
     // Bars fade after 5s idle; every touch shows them and restarts the
     // countdown. See [ReaderChromeController].
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1657,8 +1665,26 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
     setState(() {});
   }
 
+  /// Clears every screen, sheet and dialog above the reader, then opens the
+  /// tapped notification's section on top of it (or stays here, for the
+  /// Quran itself) — whatever was open last plays no part.
+  void _openNotificationTarget() {
+    if (!mounted || NotificationRouter.instance.pending.value == null) return;
+    final target = NotificationRouter.instance.take();
+    final navigator = Navigator.of(context);
+    navigator.popUntil((route) => route.isFirst);
+    switch (target) {
+      case NotificationTarget.prayerTimes:
+        unawaited(PrayerTimesScreen.show(context));
+      case NotificationTarget.quran:
+      case null:
+        break;
+    }
+  }
+
   @override
   void dispose() {
+    NotificationRouter.instance.pending.removeListener(_openNotificationTarget);
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_callInterruptionSub?.cancel());
     _playbackStateListenedTo?.removeListener(_onPlaybackChanged);

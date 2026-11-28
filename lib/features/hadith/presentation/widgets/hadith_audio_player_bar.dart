@@ -8,15 +8,16 @@ import '../../../../l10n/l10n.dart';
 import '../../../audio/data/tafsir_audio_store.dart';
 import '../../../audio/presentation/widgets/audio_mini_player_bar.dart';
 import '../../../audio/presentation/widgets/play_pause_button.dart';
+import '../../../quran/presentation/quran_labels.dart';
 import '../../data/hadith_audio_controller.dart';
 
 /// The Hadith reader's mini player, built from the Mushaf reader's
-/// [AudioMiniPlayerBar] parts and laid out as it is: the same frosted
-/// [MiniPlayerCard] and the same transport row — red Stop, previous/next
-/// (hadith rather than ayah), the filled play/pause circle, Repeat, the
-/// From → To range, and the speed pill. Kept short so it covers little of
-/// the page: no title (the hadith is the one on screen), just a slim scrubber
-/// between the elapsed and total time.
+/// [AudioMiniPlayerBar] parts and laid out exactly as it is: the same frosted
+/// [MiniPlayerCard], the same bold title over a subtitle (the book and the
+/// hadith's number, where recitation names the reciter, surah and ayah), and
+/// the same transport row — red Stop, previous/next (hadith rather than
+/// ayah), the filled play/pause circle, Repeat, the From → To range, and the
+/// speed pill. Seeking within a hadith is the notification's, as for an ayah.
 ///
 /// Driven by the app-wide [HadithAudioController], not a player of its own.
 /// While the file is being fetched the play button gives way to its progress
@@ -47,14 +48,8 @@ class HadithAudioPlayerBar extends StatelessWidget {
       controller.isActive || controller.phase == HadithAudioPhase.failed;
 
   /// Roughly how tall the bar stands, for the page to leave room under its
-  /// last line.
-  static const double height = 72;
-
-  static String _format(Duration d) {
-    final minutes = d.inMinutes.toString().padLeft(2, '0');
-    final seconds = d.inSeconds.remainder(60).toString().padLeft(2, '0');
-    return '$minutes:$seconds';
-  }
+  /// last line — the Mushaf player's own, the two being laid out alike.
+  static const double height = AudioMiniPlayerBar.height;
 
   /// Why the recording could not be had, in the reader's language.
   static String failureMessage(
@@ -95,75 +90,29 @@ class HadithAudioPlayerBar extends StatelessWidget {
     final playing = phase == HadithAudioPhase.playing;
     final loading = phase == HadithAudioPhase.loading;
     final failed = phase == HadithAudioPhase.failed;
-    final duration = controller.duration;
-    final seekable = !loading && !failed && duration > Duration.zero;
-    var position = controller.position;
-    if (position > duration) position = duration;
+    final track = controller.track;
 
-    final subtitleStyle = theme.textTheme.bodySmall?.copyWith(
-      color: onBar.withValues(alpha: 0.6),
-    );
-    final timeStyle = subtitleStyle?.copyWith(
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
-
-    // No title: the hadith is the one on the page. Above the transport sits
-    // the scrubber between the two times — or, while the file loads or could
-    // not be had, what is happening in its place.
-    final Widget statusRow;
-    if (failed || loading) {
-      statusRow = Text(
-        failed ? failureMessage(l10n, controller) : l10n.hadithAudioLoading,
-        key: failed ? const Key('hadith-audio-error') : null,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: failed ? scheme.error : onBar.withValues(alpha: 0.6),
-        ),
-      );
-    } else {
-      statusRow = Row(
-        children: [
-          Text(
-            _format(position),
-            key: const Key('hadith-audio-position'),
-            style: timeStyle,
-          ),
-          Expanded(
-            child: SliderTheme(
-              data: SliderTheme.of(context).copyWith(
-                trackHeight: 2,
-                activeTrackColor: appColors.actionFill,
-                inactiveTrackColor: onBar.withValues(alpha: 0.15),
-                thumbColor: appColors.actionFill,
-                overlayColor: appColors.actionFill.withValues(alpha: 0.12),
-                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
-                overlayShape: const RoundSliderOverlayShape(overlayRadius: 10),
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-              ),
-              child: Slider(
-                key: const Key('hadith-audio-slider'),
-                value: seekable
-                    ? position.inMilliseconds
-                          .clamp(0, duration.inMilliseconds)
-                          .toDouble()
-                    : 0,
-                max: seekable ? duration.inMilliseconds.toDouble() : 1,
-                onChanged: seekable
-                    ? (value) =>
-                          controller.seek(Duration(milliseconds: value.toInt()))
-                    : null,
-              ),
+    // The Mushaf player's head, line for line: the bold title — the book,
+    // where recitation names its reciter — over the item being heard, the
+    // hadith's number where recitation shows its surah and ayah. While the
+    // file loads or could not be had, that second line says so instead.
+    final bookName = track == null
+        ? l10n.commonHadith
+        : (l10n.localeName == 'ar' ? track.book.nameAr : track.book.nameEn);
+    final subtitle = failed
+        ? failureMessage(l10n, controller)
+        : loading
+        ? l10n.hadithAudioLoading
+        : track == null
+        ? null
+        : localizeDigits(
+            l10n.hadithAudioNumber(
+              track.hadith.numberLabel(
+                separator: l10n.localeName == 'ar' ? '، ' : ', ',
+              )!,
             ),
-          ),
-          Text(
-            _format(duration),
-            key: const Key('hadith-audio-duration'),
-            style: timeStyle,
-          ),
-        ],
-      );
-    }
+            l10n,
+          );
 
     // The interface's direction, as the Mushaf's player reads — not the
     // hadith text's fixed right-to-left around it.
@@ -175,16 +124,40 @@ class HadithAudioPlayerBar extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(
-              height: 20,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: statusRow,
-                ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    bookName,
+                    key: const Key('hadith-audio-title'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: onBar,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  if (subtitle != null)
+                    Text(
+                      subtitle,
+                      key: failed
+                          ? const Key('hadith-audio-error')
+                          : const Key('hadith-audio-subtitle'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: failed
+                            ? scheme.error
+                            : onBar.withValues(alpha: 0.6),
+                      ),
+                    ),
+                ],
               ),
             ),
+            const SizedBox(height: AppSpacing.xs),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [

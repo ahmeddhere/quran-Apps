@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../domain/translated_ayah.dart';
 import '../domain/translation_edition.dart';
+import 'arabic_tafsir_editions.dart';
 import 'language_names.dart';
 
 /// Raised when the QuranEnc API could not be reached or returned something
@@ -72,6 +73,12 @@ class QuranEncApi {
 
   /// `GET /translation/sura/{key}/{sura}`.
   Future<List<TranslatedAyah>> getSurah(String editionKey, int surah) async {
+    if (ArabicTafsirEditions.isArabicKey(editionKey)) {
+      return _getArabicSurah(editionKey, surah);
+    }
+    if (ArabicTafsirEditions.isQuranComKey(editionKey)) {
+      return _getQuranComSurah(editionKey, surah);
+    }
     final body = await _getJson(
       Uri.parse('$_base/translation/sura/$editionKey/$surah'),
     );
@@ -100,6 +107,97 @@ class QuranEncApi {
       throw const TranslationApiException('surah response had no ayahs');
     }
     return ayahs;
+  }
+
+  /// `GET alquran.cloud/v1/surah/{sura}/{identifier}` for the Arabic editions.
+  Future<List<TranslatedAyah>> _getArabicSurah(
+    String editionKey,
+    int surah,
+  ) async {
+    final id = ArabicTafsirEditions.identifierOf(editionKey);
+    final body = await _getJson(
+      Uri.parse('https://api.alquran.cloud/v1/surah/$surah/$id'),
+    );
+    final data = body['data'];
+    final ayahs = data is Map ? data['ayahs'] : null;
+    if (ayahs is! List) {
+      throw const TranslationApiException('arabic surah result missing');
+    }
+    final result = <TranslatedAyah>[];
+    for (final entry in ayahs) {
+      if (entry is! Map) continue;
+      final text = entry['text'];
+      if (text is! String) continue;
+      result.add(
+        TranslatedAyah(
+          surah: surah,
+          ayah: _asInt(entry['numberInSurah']) ?? result.length + 1,
+          translation: text,
+        ),
+      );
+    }
+    if (result.isEmpty) {
+      throw const TranslationApiException('arabic surah had no ayahs');
+    }
+    return result;
+  }
+
+  /// `GET api.quran.com/api/v4/tafsirs/{id}/by_chapter/{sura}`.
+  ///
+  /// Entries are HTML and keyed by `verse_key`; the reader indexes the list by
+  /// ayah number, so the result is padded to be dense (empty text where the
+  /// tafsir has no separate entry for an ayah).
+  Future<List<TranslatedAyah>> _getQuranComSurah(
+    String editionKey,
+    int surah,
+  ) async {
+    final id = ArabicTafsirEditions.quranComIdOf(editionKey);
+    final body = await _getJson(
+      Uri.parse(
+        'https://api.quran.com/api/v4/tafsirs/$id/by_chapter/$surah'
+        '?per_page=300',
+      ),
+    );
+    final list = body['tafsirs'];
+    if (list is! List) {
+      throw const TranslationApiException('tafsir result missing');
+    }
+    final byAyah = <int, String>{};
+    for (final entry in list) {
+      if (entry is! Map) continue;
+      final key = entry['verse_key'];
+      final text = entry['text'];
+      if (key is! String || text is! String) continue;
+      final ayah = int.tryParse(key.split(':').last);
+      if (ayah == null) continue;
+      byAyah[ayah] = _stripHtml(text);
+    }
+    if (byAyah.isEmpty) {
+      throw const TranslationApiException('tafsir had no ayahs');
+    }
+    final last = byAyah.keys.reduce((a, b) => a > b ? a : b);
+    return [
+      for (var ayah = 1; ayah <= last; ayah++)
+        TranslatedAyah(
+          surah: surah,
+          ayah: ayah,
+          translation: byAyah[ayah] ?? '',
+        ),
+    ];
+  }
+
+  static String _stripHtml(String html) {
+    return html
+        .replaceAll(RegExp(r'</p>|<br\s*/?>', caseSensitive: false), '\n')
+        .replaceAll(RegExp(r'<[^>]*>'), '')
+        .replaceAll('&nbsp;', ' ')
+        .replaceAll('&amp;', '&')
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .replaceAll('&quot;', '"')
+        .replaceAll('&#39;', "'")
+        .replaceAll(RegExp(r'\n{3,}'), '\n\n')
+        .trim();
   }
 
   Future<Map<String, Object?>> _getJson(Uri url) async {

@@ -149,12 +149,32 @@ void main() {
     );
   });
 
-  testWidgets('a word-box style paints one rect per word', (tester) async {
+  testWidgets('an ayah wash is one continuous strip per line', (tester) async {
     final painter = await pumpLayer(tester, const [
       AyahHighlight(1, 1, AyahHighlightStyle.playing),
     ]);
     expect(painter!.runs, hasLength(1));
-    expect(painter.runs.single.rects, hasLength(3)); // three words of 1:1
+    // Three words of 1:1, all on line 1 -> one strip spanning them.
+    final rects = painter.runs.single.rects;
+    expect(rects, hasLength(1));
+    expect(rects.single.left, 140);
+    expect(rects.single.right, 360);
+  });
+
+  testWidgets('an open note shows only its word, not the rest of its ayah', (
+    tester,
+  ) async {
+    final colors = MushafColors.light;
+    final painter = await pumpLayer(tester, const [
+      AyahHighlight(1, 1, AyahHighlightStyle.playing),
+      AyahHighlight(1, 1, AyahHighlightStyle.noteFocus, word: 2),
+    ]);
+    expect(painter!.runs, hasLength(1));
+    expect(painter.runs.single.color, colors.noteHighlight);
+    final rects = painter.runs.single.rects;
+    expect(rects, hasLength(1));
+    expect(rects.single.left, 220); // word 2 alone
+    expect(rects.single.right, 290);
   });
 
   testWidgets('the tag style merges a line into one strip', (tester) async {
