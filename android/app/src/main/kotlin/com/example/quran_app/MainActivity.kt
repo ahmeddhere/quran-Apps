@@ -16,15 +16,14 @@ import io.flutter.plugin.common.MethodChannel
 // media notification brings this activity back onto that same running app —
 // same page, same session — instead of starting a fresh one.
 class MainActivity : AudioServiceActivity() {
-    // The default SurfaceView-backed render mode swaps its buffer queue
-    // directly with SurfaceFlinger, outside the normal view layout pass —
-    // on a fast orientation change that leaves a frame where the surface is
-    // already the new size but only partially repainted, showing stale
-    // content cropped against a black (uninitialized) remainder. A
-    // TextureView is composited through the normal view hierarchy instead,
-    // so it always shows the last fully-rendered frame, scaled, rather than
-    // a partially-repainted one.
-    override fun getRenderMode(): RenderMode = RenderMode.texture
+    // The default SurfaceView. RenderMode.texture was used once, to hide a
+    // one-frame glitch on a fast rotation, but with Impeller (which Flutter
+    // now always uses on Android; the manifest's EnableImpeller=false is
+    // ignored) the TextureView stopped showing new frames: during Tafsiir,
+    // after opening the Sheikh list, the screen stayed on an old picture
+    // for a minute or more while the app ran on underneath it, so taps
+    // seemed dead. A rare rotation glitch is the lesser evil.
+    override fun getRenderMode(): RenderMode = RenderMode.surface
 
     // The screen is held awake for as long as the app is in front — see
     // lib/core/utils/keep_screen_awake.dart, which keeps the same flag set

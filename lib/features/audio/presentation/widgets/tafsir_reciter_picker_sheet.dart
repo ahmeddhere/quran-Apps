@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
 
@@ -63,7 +64,17 @@ class _TafsirReciterPickerSheetState extends State<TafsirReciterPickerSheet> {
   @override
   void dispose() {
     if (!listEquals(_chosen, _tafsir.lineup)) {
-      unawaited(_tafsir.setLineup(_chosen));
+      // Not here and now: dispose runs while the frame is tearing the sheet
+      // down, and setLineup notifies at once — every widget watching the
+      // player rebuilds mid-frame. Flutter then believes a frame is already
+      // coming and stops asking for new ones, so the whole screen froze
+      // (taps still acted, unseen) until some animation woke it.
+      final tafsir = _tafsir;
+      final chosen = _chosen;
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        unawaited(tafsir.setLineup(chosen));
+      });
+      SchedulerBinding.instance.scheduleFrame();
     }
     super.dispose();
   }
