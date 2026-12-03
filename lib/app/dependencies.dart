@@ -435,6 +435,39 @@ class AppDependencies {
     // Same reasoning as adkarCategoriesFuture above.
     final hadithBooksFuture = hadith.getBooks();
 
+    final appSettings = AppSettings(prefs);
+
+    // The session every screen finds in place from launch: whichever
+    // reciter this device last selected (see [AppSettings.setLastReciterKey]),
+    // or the catalog's first entry on a device that has never chosen one —
+    // never the first entry overriding a real choice.
+    //
+    // Gapless reciters are only in the catalog once they have timings, so
+    // who has them is read first — a device whose last reciter was one of
+    // them must find it there, not fall back to the first entry. Of the
+    // timings themselves, only that reciter's are read before the app opens;
+    // the rest follow below, see [RecitationTimings]. Started here so it
+    // overlaps with everything up to where its result is needed.
+    final supportDir = await supportDirFuture;
+    final audioRoot = Directory(p.join(supportDir.path, 'audio'));
+    final recitationTimingSource = RecitationTimingDatabaseDataSource(
+      userDatabase,
+    );
+    final recitationTimings = RecitationTimings(recitationTimingSource);
+    final reciters = ReciterRepositoryImpl(timings: recitationTimings);
+    final defaultReciterFuture = () async {
+      try {
+        await recitationTimings.loadReciterIds();
+        final reciter = reciters.resolveActiveReciter(
+          appSettings.getLastReciterKey(),
+        );
+        if (reciter.isGapless) await recitationTimings.loadReciter(reciter.id);
+      } on Object catch (error) {
+        debugPrint('RecitationTimings: none loaded ($error)');
+      }
+      return reciters.resolveActiveReciter(appSettings.getLastReciterKey());
+    }();
+
     final quranMetadata = QuranMetadataRepositoryImpl(
       QuranDatabaseDataSource(database),
     );
@@ -446,6 +479,12 @@ class AppDependencies {
       client: QuranImageClient(baseUrl: QuranImageConfig.dev.baseUrl),
       pageRatio: _readingWindowPageRatio(),
     );
+    // Whether every page file is there decides if the app opens on the
+    // reader or the download screen; counted off this thread, meanwhile.
+    // Null — the controller then looks itself — if that fails.
+    final pagesWholeFuture = pagesFuture
+        .then<bool?>((store) => store.cache?.checkEveryLineFile())
+        .catchError((Object _) => null);
     // Hydrate the page/Surah/Juz' cache up front so the reader can look pages
     // up synchronously while swiping.
     await quranMetadata.load();
@@ -489,6 +528,12 @@ class AppDependencies {
         !await pages.usePageType(savedPageType)) {
       await readingPreferences.setPageType(MushafPageType.classic);
     }
+    // The page the reader opens on, decoded while the rest of this goes on,
+    // so the app's first frame has it instead of a blank sheet.
+    final firstPageFuture = _decodeFirstPage(
+      pages,
+      page: await readingProgress.getLastReadPage() ?? Mushaf.firstPage,
+    );
     final readingSessions = ReadingSessionRepositoryImpl(
       ReadingSessionDatabaseDataSource(userDatabase),
     );
@@ -518,32 +563,8 @@ class AppDependencies {
       AudioDownloadDatabaseDataSource(userDatabase),
     );
 
-    final appSettings = AppSettings(prefs);
-
-    // The session every screen finds in place from launch: whichever
-    // reciter this device last selected (see [AppSettings.setLastReciterKey]),
-    // or the catalog's first entry on a device that has never chosen one —
-    // never the first entry overriding a real choice.
-    //
-    // Gapless reciters are only in the catalog once their timings are, so
-    // those are read first — a device whose last reciter was one of them
-    // must find it there, not fall back to the first entry.
-    final recitationTimingSource = RecitationTimingDatabaseDataSource(
-      userDatabase,
-    );
-    final recitationTimings = RecitationTimings(recitationTimingSource);
-    try {
-      await recitationTimings.reload();
-    } on Object catch (error) {
-      debugPrint('RecitationTimings: none loaded ($error)');
-    }
-    final reciters = ReciterRepositoryImpl(timings: recitationTimings);
-    final defaultReciter = reciters.resolveActiveReciter(
-      appSettings.getLastReciterKey(),
-    );
+    final defaultReciter = await defaultReciterFuture;
     final lastSurah = quranMetadata.getSurahs().last;
-    final supportDir = await supportDirFuture;
-    final audioRoot = Directory(p.join(supportDir.path, 'audio'));
     // Beside the recitation audio under the same support directory, not
     // inside it: `ReciterSelectionController` resolves every reciter's folder
     // from [audioRoot] by id, and tafsir files are not one reciter's per-ayah
@@ -551,6 +572,15 @@ class AppDependencies {
     final tafsirStore = TafsirAudioStore(
       directory: Directory(p.join(supportDir.path, 'tafsir')),
     );
+    // Everything the first screen does not need waits for it to be up: each
+    // of these reads or hashes thousands of rows, or asks the server.
+    Future<void>.delayed(
+      const Duration(seconds: 1),
+      recitationTimings.reload,
+    ).catchError((Object error) {
+      debugPrint('RecitationTimings: not all loaded ($error)');
+    }).ignore();
+    final afterLaunch = Future<void>.delayed(const Duration(seconds: 3));
     // Frees downloads the current timings no longer point into — the first
     // timing set's files, renamed on the server, ~55 MB each. Not awaited:
     // nothing at startup reads that folder, and a failure only leaves a file.
@@ -561,12 +591,14 @@ class AppDependencies {
     // new timings apply the moment this lands, with no restart.
     final tafsirTimings = TafsirTimingDatabaseDataSource(userDatabase);
     unawaited(
-      TafsirTimingSync(
-            cipher: TafsirTimingCipher(tafsirTimingAppKey()),
-            timings: tafsirTimings,
-            prefs: prefs,
+      afterLaunch
+          .then(
+            (_) => TafsirTimingSync(
+              cipher: TafsirTimingCipher(tafsirTimingAppKey()),
+              timings: tafsirTimings,
+              prefs: prefs,
+            ).sync(),
           )
-          .sync()
           .then((updated) {
             if (updated.isNotEmpty) {
               debugPrint('TafsirTimingSync: updated reciter(s) $updated');
@@ -595,15 +627,17 @@ class AppDependencies {
     // the next time they are opened; one already playing keeps the timings
     // it started with until the reload below swaps them in.
     unawaited(
-      RecitationTimingSync(
-            server: SignedTimingClient(
-              namespace: 'recitation-timings',
-              cipher: TafsirTimingCipher(tafsirTimingAppKey()),
-              prefs: prefs,
-            ),
-            timings: recitationTimingSource,
+      afterLaunch
+          .then(
+            (_) => RecitationTimingSync(
+              server: SignedTimingClient(
+                namespace: 'recitation-timings',
+                cipher: TafsirTimingCipher(tafsirTimingAppKey()),
+                prefs: prefs,
+              ),
+              timings: recitationTimingSource,
+            ).sync(),
           )
-          .sync()
           .then((updated) async {
             if (updated.isEmpty) return;
             await recitationTimings.reload();
@@ -729,8 +763,9 @@ class AppDependencies {
       somali: BundledSomaliTranslation(database),
     );
 
-    return resolve(
+    final dependencies = await resolve(
       prefs: prefs,
+      pagesWhole: await pagesWholeFuture,
       quranMetadata: quranMetadata,
       pages: pages,
       bookmarks: bookmarks,
@@ -769,6 +804,24 @@ class AppDependencies {
       hadithAudio: hadithAudio,
       translationRepository: translationRepository,
     );
+    await firstPageFuture;
+    return dependencies;
+  }
+
+  /// Decodes [page] into [pages]' memory, when its files are on this device
+  /// (startup never goes to the network for them). Never fails and never
+  /// holds startup for long: an app started with no screen (see `main.dart`)
+  /// may have nothing to decode with.
+  static Future<void> _decodeFirstPage(
+    MushafPageStore pages, {
+    required int page,
+  }) async {
+    try {
+      if (!pages.isOnDisk(page)) return;
+      await pages.render(page).timeout(const Duration(milliseconds: 700));
+    } on Object catch (error) {
+      debugPrint('MushafPageStore: first page not decoded yet ($error)');
+    }
   }
 
   /// Reads startup state from the given repositories.
@@ -778,11 +831,13 @@ class AppDependencies {
   /// load it once for the whole suite. [audioRoot] must be the same directory
   /// [playback]'s own queue was built against — [reciterSelection] resolves
   /// every reciter's audio folder underneath it, and a mismatch would have the
-  /// picker looking for downloads in the wrong place.
+  /// picker looking for downloads in the wrong place. [pagesWhole] is the
+  /// download controller's `knownWhole`.
   static Future<AppDependencies> resolve({
     required SharedPreferences prefs,
     required QuranMetadataRepository quranMetadata,
     required MushafPageStore pages,
+    bool? pagesWhole,
     @visibleForTesting MushafDownloadController? mushafDownload,
     @visibleForTesting MushafEditionDownloader? mushafEdition,
     required BookmarkRepository bookmarks,
@@ -872,6 +927,7 @@ class AppDependencies {
           MushafDownloadController(
             store: pages,
             freeSpace: DeviceFreeSpaceProvider(),
+            knownWhole: pagesWhole,
           ),
       mushafEdition: mushafEdition ?? _madaniDownloader(pages),
       bookmarks: bookmarks,

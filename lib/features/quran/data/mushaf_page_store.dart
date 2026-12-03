@@ -402,6 +402,21 @@ class MushafPageStore extends ChangeNotifier {
     return _memory[page] = cached;
   }
 
+  /// Whether [pageNumber]'s files, in the Mushaf in use, are on this device —
+  /// so [render] would not have to fetch any.
+  bool isOnDisk(int pageNumber) {
+    final cache = _cache;
+    if (cache == null) return false;
+    final page = Mushaf.clampPage(pageNumber);
+    if (_pageType == MushafPageType.madani) {
+      return madaniSet?.pageFile(page).existsSync() ?? false;
+    }
+    for (var line = 1; line <= MushafWidth.linesPerPage; line++) {
+      if (!cache.hasLine(page, line)) return false;
+    }
+    return true;
+  }
+
   /// [pageNumber], from memory or from disk.
   ///
   /// Concurrent calls for the same page share one read: the reader can ask for

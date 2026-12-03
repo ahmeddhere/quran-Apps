@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
@@ -120,8 +121,10 @@ class PageAssetCache {
 
   /// Where a newer set of this width is downloaded while this one is still
   /// read, until [replaceWith] puts it in place.
-  PageAssetCache get staging =>
-      PageAssetCache(root: Directory(p.join(root.path, 'update')), width: width);
+  PageAssetCache get staging => PageAssetCache(
+    root: Directory(p.join(root.path, 'update')),
+    width: width,
+  );
 
   /// Puts [next] — a whole set of this width, downloaded at [staging] — in
   /// this one's place, and removes the lines it replaces.
@@ -200,6 +203,17 @@ class PageAssetCache {
       if (count < MushafWidth.linesPerPage) return false;
     }
     return true;
+  }
+
+  /// [hasEveryLineFile] on another isolate. It lists 604 folders — over 100 ms
+  /// on a low-end phone — so startup asks here and keeps its own thread free.
+  Future<bool> checkEveryLineFile() {
+    final root = this.root.path;
+    final width = this.width;
+    return Isolate.run(
+      () =>
+          PageAssetCache(root: Directory(root), width: width).hasEveryLineFile,
+    );
   }
 
   bool get hasLineInfo => lineInfoFile.existsSync();

@@ -55,19 +55,16 @@ class RecitationTimingSync {
       published[id] = files.single['version'] as String;
     }
 
-    final held = await _timings.readAll();
+    final held = await _timings.versions();
     final updated = <int>[];
     for (final id in known) {
       final version = published[id];
-      final rows = held[id];
+      final heldVersion = held[id];
       if (version == null) {
-        if (rows == null) continue;
+        if (heldVersion == null) continue;
         await _timings.replaceReciter(id, const []);
       } else {
-        if (rows != null &&
-            RecitationTimingDatabaseDataSource.fileVersion(rows) == version) {
-          continue;
-        }
+        if (heldVersion == version) continue;
         await _timings.replaceReciter(id, await _download(id, version));
       }
       updated.add(id);

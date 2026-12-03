@@ -33,21 +33,15 @@ import '../page_fit.dart';
 /// state: a page that genuinely cannot be produced shows blank paper rather
 /// than a message the reader can do nothing useful about.
 ///
-/// No fade-in, and deliberately no [AnimatedSwitcher]: a cross-fade between
-/// states was tried and rejected because it would fade the *paper* along
-/// with the ink switching from the blank state's fixed light sheet (see
-/// below) to the theme's real page colour — a shift a reader should never
-/// see happen. [build] just swaps the child outright, on the same frame the
-/// state changes.
+/// No fade-in, and deliberately no [AnimatedSwitcher]: it would fade the paper
+/// along with the ink. [build] just swaps the child outright, on the same
+/// frame the state changes.
 ///
 /// ### While there is nothing real to show
-/// The sheet behind the blank leaf is always [MushafColors.light]'s paper,
-/// never the ambient theme's: dark mode's own page colour is a deliberately
-/// near-black ground meant for ink once it exists (see [MushafColors.dark]'s
-/// own doc), and painting a leaf that colour before there is anything to
-/// paint on it reads as a hole in the screen rather than blank paper. Once
-/// the real page lands, the sheet switches to the theme's own
-/// [MushafColors.pageBackground] along with it.
+/// The blank leaf is the theme's own [MushafColors.pageBackground], the paper
+/// the page is about to land on. It was once always the light paper; in dark
+/// mode that flashed a bright cream sheet on every launch and every page not
+/// yet decoded.
 class QuranPageImage extends StatefulWidget {
   final int pageNumber;
 
@@ -131,7 +125,6 @@ class _QuranPageImageState extends State<QuranPageImage> {
     // the very frame it becomes true. See the class doc for why that matters
     // here specifically.
     final Widget content;
-    final Color background;
     if (page != null) {
       // The page raster is its own compositor layer, kept apart from the ayah
       // highlight, the Subac curtain and the selection toolbar that
@@ -150,14 +143,12 @@ class _QuranPageImageState extends State<QuranPageImage> {
           child: const SizedBox.expand(),
         ),
       );
-      background = colors.pageBackground;
     } else {
       content = const SizedBox.shrink();
-      background = MushafColors.light.pageBackground;
     }
 
     return ColoredBox(
-      color: background,
+      color: colors.pageBackground,
       child: SizedBox.expand(child: content),
     );
   }

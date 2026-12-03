@@ -91,9 +91,12 @@ Future<void> main() async {
   // or swiped away) carry on from the files already on disk. Shortly after
   // launch rather than at once, so the app is in front when their foreground
   // service starts and the first frame is not competing with them.
-  Timer(const Duration(seconds: 3), () {
+  Timer(const Duration(seconds: 3), () async {
+    // Any reciter's download may be cut by his timings (see
+    // [RecitationTimings]); they finish loading behind the first screen.
+    await dependencies.playback.queue.timings?.ready;
     dependencies.reciterDownloads.resumePending();
-    dependencies.tafsirDownloads?.resumePending();
+    unawaited(dependencies.tafsirDownloads?.resumePending());
   });
 }
 

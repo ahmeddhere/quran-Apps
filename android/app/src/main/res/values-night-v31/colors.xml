@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The night page's paper (AppPalette.mushafPageNight). Android 12+ only:
+         from there LaunchNightMode makes "night" the app's own theme choice.
+         Below it "night" is the phone's, and the app is light by default. -->
+    <color name="launch_paper">#070B1F</color>
+</resources>

@@ -34,6 +34,14 @@ class MainActivity : AudioServiceActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        LaunchNightMode.sync(this)
+    }
+
+    // The theme may have been changed since onCreate; the next launch's first
+    // screen is drawn before the app could say so.
+    override fun onStop() {
+        super.onStop()
+        LaunchNightMode.sync(this)
     }
 
     // Bridges the hardware volume keys to Dart for the reader's "Volume key

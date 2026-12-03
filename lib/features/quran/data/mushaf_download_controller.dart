@@ -82,6 +82,9 @@ class MushafDownloadController extends ChangeNotifier {
   int _verified = 0;
   final int _total = Mushaf.pageCount;
   Future<void>? _run;
+
+  /// The constructor's `knownWhole`; good for the first run only.
+  bool? _knownWhole;
   Timer? _autoRetryTimer;
   int _autoRetryAttempt = 0;
   bool _disposed = false;
@@ -92,14 +95,18 @@ class MushafDownloadController extends ChangeNotifier {
   /// runs.
   bool _holdAutoRetry = false;
 
+  /// [knownWhole] is [PageAssetCache.hasEveryLineFile] when the caller already
+  /// asked (startup does, off this thread); null looks at the disk here.
   MushafDownloadController({
     required MushafPageStore store,
     FreeSpaceProvider? freeSpace,
+    bool? knownWhole,
     @visibleForTesting Duration autoRetryBackoff = const Duration(seconds: 10),
   }) {
     _store = store;
     _freeSpace = freeSpace;
     _autoRetryBackoff = autoRetryBackoff;
+    _knownWhole = knownWhole;
     // A store with nothing behind it (tests) has nothing to download.
     if (!_store.isConfigured) {
       _status = MushafDownloadStatus.complete;
@@ -180,10 +187,23 @@ class MushafDownloadController extends ChangeNotifier {
 
     _set(status: MushafDownloadStatus.checking, downloaded: 0, verified: 0);
     try {
-      final wasWhole = cache.hasEveryLineFile;
+      final wasWhole = _knownWhole ?? cache.hasEveryLineFile;
+      _knownWhole = null;
       final needsDownload =
           !wasWhole || !cache.hasVersion(QuranImageConfig.imageVersion);
       final needsLineInfo = !cache.hasLineInfo;
+      // Every launch but the first: whole, current and verified before. Done
+      // without a wait, so the app's first frame is already the reader, and
+      // without dropping a page the store has decoded for it.
+      if (!needsDownload &&
+          !needsLineInfo &&
+          cache.isVerified(QuranImageConfig.imageVersion)) {
+        _finish();
+        cache.pinWidth().ignore();
+        unawaited(_store.removeLegacyPages());
+        unawaited(checkForUpdate());
+        return;
+      }
       // Asked before the download, so a set the host republishes while it
       // arrives is still seen as newer by the next [checkForUpdate].
       final published = needsDownload

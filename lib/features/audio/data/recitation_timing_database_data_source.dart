@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
 import 'package:sqflite/sqflite.dart';
@@ -9,6 +10,10 @@ import 'recitation_timing_table.dart';
 /// One ayah's span inside its surah's audio file, in milliseconds from the
 /// start of that file — exactly as the timing source gives it.
 typedef RecitationTiming = ({int surah, int ayah, int startMs, int endMs});
+
+/// One surah of one reciter as SQLite packs it: every ayah's
+/// `ayah,startMs,endMs`, joined by `;`.
+typedef PackedSurahTimings = ({int reciterId, int surah, String ayahs});
 
 /// Reads and writes `recitation_timings` rows in the user database.
 ///
@@ -43,16 +48,81 @@ class RecitationTimingDatabaseDataSource {
   }
 
   /// Every stored timing, grouped by reciter id.
-  Future<Map<int, List<RecitationTiming>>> readAll() {
-    return _guard('read recitation timings', () async {
-      final rows = await _db.query(RecitationTimingTable.name);
-      final byReciter = <int, List<RecitationTiming>>{};
-      for (final row in rows) {
-        (byReciter[row[RecitationTimingTable.columnReciterId]! as int] ??= [])
-            .add(_fromRow(row));
-      }
-      return byReciter;
+  Future<Map<int, List<RecitationTiming>>> readAll() async {
+    final packed = await readPacked();
+    return Isolate.run(() => unpack(packed));
+  }
+
+  /// The [fileVersion] of every reciter's stored timings, by reciter id.
+  /// Hashed on another isolate: 13 reciters are 81k lines of text.
+  Future<Map<int, String>> versions() async {
+    final packed = await readPacked();
+    return Isolate.run(
+      () => {
+        for (final MapEntry(:key, :value) in unpack(packed).entries)
+          key: fileVersion(value),
+      },
+    );
+  }
+
+  /// The reciters that have any stored timings.
+  Future<Set<int>> reciterIds() {
+    return _guard('list recitation timing reciters', () async {
+      final rows = await _db.rawQuery(
+        'SELECT DISTINCT ${RecitationTimingTable.columnReciterId} AS id '
+        'FROM ${RecitationTimingTable.name}',
+      );
+      return {for (final row in rows) row['id']! as int};
     });
+  }
+
+  /// Every stored timing — or only [reciterId]'s — a surah to a row.
+  ///
+  /// The table holds 6,236 rows a reciter, and each row sqflite returns is a
+  /// map decoded on the UI thread: reading it plainly cost ~700 ms of every
+  /// launch. Packed, a reciter is 114 rows, and [unpack] can run elsewhere.
+  Future<List<PackedSurahTimings>> readPacked({int? reciterId}) {
+    return _guard('read recitation timings', () async {
+      final rows = await _db.rawQuery(
+        'SELECT ${RecitationTimingTable.columnReciterId} AS r, '
+        '${RecitationTimingTable.columnSurahNumber} AS s, '
+        "group_concat(${RecitationTimingTable.columnAyahNumber} || ',' || "
+        "${RecitationTimingTable.columnStartMs} || ',' || "
+        "${RecitationTimingTable.columnEndMs}, ';') AS a "
+        'FROM ${RecitationTimingTable.name} '
+        '${reciterId == null ? '' : 'WHERE ${RecitationTimingTable.columnReciterId} = ? '}'
+        'GROUP BY r, s',
+        [?reciterId],
+      );
+      return [
+        for (final row in rows)
+          (
+            reciterId: row['r']! as int,
+            surah: row['s']! as int,
+            ayahs: row['a']! as String,
+          ),
+      ];
+    });
+  }
+
+  /// [packed] as timings, grouped by reciter id.
+  static Map<int, List<RecitationTiming>> unpack(
+    List<PackedSurahTimings> packed,
+  ) {
+    final byReciter = <int, List<RecitationTiming>>{};
+    for (final row in packed) {
+      final timings = byReciter[row.reciterId] ??= [];
+      for (final ayah in row.ayahs.split(';')) {
+        final [number, start, end] = ayah.split(',');
+        timings.add((
+          surah: row.surah,
+          ayah: int.parse(number),
+          startMs: int.parse(start),
+          endMs: int.parse(end),
+        ));
+      }
+    }
+    return byReciter;
   }
 
   /// Replaces [reciterId]'s timings with [timings] — or removes them, for an
@@ -86,13 +156,6 @@ class RecitationTimingDatabaseDataSource {
       });
     });
   }
-
-  static RecitationTiming _fromRow(Map<String, Object?> row) => (
-    surah: row[RecitationTimingTable.columnSurahNumber]! as int,
-    ayah: row[RecitationTimingTable.columnAyahNumber]! as int,
-    startMs: row[RecitationTimingTable.columnStartMs]! as int,
-    endMs: row[RecitationTimingTable.columnEndMs]! as int,
-  );
 
   /// Runs [action], re-throwing storage failures as [AppDatabaseException].
   static Future<T> _guard<T>(String what, Future<T> Function() action) async {
