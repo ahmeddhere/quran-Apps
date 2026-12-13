@@ -18,6 +18,7 @@ import '../features/audio/data/reciter_selection_controller.dart';
 import '../features/audio/data/tafsir_download_manager.dart';
 import '../features/audio/data/tafsir_playback_controller.dart';
 import '../features/audio/presentation/widgets/now_playing_top_bar.dart';
+import '../features/backup/data/quran_backup_service.dart';
 import '../features/bookmarks/presentation/bookmark_provider.dart';
 import '../features/hadith/data/hadith_audio_controller.dart';
 import '../features/hadith/data/hadith_search_history.dart';
@@ -53,6 +54,7 @@ import '../l10n/l10n.dart';
 import '../l10n/somali_fallback_localizations.dart';
 import 'dependencies.dart';
 import 'khatma_reminder_coordinator.dart';
+import 'prayer_schedule_refresher.dart';
 
 enum _Stage { download, language, permissions, reader }
 
@@ -141,10 +143,9 @@ class QuranApp extends StatelessWidget {
           value: dependencies.tafsirPlayback,
         ),
         // The Tafsiir downloads screen and its Audio Manager row — see
-        // [TafsirDownloadManager]. Nullable for the same reason as above, and
-        // `.value` because it lives as long as the app, so a download keeps
-        // going when its screen is closed.
-        ChangeNotifierProvider<TafsirDownloadManager?>.value(
+        // [TafsirDownloadManager]. One per timed sheikh; each lives as long as
+        // the app, so a download keeps going when its screen is closed.
+        Provider<List<TafsirDownloadManager>>.value(
           value: dependencies.tafsirDownloads,
         ),
         // The Audio Manager's recitation downloads — see
@@ -169,6 +170,7 @@ class QuranApp extends StatelessWidget {
         // and writes; TagProvider (below) only tracks the flat tag list, not
         // ayah membership — see its own doc for why.
         Provider<TagRepository>.value(value: dependencies.tags),
+        Provider<QuranBackupService?>.value(value: dependencies.backup),
         // Read per-page by the reader's highlight layer to render a reader's
         // interlinear word notes — like tag membership, not held reactively.
         Provider<WordNoteRepository>.value(value: dependencies.wordNotes),
@@ -291,7 +293,7 @@ class QuranApp extends StatelessWidget {
       // MaterialApp below, so no first-launch stage swap or route change ever
       // releases it — see its own doc.
       child: KeepScreenAwake(
-        child: _KhatmaReminderBinding(
+        child: _ReminderBinding(
           child: ThemeReveal(
             child:
                 Consumer4<
@@ -406,20 +408,21 @@ class QuranApp extends StatelessWidget {
   }
 }
 
-/// Creates [KhatmaReminderCoordinator] once both the providers it watches
-/// exist, and keeps it alive for as long as this subtree does — which, since
+/// Creates [KhatmaReminderCoordinator] and [PrayerScheduleRefresher] once the
+/// providers they read exist, and keeps them alive for as long as this subtree does — which, since
 /// [QuranApp] never rebuilds it away, is the app's whole life.
-class _KhatmaReminderBinding extends StatefulWidget {
+class _ReminderBinding extends StatefulWidget {
   final Widget child;
 
-  const _KhatmaReminderBinding({required this.child});
+  const _ReminderBinding({required this.child});
 
   @override
-  State<_KhatmaReminderBinding> createState() => _KhatmaReminderBindingState();
+  State<_ReminderBinding> createState() => _ReminderBindingState();
 }
 
-class _KhatmaReminderBindingState extends State<_KhatmaReminderBinding> {
+class _ReminderBindingState extends State<_ReminderBinding> {
   late final KhatmaReminderCoordinator _coordinator;
+  late final PrayerScheduleRefresher _prayerSchedule;
 
   @override
   void initState() {
@@ -430,11 +433,13 @@ class _KhatmaReminderBindingState extends State<_KhatmaReminderBinding> {
       context.read<ReadingSessionProvider>(),
       context.read<LocaleProvider>(),
     );
+    _prayerSchedule = PrayerScheduleRefresher(context.read<LocaleProvider>());
   }
 
   @override
   void dispose() {
     _coordinator.dispose();
+    _prayerSchedule.dispose();
     super.dispose();
   }
 

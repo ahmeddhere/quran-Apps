@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../quran/presentation/quran_labels.dart';
+import '../data/prayer_notification_service.dart';
 import '../domain/prayer_alerts.dart';
 import '../domain/prayer_times_calculator.dart';
 
@@ -122,3 +123,25 @@ String formatRemaining(AppLocalizations l10n, Duration remaining) {
       : l10n.prayerTimesHoursMinutes('$hours', '$minutes');
   return localizeDigits(text, l10n);
 }
+
+/// The wording of every prayer notification, in the interface language.
+PrayerNotificationText prayerNotificationText(AppLocalizations l10n) =>
+    PrayerNotificationText(
+      title: l10n.prayerName,
+      body: (p) => l10n.prayerNotificationBody(l10n.prayerName(p)),
+      channelName: l10n.prayerTimesTitle,
+      channelDescription: l10n.prayerNotifyBody,
+      // The two names used before per-prayer settings stay as they were.
+      channelNameFor: (mode, voice) => switch ((mode, voice)) {
+        (PrayerAlertMode.soundVibrate, final v?) => l10n.prayerChannelAdhan(
+          l10n.adhanVoiceLabel(v),
+        ),
+        (_, final v?) =>
+          '${l10n.prayerChannelAdhan(l10n.adhanVoiceLabel(v))}'
+              ' · ${l10n.prayerAlertModeName(mode)}',
+        (PrayerAlertMode.vibrate, null) => l10n.prayerChannelVibrate,
+        (_, null) =>
+          '${l10n.prayerTimesTitle} · ${l10n.prayerAlertModeName(mode)}',
+      },
+      stopAdhanLabel: l10n.prayerStopAdhan,
+    );

@@ -17,22 +17,32 @@ class ReciterDownloadJob {
   final Reciter reciter;
   final int? surah;
 
-  const ReciterDownloadJob(this.reciter, this.surah);
+  /// A job for the reciter's quran.app timing database alone.
+  final bool isDatabase;
 
-  bool get isAll => surah == null;
+  const ReciterDownloadJob(this.reciter, this.surah) : isDatabase = false;
+
+  const ReciterDownloadJob.database(this.reciter)
+    : surah = null,
+      isDatabase = true;
+
+  bool get isAll => surah == null && !isDatabase;
 
   /// What it is saved under, so a run the system killed resumes on launch.
-  String get key => _keyOf(reciter.id, surah);
+  String get key =>
+      isDatabase ? _databaseKeyOf(reciter.id) : _keyOf(reciter.id, surah);
 
   static String _keyOf(int reciterId, int? surah) =>
       '$reciterId:${surah ?? 'all'}';
 
+  static String _databaseKeyOf(int reciterId) => '$reciterId:db';
+
   bool sameAs(int reciterId, int? surah) =>
-      reciter.id == reciterId && this.surah == surah;
+      !isDatabase && reciter.id == reciterId && this.surah == surah;
 
   /// Whether this job also fetches [surah] of [reciterId].
   bool covers(int reciterId, int surah) =>
-      reciter.id == reciterId && (isAll || this.surah == surah);
+      !isDatabase && reciter.id == reciterId && (isAll || this.surah == surah);
 }
 
 /// The Audio Manager's recitation downloads — a Surah of a reciter, or all of
@@ -67,6 +77,9 @@ class ReciterDownloadManager extends ChangeNotifier {
   double? _currentProgress;
   bool _cancelCurrent = false;
 
+  /// The whole-surah file in flight: which surah, bytes in, and its size.
+  ({int surah, int received, int? total})? _currentBytes;
+
   /// Jobs that failed, and why — kept so the screen can say so even if the
   /// reader was elsewhere when it happened. Cleared when queued again.
   final Map<String, Object> _failures = {};
@@ -100,6 +113,32 @@ class ReciterDownloadManager extends ChangeNotifier {
   /// Progress of the job running now, 0 → 1, if it is this one.
   double? progressOf(int reciterId, {int? surah}) =>
       isDownloading(reciterId, surah: surah) ? (_currentProgress ?? 0) : null;
+
+  /// Bytes of the surah file [reciterId]'s current job is fetching — for
+  /// "Downloaded X MB / Y MB of surah N". Null when none is in flight.
+  ({int surah, int received, int? total})? bytesOf(int reciterId) =>
+      _current?.reciter.id == reciterId ? _currentBytes : null;
+
+  bool isDownloadingDatabase(int reciterId) =>
+      (_current?.isDatabase ?? false) && _current!.reciter.id == reciterId;
+
+  bool isDatabaseQueued(int reciterId) =>
+      _queue.any((job) => job.isDatabase && job.reciter.id == reciterId);
+
+  double? databaseProgressOf(int reciterId) =>
+      isDownloadingDatabase(reciterId) ? (_currentProgress ?? 0) : null;
+
+  Object? databaseFailureOf(int reciterId) =>
+      _failures[ReciterDownloadJob._databaseKeyOf(reciterId)];
+
+  /// Queues [reciter]'s quran.app timing database (see
+  /// `AudioManagerController.downloadTimingDatabase`).
+  void downloadDatabase(Reciter reciter) {
+    if (isDownloadingDatabase(reciter.id) || isDatabaseQueued(reciter.id)) {
+      return;
+    }
+    _enqueue(ReciterDownloadJob.database(reciter));
+  }
 
   /// Why this job last failed, or null if it did not.
   Object? failureOf(int reciterId, {int? surah}) =>
@@ -155,6 +194,8 @@ class ReciterDownloadManager extends ChangeNotifier {
       if (reciter == null) continue;
       if (parts[1] == 'all') {
         downloadAll(reciter);
+      } else if (parts[1] == 'db') {
+        downloadDatabase(reciter);
       } else {
         final surah = surahs[int.tryParse(parts[1])];
         if (surah != null) downloadSurah(reciter, surah);
@@ -224,17 +265,46 @@ class ReciterDownloadManager extends ChangeNotifier {
         notifyListeners();
       }
 
+      if (job.isDatabase) {
+        await _audio.downloadTimingDatabase(
+          job.reciter,
+          onBytes: (received, total) {
+            if (total == null || total <= 0) return;
+            onFraction((received / total).clamp(0.0, 1.0));
+          },
+        );
+        return ok = true;
+      }
+
+      // As quran_android does: a gapless reciter's timing database comes
+      // with its first surah. Not fatal — the synced timings still play.
+      if (_audio.hasTimingDatabase(job.reciter) &&
+          !_audio.isTimingDatabaseDownloaded(job.reciter)) {
+        try {
+          await _audio.downloadTimingDatabase(job.reciter);
+        } catch (error) {
+          debugPrint('ReciterDownloadManager: no timing database ($error)');
+        }
+      }
+
+      // Not notified on its own: the fraction callback right beside it is.
+      void onSurahBytes(int surah, int received, int? total) {
+        _currentBytes = (surah: surah, received: received, total: total);
+      }
+
       final surah = job.surah;
       final strategy = surah == null
           ? _audio.strategyForAllSurahs(
               job.reciter,
               onFraction: onFraction,
+              onSurahBytes: onSurahBytes,
               isCancelled: () => _cancelCurrent,
             )
           : _audio.strategyForSurah(
               job.reciter,
               _audio.surahs.firstWhere((s) => s.number == surah),
               onFraction: onFraction,
+              onSurahBytes: onSurahBytes,
               isCancelled: () => _cancelCurrent,
             );
       ok = await strategy.downloadFiles();
@@ -245,6 +315,7 @@ class ReciterDownloadManager extends ChangeNotifier {
     } finally {
       _current = null;
       _currentProgress = null;
+      _currentBytes = null;
       _cancelCurrent = false;
       _revision++;
       unawaited(_save());

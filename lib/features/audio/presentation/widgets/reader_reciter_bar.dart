@@ -48,6 +48,13 @@ class ReaderReciterBar extends StatelessWidget {
   static const double _buttonSize = 32;
 
   Future<void> _togglePlayPause(BuildContext context) async {
+    // Not on the phone yet: pick the reciter first, then download only his.
+    if (context.read<AudioDownloadController>().needsDownloadForPage(
+      pageNumber,
+    )) {
+      if (!await ReciterPickerSheet.pickBeforeDownload(context)) return;
+      if (!context.mounted) return;
+    }
     try {
       await context.read<AudioDownloadController>().playCurrentPage(pageNumber);
     } catch (error) {

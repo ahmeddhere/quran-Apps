@@ -272,8 +272,7 @@ class AudioPlaybackService extends ChangeNotifier {
       _publishedAyah == queue.currentAyah;
 
   Future<void> pause() async {
-    if (_state == PlaybackState.preparing &&
-        _loadInFlight == _loadGeneration) {
+    if (_state == PlaybackState.preparing && _loadInFlight == _loadGeneration) {
       // Pressed in the hop to the next ayah: nothing is sounding yet to
       // pause, and ignoring it would let that ayah start regardless.
       _pauseWhenLoaded = true;
@@ -695,7 +694,12 @@ class AudioPlaybackService extends ChangeNotifier {
     if (runEnd != null && runEnd > end) {
       await engine.setClip(start: start, end: runEnd);
       _duration = end - start;
-      _run = (clipStart: start, clipEnd: runEnd, ayahStart: start, ayahEnd: end);
+      _run = (
+        clipStart: start,
+        clipEnd: runEnd,
+        ayahStart: start,
+        ayahEnd: end,
+      );
     } else {
       _duration = await engine.setClip(start: start, end: end) ?? end - start;
     }

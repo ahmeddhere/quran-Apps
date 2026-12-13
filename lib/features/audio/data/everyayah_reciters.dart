@@ -1,4 +1,5 @@
 import '../domain/reciter.dart';
+import 'audio_catalog.dart';
 
 /// Reciter catalog served from EveryAyah.com's `/data/` folder — the app's
 /// default (and, for now, only) source of ayah-by-ayah recitation audio.
@@ -34,7 +35,12 @@ class EveryAyahReciters {
 
   static const String dataBaseUrl = 'https://everyayah.com/data/';
 
-  static const List<Reciter> all = [
+  /// The gapped reciters on offer: [bundled], plus any the server's audio
+  /// catalog adds or hides (see `AudioCatalog`).
+  static List<Reciter> get all => AudioCatalog.current.gapped;
+
+  /// The reciters this build ships with — the catalog's offline fallback.
+  static const List<Reciter> bundled = [
     Reciter(
       id: 1,
       name: 'Abdul Basit Abdul Samad',

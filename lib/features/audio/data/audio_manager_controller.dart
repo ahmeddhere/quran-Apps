@@ -13,6 +13,8 @@ import '../domain/reciter_repository.dart';
 import '../domain/storage_checker.dart';
 import '../domain/surah_download_status.dart';
 import 'gapped_download_strategy.dart';
+import 'quran_app_timing_database.dart';
+import 'recitation_timings.dart';
 import 'reciter_audio_directory.dart';
 
 /// Everything the Audio Manager screens need, in one dependency: the reciter
@@ -30,6 +32,10 @@ class AudioManagerController {
   final QuranMetadataRepository quranMetadata;
   final Directory audioRoot;
 
+  /// Reloaded after a timing database lands, so playback and highlighting
+  /// use it at once. Null in tests that have none.
+  final RecitationTimings? timings;
+
   const AudioManagerController({
     required this.reciters,
     required this.downloads,
@@ -37,7 +43,32 @@ class AudioManagerController {
     required this.freeSpaceProvider,
     required this.quranMetadata,
     required this.audioRoot,
+    this.timings,
   });
+
+  /// Whether [reciter] has a quran.app timing database at all.
+  bool hasTimingDatabase(Reciter reciter) =>
+      reciter.isGapless && reciter.databaseName != null;
+
+  bool isTimingDatabaseDownloaded(Reciter reciter) =>
+      QuranAppTimingDatabase.isDownloaded(audioRoot, reciter);
+
+  /// Downloads [reciter]'s timing database once, then reloads [timings].
+  Future<void> downloadTimingDatabase(
+    Reciter reciter, {
+    void Function(int received, int? total)? onBytes,
+  }) async {
+    if (!hasTimingDatabase(reciter) || isTimingDatabaseDownloaded(reciter)) {
+      return;
+    }
+    await QuranAppTimingDatabase.download(
+      audioRoot,
+      reciter,
+      downloader,
+      onBytes: onBytes,
+    );
+    await timings?.reload();
+  }
 
   /// Every reciter in display order — see [ReciterRepository.getReciters].
   List<Reciter> get allReciters => reciters.getReciters();
@@ -77,6 +108,7 @@ class AudioManagerController {
     Surah surah, {
     void Function(int completed, int total)? onProgress,
     void Function(double fraction)? onFraction,
+    void Function(int surah, int received, int? total)? onSurahBytes,
     bool Function()? isCancelled,
   }) => GappedDownloadStrategy(
     startSurah: surah.number,
@@ -94,6 +126,7 @@ class AudioManagerController {
     downloadRegistry: downloads,
     onProgress: onProgress,
     onFraction: onFraction,
+    onSurahBytes: onSurahBytes,
     isCancelled: isCancelled,
   );
 
@@ -104,6 +137,7 @@ class AudioManagerController {
     Reciter reciter, {
     void Function(int completed, int total)? onProgress,
     void Function(double fraction)? onFraction,
+    void Function(int surah, int received, int? total)? onSurahBytes,
     bool Function()? isCancelled,
   }) {
     final surahs = quranMetadata.getSurahs();
@@ -124,6 +158,7 @@ class AudioManagerController {
       downloadRegistry: downloads,
       onProgress: onProgress,
       onFraction: onFraction,
+      onSurahBytes: onSurahBytes,
       isCancelled: isCancelled,
     );
   }

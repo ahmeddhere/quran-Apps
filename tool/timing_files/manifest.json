@@ -1,0 +1,117 @@
+{
+ "format": 1,
+ "sets": [
+  {
+   "kind": "quran",
+   "id": 41,
+   "name": "Minshawi Murattal",
+   "version": "36bc18206c05ea4f337b3a4b5fb11f35ae19481f53c63369f961b3fec4ddb000",
+   "records": 6236
+  },
+  {
+   "kind": "quran",
+   "id": 42,
+   "name": "Badr Al-Turki",
+   "version": "6c729ec44e2bab4cb404636c00269ffbc77b08112e29581ee028c68c836a0676",
+   "records": 6236
+  },
+  {
+   "kind": "quran",
+   "id": 43,
+   "name": "Tawfeeq As-Sawa'igh",
+   "version": "a8116b545cf71bb405b69d77a55b1c68e872d6d49b325f76dca7e21f017499ab",
+   "records": 6236
+  },
+  {
+   "kind": "quran",
+   "id": 44,
+   "name": "Alijon Qari",
+   "version": "cf4547f6126d0a97f59422942032068b21ab712e89f626e285bec73e2cd17d7b",
+   "records": 6236
+  },
+  {
+   "kind": "quran",
+   "id": 45,
+   "name": "Ahmad Tahoun",
+   "version": "d1f7aa3790631e16732d3fcb2668c7134a8e79b0c157cbdd8ba3276d9e01b713",
+   "records": 6236
+  },
+  {
+   "kind": "quran",
+   "id": 46,
+   "name": "Raad Al-Kurdi",
+   "version": "9d27eb808f4ed725cfe18c4e8a69c9bf606b6ecbb8de074300bf85d8c46bf22f",
+   "records": 6236
+  },
+  {
+   "kind": "quran",
+   "id": 47,
+   "name": "Abdulrahman Al-Shahat",
+   "version": "772f1de0eb2d8cb238618c1b10f7e6a2e5a44a662ebdca841d7535bc8ba3b998",
+   "records": 6236
+  },
+  {
+   "kind": "quran",
+   "id": 48,
+   "name": "Bandar Baleela",
+   "version": "a798f18100713dd06548a07e23ddac49a7c426965baec49df818edc1a867eaa8",
+   "records": 6236
+  },
+  {
+   "kind": "quran",
+   "id": 49,
+   "name": "Farman Shawani",
+   "version": "90dd4f707fd4ee1eb6651a22e4c48595854aa39991a062ec84c9e41638763757",
+   "records": 6236
+  },
+  {
+   "kind": "quran",
+   "id": 50,
+   "name": "Peshawa Al-Kurdi",
+   "version": "abb2b19d94378efa5a63f91ab43321ab75fd666454010f138752beb4df468b83",
+   "records": 6236
+  },
+  {
+   "kind": "quran",
+   "id": 51,
+   "name": "Abdullah Awad Al-Juhany",
+   "version": "d646d4aa3a59d4526f02fc04cf6f63ffa72797e923ffd350457a2b82932de9f2",
+   "records": 6339
+  },
+  {
+   "kind": "quran",
+   "id": 52,
+   "name": "Abdulaziz Az-Zahrani",
+   "version": "5b47f0ea58a155cffbaa727a81ba26df47402d10dd599dbd28c51e26efa6432d",
+   "records": 6236
+  },
+  {
+   "kind": "quran",
+   "id": 53,
+   "name": "Abdur-Rashid Sufi",
+   "version": "0b24d2d1e487130c721e8e14a1821f84b2c3ba2b7f33af13dbb20f86b8a3d141",
+   "records": 6236
+  },
+  {
+   "kind": "tafsir",
+   "id": 1,
+   "name": "Sheekh Abdiqani Cayni",
+   "version": "d838e775a03cdbb7e8201597ebd176ff3b11586517bdc6f2f43376d0f99a1345",
+   "records": 6236
+  },
+  {
+   "kind": "tafsir",
+   "id": 8,
+   "name": "Tafsiir - Sh. Dr. Ali Mohamed Salah",
+   "version": "c9fb60b38b15fc55b69b12f11593561871525d699db99730995ec7460bdd4cae",
+   "records": 6236
+  },
+  {
+   "kind": "hadith_tafsir",
+   "id": 1,
+   "name": "Hadith Tafsir - Sahih al-Bukhari",
+   "version": "04e46cf883f03abdc4dd46c7e25d2ceeda233c5a84c09ba862d43c0975558c61",
+   "records": 7088
+  }
+ ]
+}

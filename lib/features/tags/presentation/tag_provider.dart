@@ -74,6 +74,16 @@ class TagProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Re-reads the tag list from storage — after a backup import replaced it.
+  /// A failed read keeps the list as it was.
+  Future<void> reload() async {
+    try {
+      _apply(await _repository.getTags());
+    } catch (error) {
+      debugPrint('TagProvider: could not reload tags: $error');
+    }
+  }
+
   // ---- internals ----------------------------------------------------------
 
   List<Tag> _snapshot() => List.of(_tags);

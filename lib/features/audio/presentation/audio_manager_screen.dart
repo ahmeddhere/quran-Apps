@@ -35,7 +35,7 @@ class AudioManagerScreen extends StatelessWidget {
         .allReciters
         .length;
     final sheikhCount = TafsirSheikhsScreen.sheikhCount(
-      timed: context.read<TafsirDownloadManager?>(),
+      timed: context.read<List<TafsirDownloadManager>?>() ?? const [],
       playback: context.read<TafsirPlaybackController?>(),
     );
 

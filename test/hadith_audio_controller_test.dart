@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:quran_app/core/audio/audio_format_policy.dart';
 import 'package:quran_app/features/audio/data/tafsir_audio_store.dart';
 import 'package:quran_app/features/hadith/data/hadith_audio_config.dart';
 import 'package:quran_app/features/hadith/data/hadith_audio_controller.dart';
@@ -58,6 +59,12 @@ Future<void> settle() async {
 }
 
 void main() {
+  // These fakes serve any file name; Opus-first ordering is covered by
+  // audio_format_policy_test.dart, so here the declared format is asked.
+  setUpAll(() => AudioFormatPolicy.debugPlaysOpusOverride = false);
+  tearDownAll(() => AudioFormatPolicy.debugPlaysOpusOverride = null);
+  setUp(AudioFormatAvailability.instance.clear);
+
   group('HadithAudioConfig', () {
     final config = HadithAudioConfig(
       baseUrl: Uri.parse('https://example.org/Hadith_audio'),
@@ -424,7 +431,7 @@ void main() {
 
     test('prefetch skips a hadith not recorded yet and carries on', () async {
       controller = build(
-        (request) async => request.url.pathSegments.last == '0003.mp3'
+        (request) async => request.url.pathSegments.last.startsWith('0003.')
             ? http.Response('not found', 404)
             : http.Response.bytes([1], 200),
       );
@@ -435,9 +442,13 @@ void main() {
         _hadith(4, 4),
       ]);
 
+      // 0003 is asked in every fallback format before it is skipped.
       expect(requested.map((url) => url.pathSegments.last), [
         '0002.mp3',
         '0003.mp3',
+        '0003.m4a',
+        '0003.aac',
+        '0003.ogg',
         '0004.mp3',
       ]);
 
@@ -586,7 +597,7 @@ void main() {
 
     test('a hadith missing on the server is skipped, not a stop', () async {
       controller = build(
-        (request) async => request.url.path.endsWith('0002.mp3')
+        (request) async => request.url.path.contains('/0002.')
             ? http.Response('', 404)
             : http.Response.bytes([1], 200),
       );

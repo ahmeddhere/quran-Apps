@@ -20,6 +20,7 @@ void main() {
     Future<WordNoteDialogResult?> openDialog(
       WidgetTester tester, {
       String? existingText,
+      String? word,
     }) async {
       WordNoteDialogResult? result;
       await tester.pumpWidget(
@@ -33,6 +34,7 @@ void main() {
                     result = await WordNoteDialog.show(
                       context,
                       existingText: existingText,
+                      word: word,
                     );
                   },
                   child: const Text('open'),
@@ -117,6 +119,19 @@ void main() {
         find.byKey(WordNoteDialog.fieldKey),
       );
       expect(field.controller!.text, 'old note');
+    });
+
+    testWidgets('shows the held word above the field, only when given', (
+      tester,
+    ) async {
+      await openDialog(tester);
+      expect(find.byKey(WordNoteDialog.wordKey), findsNothing);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      await openDialog(tester, word: 'ٱلرَّحۡمَٰنِ');
+      expect(find.byKey(WordNoteDialog.wordKey), findsOneWidget);
+      expect(find.text('ٱلرَّحۡمَٰنِ'), findsOneWidget);
     });
   });
 

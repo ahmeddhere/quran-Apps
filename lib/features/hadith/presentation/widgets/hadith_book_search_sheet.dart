@@ -14,13 +14,32 @@ import '../../domain/hadith_chapter.dart';
 import '../hadith_provider.dart';
 import 'hadith_list_tile.dart';
 
-/// "البحث في الكتاب" — a query that's all digits is looked up as a hadith
-/// number within [book] rather than as text (nobody typing "12" wants
-/// hadiths whose text happens to contain that numeral); anything else
-/// searches the whole corpus (`HadithProvider.search` has no per-book query
-/// of its own) and keeps only [book]'s own results, rather than adding a
-/// book-scoped repository method for what is otherwise the same search the
-/// global Hadith search screen already runs.
+/// Searches [book] alone — a query that's all digits is looked up as a hadith
+/// number within it rather than as text (nobody typing "12" wants hadiths
+/// whose text happens to contain that numeral); anything else searches the
+/// whole corpus (`HadithProvider.search` has no per-book query of its own)
+/// and keeps only [book]'s own results, rather than adding a book-scoped
+/// repository method for what is otherwise the same search the global Hadith
+/// search screen already runs.
+Future<({List<Hadith> results, bool byNumber})> searchInHadithBook(
+  HadithProvider provider,
+  HadithBook book,
+  String query,
+) async {
+  // The same number parsing the global search uses, so ٧١٥ typed on an
+  // Arabic keyboard is a number lookup here too rather than a text search.
+  final number = hadithNumberQuery(query);
+  final results = number != null
+      ? (await provider.hadithsForBook(
+          book,
+        )).where((h) => h.hasNumber(number)).toList()
+      : (await provider.search(
+          query,
+        )).where((h) => h.bookId == book.id).toList();
+  return (results: results, byNumber: number != null);
+}
+
+/// "البحث في الكتاب" — [searchInHadithBook] in a sheet of its own.
 ///
 /// [initialQuery] starts the sheet already searching — what "go to hadith
 /// N" opens when N sits in several chapters (see `resolveHadithNumber`).
@@ -109,23 +128,16 @@ class _HadithBookSearchSheetState extends State<_HadithBookSearchSheet> {
 
   Future<void> _run(String query) async {
     final token = ++_token;
-    final provider = context.read<HadithProvider>();
-    // The same number parsing the global search uses, so ٧١٥ typed on an
-    // Arabic keyboard is a number lookup here too rather than a text search.
-    final asHadithNumber = hadithNumberQuery(query);
-
-    final results = asHadithNumber != null
-        ? (await provider.hadithsForBook(
-            widget.book,
-          )).where((h) => h.hasNumber(asHadithNumber)).toList()
-        : (await provider.search(
-            query,
-          )).where((h) => h.bookId == widget.book.id).toList();
+    final (:results, :byNumber) = await searchInHadithBook(
+      context.read<HadithProvider>(),
+      widget.book,
+      query,
+    );
 
     if (!mounted || token != _token) return;
     setState(() {
       _results = results;
-      _byNumber = asHadithNumber != null;
+      _byNumber = byNumber;
       _isSearching = false;
     });
   }

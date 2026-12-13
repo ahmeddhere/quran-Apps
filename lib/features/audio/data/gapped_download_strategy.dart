@@ -8,6 +8,7 @@ import '../../quran/domain/quran_metadata_repository.dart';
 import '../domain/audio_download_repository.dart';
 import '../domain/audio_downloader.dart';
 import '../domain/audio_file_naming.dart';
+import '../domain/audio_format.dart';
 import '../domain/audio_size_estimate.dart';
 import '../domain/download_strategy.dart';
 import '../domain/local_audio_files.dart';
@@ -19,8 +20,10 @@ import 'recitation_timings.dart';
 /// Downloads one EveryAyah/data file per ayah in `[startSurah:startAyah,
 /// endSurah:endAyah]`, inclusive, for [reciter].
 ///
-/// An [Reciter.isGapless] reciter only has whole-surah files (`SSS.mp3`, up
-/// to ~124 MB). A surah the range covers whole is fetched as that file; one
+/// An [Reciter.isGapless] reciter only has whole-surah files (`SSS.opus` or
+/// `SSS.mp3`, see [surahAudioFormatFor]; up to ~124 MB as MP3, about half
+/// that as Opus). A surah already on disk in either format is skipped, so an
+/// MP3 fetched before Opus support is never fetched again. A surah the range covers whole is fetched as that file; one
 /// it covers only part of — a page or a juz inside Al-Baqarah — is fetched
 /// an ayah at a time, each ayah cut out of the surah file by HTTP range at
 /// its [timings] span and saved as its own `SSSAAA.mp3`, so the Download
@@ -90,6 +93,11 @@ class GappedDownloadStrategy implements DownloadStrategy {
   /// most once per tenth of a percent, and once after every file.
   final void Function(double fraction)? onFraction;
 
+  /// A whole-surah file's bytes as they arrive: which surah, how many bytes
+  /// are in, and the file's size when the server says — what "Downloaded
+  /// X MB / Y MB of surah N" is drawn from.
+  final void Function(int surah, int received, int? total)? onSurahBytes;
+
   /// Polled before each file this run would otherwise fetch. Once it
   /// answers true, [downloadFiles] stops without fetching anything more —
   /// files already resolved before that point are left on disk, exactly as
@@ -118,6 +126,7 @@ class GappedDownloadStrategy implements DownloadStrategy {
     this.downloadRegistry,
     this.onProgress,
     this.onFraction,
+    this.onSurahBytes,
     this.isCancelled,
     this.timings,
     this.extension = 'mp3',
@@ -144,6 +153,22 @@ class GappedDownloadStrategy implements DownloadStrategy {
   /// for one that cannot be cut by time.
   final Map<Uri, Future<Mp3Layout?>> _layouts = {};
 
+  /// Each whole-surah file's surah number, for [onSurahBytes].
+  final Map<String, int> _surahOfFile = {};
+
+  /// Whether [name] is on disk — for a whole-surah file, in either format.
+  bool _present(String name) {
+    if (audioFileExists(destinationDirectory, name)) return true;
+    final surah = _surahOfFile[name];
+    return surah != null &&
+        allowedExtensions.any(
+          (ext) => audioFileExists(
+            destinationDirectory,
+            AudioFileNaming.surahFileNameFor(surah, ext),
+          ),
+        );
+  }
+
   @override
   int fileCount() => _requiredFiles.length;
 
@@ -154,7 +179,7 @@ class GappedDownloadStrategy implements DownloadStrategy {
   /// [estimatedBytesPerAyahFile] for why an exact size isn't assumed.
   int estimatedBytesRequired() =>
       _requiredFiles.keys
-          .where((name) => !audioFileExists(destinationDirectory, name))
+          .where((name) => !_present(name))
           .fold(0, (sum, name) => sum + (_ayahsPerFile[name] ?? 1)) *
       estimatedBytesPerAyahFile;
 
@@ -186,7 +211,7 @@ class GappedDownloadStrategy implements DownloadStrategy {
       if (isCancelled?.call() ?? false) return false;
       final slice = _slices[entry.key];
       final present =
-          audioFileExists(destinationDirectory, entry.key) ||
+          _present(entry.key) ||
           (slice != null &&
               audioFileExists(destinationDirectory, slice.surahFile));
       if (!present) {
@@ -196,7 +221,12 @@ class GappedDownloadStrategy implements DownloadStrategy {
           try {
             final layout = slice == null ? null : await _layoutOf(entry.value);
             if (slice == null) {
-              bytes = await _downloadWhole(entry.value, completed, total);
+              bytes = await _downloadWhole(
+                entry.value,
+                completed,
+                total,
+                surah: _surahOfFile[entry.key],
+              );
             } else if (layout == null) {
               // Not cuttable by time: the whole surah file, which then serves
               // every other ayah of it in this run too.
@@ -257,15 +287,23 @@ class GappedDownloadStrategy implements DownloadStrategy {
 
   /// The whole file at [url], reporting [onFraction] as its bytes arrive —
   /// [completed] of [total] files are already in.
-  Future<Uint8List> _downloadWhole(Uri url, int completed, int total) {
+  Future<Uint8List> _downloadWhole(
+    Uri url,
+    int completed,
+    int total, {
+    int? surah,
+  }) {
     final report = onFraction;
+    final bytes = surah == null ? null : onSurahBytes;
     final downloader = this.downloader;
-    if (report == null || downloader is! ProgressAudioDownloader) {
+    if ((report == null && bytes == null) ||
+        downloader is! ProgressAudioDownloader) {
       return downloader.download(url);
     }
     var lastPermille = -1;
     return downloader.downloadWithProgress(url, (received, length) {
-      if (length == null || length <= 0) return;
+      bytes?.call(surah!, received, length);
+      if (report == null || length == null || length <= 0) return;
       final permille = (received * 1000 ~/ length).clamp(0, 1000);
       if (permille == lastPermille) return;
       lastPermille = permille;
@@ -298,18 +336,25 @@ class GappedDownloadStrategy implements DownloadStrategy {
       for (final (surah, ayah) in _ayahsInRange()) {
         (bySurah[surah] ??= []).add(ayah);
       }
+      final format = surahAudioFormatFor(reciter);
       for (final MapEntry(key: surah, value: ayahs) in bySurah.entries) {
-        final surahFile = AudioFileNaming.surahFileNameFor(surah, extension);
+        final surahFile = AudioFileNaming.surahFileNameFor(
+          surah,
+          format.extension,
+        );
         final ayahCount = quranMetadata
             .getSurahs()
             .firstWhere((s) => s.number == surah)
             .ayahCount;
-        final slices = ayahs.length < ayahCount
+        // An ayah is cut out by MP3 byte range (see [Mp3Layout]); an Opus
+        // file has no such layout, so it is always fetched whole.
+        final slices = ayahs.length < ayahCount && format.extension == 'mp3'
             ? _slicesOf(surah, ayahs, surahFile)
             : null;
         if (slices == null) {
-          files[surahFile] = _urlFor(surahFile);
+          files[surahFile] = Uri.parse('${format.baseUrl}$surahFile');
           _ayahsPerFile[surahFile] = ayahCount;
+          _surahOfFile[surahFile] = surah;
           continue;
         }
         for (final MapEntry(key: name, value: slice) in slices.entries) {

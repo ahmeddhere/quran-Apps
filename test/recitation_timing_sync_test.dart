@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io' show HttpDate;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -9,29 +8,30 @@ import 'package:quran_app/features/audio/data/recitation_timing_database_data_so
 import 'package:quran_app/features/audio/data/recitation_timing_sync.dart';
 import 'package:quran_app/features/audio/data/recitation_timing_table.dart';
 import 'package:quran_app/features/audio/data/recitation_timings.dart';
-import 'package:quran_app/features/audio/data/signed_timing_client.dart';
-import 'package:quran_app/features/audio/data/tafsir_timing_cipher.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:quran_app/features/audio/data/timing_files.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-// From the quran-image server's own code (quran_image/tafsir_timings.py), app
-// key bytes 32..63: [_sealed] is `seal(*response_keys(APP, _nonce), gzip(...))`
-// of {"reciter_id":101,"file_name":"ayah_timings","timings":[[1,1,0,6000],
-// [1,2,6000,11000]]}, [_version] its `file_version("ayah_timings", ...)`.
-final _appKey = [for (var i = 32; i < 64; i++) i];
-const _nonce = '0000000000000000000000000000000a';
+// [_version] is the publisher's `file_version("ayah_timings", ...)` of
+// [[1,1,0,6000],[1,2,6000,11000]].
 const _version =
     'fa468615b24903c51199443c6fa82494e889605085d757d1e98f1d398b703dce';
-const _sealed =
-    'UVRUMU/WwvQw3Kd3i1Plk4iFljybF/0JVb60hfKRURvdON0SLUiQiD3mdzuRigLTS7BqftNt'
-    '55xqnjczfa/12/re4xmfKN5yakHq7y5sKr1YFiiiexV7oY2KXXnUT89RHeOpHqjySVD0VlIk'
-    '5Zb5fqObLrAxZ6BAH8TebGzS+jHkG5jNgYvRFGcjBYfmpYhmet0=';
+
+/// Juhany: 101 on the phone, catalog 51, so quran/51 on the server.
+const _juhany = 101;
+const _juhanySet = 51;
+const _file = 'quran/$_juhanySet/$_version.json';
 
 void main() {
-  test('timings are asked of the server root, never under /data', () {
-    // A build without config/dev.json has `/data` on the page renderer's URL;
-    // `/data/v1/recitation-timings/...` is a 404 there.
-    expect(SignedTimingClient.defaultBaseUrl.path, '/');
+  test('timings are asked of /data/timings on the page server', () {
+    expect(TimingFiles.defaultBaseUrl.path, '/data/timings');
+    expect(TimingFiles.defaultBaseUrl.scheme, 'https');
+  });
+
+  test('a gapless reciter is published under his catalog id', () {
+    expect(RecitationTimingSync.setIdOf(101), 51);
+    expect(RecitationTimingSync.setIdOf(103), 53);
+    expect(RecitationTimingSync.setIdOf(41), 41);
+    expect(RecitationTimingSync.setIdOf(50), 50);
   });
 
   setUpAll(() {
@@ -39,15 +39,11 @@ void main() {
     databaseFactory = databaseFactoryFfi;
   });
 
-  final cipher = TafsirTimingCipher(_appKey);
-  final serverNow = DateTime.utc(2027, 1, 15, 8);
-
   late Database db;
   late RecitationTimingDatabaseDataSource timings;
-  late SharedPreferences prefs;
   late List<String> requested;
 
-  /// What the manifest lists: reciter id -> version.
+  /// What the manifest lists: set id -> version.
   late Map<int, String> published;
 
   /// How many more requests fail the way a keep-alive connection the server
@@ -55,35 +51,24 @@ void main() {
   late int dropped;
 
   http.Client server() => MockClient((request) async {
-    // /v1/recitation-timings/<endpoint>
-    expect(request.url.pathSegments.take(2), ['v1', 'recitation-timings']);
-    final endpoint = request.url.pathSegments.skip(2).join('/');
-    requested.add(endpoint);
-    if (endpoint != 'manifest' && dropped > 0) {
+    // /timings/<path>
+    final path = request.url.pathSegments.skip(1).join('/');
+    requested.add(path);
+    if (path != 'manifest.json' && dropped > 0) {
       dropped--;
       throw http.ClientException(
         'Connection closed before full header was received',
         request.url,
       );
     }
-    final h = request.headers;
-    final valid =
-        h['X-TT-Sig'] ==
-        cipher.sign(
-          endpoint: endpoint,
-          device: h['X-TT-Device']!,
-          time: h['X-TT-Time']!,
-          nonce: h['X-TT-Nonce']!,
-        );
-    final date = {'date': HttpDate.format(serverNow)};
-    if (!valid) return http.Response('', 404, headers: date);
-    if (endpoint == 'manifest') {
+    if (path == 'manifest.json') {
       return http.Response(
         jsonEncode({
-          'format': 3,
-          'reciters': [
+          'format': 1,
+          'sets': [
             for (final MapEntry(:key, :value) in published.entries)
               {
+                'kind': 'quran',
                 'id': key,
                 'name': 'Reciter $key',
                 'files': [
@@ -93,21 +78,29 @@ void main() {
           ],
         }),
         200,
-        headers: date,
       );
     }
-    return http.Response.bytes(base64.decode(_sealed), 200, headers: date);
+    if (path != _file) return http.Response('', 404);
+    return http.Response.bytes(
+      utf8.encode(
+        jsonEncode({
+          'kind': 'quran',
+          'id': _juhanySet,
+          'file_name': 'ayah_timings',
+          'timings': [
+            [1, 1, 0, 6000],
+            [1, 2, 6000, 11000],
+          ],
+        }),
+      ),
+      200,
+    );
   });
 
   RecitationTimingSync sync() => RecitationTimingSync(
-    server: SignedTimingClient(
-      namespace: 'recitation-timings',
-      cipher: cipher,
-      prefs: prefs,
-      baseUrl: Uri.parse('https://example.test'),
+    server: TimingFiles(
+      baseUrl: Uri.parse('https://example.test/timings'),
       client: server(),
-      now: () => serverNow,
-      nonce: () => _nonce,
     ),
     timings: timings,
   );
@@ -118,23 +111,21 @@ void main() {
       path: inMemoryDatabasePath,
     );
     timings = RecitationTimingDatabaseDataSource(db);
-    SharedPreferences.setMockInitialValues({});
-    prefs = await SharedPreferences.getInstance();
     requested = [];
-    published = {101: _version};
+    published = {_juhanySet: _version};
     dropped = 0;
   });
 
   tearDown(() => db.close());
 
   test('downloads a published reciter and makes it playable', () async {
-    expect(await sync().sync(), [101]);
-    expect(requested, ['manifest', 'reciters/101/files/$_version']);
+    expect(await sync().sync(), [_juhany]);
+    expect(requested, ['manifest.json', _file]);
 
     final loaded = RecitationTimings(timings);
     await loaded.reload();
-    expect(loaded.hasTimings(101), isTrue);
-    expect(loaded.spanOf(101, 1, 2), (
+    expect(loaded.hasTimings(_juhany), isTrue);
+    expect(loaded.spanOf(_juhany, 1, 2), (
       start: const Duration(seconds: 6),
       end: const Duration(seconds: 11),
     ));
@@ -142,12 +133,8 @@ void main() {
 
   test('retries a request whose connection the server had closed', () async {
     dropped = 1;
-    expect(await sync().sync(), [101]);
-    expect(requested, [
-      'manifest',
-      'reciters/101/files/$_version',
-      'reciters/101/files/$_version',
-    ]);
+    expect(await sync().sync(), [_juhany]);
+    expect(requested, ['manifest.json', _file, _file]);
   });
 
   test('gives up after a second dropped connection', () async {
@@ -160,19 +147,25 @@ void main() {
     await sync().sync();
     requested.clear();
     expect(await sync().sync(), isEmpty);
-    expect(requested, ['manifest']);
+    expect(requested, ['manifest.json']);
   });
 
   test('a reciter the manifest drops is hidden again', () async {
     await sync().sync();
     published = {};
-    expect(await sync().sync(), [101]);
+    expect(await sync().sync(), [_juhany]);
     expect(await timings.readAll(), isEmpty);
   });
 
-  test('ignores ids the app has no gapless reciter for', () async {
-    published = {7: _version};
+  test('his old ids, 101 and 151, are not Juhany', () async {
+    published = {101: _version, 151: _version};
     expect(await sync().sync(), isEmpty);
-    expect(requested, ['manifest']);
+    expect(requested, ['manifest.json']);
+  });
+
+  test('rejects a file that is not the version listed', () async {
+    published = {_juhanySet: 'ab' * 32};
+    await expectLater(sync().sync(), throwsA(isA<http.ClientException>()));
+    expect(await timings.readAll(), isEmpty);
   });
 }

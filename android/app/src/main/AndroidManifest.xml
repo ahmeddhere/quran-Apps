@@ -15,6 +15,10 @@
          survive a device reboot: without it, a notification scheduled before
          a restart is silently dropped rather than re-armed. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- The Aadhan at the prayer's exact minute: without it Android may hold
+         the alarm back for up to an hour. The reader can refuse or revoke it
+         ("Alarms & reminders"); prayers then fall back to inexact alarms. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
     <!-- The Qibla tool's one-time GPS fix (see GeolocatorQiblaLocationSource)
          — coarse is requested too since Android may grant only that even
          when fine is asked for. -->

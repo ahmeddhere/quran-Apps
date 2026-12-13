@@ -39,7 +39,7 @@ void main() {
 
   tearDownAll(() async => db.close());
 
-  test('getBooks returns the Nine Books in sort order', () async {
+  test('getBooks returns the books in sort order', () async {
     final books = await repository.getBooks();
 
     expect(books, isNotEmpty);
@@ -234,7 +234,10 @@ void main() {
 
   test('displayed numbers are the databases own', () async {
     final books = await repository.getBooks();
-    expect([for (final b in books) b.sortOrder], [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(
+      [for (final b in books) b.sortOrder],
+      [for (var n = 1; n <= 10; n++) n],
+    );
 
     final muslim = books.firstWhere((b) => b.slug == 'muslim');
     final hadiths = await repository.getHadithsForBook(muslim.id);

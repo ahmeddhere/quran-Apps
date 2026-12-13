@@ -14,6 +14,7 @@ import 'package:quran_app/features/hadith/presentation/hadith_screen.dart';
 import 'package:quran_app/features/hadith/presentation/widgets/go_to_hadith_number_dialog.dart';
 import 'package:quran_app/features/hadith/presentation/widgets/hadith_bottom_sheet.dart';
 import 'package:quran_app/features/hadith/presentation/widgets/hadith_index_card.dart';
+import 'package:quran_app/features/quran/presentation/widgets/reader_top_bar.dart';
 import 'package:quran_app/l10n/l10n.dart';
 import 'package:quran_app/l10n/somali_fallback_localizations.dart';
 
@@ -113,15 +114,15 @@ void main() {
         TextDirection.rtl,
       );
 
-      // A chapter opens the reader on its Kitab page: the whole page stays
-      // right-to-left in every language.
+      // A chapter opens the reader on its Kitab page: its text stays
+      // right-to-left in every language, its top bar follows the interface.
       await tester.tap(find.byType(HadithIndexCard).first);
       await tester.pumpAndSettle();
       expect(
         directionAt(tester, find.byKey(const Key('hadith-section-title-page'))),
         TextDirection.rtl,
       );
-      expect(directionAt(tester, find.byType(AppBar)), TextDirection.rtl);
+      expect(directionAt(tester, find.byType(ReaderSearchPill)), interface);
     });
 
     testWidgets('[$language] the reader\'s More sheet and the go-to-number '

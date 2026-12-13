@@ -158,7 +158,10 @@ void main() {
     expect(find.text('صحيح البخاري'), findsOneWidget);
     expect(find.text('كتاب بدء الوحى'), findsOneWidget);
     expect(find.text('باب كيف كان بدء الوحى'), findsOneWidget);
-    expect(find.textContaining('حديث : 101', findRichText: true), findsOneWidget);
+    expect(
+      find.textContaining('حديث : 101', findRichText: true),
+      findsOneWidget,
+    );
     expect(find.text('Sahih al-Bukhari 101'), findsNothing);
     // ...top to bottom: Book, the facts line, Kitab, Baab.
     final tops = [
@@ -168,12 +171,14 @@ void main() {
         'كتاب بدء الوحى',
         'باب كيف كان بدء الوحى',
       ])
-        tester.getTopLeft(find.textContaining(text, findRichText: true).first).dy,
+        tester
+            .getTopLeft(find.textContaining(text, findRichText: true).first)
+            .dy,
     ];
     expect(tops, orderedEquals([...tops]..sort()));
 
     // Back: straight to the Baab list, heading unchanged.
-    await tester.pageBack();
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('كتاب بدء الوحى'), findsOneWidget);
   });

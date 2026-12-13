@@ -12,15 +12,14 @@ import '../data/per_ayah_tafsir_download_manager.dart';
 import '../data/tafsir_audio_store.dart';
 import '../data/tafsir_download_manager.dart';
 import '../data/tafsir_playback_controller.dart';
-import '../data/tafsir_timing_table.dart';
 import '../domain/reciter_names.dart';
 import '../domain/tafsir_reciter.dart';
 import 'per_ayah_tafsir_downloads_screen.dart';
 import 'tafsir_downloads_screen.dart';
 import 'widgets/audio_manager_row.dart';
 
-/// Every tafsir sheikh, with how much of his tafsir is on the phone: Sheekh
-/// Ali's by part ([TafsirDownloadsScreen]), each per-ayah sheikh's by ayah
+/// Every tafsir sheikh, with how much of his tafsir is on the phone: a timed
+/// sheikh's by part ([TafsirDownloadsScreen]), each per-ayah sheikh's by ayah
 /// ([PerAyahTafsirDownloadsScreen]).
 class TafsirSheikhsScreen extends StatefulWidget {
   const TafsirSheikhsScreen({super.key});
@@ -31,9 +30,9 @@ class TafsirSheikhsScreen extends StatefulWidget {
 
   /// How many sheikhs this screen lists.
   static int sheikhCount({
-    required TafsirDownloadManager? timed,
+    required List<TafsirDownloadManager> timed,
     required TafsirPlaybackController? playback,
-  }) => (timed == null ? 0 : 1) + (playback?.perAyahReciters.length ?? 0);
+  }) => timed.length + (playback?.perAyahReciters.length ?? 0);
 
   @override
   State<TafsirSheikhsScreen> createState() => _TafsirSheikhsScreenState();
@@ -43,6 +42,7 @@ class _TafsirSheikhsScreenState extends State<TafsirSheikhsScreen> {
   /// Each per-ayah sheikh's downloads, which outlive this screen.
   late final Map<TafsirReciter, PerAyahTafsirDownloadManager> _perAyah;
   late final Map<TafsirReciter, TafsirAudioStore> _stores;
+  late final List<TafsirDownloadManager> _timed;
 
   @override
   void initState() {
@@ -54,8 +54,10 @@ class _TafsirSheikhsScreenState extends State<TafsirSheikhsScreen> {
       for (final MapEntry(key: reciter, value: store) in _stores.entries)
         reciter: PerAyahTafsirDownloadManager.forStore(store, surahs),
     };
-    final timed = context.read<TafsirDownloadManager?>();
-    if (timed != null && !timed.isBusy) unawaited(timed.refresh());
+    _timed = context.read<List<TafsirDownloadManager>?>() ?? const [];
+    for (final manager in _timed) {
+      if (!manager.isBusy) unawaited(manager.refresh());
+    }
     for (final manager in _perAyah.values) {
       if (!manager.isBusy) unawaited(manager.refresh());
     }
@@ -71,14 +73,15 @@ class _TafsirSheikhsScreenState extends State<TafsirSheikhsScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final timed = context.watch<TafsirDownloadManager?>();
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.tafsirSheikhsTitle)),
       body: SheetBody(
         child: ListView(
           children: [
-            if (timed != null) _TimedSheikhRow(manager: timed),
+            // The timed sheikhs first: Sheekh Abdiqani (1), then Sh. Dr. Ali
+            // Mohamed Salah (8) second; the per-ayah ones after them.
+            for (final manager in _timed) _TimedSheikhRow(manager),
             for (final MapEntry(key: reciter, value: manager)
                 in _perAyah.entries)
               ListenableBuilder(
@@ -111,28 +114,32 @@ class _TafsirSheikhsScreenState extends State<TafsirSheikhsScreen> {
   }
 }
 
-/// Sheekh Abdiqani Cayni: how many of his parts are on the phone, or how
+/// A timed sheikh: how many of his parts are on the phone, or how
 /// far a download of them has got.
 class _TimedSheikhRow extends StatelessWidget {
   final TafsirDownloadManager manager;
 
-  const _TimedSheikhRow({required this.manager});
+  const _TimedSheikhRow(this.manager);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: manager, builder: _buildRow);
+
+  Widget _buildRow(BuildContext context, Widget? _) {
     final l10n = context.l10n;
     final parts = manager.parts;
     final allProgress = manager.allProgress;
 
     return AudioManagerRow(
       icon: FlutterRemix.headphone_line,
-      title: reciterDisplayName(TafsirReciterTable.abdiqaniCayniName, l10n),
+      title: reciterDisplayName(manager.reciterName, l10n),
       subtitle: allProgress != null
           ? localizeDigits(
               l10n.audioDownloadingPercent((allProgress * 100).round()),
               l10n,
             )
-          : parts == null
+          // Empty until his timings have been fetched once.
+          : parts == null || parts.isEmpty
           ? ''
           : localizeDigits(
               l10n.tafsirPartsDownloaded(manager.downloadedCount, parts.length),
@@ -140,7 +147,9 @@ class _TimedSheikhRow extends StatelessWidget {
             ),
       hasDownloads: manager.downloadedCount > 0,
       progress: allProgress,
-      onTap: () => TafsirDownloadsScreen.show(context),
+      onTap: parts == null || parts.isEmpty
+          ? null
+          : () => TafsirDownloadsScreen.show(context, manager),
     );
   }
 }

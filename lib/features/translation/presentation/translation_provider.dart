@@ -5,6 +5,7 @@ import '../../settings/domain/settings_repository.dart';
 import '../domain/reader_content_mode.dart';
 import '../domain/translated_ayah.dart';
 import '../domain/translation_edition.dart';
+import '../domain/translation_edition_order.dart';
 import '../domain/translation_repository.dart';
 
 /// Drives everything Translation Mode needs: which view the reader is in
@@ -138,7 +139,10 @@ class TranslationProvider extends ChangeNotifier {
     _editionsError = null;
     notifyListeners();
     try {
-      final editions = await _repository.listEditions();
+      // Somali, then Arabic, then every other language (stable order).
+      final editions = orderEditionsByLanguagePriority(
+        await _repository.listEditions(),
+      );
       _editions = editions;
       if (!_selectionChosen) {
         final fallback = _defaultEditionKey(editions);

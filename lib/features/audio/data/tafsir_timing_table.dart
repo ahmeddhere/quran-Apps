@@ -22,6 +22,22 @@ class TafsirReciterTable {
   static const int abdiqaniCayniId = 1;
   static const String abdiqaniCayniName = 'Sheekh Abdiqani Cayni';
 
+  /// Recorded in lessons of his own — see `TimedTafsirReciters`.
+  static const int aliMohamedSalahId = 8;
+  static const String aliMohamedSalahName = 'Sh. Dr. Ali Mohamed Salah';
+
+  /// Names the app owns. The timing server still publishes id 1 under the
+  /// old name (Sheekh Ali Mohamed Salah), and a sync used to copy it over this
+  /// one — English only, since `reciter_names.dart` has no Arabic for it. A
+  /// known id always shows its name from here, whatever the server says.
+  static const Map<int, String> knownNames = {
+    abdiqaniCayniId: abdiqaniCayniName,
+    aliMohamedSalahId: aliMohamedSalahName,
+  };
+
+  /// [knownNames] for [id], else [fallback] (the server's or the stored name).
+  static String nameFor(int id, String fallback) => knownNames[id] ?? fallback;
+
   static const List<SchemaMigration> migrations = [
     SchemaMigration(
       version: 11,

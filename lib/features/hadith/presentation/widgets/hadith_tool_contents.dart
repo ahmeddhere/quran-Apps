@@ -1406,12 +1406,19 @@ class _HadithNotesState extends State<HadithNotes> {
   Future<void> _save() async {
     final repository = _repository;
     final text = _input.text.trim();
-    if (repository == null || text.isEmpty || _saving) return;
+    final editing = _editing;
+    // An empty field only saves when it empties an existing note — that
+    // removes it.
+    if (repository == null || _saving) return;
+    if (text.isEmpty && editing?.id == null) return;
     setState(() => _saving = true);
     try {
-      final editing = _editing;
       if (editing?.id case final id?) {
-        await repository.updateNote(id: id, text: text);
+        if (text.isEmpty) {
+          await repository.deleteNote(id);
+        } else {
+          await repository.updateNote(id: id, text: text);
+        }
       } else {
         await repository.addNote(
           hadithId: _hadithId,
@@ -1570,7 +1577,11 @@ class _HadithNotesState extends State<HadithNotes> {
             Expanded(
               child: FilledButton(
                 key: const Key('hadith-note-save'),
-                onPressed: _input.text.trim().isEmpty || _saving ? null : _save,
+                onPressed:
+                    _saving ||
+                        (editing == null && _input.text.trim().isEmpty)
+                    ? null
+                    : _save,
                 child: Text(editing == null ? 'إضافة ملاحظة' : 'حفظ التعديل'),
               ),
             ),

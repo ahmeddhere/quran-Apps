@@ -54,12 +54,14 @@ class FiqhRow extends StatelessWidget {
           ),
           child: Row(
             children: [
-              SizedBox(
-                width: 32,
+              // Min width keeps short numbers aligned; grows for 100+.
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 32),
                 child: Text(
                   '$number',
                   textAlign: TextAlign.center,
                   maxLines: 1,
+                  softWrap: false,
                   style: theme.textTheme.labelLarge?.copyWith(
                     color: colors.accent,
                     fontWeight: FontWeight.w700,

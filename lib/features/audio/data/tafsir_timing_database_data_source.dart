@@ -55,7 +55,13 @@ class TafsirTimingDatabaseDataSource {
       );
       return [
         for (final row in rows)
-          TafsirReciter(id: row['id']! as int, name: row['name']! as String),
+          TafsirReciter(
+            id: row['id']! as int,
+            name: TafsirReciterTable.nameFor(
+              row['id']! as int,
+              row['name']! as String,
+            ),
+          ),
       ];
     });
   }
@@ -147,6 +153,19 @@ class TafsirTimingDatabaseDataSource {
     });
   }
 
+  /// Every timing of [reciterId], in Mushaf order.
+  Future<List<TafsirTiming>> timingsForReciter(int reciterId) {
+    return _guard('read tafsir timings for reciter $reciterId', () async {
+      final rows = await _db.query(
+        TafsirTimingTable.name,
+        where: '${TafsirTimingTable.columnReciterId} = ?',
+        whereArgs: [reciterId],
+        orderBy: TafsirTimingTable.orderByPosition,
+      );
+      return rows.map(_fromRow).toList(growable: false);
+    });
+  }
+
   /// Replaces the timings of the files in [replace] and drops those of the
   /// files in [remove], leaving [reciterId]'s other files as they are — what
   /// a per-file sync lands as. One transaction: playback reading mid-way sees
@@ -157,6 +176,7 @@ class TafsirTimingDatabaseDataSource {
     required Map<String, List<TafsirTiming>> replace,
     Set<String> remove = const {},
   }) {
+    name = TafsirReciterTable.nameFor(reciterId, name);
     return _guard('update tafsir timing files for reciter $reciterId', () {
       return _db.transaction((txn) async {
         await txn.insert(TafsirReciterTable.name, {

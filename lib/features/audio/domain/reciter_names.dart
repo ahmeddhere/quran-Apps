@@ -8,15 +8,23 @@ import '../../../l10n/app_localizations.dart';
 /// (ids, folders, saved choices); this only changes what is displayed, so it
 /// follows a language change at once.
 String reciterDisplayName(String name, AppLocalizations l10n) =>
-    l10n.localeName == 'ar' ? (_arabicNames[name] ?? name) : name;
+    l10n.localeName == 'ar' ? (_arabicOf(name) ?? name) : name;
 
 /// Every name that can be shown for [name] — the catalog one and, if there is
 /// one, the Arabic — so a search finds a reciter in either script.
 Iterable<String> reciterSearchNames(String name) sync* {
   yield name;
-  final arabic = _arabicNames[name];
+  final arabic = _arabicOf(name);
   if (arabic != null) yield arabic;
 }
+
+/// Arabic spellings given by the server's audio catalog, by catalog name —
+/// set with `AudioCatalog.current`, and read before the ones below, so a
+/// reciter added from the server has his and a spelling can be corrected.
+Map<String, String> catalogArabicNames = const {};
+
+String? _arabicOf(String name) =>
+    catalogArabicNames[name] ?? _arabicNames[name];
 
 const Map<String, String> _arabicNames = {
   // EveryAyahReciters
@@ -82,4 +90,5 @@ const Map<String, String> _arabicNames = {
   'Sheekh Mohamed Abdi Umal': 'الشيخ محمد عبدي أومال',
   'Sheekh Mohamed Moallim Hassan': 'الشيخ محمد معلم حسن',
   'Sheekh Nuur Ali Jama': 'الشيخ نور علي جامع',
+  'Sh. Dr. Ali Mohamed Salah': 'الشيخ الدكتور علي محمد صالح',
 };

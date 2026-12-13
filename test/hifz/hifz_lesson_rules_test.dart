@@ -4,20 +4,26 @@ import 'package:quran_app/features/hifz/domain/hifz_lesson.dart';
 import 'package:quran_app/features/hifz/domain/hifz_word.dart';
 
 HifzWord _w(int i, {bool optional = false}) => HifzWord(
-      index: i,
-      display: 'w$i',
-      letters: 'ب',
-      surah: 1,
-      ayah: 1,
-      optional: optional,
-    );
+  index: i,
+  display: 'w$i',
+  letters: 'ب',
+  surah: 1,
+  ayah: 1,
+  optional: optional,
+);
 
-List<HifzWordResult> _results(List<HifzWordStatus> s, {int optionalFirst = 0}) => [
-      for (var i = 0; i < s.length; i++) HifzWordResult(_w(i, optional: i < optionalFirst), s[i]),
-    ];
+List<HifzWordResult> _results(
+  List<HifzWordStatus> s, {
+  int optionalFirst = 0,
+}) => [
+  for (var i = 0; i < s.length; i++)
+    HifzWordResult(_w(i, optional: i < optionalFirst), s[i]),
+];
 
 void main() {
-  const c = HifzWordStatus.correct, u = HifzWordStatus.unclear, m = HifzWordStatus.missed;
+  const c = HifzWordStatus.correct,
+      u = HifzWordStatus.unclear,
+      m = HifzWordStatus.missed;
   const p = HifzWordStatus.pending, cur = HifzWordStatus.current;
 
   test('passes at 80% green, fails below', () {
@@ -26,8 +32,12 @@ void main() {
   });
 
   test('an optional basmala does not count either way', () {
-    final r = _results([HifzWordStatus.skippedOptional, HifzWordStatus.skippedOptional, c, c],
-        optionalFirst: 2);
+    final r = _results([
+      HifzWordStatus.skippedOptional,
+      HifzWordStatus.skippedOptional,
+      c,
+      c,
+    ], optionalFirst: 2);
     expect(HifzLessonRules.score(r), 1);
   });
 
@@ -47,7 +57,8 @@ void main() {
     expect(a.finished, isFalse);
     a.tries = HifzLessonRules.maxTries;
     expect(a.finished, isTrue);
-    final b = HifzAyahProgress(const AyahPosition(1, 2), [_w(0)])..passed = true;
+    final b = HifzAyahProgress(const AyahPosition(1, 2), [_w(0)])
+      ..passed = true;
     expect(b.finished, isTrue);
   });
 

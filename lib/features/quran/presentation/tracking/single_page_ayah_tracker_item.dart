@@ -25,8 +25,9 @@ class SinglePageAyahTrackerItem extends AyahTrackerItem {
   /// already fits (portrait). Called on every reveal: a rotation
   /// ([AyahRevealIntent.resync]) lands there at once (`animate: false`), an
   /// ordinary verse-to-verse follow on the page already showing glides there
-  /// (`animate: true`).
-  final void Function(int page, int surah, int ayah, {required bool animate})
+  /// (`animate: true`). Returns false when the verse's place on the page is
+  /// not known yet (its layout not in hand), so the next tick tries again.
+  final bool Function(int page, int surah, int ayah, {required bool animate})
   requestRevealOnPage;
 
   SinglePageAyahTrackerItem({
@@ -72,14 +73,18 @@ class SinglePageAyahTrackerItem extends AyahTrackerItem {
     // a genuine verse change, not on every playback tick. A same-page follow
     // glides there; a rotation, or a reveal queued against a page a leaf turn
     // is about to bring in, lands at once so the page opens already positioned.
+    // Marked as revealed only once the request actually went out: with no
+    // layout in hand yet the guard stays open, and the next playback tick
+    // (several a second) tries again — rather than the page never moving
+    // for this whole ayah, which in a Tafsiir lesson is minutes.
     if (intent == AyahRevealIntent.resync || _revealed != (surah, ayah)) {
-      _revealed = (surah, ayah);
-      requestRevealOnPage(
+      final sent = requestRevealOnPage(
         page,
         surah,
         ayah,
         animate: intent == AyahRevealIntent.follow && onThisPage,
       );
+      if (sent) _revealed = (surah, ayah);
     }
     if (!onThisPage && page != _turnTarget) {
       final animate = intent == AyahRevealIntent.follow;

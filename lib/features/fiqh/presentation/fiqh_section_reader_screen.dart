@@ -8,8 +8,10 @@ import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/loading_view.dart';
 import '../../../core/widgets/sheet_body.dart';
 import '../../../l10n/l10n.dart';
+import '../../quran/presentation/widgets/glass_app_bar.dart';
 import '../../quran/presentation/widgets/reader_bottom_nav.dart';
 import '../../sessions/presentation/reading_session_provider.dart';
+import '../../settings/presentation/widgets/app_bar_theme_toggle.dart';
 import '../domain/fiqh_book.dart';
 import '../domain/fiqh_reading_position.dart';
 import '../domain/fiqh_text.dart';
@@ -117,14 +119,11 @@ class _FiqhSectionReaderScreenState extends State<FiqhSectionReaderScreen> {
     final navHeight = ReaderBottomNav.heightOf(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.title,
-          textDirection: TextDirection.rtl,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
+      extendBodyBehindAppBar: true,
+      // No title — the card at the head of the page already names the book.
+      appBar: const GlassAppBar(actions: [AppBarThemeToggle()]),
       body: SheetBody(
+        behindAppBar: true,
         color: MushafColors.of(context).pageBackground,
         child: SafeArea(
           top: false,

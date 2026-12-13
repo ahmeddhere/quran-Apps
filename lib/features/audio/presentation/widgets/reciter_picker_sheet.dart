@@ -35,9 +35,36 @@ import 'reciter_list_items.dart';
 /// nothing, exactly as [ReciterSelectionController.selectReciter] does on its
 /// own.
 class ReciterPickerSheet extends StatefulWidget {
-  const ReciterPickerSheet({super.key, this.pageNumber});
+  const ReciterPickerSheet({super.key, this.pageNumber, this.confirm = false});
 
   final int? pageNumber;
+
+  /// Opened before a download ([pickBeforeDownload]): a tap only returns the
+  /// reciter tapped — the current one included — and starts nothing itself.
+  final bool confirm;
+
+  /// What a Play opens when its audio is not on the phone: the reader picks
+  /// the reciter first, so only the chosen one's audio is downloaded.
+  /// Returns true once a reciter is picked and made active; false when the
+  /// sheet was closed without a pick, in which case nothing should download.
+  static Future<bool> pickBeforeDownload(BuildContext context) async {
+    final selection = context.read<ReciterSelectionController>();
+    final picked = await showModalBottomSheet<Reciter>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => const ReciterPickerSheet(confirm: true),
+      sheetAnimationStyle: AnimationStyle(
+        duration: AppMotion.duration(context, AppMotion.slow),
+        reverseDuration: AppMotion.duration(context, AppMotion.standard),
+        curve: AppMotion.enter,
+        reverseCurve: AppMotion.exit,
+      ),
+    );
+    if (picked == null) return false;
+    await selection.selectReciter(picked);
+    return true;
+  }
 
   static Future<void> show(BuildContext context, {int? pageNumber}) {
     return showModalBottomSheet<void>(
@@ -68,7 +95,18 @@ class _ReciterPickerSheetState extends State<ReciterPickerSheet> {
 
   /// How many times this picker has shown the "New" reciters; after
   /// [_newShowings] the tag and section go away.
-  static const String _newViewsKey = 'reciter_picker_new_views';
+  ///
+  /// A batch announced from the server's audio catalog gets a key of its own,
+  /// so its count starts over; the batch this build ships with keeps the
+  /// first key, which phones have been counting under.
+  static String get _newViewsKey {
+    final ids = GaplessReciters.newIds;
+    if (ids.length == GaplessReciters.bundledNewIds.length &&
+        ids.containsAll(GaplessReciters.bundledNewIds)) {
+      return 'reciter_picker_new_views';
+    }
+    return 'reciter_picker_new_views_${(ids.toList()..sort()).join('_')}';
+  }
   static const int _newShowings = 3;
   bool _showNew = false;
 
@@ -107,6 +145,10 @@ class _ReciterPickerSheetState extends State<ReciterPickerSheet> {
   }
 
   Future<void> _selectReciter(Reciter reciter) async {
+    if (widget.confirm) {
+      Navigator.of(context).pop(reciter);
+      return;
+    }
     final selection = context.read<ReciterSelectionController>();
     final playbackState = context.read<PlaybackStateRepository>();
     final downloadController = context.read<AudioDownloadController>();
@@ -166,6 +208,19 @@ class _ReciterPickerSheetState extends State<ReciterPickerSheet> {
                 style: theme.textTheme.titleLarge,
               ),
             ),
+            if (widget.confirm)
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  AppSpacing.xl,
+                  0,
+                  AppSpacing.xl,
+                  AppSpacing.md,
+                ),
+                child: Text(
+                  l10n.audioPickBeforeDownload,
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
               child: TextField(
@@ -268,7 +323,9 @@ class _ReciterPickerSheetState extends State<ReciterPickerSheet> {
                     children: [
                       CurrentReciterCard(
                         name: reciterDisplayName(activeReciter.name, l10n),
-                        onTap: () => Navigator.of(context).pop(),
+                        onTap: () => Navigator.of(
+                          context,
+                        ).pop(widget.confirm ? activeReciter : null),
                       ),
                       if (fresh.isNotEmpty) ...[
                         SectionHeader(l10n.audioNewReciters),

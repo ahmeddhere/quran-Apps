@@ -527,7 +527,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get adkarTitle => 'الأذكار';
+  String get adkarTitle => 'حصن المسلم';
 
   @override
   String get adkarAllDhikr => 'كل الأذكار';
@@ -547,7 +547,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get adkarNoFavoritesHint => 'اضغط على النجمة بجانب أي دعاء لحفظه هنا.';
 
   @override
-  String get adkarSearchHint => 'ابحث في الأذكار';
+  String get adkarSearchHint => 'ابحث في حصن المسلم';
 
   @override
   String get adkarNoResults => 'لم يُعثر على أدعية';
@@ -648,6 +648,17 @@ class AppLocalizationsAr extends AppLocalizations {
   String get audioDatabase => 'قاعدة بيانات الصوت';
 
   @override
+  String audioDownloadedMbOfSurah(String done, String total, int surah) {
+    return 'تم تنزيل $done م.ب / $total م.ب من السورة $surah';
+  }
+
+  @override
+  String get audioDatabaseDownloaded => 'تم تنزيل قاعدة البيانات';
+
+  @override
+  String get audioDatabaseHint => 'توقيتات الآيات للتظليل';
+
+  @override
   String get audioDeleteSurah => 'حذف السورة';
 
   @override
@@ -711,6 +722,13 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get audioSelectReciterTitle => 'اختر قارئًا';
+
+  @override
+  String get audioDownloadAndPlay => 'تنزيل وتشغيل';
+
+  @override
+  String get audioPickBeforeDownload =>
+      'هذا الصوت غير موجود على هاتفك بعد. اختر الشيخ أولًا، ولن يُنزَّل إلا صوته.';
 
   @override
   String audioDownloadingProgress(int completed, int total) {
@@ -1070,7 +1088,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get hadithNavSearch => 'البحث';
 
   @override
-  String get hadithNavHomeSemantic => 'الكتب التسعة';
+  String get hadithNavHomeSemantic => 'كتب الحديث';
 
   @override
   String get hadithNavBooksSemantic => 'أبواب هذا الكتاب';
@@ -1217,6 +1235,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String hadithAudioTrackTitle(String book, String number) {
     return '$book، الحديث $number';
   }
+
+  @override
+  String get hadithTextAudio => 'نص الحديث';
+
+  @override
+  String get hadithExplanationSheikh => 'الشيخ عبد الله علي جيلي';
+
+  @override
+  String get hadithExplanationNotOnServer =>
+      'شرح هذا الحديث غير متوفر على الخادم بعد.';
 
   @override
   String get hadithAudioPlayThis => 'شغّل الحديث المعروض';
@@ -1967,6 +1995,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get topBarSearchMushaf => 'ابحث في المصحف';
 
   @override
+  String get topBarSearchMushafOrPage =>
+      'ابحث في الآيات أو برقم الصفحة (١–٦٠٤)';
+
+  @override
   String get topBarClearSearch => 'مسح البحث';
 
   @override
@@ -2276,6 +2308,11 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String tafsirLessonTitle(int number) {
+    return 'الدرس $number';
+  }
+
+  @override
   String get tafsirConfirmTitle => 'تنزيل التفسير كاملًا؟';
 
   @override
@@ -2552,7 +2589,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get helpHadithStep1 =>
-      'اضغط «الحديث» في الشريط السفلي واختر أحد الكتب التسعة.';
+      'اضغط «الحديث» في الشريط السفلي واختر أحد كتب الحديث.';
 
   @override
   String get helpHadithStep2 =>
@@ -2590,7 +2627,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get helpLibraryStep3 =>
-      '«الدروس» و«المحاضرات» قريبًا. اضغط «الأدوات» للتسبيح والأذكار والتقويم الهجري والقبلة.';
+      '«الدروس» و«المحاضرات» قريبًا. اضغط «الأدوات» للتسبيح وحصن المسلم والتقويم الهجري والقبلة.';
 
   @override
   String get helpToolsTitle => 'الأدوات';
@@ -2601,7 +2638,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get helpToolsStep2 =>
-      'الأذكار: افتح قسمًا واضغط على كل ذكر لعدّه. اضغط النجمة لحفظ الدعاء في المفضلة.';
+      'حصن المسلم: افتح قسمًا واضغط على كل ذكر لعدّه. اضغط النجمة لحفظ الدعاء في المفضلة.';
 
   @override
   String get helpToolsStep3 =>
@@ -2712,7 +2749,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get helpHadithAbout =>
-      'كتب الحديث التسعة، بأبوابها والبحث فيها، مع أدوات للاستماع إلى الأحاديث وترجمتها وحفظها.';
+      'كتب الحديث، بأبوابها والبحث فيها، مع أدوات للاستماع إلى الأحاديث وترجمتها وحفظها.';
 
   @override
   String get helpFiqhAbout =>
@@ -2724,7 +2761,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get helpToolsAbout =>
-      'أدوات يومية للعبادة: عدّاد للذكر، والأذكار، والتقويم الهجري، واتجاه القبلة.';
+      'أدوات يومية للعبادة: عدّاد للذكر، وحصن المسلم، والتقويم الهجري، واتجاه القبلة.';
 
   @override
   String get helpSettingsAbout =>
@@ -2864,7 +2901,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get activityTabHadith => 'الحديث';
 
   @override
-  String get activityTabAdkar => 'الأذكار';
+  String get activityTabAdkar => 'حصن المسلم';
 
   @override
   String get activityTabTasbih => 'التسبيح';
@@ -3437,7 +3474,30 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get prayerStopAdhanHint =>
-      'لإيقاف الأذان: اضغط على الإشعار، أو على «إيقاف الأذان»، أو على أحد زرّي الصوت.';
+      'لإيقاف الأذان: اضغط على الإشعار، أو على «إيقاف الأذان»، أو على أحد زرّي الصوت. ويُسمع بمستوى صوت المنبّه، حتى في وضع الاهتزاز أو الصامت.';
+
+  @override
+  String get prayerExactTitle => 'الأذان في وقته تمامًا';
+
+  @override
+  String get prayerExactBody =>
+      'قد يؤخّر أندرويد الأذان حتى ساعة. لسماعه في وقته، فعّل «المنبّهات والتذكيرات» لهذا التطبيق في الصفحة التالية.';
+
+  @override
+  String get prayerBlockedTitle => 'الأذان محظور على هذا الهاتف';
+
+  @override
+  String get prayerBlockedBody =>
+      'الهاتف يمنع إشعارات هذا التطبيق، فلا يمكن تشغيل الأذان.';
+
+  @override
+  String get prayerOffTitle => 'الأذان متوقف';
+
+  @override
+  String get prayerOffBody => 'لن يصلك تنبيه لأي صلاة.';
+
+  @override
+  String get prayerAlertsTurnOn => 'تشغيل';
 
   @override
   String get prayerMethodAll => 'كل الطرق';
@@ -3453,4 +3513,70 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get prayerSegSilent => 'صامت';
+
+  @override
+  String get settingsSectionAdvanced => 'متقدم';
+
+  @override
+  String get advancedOptionsTitle => 'الخيارات المتقدمة';
+
+  @override
+  String get advancedOptionsSubtitle => 'نسخ بياناتك احتياطيًا واستعادتها';
+
+  @override
+  String get backupSectionTitle => 'النسخ الاحتياطي';
+
+  @override
+  String get backupExportTitle => 'تصدير';
+
+  @override
+  String get backupExportSubtitle =>
+      'حفظ العلامات والملاحظات والوسوم والجلسات والتسبيح وغيرها في ملف نسخة احتياطية';
+
+  @override
+  String get backupExportCsvTitle => 'تصدير كجدول بيانات';
+
+  @override
+  String get backupExportCsvSubtitle => 'حفظ العلامات كجدول بيانات (تصدير فقط)';
+
+  @override
+  String get backupImportTitle => 'استيراد';
+
+  @override
+  String get backupImportSubtitle => 'استعادة بياناتك من ملف نسخة احتياطية';
+
+  @override
+  String backupExported(String path) {
+    return 'تم تصدير البيانات إلى $path';
+  }
+
+  @override
+  String get backupExportError => 'حدث خطأ أثناء تصدير البيانات';
+
+  @override
+  String backupImportConfirm(int bookmarks, int tags) {
+    return 'إذا استوردت هذا الملف، فسيستبدل جميع علاماتك بـ $bookmarks علامة و$tags وسم. هل تريد الاستيراد؟';
+  }
+
+  @override
+  String get backupImportAction => 'استيراد';
+
+  @override
+  String get backupImportInvalid =>
+      'ملف النسخة الاحتياطية غير صالح (أو تعذّرت قراءته).';
+
+  @override
+  String get backupImportPermission =>
+      'تعذّرت قراءة ملف النسخة الاحتياطية بسبب خطأ في الأذونات.';
+
+  @override
+  String get backupImportDone => 'تم الاستيراد';
+
+  @override
+  String get backupImportConfirmExtras =>
+      'وسيستبدل أيضًا ملاحظاتك، ووسوم الآيات والأحاديث، وعلامات الأحاديث، وجلسات القراءة، والتسبيح، وملاحظات التقويم، وحصن المسلم، وسجل النشاط بما في هذا الملف.';
+
+  @override
+  String get backupImportRestart =>
+      'تم الاستيراد. سيُغلق التطبيق الآن، فافتحه مرة أخرى لترى كل بياناتك المستعادة.';
 }

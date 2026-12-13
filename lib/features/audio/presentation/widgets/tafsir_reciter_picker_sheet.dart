@@ -25,7 +25,11 @@ import 'reciter_list_items.dart';
 /// so ticking several restarts the ayah once rather than at every tap. How
 /// many times each one explains the ayah is the player's Repeat setting.
 class TafsirReciterPickerSheet extends StatefulWidget {
-  const TafsirReciterPickerSheet({super.key});
+  const TafsirReciterPickerSheet({super.key, this.confirm = false});
+
+  /// Opened before a download ([pickBeforeDownload]): the choice is applied
+  /// only by its Download & play button, never by closing the sheet.
+  final bool confirm;
 
   static Future<void> show(BuildContext context) {
     return showModalBottomSheet<void>(
@@ -39,6 +43,36 @@ class TafsirReciterPickerSheet extends StatefulWidget {
         reverseCurve: AppMotion.exit,
       ),
     );
+  }
+
+  /// What a Tafsiir tap opens when its audio is not on the phone: the reader
+  /// picks the Sheikh(s) first, so only the chosen voice is downloaded.
+  /// Returns the confirmed lineup — already applied — or null when the sheet
+  /// was closed without confirming, in which case nothing should download.
+  static Future<List<TafsirLineupEntry>?> pickBeforeDownload(
+    BuildContext context,
+  ) async {
+    final tafsir = context.read<TafsirPlaybackController?>();
+    final chosen = await showModalBottomSheet<List<TafsirLineupEntry>>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => const TafsirReciterPickerSheet(confirm: true),
+      sheetAnimationStyle: AnimationStyle(
+        duration: AppMotion.duration(context, AppMotion.slow),
+        reverseDuration: AppMotion.duration(context, AppMotion.standard),
+        curve: AppMotion.enter,
+        reverseCurve: AppMotion.exit,
+      ),
+    );
+    if (chosen == null || tafsir == null) return null;
+    // Called from the button's tap, not the sheet's dispose, so the notify
+    // never lands mid-teardown (see _TafsirReciterPickerSheetState.dispose).
+    // A session still on another ayah ends first: setLineup would otherwise
+    // restart — and download — that ayah in the new voice, when the tap that
+    // opened this sheet is about to start a different one.
+    if (tafsir.isActive) await tafsir.stop();
+    await tafsir.setLineup(chosen);
+    return chosen;
   }
 
   @override
@@ -63,7 +97,8 @@ class _TafsirReciterPickerSheetState extends State<TafsirReciterPickerSheet> {
 
   @override
   void dispose() {
-    if (!listEquals(_chosen, _tafsir.lineup)) {
+    // Before a download only the Download & play button applies a choice.
+    if (!widget.confirm && !listEquals(_chosen, _tafsir.lineup)) {
       // Not here and now: dispose runs while the frame is tearing the sheet
       // down, and setLineup notifies at once — every widget watching the
       // player rebuilds mid-frame. Flutter then believes a frame is already
@@ -119,6 +154,19 @@ class _TafsirReciterPickerSheetState extends State<TafsirReciterPickerSheet> {
               style: theme.textTheme.titleLarge,
             ),
           ),
+          if (widget.confirm)
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                AppSpacing.xl,
+                0,
+                AppSpacing.xl,
+                AppSpacing.sm,
+              ),
+              child: Text(
+                context.l10n.audioPickBeforeDownload,
+                style: theme.textTheme.bodyMedium,
+              ),
+            ),
           FutureBuilder<List<TafsirReciter>>(
             future: _reciters,
             builder: (context, snapshot) {
@@ -131,7 +179,11 @@ class _TafsirReciterPickerSheetState extends State<TafsirReciterPickerSheet> {
               return Flexible(
                 child: ListView(
                   shrinkWrap: true,
-                  padding: EdgeInsets.only(bottom: bottomInset + AppSpacing.sm),
+                  padding: EdgeInsets.only(
+                    bottom: widget.confirm
+                        ? AppSpacing.sm
+                        : bottomInset + AppSpacing.sm,
+                  ),
                   children: [
                     for (final reciter in snapshot.data!)
                       _SheikhRow(
@@ -146,6 +198,20 @@ class _TafsirReciterPickerSheetState extends State<TafsirReciterPickerSheet> {
               );
             },
           ),
+          if (widget.confirm)
+            Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(
+                AppSpacing.xl,
+                0,
+                AppSpacing.xl,
+                bottomInset + AppSpacing.md,
+              ),
+              child: FilledButton.icon(
+                onPressed: () => Navigator.of(context).pop(_chosen),
+                icon: const Icon(FlutterRemix.download_2_line),
+                label: Text(context.l10n.audioDownloadAndPlay),
+              ),
+            ),
         ],
       ),
     );

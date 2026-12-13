@@ -2,6 +2,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/constants/mushaf.dart';
 import '../domain/reading_progress_repository.dart';
+import 'recent_pages_store.dart';
 
 /// Stores the last-read page as a single int in [SharedPreferences].
 ///
@@ -15,7 +16,13 @@ class ReadingProgressRepositoryImpl implements ReadingProgressRepository {
 
   final SharedPreferences _prefs;
 
-  const ReadingProgressRepositoryImpl(this._prefs);
+  /// Also told of every saved page, for the backup's `recentPages`.
+  final RecentPagesStore? _recentPages;
+
+  const ReadingProgressRepositoryImpl(
+    this._prefs, {
+    RecentPagesStore? recentPages,
+  }) : _recentPages = recentPages;
 
   @override
   Future<int?> getLastReadPage() async {
@@ -25,6 +32,8 @@ class ReadingProgressRepositoryImpl implements ReadingProgressRepository {
   }
 
   @override
-  Future<void> saveLastReadPage(int pageNumber) =>
-      _prefs.setInt(lastReadPageKey, Mushaf.clampPage(pageNumber));
+  Future<void> saveLastReadPage(int pageNumber) async {
+    await _prefs.setInt(lastReadPageKey, Mushaf.clampPage(pageNumber));
+    await _recentPages?.record(pageNumber);
+  }
 }

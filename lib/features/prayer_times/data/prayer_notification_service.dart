@@ -50,6 +50,21 @@ abstract class PrayerNotifier {
     /// What Fajr plays instead of [voice] — its Aadhan has an extra line.
     required AdhanVoice fajrVoice,
   });
+
+  /// Whether the phone lets this app notify at all. Blocked, nothing shows
+  /// and no Aadhan plays, whatever the settings here say.
+  Future<bool> canNotify();
+
+  /// Asks for that permission; where Android no longer shows its prompt
+  /// (refused before), opens the app's notification page instead.
+  Future<void> allowNotify();
+
+  /// Whether the Aadhan can go off at the exact minute. Without Android's
+  /// "Alarms & reminders" permission it may come up to an hour late.
+  Future<bool> canBeExact();
+
+  /// Opens the system page for that permission; completes on return.
+  Future<void> requestExact();
 }
 
 /// Schedules one notification per upcoming prayer (sunrise skipped), the
@@ -65,6 +80,9 @@ abstract class PrayerNotifier {
 /// (auto-cancel), a swipe, or its "Stop Aadhan" button. Android 12+ also
 /// silences it on either volume key; the app does the same on older phones
 /// while it is on screen (see MainActivity).
+///
+/// It plays as an alarm, at the phone's alarm volume: as a notification
+/// sound it was mute on every phone left on vibrate or silent.
 class LocalPrayerNotifier implements PrayerNotifier {
   /// Ids [_baseId] .. [_baseId] + [maxScheduled] - 1 belong to this service.
   static const int _baseId = 7720;
@@ -76,8 +94,9 @@ class LocalPrayerNotifier implements PrayerNotifier {
 
   /// One channel per sound/vibration combination; Aadhan channels also
   /// carry the voice, so picking another voice makes a new channel rather
-  /// than being ignored by an existing one. The ids used before per-prayer
-  /// settings (`prayer_adhan_<voice>`, `prayer_vibrate`) keep their meaning.
+  /// than being ignored by an existing one. `prayer_adhan_alarm_`, since the
+  /// older `prayer_adhan_<voice>` channels are stuck with the notification
+  /// volume (see [_oldAdhanChannelIds]).
   static String channelId(PrayerAlertMode mode, AdhanVoice? voice) =>
       switch (mode) {
         PrayerAlertMode.silent => 'prayer_silent',
@@ -85,16 +104,31 @@ class LocalPrayerNotifier implements PrayerNotifier {
         PrayerAlertMode.sound =>
           voice == null
               ? 'prayer_sound_novib'
-              : 'prayer_adhan_${voice.name}_novib',
+              : 'prayer_adhan_alarm_${voice.name}_novib',
         PrayerAlertMode.soundVibrate =>
-          voice == null ? 'prayer_sound' : 'prayer_adhan_${voice.name}',
+          voice == null ? 'prayer_sound' : 'prayer_adhan_alarm_${voice.name}',
       };
+
+  /// Aadhan channels from before it played as an alarm; removed so the
+  /// phone's settings don't list each voice twice.
+  static Iterable<String> get _oldAdhanChannelIds => [
+    for (final v in AdhanVoice.values) ...[
+      'prayer_adhan_${v.name}',
+      'prayer_adhan_${v.name}_novib',
+    ],
+  ];
 
   final FlutterLocalNotificationsPlugin _plugin;
   bool _initialized = false;
 
-  LocalPrayerNotifier([FlutterLocalNotificationsPlugin? plugin])
-    : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+  /// Whether a sync may put up the system's notification prompt. Off for
+  /// the refresh at app start, which the reader did not ask for.
+  final bool askPermission;
+
+  LocalPrayerNotifier({
+    FlutterLocalNotificationsPlugin? plugin,
+    this.askPermission = true,
+  }) : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
   bool get _supported => Platform.isAndroid || Platform.isIOS;
 
@@ -102,19 +136,19 @@ class LocalPrayerNotifier implements PrayerNotifier {
     if (_initialized) return;
     tz.initializeTimeZones();
     await _plugin.initialize(
-      settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-        iOS: DarwinInitializationSettings(),
+      settings: InitializationSettings(
+        android: const AndroidInitializationSettings('@mipmap/ic_launcher'),
+        iOS: DarwinInitializationSettings(
+          requestAlertPermission: askPermission,
+          requestBadgePermission: askPermission,
+          requestSoundPermission: askPermission,
+        ),
       ),
       // The plugin keeps only the latest callback: pass the router's on.
       onDidReceiveNotificationResponse: NotificationRouter.instance.onResponse,
     );
-    if (Platform.isAndroid) {
-      await _plugin
-          .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin
-          >()
-          ?.requestNotificationsPermission();
+    if (Platform.isAndroid && askPermission) {
+      await _android?.requestNotificationsPermission();
     }
     _initialized = true;
   }
@@ -142,6 +176,11 @@ class LocalPrayerNotifier implements PrayerNotifier {
         sound: adhan == null
             ? null
             : RawResourceAndroidNotificationSound(adhan.rawName),
+        // Heard with the phone on vibrate or silent too. The short sound
+        // stays an ordinary notification.
+        audioAttributesUsage: adhan == null
+            ? AudioAttributesUsage.notification
+            : AudioAttributesUsage.alarm,
         enableVibration: mode.hasVibration,
         actions: adhan == null
             ? null
@@ -157,6 +196,58 @@ class LocalPrayerNotifier implements PrayerNotifier {
     );
   }
 
+  AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
+      .resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >();
+
+  @override
+  Future<bool> canNotify() async {
+    if (!Platform.isAndroid) return true;
+    try {
+      return await _android?.areNotificationsEnabled() ?? true;
+    } catch (_) {
+      // Unknown: no false alarm.
+      return true;
+    }
+  }
+
+  @override
+  Future<void> allowNotify() async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _android?.requestNotificationsPermission();
+    } catch (_) {
+      // Another prompt is up; the settings page below still works.
+    }
+    if (await canNotify()) return;
+    try {
+      await _plugin.openAppNotificationSettings();
+    } catch (_) {
+      // No such page on this phone.
+    }
+  }
+
+  @override
+  Future<bool> canBeExact() async {
+    if (!Platform.isAndroid) return true;
+    try {
+      return await _android?.canScheduleExactNotifications() ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<void> requestExact() async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _android?.requestExactAlarmsPermission();
+    } catch (_) {
+      // No such page on this phone: prayers stay on inexact alarms.
+    }
+  }
+
   @override
   Future<void> sync({
     required bool enabled,
@@ -170,12 +261,16 @@ class LocalPrayerNotifier implements PrayerNotifier {
     // A denied permission or a missing plugin only means no notification —
     // never a reason for the prayer table itself to fail.
     try {
+      // Before the cancels, so a failure here leaves the old schedule alone.
+      if (enabled) await _ensureInitialized();
       for (var i = 0; i < maxScheduled; i++) {
         await _plugin.cancel(id: _baseId + i);
       }
       if (!enabled) return;
-      await _ensureInitialized();
 
+      final scheduleMode = await canBeExact()
+          ? AndroidScheduleMode.exactAllowWhileIdle
+          : AndroidScheduleMode.inexactAllowWhileIdle;
       final details = <Prayer, NotificationDetails>{};
       final now = DateTime.now();
       var id = _baseId;
@@ -195,11 +290,12 @@ class LocalPrayerNotifier implements PrayerNotifier {
             text,
           ),
           payload: NotificationRouter.prayerTimesPayload,
-          // Inexact, like the Khatma reminder: exact alarms need an extra
-          // Android 12+ permission prompt. Android may deliver a few minutes
-          // late while the phone sleeps.
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          androidScheduleMode: scheduleMode,
         );
+      }
+      // Last: nothing scheduled uses them any more.
+      for (final old in _oldAdhanChannelIds) {
+        await _android?.deleteNotificationChannel(channelId: old);
       }
     } catch (_) {
       // Swallowed — see the note above.

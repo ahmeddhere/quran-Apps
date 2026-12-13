@@ -13,7 +13,6 @@ import '../../quran/domain/quran_metadata_repository.dart';
 import '../../quran/presentation/quran_labels.dart';
 import '../data/tafsir_audio_store.dart';
 import '../data/tafsir_download_manager.dart';
-import '../data/tafsir_timing_table.dart';
 import '../domain/reciter_names.dart';
 import 'audio_download_error_message.dart';
 import 'widgets/circular_status_icon.dart';
@@ -26,7 +25,7 @@ String formatStorageSize(int bytes) {
   return '${(bytes / mb).round()} MB';
 }
 
-/// Sheekh Abdiqani Cayni's tafsir, part by part: download every part at
+/// A timed sheikh's tafsir, part by part: download every part at
 /// once, or download and delete them one at a time — the same shape as
 /// `ReciterSurahsScreen` is for a reciter's Surahs.
 ///
@@ -34,23 +33,27 @@ String formatStorageSize(int bytes) {
 /// so leaving it does not stop a download and coming back shows where it got
 /// to.
 class TafsirDownloadsScreen extends StatefulWidget {
-  const TafsirDownloadsScreen({super.key});
+  final TafsirDownloadManager manager;
 
-  static Future<void> show(BuildContext context) => Navigator.of(
-    context,
-  ).push(MaterialPageRoute(builder: (_) => const TafsirDownloadsScreen()));
+  const TafsirDownloadsScreen({super.key, required this.manager});
+
+  static Future<void> show(
+    BuildContext context,
+    TafsirDownloadManager manager,
+  ) => Navigator.of(context).push(
+    MaterialPageRoute(builder: (_) => TafsirDownloadsScreen(manager: manager)),
+  );
 
   @override
   State<TafsirDownloadsScreen> createState() => _TafsirDownloadsScreenState();
 }
 
 class _TafsirDownloadsScreenState extends State<TafsirDownloadsScreen> {
-  late final TafsirDownloadManager _manager;
+  TafsirDownloadManager get _manager => widget.manager;
 
   @override
   void initState() {
     super.initState();
-    _manager = context.read<TafsirDownloadManager?>()!;
     // Not while a download runs: it keeps the manager's own record current,
     // and a refresh mid-file would count the file as not downloaded yet.
     if (!_manager.isBusy) unawaited(_manager.refresh());
@@ -73,9 +76,7 @@ class _TafsirDownloadsScreenState extends State<TafsirDownloadsScreen> {
     final l10n = context.l10n;
     final remaining = _manager.remainingParts.length;
     if (remaining == 0 || _manager.isBusy) return;
-    final size = formatStorageSize(
-      remaining * TafsirDownloadManager.approxPartBytes,
-    );
+    final size = formatStorageSize(remaining * _manager.partBytes);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -138,8 +139,11 @@ class _TafsirDownloadsScreenState extends State<TafsirDownloadsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final manager = context.watch<TafsirDownloadManager?>()!;
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: _manager, builder: _buildScreen);
+
+  Widget _buildScreen(BuildContext context, Widget? _) {
+    final manager = _manager;
     final l10n = context.l10n;
     final parts = manager.parts;
     final surahs = context.read<QuranMetadataRepository>().getSurahs();
@@ -200,6 +204,9 @@ class _TafsirDownloadsScreenState extends State<TafsirDownloadsScreen> {
                   final downloading = manager.currentFile == part.fileName;
                   final downloaded = manager.isDownloaded(part);
                   return _PartRow(
+                    title: manager.partsAreHizbs
+                        ? l10n.tafsirPartTitle(part.number)
+                        : l10n.tafsirLessonTitle(part.number),
                     part: part,
                     range:
                         '${ayahLabel(part.first.surah, part.first.ayah)} – '
@@ -257,9 +264,7 @@ class _DownloadAllRow extends StatelessWidget {
         ? l10n.tafsirAllDownloaded
         : l10n.tafsirPartsLeft(
             remaining,
-            formatStorageSize(
-              remaining * TafsirDownloadManager.approxPartBytes,
-            ),
+            formatStorageSize(remaining * manager.partBytes),
           );
 
     return InkWell(
@@ -299,10 +304,7 @@ class _DownloadAllRow extends StatelessWidget {
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
-                      reciterDisplayName(
-                        TafsirReciterTable.abdiqaniCayniName,
-                        l10n,
-                      ),
+                      reciterDisplayName(manager.reciterName, l10n),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: muted,
@@ -324,9 +326,10 @@ class _DownloadAllRow extends StatelessWidget {
   }
 }
 
-/// One hizb's tafsir: downloads it when it is not on the phone, deletes it
+/// One part's tafsir: downloads it when it is not on the phone, deletes it
 /// when it is, and stops it while it downloads.
 class _PartRow extends StatelessWidget {
+  final String title;
   final TafsirPart part;
   final String range;
   final bool downloaded;
@@ -334,6 +337,7 @@ class _PartRow extends StatelessWidget {
   final VoidCallback? onTap;
 
   const _PartRow({
+    required this.title,
     required this.part,
     required this.range,
     required this.downloaded,
@@ -370,7 +374,7 @@ class _PartRow extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      l10n.tafsirPartTitle(part.number),
+                      title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleMedium?.copyWith(

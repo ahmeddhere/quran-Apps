@@ -440,6 +440,7 @@ class TasbihProvider extends ChangeNotifier {
     required String arabicText,
     required int target,
     TasbihPeriod period = TasbihPeriod.none,
+    int step = 1,
   }) async {
     final dhikr = TasbihDhikr(
       id: 'custom_${_now().microsecondsSinceEpoch}',
@@ -454,6 +455,7 @@ class TasbihProvider extends ChangeNotifier {
     if (period != TasbihPeriod.none) {
       await _repository.setPeriod(dhikr.id, period);
     }
+    if (step > 1) await _repository.setStep(dhikr.id, step);
     selectDhikr(dhikr.id);
   }
 

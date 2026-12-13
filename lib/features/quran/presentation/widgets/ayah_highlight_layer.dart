@@ -14,6 +14,8 @@ import '../../../audio/domain/ayah_position.dart';
 import '../../../audio/domain/playback_state.dart';
 import '../../../audio/presentation/audio_download_error_message.dart';
 import '../../../audio/presentation/widgets/ayah_range_sheet.dart';
+import '../../../audio/presentation/widgets/reciter_picker_sheet.dart';
+import '../../../audio/presentation/widgets/tafsir_reciter_picker_sheet.dart';
 import '../../../hifz/data/hifz_controller.dart';
 import '../../../hifz/domain/hifz_lesson.dart';
 import '../../../hifz/domain/hifz_word.dart';
@@ -192,6 +194,12 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
   /// go stale the moment a toolbar action clears the selection out from
   /// under it.
   bool get hasSelection => _selected != null;
+
+  /// This page's word geometry as this layer holds it — kept here after
+  /// [MushafPageStore] lets its own copy go (memory pressure, its small
+  /// cache). The reader falls back to it to find where the recited ayah
+  /// sits, so a landscape page can still scroll to it.
+  PageLayout? get layout => _layout;
 
   /// Every ayah on this page currently carrying at least one tag — painted as
   /// a soft, persistent wash the same way a bookmark is, but keyed off the
@@ -383,10 +391,16 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
   /// the one paused, otherwise downloads only [ayah] itself (nothing
   /// further — see [AudioDownloadController]) and jumps straight to it.
   Future<void> _togglePlayPauseForAyah(SelectedAyah ayah) async {
+    final downloads = context.read<AudioDownloadController>();
+    // Not on the phone yet: pick the reciter first, then download only his.
+    if (downloads.needsDownloadForAyah(ayah.surahId, ayah.ayahNumber)) {
+      if (!await ReciterPickerSheet.pickBeforeDownload(context)) return;
+      if (!mounted) return;
+    }
     widget.onAyahPlayRequested?.call();
     unawaited(HapticFeedback.lightImpact());
     try {
-      await context.read<AudioDownloadController>().togglePlayPauseForAyah(
+      await downloads.togglePlayPauseForAyah(
         ayah.surahId,
         ayah.ayahNumber,
       );
@@ -585,6 +599,13 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
       _showTafsirMessage(l10n.tafsirNotInBuild);
       return;
     }
+    // Not on the phone yet: the reader picks the Sheikh before any download,
+    // so no data goes on a voice they did not mean to hear.
+    if (await tafsir.needsDownloadAt(ayah.surahId, ayah.ayahNumber)) {
+      if (!mounted) return;
+      final chosen = await TafsirReciterPickerSheet.pickBeforeDownload(context);
+      if (chosen == null || !mounted) return;
+    }
     widget.onAyahPlayRequested?.call();
     unawaited(HapticFeedback.lightImpact());
     try {
@@ -651,6 +672,21 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
     }
   }
 
+  /// The text of word [wordIndex] (1-based) of [surah]:[ayah], or null when
+  /// it cannot be read — the dialog then simply shows no word.
+  Future<String?> _wordText(int surah, int ayah, int wordIndex) async {
+    if (wordIndex < 1) return null;
+    try {
+      final words = await context.read<QuranMetadataRepository>().getAyahWords(
+        surah,
+        ayah,
+      );
+      return wordIndex <= words.length ? words[wordIndex - 1] : null;
+    } on Object {
+      return null;
+    }
+  }
+
   Future<void> _editNote(WordBbox word) async {
     final surah = word.suraNumber;
     final ayah = word.ayahNumber;
@@ -662,17 +698,40 @@ class AyahHighlightLayerState extends State<AyahHighlightLayer> {
             n.wordIndex == wordIndex
         ? n
         : null;
-    final existing = _notes
+    final repo = context.read<WordNoteRepository>();
+    // The held word itself, shown in the dialog. wordPosition is 1-based in
+    // the ayah's words (0 is the ayah roundel — no word).
+    final wordText = _wordText(surah, ayah, wordIndex);
+    var existing = _notes
         .map(noteFor)
         .firstWhere((n) => n != null, orElse: () => null);
+    // The page's list may not hold it yet: [_loadNotes] still running, or the
+    // note was saved under another page number (the other Mushaf layout).
+    // Ask the store for the word itself, so an existing note never opens as
+    // an empty field — saving that would silently overwrite it.
+    if (existing == null) {
+      try {
+        existing = await repo.getNote(
+          surahNumber: surah,
+          ayahNumber: ayah,
+          wordIndex: wordIndex,
+        );
+      } on Object {
+        existing = null;
+      }
+      if (!mounted) return;
+    }
+
+    final heldWord = await wordText;
+    if (!mounted) return;
 
     final result = await WordNoteDialog.show(
       context,
       existingText: existing?.text,
+      word: heldWord,
     );
     if (result == null || !mounted) return;
 
-    final repo = context.read<WordNoteRepository>();
     try {
       if (result.isDelete) {
         if (existing == null) return;

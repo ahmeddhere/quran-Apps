@@ -1027,7 +1027,7 @@ abstract class AppLocalizations {
   /// No description provided for @adkarTitle.
   ///
   /// In en, this message translates to:
-  /// **'Adkar'**
+  /// **'Hisnul Muslim'**
   String get adkarTitle;
 
   /// No description provided for @adkarAllDhikr.
@@ -1063,7 +1063,7 @@ abstract class AppLocalizations {
   /// No description provided for @adkarSearchHint.
   ///
   /// In en, this message translates to:
-  /// **'Search Adkar'**
+  /// **'Search Hisnul Muslim'**
   String get adkarSearchHint;
 
   /// No description provided for @adkarNoResults.
@@ -1204,6 +1204,24 @@ abstract class AppLocalizations {
   /// **'Audio Database'**
   String get audioDatabase;
 
+  /// No description provided for @audioDownloadedMbOfSurah.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded {done} MB / {total} MB of surah {surah}'**
+  String audioDownloadedMbOfSurah(String done, String total, int surah);
+
+  /// No description provided for @audioDatabaseDownloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Database downloaded'**
+  String get audioDatabaseDownloaded;
+
+  /// No description provided for @audioDatabaseHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Ayah timings for highlighting'**
+  String get audioDatabaseHint;
+
   /// No description provided for @audioDeleteSurah.
   ///
   /// In en, this message translates to:
@@ -1329,6 +1347,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Select a reciter'**
   String get audioSelectReciterTitle;
+
+  /// No description provided for @audioDownloadAndPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Download & play'**
+  String get audioDownloadAndPlay;
+
+  /// No description provided for @audioPickBeforeDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Not on your phone yet. Choose the Sheikh first — only his audio will download.'**
+  String get audioPickBeforeDownload;
 
   /// No description provided for @audioDownloadingProgress.
   ///
@@ -1891,7 +1921,7 @@ abstract class AppLocalizations {
   /// No description provided for @hadithNavHomeSemantic.
   ///
   /// In en, this message translates to:
-  /// **'The Nine Books'**
+  /// **'Hadith books'**
   String get hadithNavHomeSemantic;
 
   /// No description provided for @hadithNavBooksSemantic.
@@ -2157,6 +2187,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{book}, hadith {number}'**
   String hadithAudioTrackTitle(String book, String number);
+
+  /// No description provided for @hadithTextAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Hadith text'**
+  String get hadithTextAudio;
+
+  /// No description provided for @hadithExplanationSheikh.
+  ///
+  /// In en, this message translates to:
+  /// **'Sh Cabdillaahi Cali Geelle'**
+  String get hadithExplanationSheikh;
+
+  /// No description provided for @hadithExplanationNotOnServer.
+  ///
+  /// In en, this message translates to:
+  /// **'The explanation of this hadith is not on the server yet.'**
+  String get hadithExplanationNotOnServer;
 
   /// No description provided for @hadithAudioPlayThis.
   ///
@@ -3459,6 +3507,12 @@ abstract class AppLocalizations {
   /// **'Search the Mushaf'**
   String get topBarSearchMushaf;
 
+  /// Hint in the Mushaf reader's open search field: it searches verse text, or a typed page number turns to that page.
+  ///
+  /// In en, this message translates to:
+  /// **'Search verses or a page (1–604)'**
+  String get topBarSearchMushafOrPage;
+
   /// No description provided for @topBarClearSearch.
   ///
   /// In en, this message translates to:
@@ -3933,6 +3987,12 @@ abstract class AppLocalizations {
   /// **'Hizb {number}'**
   String tafsirPartTitle(int number);
 
+  /// No description provided for @tafsirLessonTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Part {number}'**
+  String tafsirLessonTitle(int number);
+
   /// No description provided for @tafsirConfirmTitle.
   ///
   /// In en, this message translates to:
@@ -4386,7 +4446,7 @@ abstract class AppLocalizations {
   /// No description provided for @helpHadithStep1.
   ///
   /// In en, this message translates to:
-  /// **'Tap Hadith in the bottom bar and choose one of the Nine Books.'**
+  /// **'Tap Hadith in the bottom bar and choose one of the hadith books.'**
   String get helpHadithStep1;
 
   /// No description provided for @helpHadithStep2.
@@ -4452,7 +4512,7 @@ abstract class AppLocalizations {
   /// No description provided for @helpLibraryStep3.
   ///
   /// In en, this message translates to:
-  /// **'Lessons and Lectures are coming soon. Tap Tools for Tasbih, Adkar, the Hijri calendar and the Qibla.'**
+  /// **'Lessons and Lectures are coming soon. Tap Tools for Tasbih, Hisnul Muslim, the Hijri calendar and the Qibla.'**
   String get helpLibraryStep3;
 
   /// No description provided for @helpToolsTitle.
@@ -4470,7 +4530,7 @@ abstract class AppLocalizations {
   /// No description provided for @helpToolsStep2.
   ///
   /// In en, this message translates to:
-  /// **'Adkar: open a category and tap each dhikr to count it. Tap the star to keep a dua in Favorites.'**
+  /// **'Hisnul Muslim: open a category and tap each dhikr to count it. Tap the star to keep a dua in Favorites.'**
   String get helpToolsStep2;
 
   /// No description provided for @helpToolsStep3.
@@ -4650,7 +4710,7 @@ abstract class AppLocalizations {
   /// No description provided for @helpHadithAbout.
   ///
   /// In en, this message translates to:
-  /// **'The Nine Books of Hadith, with their chapters, search, and tools to listen to, translate and save hadiths.'**
+  /// **'The books of Hadith, with their chapters, search, and tools to listen to, translate and save hadiths.'**
   String get helpHadithAbout;
 
   /// No description provided for @helpFiqhAbout.
@@ -4668,7 +4728,7 @@ abstract class AppLocalizations {
   /// No description provided for @helpToolsAbout.
   ///
   /// In en, this message translates to:
-  /// **'Everyday tools for worship: a dhikr counter, the Adkar, the Islamic calendar and the direction of the Qibla.'**
+  /// **'Everyday tools for worship: a dhikr counter, Hisnul Muslim, the Islamic calendar and the direction of the Qibla.'**
   String get helpToolsAbout;
 
   /// No description provided for @helpSettingsAbout.
@@ -4896,7 +4956,7 @@ abstract class AppLocalizations {
   /// No description provided for @activityTabAdkar.
   ///
   /// In en, this message translates to:
-  /// **'Adkar'**
+  /// **'Hisnul Muslim'**
   String get activityTabAdkar;
 
   /// No description provided for @activityTabTasbih.
@@ -5940,8 +6000,50 @@ abstract class AppLocalizations {
   /// No description provided for @prayerStopAdhanHint.
   ///
   /// In en, this message translates to:
-  /// **'To stop the Aadhan: tap its notification, press Stop Aadhan, or press a volume button.'**
+  /// **'To stop the Aadhan: tap its notification, press Stop Aadhan, or press a volume button. It plays at the alarm volume, even on vibrate or silent.'**
   String get prayerStopAdhanHint;
+
+  /// No description provided for @prayerExactTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Aadhan at the exact time'**
+  String get prayerExactTitle;
+
+  /// No description provided for @prayerExactBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Android may play the Aadhan up to an hour late. To hear it right on time, turn on “Alarms & reminders” for this app on the next page.'**
+  String get prayerExactBody;
+
+  /// No description provided for @prayerBlockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Aadhan is blocked on this phone'**
+  String get prayerBlockedTitle;
+
+  /// No description provided for @prayerBlockedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The phone is blocking this app’s notifications, so the Aadhan cannot play.'**
+  String get prayerBlockedBody;
+
+  /// No description provided for @prayerOffTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Aadhan is off'**
+  String get prayerOffTitle;
+
+  /// No description provided for @prayerOffBody.
+  ///
+  /// In en, this message translates to:
+  /// **'No prayer will notify you.'**
+  String get prayerOffBody;
+
+  /// No description provided for @prayerAlertsTurnOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get prayerAlertsTurnOn;
 
   /// No description provided for @prayerMethodAll.
   ///
@@ -5972,6 +6074,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Silent'**
   String get prayerSegSilent;
+
+  /// No description provided for @settingsSectionAdvanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced'**
+  String get settingsSectionAdvanced;
+
+  /// No description provided for @advancedOptionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced Options'**
+  String get advancedOptionsTitle;
+
+  /// No description provided for @advancedOptionsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up and restore your data'**
+  String get advancedOptionsSubtitle;
+
+  /// No description provided for @backupSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup'**
+  String get backupSectionTitle;
+
+  /// No description provided for @backupExportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get backupExportTitle;
+
+  /// No description provided for @backupExportSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save bookmarks, notes, tags, sessions, Tasbih and more to a backup file'**
+  String get backupExportSubtitle;
+
+  /// No description provided for @backupExportCsvTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export CSV'**
+  String get backupExportCsvTitle;
+
+  /// No description provided for @backupExportCsvSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save bookmarks as a spreadsheet (export only)'**
+  String get backupExportCsvSubtitle;
+
+  /// No description provided for @backupImportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get backupImportTitle;
+
+  /// No description provided for @backupImportSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore your data from a backup file'**
+  String get backupImportSubtitle;
+
+  /// No description provided for @backupExported.
+  ///
+  /// In en, this message translates to:
+  /// **'Data exported to {path}'**
+  String backupExported(String path);
+
+  /// No description provided for @backupExportError.
+  ///
+  /// In en, this message translates to:
+  /// **'Error exporting data'**
+  String get backupExportError;
+
+  /// No description provided for @backupImportConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'If you import this file, it will replace all your bookmarks with {bookmarks} bookmark(s) and {tags} tag(s). Import?'**
+  String backupImportConfirm(int bookmarks, int tags);
+
+  /// No description provided for @backupImportAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get backupImportAction;
+
+  /// No description provided for @backupImportInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid backup file (or unable to read backup file).'**
+  String get backupImportInvalid;
+
+  /// No description provided for @backupImportPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to read backup file due to permissions error.'**
+  String get backupImportPermission;
+
+  /// No description provided for @backupImportDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Import complete'**
+  String get backupImportDone;
+
+  /// No description provided for @backupImportConfirmExtras.
+  ///
+  /// In en, this message translates to:
+  /// **'It will also replace your notes, ayah and hadith tags, hadith bookmarks, reading sessions, Tasbih, calendar notes, Hisnul Muslim and activity history with the ones in this file.'**
+  String get backupImportConfirmExtras;
+
+  /// No description provided for @backupImportRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'Import complete. The app will now close. Open it again to see all your restored data.'**
+  String get backupImportRestart;
 }
 
 class _AppLocalizationsDelegate

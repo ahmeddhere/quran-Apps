@@ -14,6 +14,7 @@ import 'package:quran_app/features/audio/domain/audio_downloader.dart';
 import 'package:quran_app/features/audio/domain/audio_size_estimate.dart';
 import 'package:quran_app/features/audio/domain/ayah_position.dart';
 import 'package:quran_app/features/audio/domain/playback_state.dart';
+import 'package:quran_app/features/audio/domain/reciter.dart';
 import 'package:quran_app/features/audio/domain/surah_download_status.dart';
 import 'package:quran_app/features/quran/domain/surah.dart';
 
@@ -32,6 +33,15 @@ Surah _surah(int number, int ayahCount) => Surah(
 );
 
 final _juhany = GaplessReciters.all.first;
+
+/// Al-Juhany as he was before Opus: MP3 only, so surah files can be cut by
+/// byte range.
+final _juhanyMp3 = Reciter(
+  id: _juhany.id,
+  name: _juhany.name,
+  baseUrl: _juhany.baseUrl,
+  isGapless: true,
+);
 
 /// Surah 2's three ayahs at 5 s, 9 s and 14 s into `002.mp3`, after a
 /// Bismillah that fills its first 5 s; surah 3's first ayah.
@@ -196,13 +206,14 @@ void main() {
           5 * estimatedBytesPerAyahFile,
         );
         expect(await strategy.downloadFiles(), isTrue);
+        // Opus, as he has a full Opus set.
         expect(downloader.calledUrls.map((u) => '$u'), [
-          '${_juhany.baseUrl}002.mp3',
-          '${_juhany.baseUrl}003.mp3',
+          '${_juhany.opusBaseUrl}002.opus',
+          '${_juhany.opusBaseUrl}003.opus',
         ]);
         expect(tempDir.listSync().map((f) => f.uri.pathSegments.last).toSet(), {
-          '002.mp3',
-          '003.mp3',
+          '002.opus',
+          '003.opus',
         });
       },
     );
@@ -235,7 +246,7 @@ void main() {
         startAyah: 2,
         endSurah: 3,
         endAyah: 1,
-        reciter: _juhany,
+        reciter: _juhanyMp3,
         destinationDirectory: tempDir,
         downloader: server,
         quranMetadata: metadata,
@@ -384,28 +395,31 @@ void main() {
       await service.close();
     });
 
-    test('a completion before the last ticks still lands after the run', () async {
-      writeSurahFile(2);
-      writeSurahFile(3);
-      final engine = FakeAudioPlayerEngine();
-      final service = AudioPlaybackService(
-        queue: makeQueue(start: const AyahPosition(2, 2)),
-        engine: engine,
-      );
+    test(
+      'a completion before the last ticks still lands after the run',
+      () async {
+        writeSurahFile(2);
+        writeSurahFile(3);
+        final engine = FakeAudioPlayerEngine();
+        final service = AudioPlaybackService(
+          queue: makeQueue(start: const AyahPosition(2, 2)),
+          engine: engine,
+        );
 
-      await service.play();
-      expect(engine.clipCalls.single, (
-        const Duration(seconds: 9),
-        const Duration(seconds: 20),
-      ));
-      // No position ever reported past 2:2's end.
-      engine.fireCompleted();
-      await pump();
-      expect(service.currentSurah, 3);
-      expect(service.currentAyah, 1);
+        await service.play();
+        expect(engine.clipCalls.single, (
+          const Duration(seconds: 9),
+          const Duration(seconds: 20),
+        ));
+        // No position ever reported past 2:2's end.
+        engine.fireCompleted();
+        await pump();
+        expect(service.currentSurah, 3);
+        expect(service.currentAyah, 1);
 
-      await service.close();
-    });
+        await service.close();
+      },
+    );
 
     test('a seek is into the ayah being heard', () async {
       writeSurahFile(2);

@@ -8,6 +8,8 @@ import '../../../core/widgets/sheet_body.dart';
 import '../../../l10n/l10n.dart';
 import '../../quran/domain/quran_metadata_repository.dart';
 import '../../quran/presentation/quran_labels.dart';
+import '../../quran/presentation/widgets/glass_app_bar.dart';
+import '../../settings/presentation/widgets/app_bar_theme_toggle.dart';
 import 'translation_language_screen.dart';
 import 'translation_provider.dart';
 import 'translation_view.dart';
@@ -76,7 +78,8 @@ class _AyahTranslationScreenState extends State<AyahTranslationScreen> {
         .firstWhere((s) => s.number == _topSurah);
 
     return Scaffold(
-      appBar: AppBar(
+      extendBodyBehindAppBar: true,
+      appBar: GlassAppBar(
         title: Text(surahMeta.displayTitle(context.l10n)),
         actions: [
           IconButton(
@@ -84,6 +87,7 @@ class _AyahTranslationScreenState extends State<AyahTranslationScreen> {
             tooltip: context.l10n.translationChangeLanguage,
             onPressed: _changeLanguage,
           ),
+          const AppBarThemeToggle(),
         ],
       ),
       body: SheetBody(

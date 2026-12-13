@@ -84,9 +84,7 @@ class _CategoriesList extends StatelessWidget {
           number: index + 1,
           name: category.name,
           subtitle: context.l10n.adkarDuasCount(category.items.length),
-          favorite: provider.isFavoriteCategory(category.id),
           onTap: () => AdkarReaderScreen.show(context, category: category),
-          onToggleFavorite: () => provider.toggleCategoryFavorite(category.id),
         );
       },
     );
@@ -107,7 +105,7 @@ class _FavoritesList extends StatelessWidget {
 
     if (favorites.isEmpty) {
       return EmptyState(
-        icon: FlutterRemix.star_line,
+        icon: FlutterRemix.bookmark_line,
         title: context.l10n.adkarNoFavorites,
         subtitle: context.l10n.adkarNoFavoritesHint,
       );
@@ -123,9 +121,7 @@ class _FavoritesList extends StatelessWidget {
           number: index + 1,
           name: category.name,
           subtitle: context.l10n.adkarDuasCount(category.items.length),
-          favorite: true,
           onTap: () => AdkarReaderScreen.show(context, category: category),
-          onToggleFavorite: () => provider.toggleCategoryFavorite(category.id),
         );
       },
     );

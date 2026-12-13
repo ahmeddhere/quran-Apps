@@ -228,7 +228,12 @@ class _DailyReminderCardState extends State<DailyReminderCard> {
         future: _reminder,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
+            // Fixed height: under loose constraints a bare Center would
+            // stretch the card to the page bottom while it loads.
+            return const SizedBox(
+              height: 160,
+              child: Center(child: CircularProgressIndicator()),
+            );
           }
           final reminder = snapshot.data;
           if (reminder == null) return const SizedBox.shrink();

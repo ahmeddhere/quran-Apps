@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/audio/audio_format_policy.dart';
 import '../../audio/data/playback_state_repository.dart';
 import '../../audio/data/tafsir_audio_store.dart';
 import '../../audio/data/tafsir_playback_controller.dart';
@@ -16,6 +17,8 @@ import '../../settings/domain/preference_keys.dart';
 import '../domain/hadith.dart';
 import '../domain/hadith_book.dart';
 import 'hadith_audio_config.dart';
+import 'hadith_tafsir_config.dart';
+import 'hadith_tafsir_timings.dart';
 
 /// Where a hadith's recording stands.
 enum HadithAudioPhase {
@@ -41,7 +44,11 @@ class HadithAudioTrack {
   final HadithBook book;
   final Hadith hadith;
 
-  const HadithAudioTrack(this.book, this.hadith);
+  /// Whether this is the hadith's explanation, heard from the recorded
+  /// lessons (see [HadithTafsirTimings]), rather than its own recording.
+  final bool explanation;
+
+  const HadithAudioTrack(this.book, this.hadith, {this.explanation = false});
 
   /// The hadith's own number, as the reader shows it.
   int get number => hadith.hadithNumber!;
@@ -55,10 +62,12 @@ class HadithAudioTrack {
 
   @override
   bool operator ==(Object other) =>
-      other is HadithAudioTrack && other.hadith.id == hadith.id;
+      other is HadithAudioTrack &&
+      other.hadith.id == hadith.id &&
+      other.explanation == explanation;
 
   @override
-  int get hashCode => hadith.id.hashCode;
+  int get hashCode => Object.hash(hadith.id, explanation);
 }
 
 /// A run of the reader's hadiths to play through, as the Mushaf player's
@@ -75,6 +84,10 @@ class HadithAudioRange {
   final int setRepeat;
   final bool onlyRange;
 
+  /// Whether the hadiths' explanations play — see
+  /// [HadithAudioTrack.explanation].
+  final bool explanation;
+
   const HadithAudioRange({
     required this.book,
     required this.hadiths,
@@ -82,6 +95,7 @@ class HadithAudioRange {
     required this.last,
     this.setRepeat = 1,
     this.onlyRange = true,
+    this.explanation = false,
   });
 }
 
@@ -104,6 +118,11 @@ class HadithAudioRange {
 /// same [TafsirAudioStore] tafsir uses: a missing recording comes back as a
 /// plain 404 ([TafsirDownloadFailure.notOnServer]) instead of an opaque player
 /// error, seeking is exact, and playing it again needs no network.
+///
+/// With `explanation` a hadith's explanation plays instead: the stretch of a
+/// recorded lesson [HadithTafsirTimings] gives, as a clip of that lesson's
+/// file. Everything else — the bar, the notification, next and previous —
+/// is the same.
 class HadithAudioController extends ChangeNotifier {
   HadithAudioController({
     required AudioPlayerEngine engine,
@@ -112,6 +131,8 @@ class HadithAudioController extends ChangeNotifier {
     TafsirPlaybackController? tafsir,
     http.Client? client,
     HadithAudioConfig? config,
+    HadithTafsirTimings? explanations,
+    HadithTafsirConfig? explanationConfig,
     SharedPreferences? prefs,
   }) : _engine = engine,
        _cacheDirectory = cacheDirectory,
@@ -119,6 +140,8 @@ class HadithAudioController extends ChangeNotifier {
        _tafsir = tafsir,
        _client = client ?? http.Client(),
        _config = config ?? HadithAudioConfig.dev,
+       _explanations = explanations,
+       _explanationConfig = explanationConfig ?? HadithTafsirConfig.dev,
        _prefs = prefs {
     // The speed and Repeat last chosen, so a new session plays as the last
     // one was left — as recitation keeps its own across hadith and ayah.
@@ -136,6 +159,8 @@ class HadithAudioController extends ChangeNotifier {
       notifyListeners();
     });
     _recitation?.addListener(_onRecitationChanged);
+    // Timings landing after startup bring up the reader's button.
+    _explanations?.addListener(notifyListeners);
   }
 
   final AudioPlayerEngine _engine;
@@ -144,6 +169,8 @@ class HadithAudioController extends ChangeNotifier {
   final TafsirPlaybackController? _tafsir;
   final http.Client _client;
   final HadithAudioConfig _config;
+  final HadithTafsirTimings? _explanations;
+  final HadithTafsirConfig _explanationConfig;
   final SharedPreferences? _prefs;
 
   /// The reader's list the playing hadith belongs to, in reading order — what
@@ -196,18 +223,17 @@ class HadithAudioController extends ChangeNotifier {
     _playsOfRange = 0;
     _playlist = range.hadiths;
     _playlistBook = range.book;
-    final start = _playableIn(
-      range.book,
-      range.hadiths,
-      range.first - 1,
-      range.last,
-    );
+    final start = _playableIn(range, range.first - 1, range.last);
     if (start == null) {
       notifyListeners();
       return;
     }
     await _start(
-      HadithAudioTrack(range.book, range.hadiths[start]),
+      HadithAudioTrack(
+        range.book,
+        range.hadiths[start],
+        explanation: range.explanation,
+      ),
       range.hadiths.skip(start + 1),
     );
   }
@@ -219,19 +245,44 @@ class HadithAudioController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The first hadith after index [after], up to [last], that has a
-  /// recording — or null.
-  static int? _playableIn(
-    HadithBook book,
-    List<Hadith> hadiths,
+  /// The first hadith of [range]'s list after index [after], up to [last],
+  /// that has a recording — or null. Hadiths explained together with
+  /// [played], the one just heard, are passed over.
+  int? _playableIn(
+    HadithAudioRange range,
     int after,
-    int last,
-  ) {
+    int last, {
+    HadithAudioTrack? played,
+  }) {
+    final hadiths = range.hadiths;
     for (var i = after + 1; i <= last && i < hadiths.length; i++) {
-      if (i >= 0 && canPlay(book, hadiths[i])) return i;
+      if (i < 0) continue;
+      final track = HadithAudioTrack(
+        range.book,
+        hadiths[i],
+        explanation: range.explanation,
+      );
+      if (_hasAudio(track) && !_sameClips(track, played)) return i;
     }
     return null;
   }
+
+  bool _hasAudio(HadithAudioTrack track) => track.explanation
+      ? canExplain(track.book, track.hadith)
+      : canPlay(track.book, track.hadith);
+
+  List<HadithTafsirClip> _clipsOf(HadithAudioTrack track) =>
+      _explanations?.clipsFor(track.book, track.hadith) ?? const [];
+
+  /// Whether [a] and [b] are hadiths explained together, in the very same
+  /// stretch of a lesson — going from one on to the other would only play it
+  /// over again.
+  bool _sameClips(HadithAudioTrack a, HadithAudioTrack? b) =>
+      b != null &&
+      a.explanation &&
+      b.explanation &&
+      a != b &&
+      listEquals(_clipsOf(a), _clipsOf(b));
 
   /// Whether the range set governs [track] — it is one of the range's list.
   /// A hadith played from elsewhere just carries on through its own list.
@@ -239,6 +290,7 @@ class HadithAudioController extends ChangeNotifier {
     final range = _range;
     return range != null &&
         range.book.id == track.book.id &&
+        range.explanation == track.explanation &&
         range.hadiths.any((h) => h.id == track.hadith.id);
   }
 
@@ -257,9 +309,14 @@ class HadithAudioController extends ChangeNotifier {
     final list = _playlist;
     final book = _playlistBook;
     final index = _indexInPlaylist(track);
-    if (list == null || book == null || index < 0) return null;
+    if (track == null || list == null || book == null || index < 0) return null;
     for (var i = index + step; i >= 0 && i < list.length; i += step) {
-      if (canPlay(book, list[i])) return i;
+      final other = HadithAudioTrack(
+        book,
+        list[i],
+        explanation: track.explanation,
+      );
+      if (_hasAudio(other) && !_sameClips(other, track)) return i;
     }
     return null;
   }
@@ -281,7 +338,11 @@ class HadithAudioController extends ChangeNotifier {
     if (target == null) return;
     final list = _playlist!;
     await _start(
-      HadithAudioTrack(_playlistBook!, list[target]),
+      HadithAudioTrack(
+        _playlistBook!,
+        list[target],
+        explanation: _track!.explanation,
+      ),
       list.skip(target + 1),
     );
   }
@@ -294,22 +355,23 @@ class HadithAudioController extends ChangeNotifier {
     final current = _loadedTrack;
     if (range == null || current == null) return null;
     if (range.book.id != current.book.id) return null;
+    if (range.explanation != current.explanation) return null;
     final list = range.hadiths;
     final index = list.indexWhere((h) => h.id == current.hadith.id);
     if (index < 0) return null;
     if (index >= range.first && index <= range.last) {
-      final next = _playableIn(range.book, list, index, range.last);
+      final next = _playableIn(range, index, range.last, played: current);
       if (next != null) return next;
       _playsOfRange++;
       if (range.setRepeat == infiniteRepeat ||
           _playsOfRange < range.setRepeat) {
-        return _playableIn(range.book, list, range.first - 1, range.last);
+        return _playableIn(range, range.first - 1, range.last);
       }
     } else if (index < range.first) {
       return null;
     }
     if (range.onlyRange) return null;
-    return _playableIn(range.book, list, index, list.length - 1);
+    return _playableIn(range, index, list.length - 1, played: current);
   }
 
   /// How far the bar's and the notification's rewind steps back — the same
@@ -323,6 +385,9 @@ class HadithAudioController extends ChangeNotifier {
   HadithAudioTrack? _track;
   HadithAudioTrack? _loadedTrack;
   bool _atEnd = false;
+
+  /// Which of the explanation's clips is loaded; 0 for a recording.
+  int _clip = 0;
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
   double _speed = 1;
@@ -368,6 +433,15 @@ class HadithAudioController extends ChangeNotifier {
   static bool canPlay(HadithBook book, Hadith hadith) =>
       hadith.hadithNumber != null &&
       HadithAudioConfig.fileNumberOf(book.slug, hadith) != null;
+
+  /// Whether any explanation can be played at all — false until the timings
+  /// have reached this phone, and where the lessons' format does not play.
+  bool get hasExplanations =>
+      AudioFormatPolicy.playsOpus && !(_explanations?.isEmpty ?? true);
+
+  /// Whether [hadith] of [book] is explained in a recorded lesson.
+  bool canExplain(HadithBook book, Hadith hadith) =>
+      hasExplanations && _explanations!.clipsFor(book, hadith).isNotEmpty;
 
   /// How many hadiths after the one played are fetched ahead — so reading on
   /// and tapping Play needs no wait.
@@ -415,13 +489,17 @@ class HadithAudioController extends ChangeNotifier {
   /// hadiths after this one are [prefetch]ed once this one's own file is on
   /// disk, so it never waits behind them. [upcoming] names those instead
   /// where there is no list to carry on through (a hadith played alone).
+  ///
+  /// With [explanation], its explanation plays rather than its recording.
   Future<void> play(
     HadithBook book,
     Hadith hadith, {
     List<Hadith>? playlist,
     Iterable<Hadith> upcoming = const [],
+    bool explanation = false,
   }) async {
-    if (!canPlay(book, hadith)) return;
+    final track = HadithAudioTrack(book, hadith, explanation: explanation);
+    if (!_hasAudio(track)) return;
     if (playlist != null) {
       _playlist = playlist;
       _playlistBook = book;
@@ -432,7 +510,6 @@ class HadithAudioController extends ChangeNotifier {
       _playlist = null;
       _playlistBook = null;
     }
-    final track = HadithAudioTrack(book, hadith);
     if (track == _loadedTrack && _phase != HadithAudioPhase.failed) {
       switch (_phase) {
         case HadithAudioPhase.playing:
@@ -455,7 +532,7 @@ class HadithAudioController extends ChangeNotifier {
     final track = _track;
     if (_phase == HadithAudioPhase.playing) return pause();
     if (track == null || _phase == HadithAudioPhase.loading) return;
-    return play(track.book, track.hadith);
+    return play(track.book, track.hadith, explanation: track.explanation);
   }
 
   /// Pauses if playing; a no-op otherwise — what an interruption calls, so a
@@ -516,17 +593,23 @@ class HadithAudioController extends ChangeNotifier {
   /// itself from the hadith before: one the server has no recording of is
   /// then passed over for the next, as a reader listening on would want,
   /// rather than stopping the run there.
+  ///
+  /// [clip] is which of an explanation's clips to play; past the first, the
+  /// hadith is the same one still, so its count of plays is kept.
   Future<void> _start(
     HadithAudioTrack track,
     Iterable<Hadith> upcoming, {
     bool continuing = false,
+    int clip = 0,
+    bool keepPlays = false,
   }) async {
     final session = ++_session;
     if (_loadedTrack != null) await _engine.stop();
     _loadedTrack = null;
     _track = track;
     _atEnd = false;
-    _playsOfTrack = 0;
+    if (!keepPlays) _playsOfTrack = 0;
+    _clip = clip;
     _position = Duration.zero;
     _duration = Duration.zero;
     _failure = null;
@@ -535,9 +618,19 @@ class HadithAudioController extends ChangeNotifier {
     _setPhase(HadithAudioPhase.loading, force: true);
     await _silenceRecitation();
 
-    final source = HadithAudioConfig.sourceFor(track.book.slug)!;
-    final store = _storeFor(source);
-    final fileName = source.fileNameFor(track.fileNumber);
+    final HadithTafsirClip? part;
+    final TafsirAudioStore store;
+    final String fileName;
+    if (track.explanation) {
+      part = _clipsOf(track)[clip];
+      store = _explanationStore;
+      fileName = HadithTafsirConfig.fileNameFor(part.lesson);
+    } else {
+      final source = HadithAudioConfig.sourceFor(track.book.slug)!;
+      part = null;
+      store = _storeFor(source);
+      fileName = source.fileNameFor(track.fileNumber);
+    }
     final String path;
     try {
       path = await store.ensureDownloaded(
@@ -561,7 +654,7 @@ class HadithAudioController extends ChangeNotifier {
     } on Object catch (error) {
       if (session != _session) return;
       debugPrint(
-        'HadithAudioController: ${_config.urlFor(track.book.slug, track.fileNumber)} failed ($error)',
+        'HadithAudioController: $fileName of ${track.book.slug} failed ($error)',
       );
       _failure = error is TafsirDownloadException
           ? error.reason
@@ -574,7 +667,11 @@ class HadithAudioController extends ChangeNotifier {
           final list = _playlist!;
           unawaited(
             _start(
-              HadithAudioTrack(track.book, list[next]),
+              HadithAudioTrack(
+                track.book,
+                list[next],
+                explanation: track.explanation,
+              ),
               list.skip(next + 1),
               continuing: true,
             ),
@@ -587,11 +684,25 @@ class HadithAudioController extends ChangeNotifier {
     }
     if (session != _session) return;
     _downloadFraction = null;
-    unawaited(pendingPrefetch = prefetch(track.book, upcoming));
+    if (track.explanation) {
+      unawaited(_trimLessons(File(path)));
+    } else {
+      unawaited(pendingPrefetch = prefetch(track.book, upcoming));
+    }
 
     try {
-      final duration = await _engine.load(path);
+      var duration = await _engine.load(path);
       if (session != _session) return;
+      if (part != null) {
+        // A clip timed to the lesson's last moment can run a hair past the
+        // file's own end.
+        final end = duration != null && part.end > duration
+            ? duration
+            : part.end;
+        duration = await _engine.setClip(start: part.start, end: end);
+        if (session != _session) return;
+        duration ??= end - part.start;
+      }
       _loadedTrack = track;
       _duration = duration ?? Duration.zero;
       await _engine.setSpeed(_speed);
@@ -619,6 +730,7 @@ class HadithAudioController extends ChangeNotifier {
       _atEnd = false;
       _playsOfTrack = 0;
       _playsOfRange = 0;
+      if (_clip > 0) return _start(_loadedTrack!, const []);
       _position = Duration.zero;
       await _engine.seek(Duration.zero);
     }
@@ -629,9 +741,17 @@ class HadithAudioController extends ChangeNotifier {
   void _onCompleted() {
     final loaded = _loadedTrack;
     if (loaded == null || _phase != HadithAudioPhase.playing) return;
+    if (loaded.explanation && _clip + 1 < _clipsOf(loaded).length) {
+      unawaited(_start(loaded, const [], clip: _clip + 1, keepPlays: true));
+      return;
+    }
     _playsOfTrack++;
     // Repeat: the same hadith again, from the top.
     if (_eachRepeat == infiniteRepeat || _playsOfTrack < _eachRepeat) {
+      if (_clip > 0) {
+        unawaited(_start(loaded, const [], keepPlays: true));
+        return;
+      }
       _position = Duration.zero;
       notifyListeners();
       unawaited(_engine.seek(Duration.zero).then((_) => _engine.play()));
@@ -642,7 +762,11 @@ class HadithAudioController extends ChangeNotifier {
         final list = _range!.hadiths;
         unawaited(
           _start(
-            HadithAudioTrack(loaded.book, list[next]),
+            HadithAudioTrack(
+              loaded.book,
+              list[next],
+              explanation: loaded.explanation,
+            ),
             list.skip(next + 1),
             continuing: true,
           ),
@@ -655,7 +779,11 @@ class HadithAudioController extends ChangeNotifier {
       final list = _playlist!;
       unawaited(
         _start(
-          HadithAudioTrack(loaded.book, list[next]),
+          HadithAudioTrack(
+            loaded.book,
+            list[next],
+            explanation: loaded.explanation,
+          ),
           list.skip(next + 1),
           continuing: true,
         ),
@@ -721,6 +849,34 @@ class HadithAudioController extends ChangeNotifier {
     retryBackoff: const Duration(seconds: 1),
   );
 
+  late final TafsirAudioStore _explanationStore = TafsirAudioStore(
+    directory: Directory(p.join(_cacheDirectory.path, 'explanations')),
+    client: _client,
+    urlsFor: (fileName) => [_explanationConfig.urlFor(fileName)],
+    maxAttempts: 4,
+  );
+
+  /// How many lessons are kept on the phone, at about 18 MB each.
+  static const int keptLessons = 12;
+
+  /// Marks the lesson [current] as just used and deletes the ones used
+  /// longest ago, past [keptLessons].
+  Future<void> _trimLessons(File current) async {
+    try {
+      await current.setLastModified(DateTime.now());
+      final lessons = <(DateTime, File)>[
+        await for (final entry in _explanationStore.directory.list())
+          if (entry is File && entry.path.endsWith('.opus'))
+            (await entry.lastModified(), entry),
+      ]..sort((a, b) => b.$1.compareTo(a.$1));
+      for (final (_, file) in lessons.skip(keptLessons)) {
+        await file.delete();
+      }
+    } on FileSystemException catch (error) {
+      debugPrint('HadithAudioController: lessons not trimmed ($error)');
+    }
+  }
+
   void _setPhase(HadithAudioPhase phase, {bool force = false}) {
     if (_phase == phase && !force) return;
     _phase = phase;
@@ -734,6 +890,7 @@ class HadithAudioController extends ChangeNotifier {
     _session++;
     _prefetchRun++;
     _recitation?.removeListener(_onRecitationChanged);
+    _explanations?.removeListener(notifyListeners);
     await _completeSubscription.cancel();
     await _positionSubscription.cancel();
     await _engine.dispose();

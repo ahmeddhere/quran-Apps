@@ -670,7 +670,9 @@ class QuranAudioHandler extends media.BaseAudioHandler {
   void _publishHadith(HadithAudioController hadith) {
     final track = hadith.track;
     if (track == null) return;
-    final key = 'hadith:${track.hadith.id}:${hadith.duration.inMilliseconds}';
+    final key =
+        'hadith:${track.hadith.id}:${track.explanation}:'
+        '${hadith.duration.inMilliseconds}';
     if (key != _lastItemKey) {
       _lastItemKey = key;
       final bookName = _l10n.localeName == 'ar'
@@ -686,7 +688,9 @@ class QuranAudioHandler extends media.BaseAudioHandler {
               separator: _l10n.localeName == 'ar' ? '، ' : ', ',
             )!,
           ),
-          album: _l10n.commonHadith,
+          album: track.explanation
+              ? _l10n.hadithExplanationSheikh
+              : _l10n.commonHadith,
           duration: hadith.duration > Duration.zero ? hadith.duration : null,
         ),
       );

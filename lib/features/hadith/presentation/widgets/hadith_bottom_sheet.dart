@@ -70,7 +70,7 @@ class _HadithBottomSheet extends StatelessWidget {
     return SafeArea(
       top: false,
       bottom: false,
-      child: Padding(
+      child: SingleChildScrollView(
         padding: EdgeInsets.only(
           left: AppSpacing.xl,
           right: AppSpacing.xl,

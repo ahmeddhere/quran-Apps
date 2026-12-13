@@ -309,6 +309,60 @@ class AudioDownloadController extends ChangeNotifier {
     await togglePlayPause();
   }
 
+  // ---- "is it already on this phone?" -------------------------------------
+  //
+  // Asked by the UI before a Play, so a Play whose audio is missing can let
+  // the reader pick the reciter first instead of fetching the current one's
+  // files straight away. Nothing here downloads.
+
+  /// True when a Play at [surah]:[ayah] would have to download: some file of
+  /// its [DownloadAmount] range is not on disk for the active reciter.
+  bool needsDownloadAt(int surah, int ayah) {
+    final range = DownloadRange.forAmount(
+      appSettings.getDownloadAmount(),
+      surah: surah,
+      ayah: ayah,
+      quranMetadata: quranMetadata,
+    );
+    final queue = playback.queue;
+    final strategy = GappedDownloadStrategy(
+      startSurah: range.startSurah,
+      startAyah: range.startAyah,
+      endSurah: range.endSurah,
+      endAyah: range.endAyah,
+      reciter: queue.reciter,
+      destinationDirectory: queue.audioDirectory,
+      downloader: downloader,
+      quranMetadata: quranMetadata,
+    );
+    return strategy.estimatedBytesRequired() > 0;
+  }
+
+  /// [needsDownloadAt] for what [playCurrentPage] ([pageNumber]) would start:
+  /// false while something is sounding (Play only pauses then).
+  bool needsDownloadForPage(int pageNumber) {
+    if (playback.state == PlaybackState.playing) return false;
+    final queue = playback.queue;
+    final positionPage = quranMetadata.pageForAyah(
+      queue.currentSurah,
+      queue.currentAyah,
+    );
+    if (playback.state == PlaybackState.stopped || positionPage != pageNumber) {
+      final page = quranMetadata.getPage(pageNumber);
+      return needsDownloadAt(page.startSurahId, page.startAyahNumber);
+    }
+    return needsDownloadAt(queue.currentSurah, queue.currentAyah);
+  }
+
+  /// [needsDownloadAt] for what [togglePlayPauseForAyah] would start: false
+  /// when that ayah is the one sounding (the tap only pauses it).
+  bool needsDownloadForAyah(int surah, int ayah) {
+    final isThisAyah =
+        playback.currentSurah == surah && playback.currentAyah == ayah;
+    if (isThisAyah && playback.state == PlaybackState.playing) return false;
+    return needsDownloadAt(surah, ayah);
+  }
+
   /// Bumped by [switchReciter], so a play still downloading for the reciter
   /// left behind neither stops the session nor starts once it unwinds.
   int _playRun = 0;

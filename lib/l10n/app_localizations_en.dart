@@ -532,7 +532,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get adkarTitle => 'Adkar';
+  String get adkarTitle => 'Hisnul Muslim';
 
   @override
   String get adkarAllDhikr => 'All Dhikr';
@@ -552,7 +552,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adkarNoFavoritesHint => 'Tap the star on any Dua to save it here.';
 
   @override
-  String get adkarSearchHint => 'Search Adkar';
+  String get adkarSearchHint => 'Search Hisnul Muslim';
 
   @override
   String get adkarNoResults => 'No duas found';
@@ -647,6 +647,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get audioDatabase => 'Audio Database';
 
   @override
+  String audioDownloadedMbOfSurah(String done, String total, int surah) {
+    return 'Downloaded $done MB / $total MB of surah $surah';
+  }
+
+  @override
+  String get audioDatabaseDownloaded => 'Database downloaded';
+
+  @override
+  String get audioDatabaseHint => 'Ayah timings for highlighting';
+
+  @override
   String get audioDeleteSurah => 'Delete surah';
 
   @override
@@ -710,6 +721,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get audioSelectReciterTitle => 'Select a reciter';
+
+  @override
+  String get audioDownloadAndPlay => 'Download & play';
+
+  @override
+  String get audioPickBeforeDownload =>
+      'Not on your phone yet. Choose the Sheikh first — only his audio will download.';
 
   @override
   String audioDownloadingProgress(int completed, int total) {
@@ -1065,7 +1083,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hadithNavSearch => 'Search';
 
   @override
-  String get hadithNavHomeSemantic => 'The Nine Books';
+  String get hadithNavHomeSemantic => 'Hadith books';
 
   @override
   String get hadithNavBooksSemantic => 'Chapters of this book';
@@ -1214,6 +1232,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String hadithAudioTrackTitle(String book, String number) {
     return '$book, hadith $number';
   }
+
+  @override
+  String get hadithTextAudio => 'Hadith text';
+
+  @override
+  String get hadithExplanationSheikh => 'Sh Cabdillaahi Cali Geelle';
+
+  @override
+  String get hadithExplanationNotOnServer =>
+      'The explanation of this hadith is not on the server yet.';
 
   @override
   String get hadithAudioPlayThis => 'Play the hadith on screen';
@@ -1969,6 +1997,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get topBarSearchMushaf => 'Search the Mushaf';
 
   @override
+  String get topBarSearchMushafOrPage => 'Search verses or a page (1–604)';
+
+  @override
   String get topBarClearSearch => 'Clear search';
 
   @override
@@ -2270,6 +2301,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String tafsirLessonTitle(int number) {
+    return 'Part $number';
+  }
+
+  @override
   String get tafsirConfirmTitle => 'Download all Tafsiir?';
 
   @override
@@ -2546,7 +2582,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpHadithStep1 =>
-      'Tap Hadith in the bottom bar and choose one of the Nine Books.';
+      'Tap Hadith in the bottom bar and choose one of the hadith books.';
 
   @override
   String get helpHadithStep2 =>
@@ -2586,7 +2622,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpLibraryStep3 =>
-      'Lessons and Lectures are coming soon. Tap Tools for Tasbih, Adkar, the Hijri calendar and the Qibla.';
+      'Lessons and Lectures are coming soon. Tap Tools for Tasbih, Hisnul Muslim, the Hijri calendar and the Qibla.';
 
   @override
   String get helpToolsTitle => 'Tools';
@@ -2597,7 +2633,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpToolsStep2 =>
-      'Adkar: open a category and tap each dhikr to count it. Tap the star to keep a dua in Favorites.';
+      'Hisnul Muslim: open a category and tap each dhikr to count it. Tap the star to keep a dua in Favorites.';
 
   @override
   String get helpToolsStep3 =>
@@ -2708,7 +2744,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpHadithAbout =>
-      'The Nine Books of Hadith, with their chapters, search, and tools to listen to, translate and save hadiths.';
+      'The books of Hadith, with their chapters, search, and tools to listen to, translate and save hadiths.';
 
   @override
   String get helpFiqhAbout =>
@@ -2720,7 +2756,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpToolsAbout =>
-      'Everyday tools for worship: a dhikr counter, the Adkar, the Islamic calendar and the direction of the Qibla.';
+      'Everyday tools for worship: a dhikr counter, Hisnul Muslim, the Islamic calendar and the direction of the Qibla.';
 
   @override
   String get helpSettingsAbout =>
@@ -2860,7 +2896,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get activityTabHadith => 'Hadith';
 
   @override
-  String get activityTabAdkar => 'Adkar';
+  String get activityTabAdkar => 'Hisnul Muslim';
 
   @override
   String get activityTabTasbih => 'Tasbih';
@@ -3430,7 +3466,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get prayerStopAdhanHint =>
-      'To stop the Aadhan: tap its notification, press Stop Aadhan, or press a volume button.';
+      'To stop the Aadhan: tap its notification, press Stop Aadhan, or press a volume button. It plays at the alarm volume, even on vibrate or silent.';
+
+  @override
+  String get prayerExactTitle => 'Aadhan at the exact time';
+
+  @override
+  String get prayerExactBody =>
+      'Android may play the Aadhan up to an hour late. To hear it right on time, turn on “Alarms & reminders” for this app on the next page.';
+
+  @override
+  String get prayerBlockedTitle => 'Aadhan is blocked on this phone';
+
+  @override
+  String get prayerBlockedBody =>
+      'The phone is blocking this app’s notifications, so the Aadhan cannot play.';
+
+  @override
+  String get prayerOffTitle => 'Aadhan is off';
+
+  @override
+  String get prayerOffBody => 'No prayer will notify you.';
+
+  @override
+  String get prayerAlertsTurnOn => 'Turn on';
 
   @override
   String get prayerMethodAll => 'All methods';
@@ -3446,4 +3505,71 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get prayerSegSilent => 'Silent';
+
+  @override
+  String get settingsSectionAdvanced => 'Advanced';
+
+  @override
+  String get advancedOptionsTitle => 'Advanced Options';
+
+  @override
+  String get advancedOptionsSubtitle => 'Back up and restore your data';
+
+  @override
+  String get backupSectionTitle => 'Backup';
+
+  @override
+  String get backupExportTitle => 'Export';
+
+  @override
+  String get backupExportSubtitle =>
+      'Save bookmarks, notes, tags, sessions, Tasbih and more to a backup file';
+
+  @override
+  String get backupExportCsvTitle => 'Export CSV';
+
+  @override
+  String get backupExportCsvSubtitle =>
+      'Save bookmarks as a spreadsheet (export only)';
+
+  @override
+  String get backupImportTitle => 'Import';
+
+  @override
+  String get backupImportSubtitle => 'Restore your data from a backup file';
+
+  @override
+  String backupExported(String path) {
+    return 'Data exported to $path';
+  }
+
+  @override
+  String get backupExportError => 'Error exporting data';
+
+  @override
+  String backupImportConfirm(int bookmarks, int tags) {
+    return 'If you import this file, it will replace all your bookmarks with $bookmarks bookmark(s) and $tags tag(s). Import?';
+  }
+
+  @override
+  String get backupImportAction => 'Import';
+
+  @override
+  String get backupImportInvalid =>
+      'Invalid backup file (or unable to read backup file).';
+
+  @override
+  String get backupImportPermission =>
+      'Unable to read backup file due to permissions error.';
+
+  @override
+  String get backupImportDone => 'Import complete';
+
+  @override
+  String get backupImportConfirmExtras =>
+      'It will also replace your notes, ayah and hadith tags, hadith bookmarks, reading sessions, Tasbih, calendar notes, Hisnul Muslim and activity history with the ones in this file.';
+
+  @override
+  String get backupImportRestart =>
+      'Import complete. The app will now close. Open it again to see all your restored data.';
 }

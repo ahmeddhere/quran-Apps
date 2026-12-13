@@ -47,5 +47,7 @@ class AudioFileNaming {
   }
 }
 
-/// Audio file extensions this app knows how to request from EveryAyah/data.
-const List<String> allowedExtensions = ['mp3'];
+/// Audio file extensions this app saves recitation under, in the order a
+/// file is looked for: `.opus` first, then `.mp3`, so a surah downloaded as
+/// MP3 before Opus support still plays.
+const List<String> allowedExtensions = ['opus', 'mp3'];

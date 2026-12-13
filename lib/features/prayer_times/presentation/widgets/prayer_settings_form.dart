@@ -39,6 +39,10 @@ class PrayerSettingsForm extends StatefulWidget {
   final bool showIntro;
   final ValueChanged<PrayerSettingsResult> onConfirm;
 
+  /// Opens the exact-time permission; null once it is allowed (or in the
+  /// first setup, which asks by itself afterwards) and the row goes.
+  final VoidCallback? onAllowExact;
+
   const PrayerSettingsForm({
     super.key,
     required this.initialMethod,
@@ -51,6 +55,7 @@ class PrayerSettingsForm extends StatefulWidget {
     required this.confirmLabel,
     required this.onConfirm,
     this.showIntro = false,
+    this.onAllowExact,
   });
 
   @override
@@ -286,6 +291,12 @@ class _PrayerSettingsFormState extends State<PrayerSettingsForm> {
                     value: _notify,
                     onChanged: (v) => setState(() => _notify = v),
                   ),
+                  if (widget.onAllowExact case final allow? when _notify)
+                    PrayerNavRow(
+                      label: l10n.prayerExactTitle,
+                      value: l10n.onboardingAllow,
+                      onTap: allow,
+                    ),
                   // What each prayer does only matters with notifications
                   // on — so the rows appear rather than sit greyed out.
                   if (_notify)

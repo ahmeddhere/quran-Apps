@@ -8,6 +8,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/sheet_body.dart';
 import '../../../l10n/l10n.dart';
 import '../../audio/presentation/audio_manager_screen.dart';
+import '../../backup/presentation/advanced_options_screen.dart';
 import '../../subac/domain/subac_setup.dart';
 import '../../subac/presentation/subac_labels.dart';
 import '../data/app_settings.dart';
@@ -464,6 +465,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _subacReciterStarts ? l10n.subacWhoReciter : l10n.subacWhoYou,
               ),
               onTap: _pickSubacFirstReader,
+            ),
+            _SectionHeader(title: l10n.settingsSectionAdvanced),
+            ListTile(
+              leading: const Icon(
+                FlutterRemix.settings_4_line,
+                size: AppIconSize.listInline,
+              ),
+              title: Text(l10n.advancedOptionsTitle),
+              subtitle: Text(l10n.advancedOptionsSubtitle),
+              onTap: () => AdvancedOptionsScreen.show(context),
             ),
           ],
         ),

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:quran_app/core/audio/audio_format_policy.dart';
 import 'package:quran_app/core/database/app_database.dart';
 import 'package:quran_app/features/audio/data/tafsir_audio_config.dart';
 import 'package:quran_app/features/audio/data/tafsir_audio_store.dart';
@@ -34,7 +35,7 @@ class _FakeServer extends http.BaseClient {
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final name = request.url.pathSegments.last;
     requested.add(name);
-    if (missing.contains(name)) {
+    if (missing.any((m) => _stem(m) == _stem(name))) {
       return http.StreamedResponse(const Stream.empty(), 404);
     }
     final half = bytes.length ~/ 2;
@@ -75,6 +76,12 @@ class _FixedFreeSpace implements FreeSpaceProvider {
 }
 
 void main() {
+  // These fakes serve any file name; Opus-first ordering is covered by
+  // audio_format_policy_test.dart, so here the declared format is asked.
+  setUpAll(() => AudioFormatPolicy.debugPlaysOpusOverride = false);
+  tearDownAll(() => AudioFormatPolicy.debugPlaysOpusOverride = null);
+  setUp(AudioFormatAvailability.instance.clear);
+
   setUpAll(() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
@@ -108,8 +115,7 @@ void main() {
     );
     Future<void> insert(String file, int surah, int ayah) =>
         db.insert(TafsirTimingTable.name, {
-          TafsirTimingTable.columnReciterId:
-              TafsirReciterTable.abdiqaniCayniId,
+          TafsirTimingTable.columnReciterId: TafsirReciterTable.abdiqaniCayniId,
           TafsirTimingTable.columnFileName: file,
           TafsirTimingTable.columnSurahNumber: surah,
           TafsirTimingTable.columnAyahNumber: ayah,
@@ -285,3 +291,7 @@ void main() {
     expect(manager.downloadedCount, 1);
   });
 }
+
+/// A file name without its extension: a file listed as missing is missing
+/// in every format the app may ask for.
+String _stem(String name) => name.substring(0, name.lastIndexOf('.'));

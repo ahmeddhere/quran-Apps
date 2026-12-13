@@ -27,8 +27,8 @@ import 'widgets/sun_path_arc.dart';
 ///
 /// The first visit asks how times should be calculated (see
 /// [CalculationPicker]) before showing anything; after that the screen opens
-/// on the next prayer — its time, a countdown and the day drawn as the sun's
-/// path ([SunPathArc]) — over the day's timeline and the chosen method.
+/// on the day drawn as the sun's path ([SunPathArc]) with the date and place,
+/// over the day's timeline, whose lifted row is the next prayer.
 ///
 /// Owns its [PrayerTimesProvider] locally, like [QiblaScreen]: the countdown
 /// ticker should only run while this screen is on screen.
@@ -53,7 +53,7 @@ class PrayerTimesScreen extends StatelessWidget {
       create: (context) => PrayerTimesProvider(
         locationSource: locationSource ?? const GeolocatorQiblaLocationSource(),
         notifier: notifier,
-        notificationText: () => _notificationText(context.l10n),
+        notificationText: () => prayerNotificationText(context.l10n),
       ),
       child: const _PrayerTimesView(),
     );
@@ -88,10 +88,46 @@ class _PrayerTimesViewState extends State<_PrayerTimesView>
     }
   }
 
+  bool _explaining = false;
+
+  /// Says once why the Aadhan may come late, and offers the system page.
+  Future<void> _explainExact(PrayerTimesProvider provider) async {
+    if (!mounted || !provider.shouldAskExact) return;
+    final l10n = context.l10n;
+    final allow = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.prayerExactTitle),
+        content: Text(l10n.prayerExactBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.onboardingNotNow),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.onboardingAllow),
+          ),
+        ],
+      ),
+    );
+    await provider.exactAsked();
+    if (allow == true && mounted) await provider.allowExact();
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<PrayerTimesProvider>();
     final l10n = context.l10n;
+
+    if (provider.shouldAskExact &&
+        !_explaining &&
+        (ModalRoute.of(context)?.isCurrent ?? true)) {
+      _explaining = true;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _explainExact(provider).whenComplete(() => _explaining = false),
+      );
+    }
 
     final Widget body = switch (provider.status) {
       PrayerTimesStatus.loading => const _LoadingView(),
@@ -309,12 +345,12 @@ class _ReadyViewState extends State<_ReadyView> {
     final now = provider.now;
     final nextIsToday = _sameDay(next.$2, day.date);
 
-    final card = _NextPrayerCard(
+    final card = _DayCard(
       day: day,
       prayer: next.$1,
       time: next.$2,
       now: now,
-      iqamah: provider.pendingIqamah,
+      nextIsToday: nextIsToday,
       latitude: provider.latitude!,
       longitude: provider.longitude!,
     );
@@ -340,7 +376,7 @@ class _ReadyViewState extends State<_ReadyView> {
     final header = Padding(
       padding: const EdgeInsetsDirectional.only(
         start: AppSpacing.xs,
-        top: AppSpacing.lg,
+        top: AppSpacing.md,
         bottom: AppSpacing.sm,
       ),
       child: Row(
@@ -357,14 +393,19 @@ class _ReadyViewState extends State<_ReadyView> {
     );
     const padding = EdgeInsets.fromLTRB(
       AppSpacing.lg,
+      AppSpacing.sm,
+      AppSpacing.lg,
       AppSpacing.md,
-      AppSpacing.lg,
-      AppSpacing.lg,
     );
     final nextToday = nextIsToday ? next.$1 : null;
 
     final Widget schedule = switch (_range) {
-      _ScheduleRange.today => _Timeline(day: day, now: now, next: nextToday),
+      _ScheduleRange.today => _Timeline(
+        day: day,
+        now: now,
+        next: nextToday,
+        iqamah: provider.pendingIqamah,
+      ),
       _ScheduleRange.week => PrayerScheduleTable(
         days: provider.scheduleFrom(day.date, 7),
         today: day.date,
@@ -383,6 +424,10 @@ class _ReadyViewState extends State<_ReadyView> {
     return ListView(
       padding: padding,
       children: [
+        if (provider.alertsProblem case final problem?) ...[
+          _AlertsProblemCard(problem: problem, onTurnOn: provider.turnOnAlerts),
+          const SizedBox(height: AppSpacing.sm),
+        ],
         card,
         header,
         // Switching range cross-fades with a slight rise, top-anchored so
@@ -413,6 +458,69 @@ class _ReadyViewState extends State<_ReadyView> {
 
   static bool _sameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
+}
+
+/// Over the day card while no Aadhan will play: why, and the one button
+/// that fixes it. Coloured as a warning only when the phone is what blocks
+/// it — "off" may well be the reader's own choice.
+class _AlertsProblemCard extends StatelessWidget {
+  final PrayerAlertsProblem problem;
+  final VoidCallback onTurnOn;
+
+  const _AlertsProblemCard({required this.problem, required this.onTurnOn});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final colors = AppColors.of(context);
+    final l10n = context.l10n;
+    final blocked = problem == PrayerAlertsProblem.blocked;
+    final ink = blocked ? colors.onWarningContainer : scheme.onSurface;
+
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.xs,
+        AppSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: blocked ? colors.warningContainer : scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            FlutterRemix.notification_off_line,
+            color: ink,
+            size: AppIconSize.listInline,
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  blocked ? l10n.prayerBlockedTitle : l10n.prayerOffTitle,
+                  style: theme.textTheme.titleSmall?.copyWith(color: ink),
+                ),
+                Text(
+                  blocked ? l10n.prayerBlockedBody : l10n.prayerOffBody,
+                  style: theme.textTheme.bodySmall?.copyWith(color: ink),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: onTurnOn,
+            style: TextButton.styleFrom(foregroundColor: ink),
+            child: Text(l10n.prayerAlertsTurnOn),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// The range picker beside the list's title: a small pill (calendar icon,
@@ -519,27 +627,28 @@ class _RangeChip extends StatelessWidget {
   }
 }
 
-/// The page's anchor: a panel in the app bar's own navy, so the frame seems
-/// to reach down and hold the one thing that matters now — which prayer is
-/// next, at what time, how long until it, and where the sun is in the day.
-/// The date sits along its foot, Hijri first.
-class _NextPrayerCard extends StatelessWidget {
+/// The page's anchor: a short panel in the app bar's own navy showing where
+/// the sun is in the day, with the date (Hijri first) and the place along its
+/// foot. It stays low so the whole day's prayers fit under it: the next
+/// prayer and its countdown live in the timeline's lifted row. Only after
+/// Isha, when no row can be lifted, does the card name the next prayer.
+class _DayCard extends StatelessWidget {
   final PrayerDay day;
   final Prayer prayer;
   final DateTime time;
   final DateTime now;
 
-  /// A prayer whose Aadhan has gone and whose Iqamah is still to come.
-  final (Prayer, DateTime)? iqamah;
+  /// False after Isha, when the next prayer is tomorrow's Fajr.
+  final bool nextIsToday;
   final double latitude;
   final double longitude;
 
-  const _NextPrayerCard({
+  const _DayCard({
     required this.day,
     required this.prayer,
     required this.time,
     required this.now,
-    required this.iqamah,
+    required this.nextIsToday,
     required this.latitude,
     required this.longitude,
   });
@@ -573,96 +682,30 @@ class _NextPrayerCard extends StatelessWidget {
       ),
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.xl,
-        AppSpacing.lg,
+        AppSpacing.md,
         AppSpacing.xl,
         AppSpacing.md,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(child: Text(l10n.prayerTimesNext, style: small)),
-              Icon(FlutterRemix.map_pin_2_line, size: 14, color: muted),
-              const SizedBox(width: AppSpacing.xs),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 140),
-                child: Text(
-                  place,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: small,
-                ),
+          if (!nextIsToday) ...[
+            Text(
+              '${l10n.prayerTimesNext} · ${l10n.prayerName(prayer)} '
+              '${formatPrayerTime(context, time)} · '
+              '${l10n.prayerTimesIn(formatRemaining(l10n, time.difference(now)))}',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: ink,
+                fontWeight: FontWeight.w600,
               ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.prayerName(prayer),
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        color: ink,
-                        fontWeight: FontWeight.w700,
-                        height: 1.1,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      l10n.prayerTimesIn(
-                        formatRemaining(l10n, time.difference(now)),
-                      ),
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: muted,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    if (iqamah case (final p, final at)) ...[
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        '${l10n.prayerName(p)} · '
-                        '${l10n.prayerIqamahIn(formatRemaining(l10n, at.difference(now)))}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colors.accent,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Flexible(
-                child: Align(
-                  alignment: AlignmentDirectional.bottomEnd,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      formatPrayerTime(context, time),
-                      style: theme.textTheme.displayMedium?.copyWith(
-                        color: ink,
-                        fontWeight: FontWeight.w300,
-                        height: 1,
-                        letterSpacing: -1.5,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+          ],
           SunPathArc(
             day: day,
             now: now,
             next: prayer,
-            height: 72,
+            height: 64,
             curveColor: muted,
             horizonColor: ink.withValues(alpha: 0.18),
             dotColor: ink,
@@ -679,15 +722,35 @@ class _NextPrayerCard extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
-          Text(
-            localizeDigits(
-              '${l10n.weekdayName(now.weekday - 1)}${l10n.localeName == 'ar' ? '،' : ','} '
-              '${l10n.gregorianDate(now)}',
-              l10n,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: small,
+          Row(
+            children: [
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    localizeDigits(
+                      '${l10n.weekdayName(now.weekday - 1)}${l10n.localeName == 'ar' ? '،' : ','} '
+                      '${l10n.gregorianDate(now)}',
+                      l10n,
+                    ),
+                    style: small,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Icon(FlutterRemix.map_pin_2_line, size: 14, color: muted),
+              const SizedBox(width: AppSpacing.xs),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 120),
+                child: Text(
+                  place,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: small,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -704,7 +767,15 @@ class _Timeline extends StatelessWidget {
   final DateTime now;
   final Prayer? next;
 
-  const _Timeline({required this.day, required this.now, required this.next});
+  /// A prayer whose Aadhan has gone and whose Iqamah is still to come.
+  final (Prayer, DateTime)? iqamah;
+
+  const _Timeline({
+    required this.day,
+    required this.now,
+    required this.next,
+    required this.iqamah,
+  });
 
   /// Width of the Aadhan and the Iqamah column, in the rows and the heading.
   static const double columnWidth = 76;
@@ -752,6 +823,10 @@ class _Timeline extends StatelessWidget {
             now: now,
             isNext: Prayer.values[i] == next,
             isPast: !day[Prayer.values[i]].isAfter(now),
+            pendingIqamah: switch (iqamah) {
+              (final p, final at) when p == Prayer.values[i] => at,
+              _ => null,
+            },
           ),
         ],
       ],
@@ -766,15 +841,20 @@ class _PrayerRow extends StatelessWidget {
   final bool isNext;
   final bool isPast;
 
+  /// Set while this prayer's Iqamah is still to come; the row then counts
+  /// down to it and is not dimmed.
+  final DateTime? pendingIqamah;
+
   const _PrayerRow({
     required this.prayer,
     required this.time,
     required this.now,
     required this.isNext,
     required this.isPast,
+    required this.pendingIqamah,
   });
 
-  static const double _rowHeight = 68;
+  static const double _rowHeight = 64;
 
   static IconData _iconFor(Prayer prayer) => switch (prayer) {
     Prayer.fajr => FlutterRemix.moon_clear_line,
@@ -805,7 +885,7 @@ class _PrayerRow extends StatelessWidget {
     return Semantics(
       selected: isNext,
       child: AnimatedOpacity(
-        opacity: isPast && !isNext ? 0.55 : 1,
+        opacity: isPast && !isNext && pendingIqamah == null ? 0.55 : 1,
         duration: AppMotion.duration(context, AppMotion.standard),
         child: AnimatedContainer(
           duration: AppMotion.duration(context, AppMotion.standard),
@@ -854,6 +934,16 @@ class _PrayerRow extends StatelessWidget {
                       Text(
                         l10n.prayerTimesIn(
                           formatRemaining(l10n, time.difference(now)),
+                        ),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.accent,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      )
+                    else if (pendingIqamah case final at?)
+                      Text(
+                        l10n.prayerIqamahIn(
+                          formatRemaining(l10n, at.difference(now)),
                         ),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: colors.accent,
@@ -913,19 +1003,25 @@ void _openPrayerSettings(BuildContext context, PrayerTimesProvider provider) {
         appBar: AppBar(title: Text(l10n.prayerSettingsTitle)),
         body: SheetBody(
           child: SafeArea(
-            child: PrayerSettingsForm(
-              initialMethod: provider.method,
-              initialMadhab: provider.madhab,
-              initialNotify: provider.notify,
-              initialAutoLocation: provider.autoLocation,
-              initialVoice: provider.voice,
-              initialAlerts: provider.alerts,
-              suggested: provider.suggestedMethod,
-              confirmLabel: l10n.prayerSettingsSave,
-              onConfirm: (r) {
-                _apply(provider, r);
-                Navigator.of(pageContext).pop();
-              },
+            child: ListenableBuilder(
+              listenable: provider,
+              builder: (_, _) => PrayerSettingsForm(
+                initialMethod: provider.method,
+                initialMadhab: provider.madhab,
+                initialNotify: provider.notify,
+                initialAutoLocation: provider.autoLocation,
+                initialVoice: provider.voice,
+                initialAlerts: provider.alerts,
+                suggested: provider.suggestedMethod,
+                confirmLabel: l10n.prayerSettingsSave,
+                onAllowExact: provider.needsExactPermission
+                    ? provider.allowExact
+                    : null,
+                onConfirm: (r) {
+                  _apply(provider, r);
+                  Navigator.of(pageContext).pop();
+                },
+              ),
             ),
           ),
         ),
@@ -944,24 +1040,3 @@ void _apply(PrayerTimesProvider provider, PrayerSettingsResult r) {
     alerts: r.alerts,
   );
 }
-
-PrayerNotificationText _notificationText(AppLocalizations l10n) =>
-    PrayerNotificationText(
-      title: l10n.prayerName,
-      body: (p) => l10n.prayerNotificationBody(l10n.prayerName(p)),
-      channelName: l10n.prayerTimesTitle,
-      channelDescription: l10n.prayerNotifyBody,
-      // The two names used before per-prayer settings stay as they were.
-      channelNameFor: (mode, voice) => switch ((mode, voice)) {
-        (PrayerAlertMode.soundVibrate, final v?) => l10n.prayerChannelAdhan(
-          l10n.adhanVoiceLabel(v),
-        ),
-        (_, final v?) =>
-          '${l10n.prayerChannelAdhan(l10n.adhanVoiceLabel(v))}'
-              ' · ${l10n.prayerAlertModeName(mode)}',
-        (PrayerAlertMode.vibrate, null) => l10n.prayerChannelVibrate,
-        (_, null) =>
-          '${l10n.prayerTimesTitle} · ${l10n.prayerAlertModeName(mode)}',
-      },
-      stopAdhanLabel: l10n.prayerStopAdhan,
-    );

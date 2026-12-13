@@ -219,4 +219,12 @@ String initialsOf(String name) {
   ].join().toUpperCase();
 }
 
-const _titles = {'sheekh', 'sheikh', 'shaykh', 'sh.', 'الشيخ'};
+const _titles = {
+  'sheekh',
+  'sheikh',
+  'shaykh',
+  'sh.',
+  'dr.',
+  'الشيخ',
+  'الدكتور',
+};

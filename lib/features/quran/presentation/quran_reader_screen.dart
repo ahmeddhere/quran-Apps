@@ -18,6 +18,7 @@ import '../../../core/theme/app_transitions.dart';
 import '../../../core/theme/mushaf_colors.dart';
 import '../../../core/theme/reader_chrome_tokens.dart';
 import '../../../core/widgets/app_menu_sheet.dart';
+import '../../../core/widgets/draggable_player.dart';
 import '../../../core/widgets/speed_dial.dart';
 import '../../../l10n/l10n.dart';
 import '../../activity/presentation/activity_provider.dart';
@@ -30,6 +31,7 @@ import '../../audio/domain/playback_state.dart';
 import '../../audio/presentation/audio_download_error_message.dart';
 import '../../audio/presentation/widgets/audio_mini_player_bar.dart';
 import '../../audio/presentation/widgets/now_playing_top_bar.dart';
+import '../../audio/presentation/widgets/reciter_picker_sheet.dart';
 import '../../bookmarks/domain/page_bookmark_factory.dart';
 import '../../bookmarks/presentation/bookmark_provider.dart';
 import '../../hadith/presentation/hadith_screen.dart';
@@ -75,6 +77,7 @@ import '../domain/page_layout.dart';
 import '../domain/quran_metadata_repository.dart';
 import '../domain/quran_section.dart';
 import '../domain/reading_segments.dart';
+import 'quran_labels.dart';
 import 'tracking/ayah_tracker_item.dart';
 import 'tracking/ayah_tracker_presenter.dart';
 import 'tracking/scrollable_ayah_tracker_item.dart';
@@ -279,6 +282,13 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
   /// [AudioDownloadController.progress] already shows on that Play button
   /// as a loading indicator while this runs.
   Future<void> _startPlayingCurrentPage() async {
+    // Not on the phone yet: pick the reciter first, then download only his.
+    if (context.read<AudioDownloadController>().needsDownloadForPage(
+      _currentPage,
+    )) {
+      if (!await ReciterPickerSheet.pickBeforeDownload(context)) return;
+      if (!mounted) return;
+    }
     setState(() => _isPlayerVisible = true);
     try {
       await context.read<AudioDownloadController>().playCurrentPage(
@@ -1154,7 +1164,12 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
   /// ayah, or the page has no measured height yet — callers fall back to the
   /// page's own top in that case.
   double? _ayahTopFractionOnPage(int page, int surah, int ayah) {
-    final PageLayout? layout = _pageStore.layoutOf(page);
+    // The store's copy goes on memory pressure or out of its small cache
+    // during a long session (a Tafsiir lesson runs minutes per ayah); the
+    // page's own highlight layer keeps the one it is painting from.
+    final PageLayout? layout =
+        _pageStore.layoutOf(page) ??
+        _ayahLayerKeys[Mushaf.clampPage(page)]?.currentState?.layout;
     if (layout == null || layout.height <= 0) return null;
     int? minY;
     for (final box in layout.wordBboxes) {
@@ -1171,17 +1186,19 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
   /// is what actually brings the highlighted ayah into view; in portrait the
   /// whole page is on screen and the request harmlessly drops itself.
   /// [animate] glides there (verse to verse) rather than jumping (a rotation).
-  /// See [MushafPagePosition.requestReveal].
-  void _requestRevealOnPage(
+  /// See [MushafPagePosition.requestReveal]. False when the verse's place on
+  /// the page is not known yet (no layout in hand), so the tracker tries
+  /// again on the next playback tick instead of giving up on this ayah.
+  bool _requestRevealOnPage(
     int page,
     int surah,
     int ayah, {
     required bool animate,
   }) {
     final fraction = _ayahTopFractionOnPage(page, surah, ayah);
-    if (fraction != null) {
-      _positionFor(page).requestReveal(fraction, animate: animate);
-    }
+    if (fraction == null) return false;
+    _positionFor(page).requestReveal(fraction, animate: animate);
+    return true;
   }
 
   /// The paginated tracker item's leaf turn. Animated for an ordinary follow;
@@ -2911,7 +2928,10 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
 
   void _onSearchChanged(String query) {
     _searchDebounce?.cancel();
-    if (query.trim().isEmpty) {
+    // A page number is answered by its own row (see [_searchResultsPanel]),
+    // not by a verse search for the digits.
+    if (query.trim().isEmpty || QuranPageJumpResult.pageIn(query) != null) {
+      _searchToken++;
       setState(() {
         _searchResults = const [];
         _isSearching = false;
@@ -2934,6 +2954,30 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
     });
   }
 
+  /// Enter in the field: a valid page number turns straight to that page; an
+  /// out-of-range one stays put with the range showing; anything else
+  /// searches the verses as typing does.
+  void _onSearchSubmitted(String query) {
+    final page = QuranPageJumpResult.pageIn(query);
+    if (page == null) {
+      _onSearchChanged(query);
+      return;
+    }
+    if (Mushaf.containsPage(page)) {
+      _selectSearchPage(page);
+    } else {
+      // Keyboard stays up so the reader can correct the number.
+      _searchFocus.requestFocus();
+    }
+  }
+
+  /// A page-number row tapped (or submitted): turns there and closes the
+  /// search, as a verse result does.
+  void _selectSearchPage(int page) {
+    _deactivateSearch();
+    _navigateToPage(page);
+  }
+
   /// A result tapped: turns to its page exactly as following a bookmark
   /// does, then closes the search the way [_deactivateSearch] always does.
   void _selectSearchResult(Ayah ayah) {
@@ -2951,6 +2995,16 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
   Widget? _searchResultsPanel() {
     if (!_searchActive || _searchField.text.trim().isEmpty) return null;
     final repository = context.read<QuranMetadataRepository>();
+    final page = QuranPageJumpResult.pageIn(_searchField.text);
+    if (page != null) {
+      return QuranPageJumpResult(
+        page: page,
+        surahName: Mushaf.containsPage(page)
+            ? repository.getSurahForPage(page).localizedName(context.l10n)
+            : null,
+        onSelect: _selectSearchPage,
+      );
+    }
     return QuranSearchResults(
       results: _searchResults,
       isSearching: _isSearching,
@@ -3248,7 +3302,7 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
       searchFocusNode: _searchFocus,
       onSearchActivate: _activateSearch,
       onSearchChanged: _onSearchChanged,
-      onSearchSubmitted: _onSearchChanged,
+      onSearchSubmitted: _onSearchSubmitted,
       onSearchClose: _deactivateSearch,
       bookmarkAction: _BookmarkAction(pageNumber: _currentPage),
     );
@@ -3615,17 +3669,23 @@ class _QuranReaderScreenState extends State<QuranReaderScreen>
             !_tasmeeActive &&
             !_translationViewActive &&
             !_isLandscape)
-          Positioned(
+          // Draggable up off the lines it rests on; never over the top bar
+          // or down onto the nav. Recitation and Tafsiir share one spot.
+          Positioned.fill(
             left: ReaderChromeSizes.capsuleMargin,
             right: ReaderChromeSizes.capsuleMargin,
-            bottom:
-                _navInset -
-                ReaderChromeSizes.capsuleMargin +
-                ReaderChromeSizes.playerNavGap,
-            child: AudioMiniPlayerBar(
-              visible: _isTopBarVisible,
-              pageNumber: _currentPage,
-              onClose: () => setState(() => _isPlayerVisible = false),
+            child: DraggablePlayer(
+              positionKey: 'quran',
+              restBottom:
+                  _navInset -
+                  ReaderChromeSizes.capsuleMargin +
+                  ReaderChromeSizes.playerNavGap,
+              minTop: ReaderTopBar.heightOf(context),
+              child: AudioMiniPlayerBar(
+                visible: _isTopBarVisible,
+                pageNumber: _currentPage,
+                onClose: () => setState(() => _isPlayerVisible = false),
+              ),
             ),
           ),
         // Headphone (audio) + auto-scroll quick actions. In portrait, floating

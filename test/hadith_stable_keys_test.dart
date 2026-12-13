@@ -141,7 +141,8 @@ void main() {
         'verbatim, then the other scholars\' rulings; none for the '
         'Sahihayn', () async {
       final counts = await hadithDb.rawQuery('''
-        SELECT (SELECT count(*) FROM hadith WHERE grade IS NOT NULL) AS graded,
+        SELECT (SELECT count(*) FROM hadith
+                  WHERE grade IS NOT NULL AND book_id < 10) AS graded,
                (SELECT count(*) FROM hadith_grades
                   WHERE source = 'albani') AS albani,
                (SELECT count(*) FROM hadith_grades g JOIN hadith h
@@ -281,73 +282,70 @@ void main() {
           'hadith_key': key,
         });
 
-    test(
-      'moves rows saved under a sunnah.com key onto that hadith in the '
-      'Books9 numbering, with the real database',
-      () async {
-        final target = (await repository.getHadithsByKeys([
-          'muslim:8a',
-        ])).values.single;
-        // Saved by a release before the rebuild: the old key and an id
-        // that now names some other row.
-        const staleId = 3;
-        await userDb.insert(HadithNoteTable.name, {
-          'hadith_id': staleId,
-          'hadith_key': 'muslim:8a',
-          'text': 'n',
-          'created_at': 1,
-          'updated_at': 1,
-        });
-        await userDb.insert(HadithTagTable.name, {
-          'tag_id': 1,
-          'hadith_id': staleId,
-          'hadith_key': 'muslim:8a',
-          'created_at': 1,
-        });
-        await insertSession(staleId, key: 'muslim:8a');
-        await progress.savePosition(
-          const HadithReadingPosition(
-            bookId: 2,
-            chapterId: 1,
-            hadithId: staleId,
-            hadithKey: 'muslim:8a',
-          ),
-        );
+    test('moves rows saved under a sunnah.com key onto that hadith in the '
+        'Books9 numbering, with the real database', () async {
+      final target = (await repository.getHadithsByKeys([
+        'muslim:8a',
+      ])).values.single;
+      // Saved by a release before the rebuild: the old key and an id
+      // that now names some other row.
+      const staleId = 3;
+      await userDb.insert(HadithNoteTable.name, {
+        'hadith_id': staleId,
+        'hadith_key': 'muslim:8a',
+        'text': 'n',
+        'created_at': 1,
+        'updated_at': 1,
+      });
+      await userDb.insert(HadithTagTable.name, {
+        'tag_id': 1,
+        'hadith_id': staleId,
+        'hadith_key': 'muslim:8a',
+        'created_at': 1,
+      });
+      await insertSession(staleId, key: 'muslim:8a');
+      await progress.savePosition(
+        const HadithReadingPosition(
+          bookId: 2,
+          chapterId: 1,
+          hadithId: staleId,
+          hadithKey: 'muslim:8a',
+        ),
+      );
 
-        final report = await HadithUserDataReconciler(
-          userDb: userDb,
-          hadith: repository,
-          progress: progress,
-        ).run();
+      final report = await HadithUserDataReconciler(
+        userDb: userDb,
+        hadith: repository,
+        progress: progress,
+      ).run();
 
-        expect(report.totalUnmapped, 0);
-        for (final table in [
-          HadithNoteTable.name,
-          HadithTagTable.name,
-          ReadingSessionTable.name,
-        ]) {
-          final row = (await userDb.query(table)).single;
-          expect(row['hadith_key'], 'muslim:8a', reason: table);
-          expect(row['hadith_id'], target.id, reason: table);
-        }
-        // The session's book/chapter are corrected from the key too.
-        final session = (await userDb.query(ReadingSessionTable.name)).single;
-        expect(session['hadith_book_id'], target.bookId);
-        expect(session['hadith_chapter_id'], target.chapterId);
-        final position = (await progress.getLastPosition())!;
-        expect(position.hadithKey, 'muslim:8a');
-        expect(position.hadithId, target.id);
+      expect(report.totalUnmapped, 0);
+      for (final table in [
+        HadithNoteTable.name,
+        HadithTagTable.name,
+        ReadingSessionTable.name,
+      ]) {
+        final row = (await userDb.query(table)).single;
+        expect(row['hadith_key'], 'muslim:8a', reason: table);
+        expect(row['hadith_id'], target.id, reason: table);
+      }
+      // The session's book/chapter are corrected from the key too.
+      final session = (await userDb.query(ReadingSessionTable.name)).single;
+      expect(session['hadith_book_id'], target.bookId);
+      expect(session['hadith_chapter_id'], target.chapterId);
+      final position = (await progress.getLastPosition())!;
+      expect(position.hadithKey, 'muslim:8a');
+      expect(position.hadithId, target.id);
 
-        // Running again changes nothing.
-        final again = await HadithUserDataReconciler(
-          userDb: userDb,
-          hadith: repository,
-          progress: progress,
-        ).run();
-        expect(again.backfilled.values.every((n) => n == 0), isTrue);
-        expect(again.repointed.values.every((n) => n == 0), isTrue);
-      },
-    );
+      // Running again changes nothing.
+      final again = await HadithUserDataReconciler(
+        userDb: userDb,
+        hadith: repository,
+        progress: progress,
+      ).run();
+      expect(again.backfilled.values.every((n) => n == 0), isTrue);
+      expect(again.repointed.values.every((n) => n == 0), isTrue);
+    });
 
     test('after a rebuild renumbers every row, keyed data follows its '
         'hadith to the new id', () async {

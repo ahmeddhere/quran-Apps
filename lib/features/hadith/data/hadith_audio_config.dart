@@ -1,3 +1,4 @@
+import '../../audio/data/audio_catalog.dart';
 import '../domain/hadith.dart';
 import 'hadith_audio_file_numbers.dart';
 
@@ -47,7 +48,15 @@ class HadithAudioConfig {
   /// files up by `Hadith.hadithKey` in a generated table
   /// ([HadithAudioSource.fileNumbers]); a hadith the table leaves out had no
   /// confident match and gets no Play button. Sunan ad-Darimi has no folder.
-  static const Map<String, HadithAudioSource> sources = {
+  ///
+  /// [bundledSources], plus any book the server's audio catalog adds (see
+  /// `AudioCatalog`).
+  static Map<String, HadithAudioSource> get sources =>
+      AudioCatalog.current.hadithSources;
+
+  /// The books this build ships with, in catalog order (id 1 is Bukhari) —
+  /// the catalog's offline fallback.
+  static const Map<String, HadithAudioSource> bundledSources = {
     'bukhari': HadithAudioSource('bukhari'),
     'muslim': HadithAudioSource('muslim', fileNumbers: muslimAudioFileNumbers),
     'abudawud': HadithAudioSource('abudawud'),

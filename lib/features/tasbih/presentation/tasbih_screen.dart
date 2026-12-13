@@ -8,6 +8,8 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/sheet_body.dart';
 import '../../../l10n/l10n.dart';
+import '../../quran/presentation/widgets/glass_app_bar.dart';
+import '../../settings/presentation/widgets/app_bar_theme_toggle.dart';
 import '../domain/tasbih_period.dart';
 import 'tasbih_feedback.dart';
 import 'tasbih_provider.dart';
@@ -43,8 +45,8 @@ class TasbihScreen extends StatelessWidget {
     return _RefreshOnResume(
       provider: provider,
       child: Scaffold(
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
+        extendBodyBehindAppBar: true,
+        appBar: GlassAppBar(
           title: Text(context.l10n.tasbihTitle),
           actions: [
             // Reset sits in the top bar so it is always in view, never
@@ -61,11 +63,7 @@ class TasbihScreen extends StatelessWidget {
               tooltip: context.l10n.commonSettings,
               onPressed: () => _showSettingsSheet(context, provider),
             ),
-            IconButton(
-              icon: const Icon(FlutterRemix.close_line),
-              tooltip: context.l10n.commonClose,
-              onPressed: () => Navigator.of(context).pop(),
-            ),
+            const AppBarThemeToggle(),
           ],
         ),
         body: SheetBody(
@@ -97,19 +95,19 @@ class TasbihScreen extends StatelessWidget {
                       Expanded(
                         child: ListView(
                           padding: const EdgeInsets.all(AppSpacing.xl),
-                          children: info,
+                          children: [
+                            ...info,
+                            const SizedBox(height: AppSpacing.xl),
+                            hint,
+                          ],
                         ),
                       ),
+                      // Height is what limits the dial here, so it gets the
+                      // whole pane with only a thin margin.
                       Expanded(
                         child: Padding(
-                          padding: const EdgeInsets.all(AppSpacing.lg),
-                          child: Column(
-                            children: [
-                              Expanded(child: Center(child: dial)),
-                              const SizedBox(height: AppSpacing.sm),
-                              hint,
-                            ],
-                          ),
+                          padding: const EdgeInsets.all(AppSpacing.xs),
+                          child: Center(child: dial),
                         ),
                       ),
                     ],
@@ -425,45 +423,6 @@ class TasbihScreen extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.xxl),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.xs,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            context.l10n.tasbihCountPerTap,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.xs),
-                          Text(
-                            provider.activeDhikr.nameIn(context),
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: scheme.primary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.xs),
-                          Text(
-                            context.l10n.tasbihCountPerTapHint,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    TasbihStepPicker(
-                      key: ValueKey(provider.activeDhikr.id),
-                      value: provider.step,
-                      onChanged: (step) =>
-                          provider.setStepFor(provider.activeDhikr.id, step),
-                    ),
                   ],
                 );
               },
@@ -482,6 +441,7 @@ class TasbihScreen extends StatelessWidget {
     final arabicController = TextEditingController();
     final targetController = TextEditingController(text: '33');
     var period = TasbihPeriod.none;
+    var step = 1;
 
     final saved = await showDialog<bool>(
       context: context,
@@ -513,6 +473,16 @@ class TasbihScreen extends StatelessWidget {
                   labelText: context.l10n.tasbihTargetCount,
                 ),
                 keyboardType: TextInputType.number,
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Text(
+                context.l10n.tasbihCountPerTap,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              TasbihStepPicker(
+                value: step,
+                onChanged: (s) => setDialogState(() => step = s),
               ),
               const SizedBox(height: AppSpacing.lg),
               Text(
@@ -549,6 +519,7 @@ class TasbihScreen extends StatelessWidget {
         arabicText: arabicController.text.trim(),
         target: target < 1 ? 33 : target,
         period: period,
+        step: step,
       );
     }
   }

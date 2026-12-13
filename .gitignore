@@ -59,3 +59,8 @@ app.*.map.json
 /tool/hadith_db_backups/
 /tool/sunnah_raw/
 /tool/hadith_raw/
+
+# Local-only: decrypted source DB (531 MB) and graphify output
+/assets/Books9DB_decrypted.db*
+/graphify-out/
+/lib/graphify-out/

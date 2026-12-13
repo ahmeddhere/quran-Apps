@@ -52,11 +52,12 @@ void main() {
   });
 
   test('every reciter is on offer before his timings are read', () async {
-    final timings = RecitationTimings(source);
+    final timings = RecitationTimings(source, localReciterIds: () => {102});
     await timings.loadReciterIds();
     await timings.loadReciter(103);
 
     expect(timings.hasTimings(101), isTrue);
+    expect(timings.hasTimings(102), isTrue, reason: 'a downloaded database');
     expect(timings.hasTimings(41), isFalse);
     expect(timings.spanOf(103, 1, 1)?.end, const Duration(seconds: 7));
     expect(timings.spanOf(101, 1, 1), isNull);
@@ -64,6 +65,7 @@ void main() {
     await timings.reload();
     expect(timings.spanOf(101, 2, 1)?.end, const Duration(seconds: 9));
     expect(timings.spanOf(103, 1, 1)?.end, const Duration(seconds: 7));
+    expect(timings.hasTimings(102), isFalse, reason: 'it held nothing');
   });
 
   test('ready waits for a reload, and the last one asked for wins', () async {

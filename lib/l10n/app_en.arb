@@ -309,7 +309,7 @@
       }
     }
   },
-  "adkarTitle": "Adkar",
+  "adkarTitle": "Hisnul Muslim",
   "adkarAllDhikr": "All Dhikr",
   "adkarFavorites": "Favorites",
   "adkarDuasCount": "{count} duas",
@@ -322,7 +322,7 @@
   },
   "adkarNoFavorites": "No favorites yet",
   "adkarNoFavoritesHint": "Tap the star on any Dua to save it here.",
-  "adkarSearchHint": "Search Adkar",
+  "adkarSearchHint": "Search Hisnul Muslim",
   "adkarNoResults": "No duas found",
   "adkarBack5Seconds": "Back 5 seconds",
   "adkarFavorite": "Favorite",
@@ -384,6 +384,22 @@
   "audioAllSurahsDownloaded": "All surahs downloaded",
   "audioDownloadDatabase": "Download database",
   "audioDatabase": "Audio Database",
+  "audioDownloadedMbOfSurah": "Downloaded {done} MB / {total} MB of surah {surah}",
+  "@audioDownloadedMbOfSurah": {
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      },
+      "surah": {
+        "type": "int"
+      }
+    }
+  },
+  "audioDatabaseDownloaded": "Database downloaded",
+  "audioDatabaseHint": "Ayah timings for highlighting",
   "audioDeleteSurah": "Delete surah",
   "audioDownloadSurah": "Download surah",
   "audioDownloadQueued": "Waiting to download — tap to cancel",
@@ -415,6 +431,8 @@
   "subacPause": "Pause Subac AI",
   "audioSelectReciter": "Select a reciter",
   "audioSelectReciterTitle": "Select a reciter",
+  "audioDownloadAndPlay": "Download & play",
+  "audioPickBeforeDownload": "Not on your phone yet. Choose the Sheikh first — only his audio will download.",
   "audioDownloadingProgress": "Downloading {completed}/{total}",
   "@audioDownloadingProgress": {
     "placeholders": {
@@ -620,7 +638,7 @@
   "hadithStartOverDone": "Reading position cleared.",
   "hadithNavBooks": "Books",
   "hadithNavSearch": "Search",
-  "hadithNavHomeSemantic": "The Nine Books",
+  "hadithNavHomeSemantic": "Hadith books",
   "hadithNavBooksSemantic": "Chapters of this book",
   "hadithNavSearchSemantic": "Search the hadith collections",
   "hadithNavSessionsSemantic": "Reading sessions",
@@ -696,6 +714,9 @@
       }
     }
   },
+  "hadithTextAudio": "Hadith text",
+  "hadithExplanationSheikh": "Sh Cabdillaahi Cali Geelle",
+  "hadithExplanationNotOnServer": "The explanation of this hadith is not on the server yet.",
   "hadithAudioPlayThis": "Play the hadith on screen",
   "hadithAudioLoading": "Loading audio…",
   "hadithAudioNotRecorded": "This hadith hasn't been recorded yet.",
@@ -1229,6 +1250,10 @@
   "topBarCloseSearch": "Close search",
   "topBarIndexAndMenu": "Index and menu",
   "topBarSearchMushaf": "Search the Mushaf",
+  "topBarSearchMushafOrPage": "Search verses or a page (1–604)",
+  "@topBarSearchMushafOrPage": {
+    "description": "Hint in the Mushaf reader's open search field: it searches verse text, or a typed page number turns to that page."
+  },
   "topBarClearSearch": "Clear search",
   "topBarLightMode": "Switch to light mode",
   "topBarDarkMode": "Switch to dark mode",
@@ -1468,6 +1493,14 @@
       }
     }
   },
+  "tafsirLessonTitle": "Part {number}",
+  "@tafsirLessonTitle": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
   "tafsirConfirmTitle": "Download all Tafsiir?",
   "tafsirConfirmBody": "This downloads {count} parts, about {size}. Use Wi-Fi if you can, and keep the app open until it finishes. Parts you already have are skipped.",
   "@tafsirConfirmBody": {
@@ -1575,7 +1608,7 @@
   "helpSessionsStep3": "Tap a session to go back to where it stopped. Your place is saved as you read.",
   "helpSessionsStep4": "Swipe a session, or press and hold it, to delete it.",
   "helpHadithTitle": "Hadith",
-  "helpHadithStep1": "Tap Hadith in the bottom bar and choose one of the Nine Books.",
+  "helpHadithStep1": "Tap Hadith in the bottom bar and choose one of the hadith books.",
   "helpHadithStep2": "Use Books to browse the chapters, and Search to find a hadith by its words, its number, a narrator or a chapter.",
   "helpHadithStep3": "Under a hadith you can listen to it, hear its meaning, translate it, add a note or tag it.",
   "helpHadithStep4": "Save hadiths into folders, and find them again in My files.",
@@ -1586,10 +1619,10 @@
   "helpLibraryTitle": "Library",
   "helpLibraryStep1": "Tap Library in the bottom bar.",
   "helpLibraryStep2": "Today's Reminder shows a short reminder for the day.",
-  "helpLibraryStep3": "Lessons and Lectures are coming soon. Tap Tools for Tasbih, Adkar, the Hijri calendar and the Qibla.",
+  "helpLibraryStep3": "Lessons and Lectures are coming soon. Tap Tools for Tasbih, Hisnul Muslim, the Hijri calendar and the Qibla.",
   "helpToolsTitle": "Tools",
   "helpToolsStep1": "Tasbih: tap the circle to count, hold it to undo. Choose a dhikr, set a target, and turn sound or vibration on or off.",
-  "helpToolsStep2": "Adkar: open a category and tap each dhikr to count it. Tap the star to keep a dua in Favorites.",
+  "helpToolsStep2": "Hisnul Muslim: open a category and tap each dhikr to count it. Tap the star to keep a dua in Favorites.",
   "helpToolsStep3": "Hijri calendar: see the Islamic months and coming events. Tap a day to see it and add a note.",
   "helpToolsStep4": "Qibla: allow location, then turn your phone until it says you're facing the Qibla.",
   "helpSettingsTitle": "Settings",
@@ -1626,10 +1659,10 @@
   "helpMacalinAbout": "Macalin AI is like reciting to a teacher: you hear a verse, say it back, and the app listens and shows which words you got right.",
   "helpTranslationAbout": "Read the meaning of a verse in your own language, from translations made by trusted translators.",
   "helpSessionsAbout": "A session is a saved place in your reading. Keep a separate one for each goal — a daily Juz', a Khatma, or memorising.",
-  "helpHadithAbout": "The Nine Books of Hadith, with their chapters, search, and tools to listen to, translate and save hadiths.",
+  "helpHadithAbout": "The books of Hadith, with their chapters, search, and tools to listen to, translate and save hadiths.",
   "helpFiqhAbout": "A study path through Shafi'i fiqh, arranged in levels from beginners to scholars, each with its own books.",
   "helpLibraryAbout": "The Library gathers lessons, lectures, everyday tools and a reminder for the day in one place.",
-  "helpToolsAbout": "Everyday tools for worship: a dhikr counter, the Adkar, the Islamic calendar and the direction of the Qibla.",
+  "helpToolsAbout": "Everyday tools for worship: a dhikr counter, Hisnul Muslim, the Islamic calendar and the direction of the Qibla.",
   "helpSettingsAbout": "Settings let you change the language, the look of the app, audio, your daily Wird and how pages behave.",
   "subacSayAgain": "Say it again",
   "subacStatsSummary": "{good} right, {fixed} fixed on a second try, {hinted} needed a hint",
@@ -1718,7 +1751,7 @@
   "activityTabKhatma": "Khatma",
   "activityTabRoutines": "Morning & evening",
   "activityTabHadith": "Hadith",
-  "activityTabAdkar": "Adkar",
+  "activityTabAdkar": "Hisnul Muslim",
   "activityTabTasbih": "Tasbih",
   "activityPeriodDay": "Day",
   "activityPeriodWeek": "Week",
@@ -1982,10 +2015,53 @@
   "prayerModeSound": "Sound only",
   "prayerModeSoundVibrate": "Sound + vibration",
   "prayerStopAdhan": "Stop Aadhan",
-  "prayerStopAdhanHint": "To stop the Aadhan: tap its notification, press Stop Aadhan, or press a volume button.",
+  "prayerStopAdhanHint": "To stop the Aadhan: tap its notification, press Stop Aadhan, or press a volume button. It plays at the alarm volume, even on vibrate or silent.",
+  "prayerExactTitle": "Aadhan at the exact time",
+  "prayerExactBody": "Android may play the Aadhan up to an hour late. To hear it right on time, turn on “Alarms & reminders” for this app on the next page.",
+  "prayerBlockedTitle": "Aadhan is blocked on this phone",
+  "prayerBlockedBody": "The phone is blocking this app’s notifications, so the Aadhan cannot play.",
+  "prayerOffTitle": "Aadhan is off",
+  "prayerOffBody": "No prayer will notify you.",
+  "prayerAlertsTurnOn": "Turn on",
   "prayerMethodAll": "All methods",
   "prayerSegAdhan": "Aadhan",
   "prayerSegSound": "Sound",
   "prayerSegVibrate": "Vibrate",
-  "prayerSegSilent": "Silent"
+  "prayerSegSilent": "Silent",
+  "settingsSectionAdvanced": "Advanced",
+  "advancedOptionsTitle": "Advanced Options",
+  "advancedOptionsSubtitle": "Back up and restore your data",
+  "backupSectionTitle": "Backup",
+  "backupExportTitle": "Export",
+  "backupExportSubtitle": "Save bookmarks, notes, tags, sessions, Tasbih and more to a backup file",
+  "backupExportCsvTitle": "Export CSV",
+  "backupExportCsvSubtitle": "Save bookmarks as a spreadsheet (export only)",
+  "backupImportTitle": "Import",
+  "backupImportSubtitle": "Restore your data from a backup file",
+  "backupExported": "Data exported to {path}",
+  "@backupExported": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "backupExportError": "Error exporting data",
+  "backupImportConfirm": "If you import this file, it will replace all your bookmarks with {bookmarks} bookmark(s) and {tags} tag(s). Import?",
+  "@backupImportConfirm": {
+    "placeholders": {
+      "bookmarks": {
+        "type": "int"
+      },
+      "tags": {
+        "type": "int"
+      }
+    }
+  },
+  "backupImportAction": "Import",
+  "backupImportInvalid": "Invalid backup file (or unable to read backup file).",
+  "backupImportPermission": "Unable to read backup file due to permissions error.",
+  "backupImportDone": "Import complete",
+  "backupImportConfirmExtras": "It will also replace your notes, ayah and hadith tags, hadith bookmarks, reading sessions, Tasbih, calendar notes, Hisnul Muslim and activity history with the ones in this file.",
+  "backupImportRestart": "Import complete. The app will now close. Open it again to see all your restored data."
 }

@@ -1,4 +1,5 @@
 import '../domain/tafsir_reciter.dart';
+import 'audio_catalog.dart';
 import 'tafsir_audio_config.dart';
 
 /// A tafsir sheikh recorded one file per ayah — `SSSAAA.mp3`, 1:1 is
@@ -12,17 +13,19 @@ class PerAyahTafsirReciter {
 
   /// The named folder this sheikh's downloads sat in on the phone before
   /// folders were named by id — read once at launch, to move them, and never
-  /// requested from the server.
-  final String legacyFolder;
+  /// requested from the server. Null for a sheikh who never had one (every
+  /// sheikh added from the server's audio catalog).
+  final String? legacyFolder;
 
   /// The id this sheikh had before ids were made sequential (201–206). A
-  /// saved choice holding it is moved to [reciter]'s id at launch.
-  final int legacyId;
+  /// saved choice holding it is moved to [reciter]'s id at launch. Null when
+  /// he never had another.
+  final int? legacyId;
 
   const PerAyahTafsirReciter({
     required this.reciter,
-    required this.legacyFolder,
-    required this.legacyId,
+    this.legacyFolder,
+    this.legacyId,
   });
 
   /// The sheikh's folder, on the server under `/Tafsiir/` and on the phone
@@ -46,11 +49,18 @@ class PerAyahTafsirReciter {
 /// Tafsiir Sheikh ids run in one sequence: Sheekh Abdiqani (timed, from the
 /// timing service) is 1, these follow from 2. The id is the server folder
 /// (`/Tafsiir/<id>/`) and the saved choice, so once given it never changes;
-/// a sheikh added later — timed or per-ayah — takes the next free number (8).
+/// a sheikh added later — timed or per-ayah — takes the next free number (9;
+/// 8 is in `TimedTafsirReciters`), in the server's audio catalog.
 class PerAyahTafsirReciters {
   const PerAyahTafsirReciters._();
 
-  static const List<PerAyahTafsirReciter> all = [
+  /// The sheikhs on offer: [bundled], plus any the server's audio catalog
+  /// adds or hides (see `AudioCatalog`).
+  static List<PerAyahTafsirReciter> get all =>
+      AudioCatalog.current.perAyahTafsir;
+
+  /// The sheikhs this build ships with — the catalog's offline fallback.
+  static const List<PerAyahTafsirReciter> bundled = [
     PerAyahTafsirReciter(
       reciter: TafsirReciter(id: 2, name: 'Sheekh Mohamed Dirir'),
       legacyFolder: 'sheikh_mohamed_dirir',

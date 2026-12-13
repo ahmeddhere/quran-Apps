@@ -235,7 +235,7 @@ class ReaderTopBar extends StatelessWidget {
   /// whether this page is saved. Expected to be a [ReaderBarButton].
   final Widget bookmarkAction;
 
-  /// True morphs the [_SearchPill] in place into a real, focused text field —
+  /// True morphs the [ReaderSearchPill] in place into a real, focused text field —
   /// the reader's own state, since the results it drives live below the bar
   /// rather than inside it. Everything else in the row hides while this is
   /// true: a back glyph and a clear button either side of the field are all
@@ -327,31 +327,17 @@ class ReaderTopBar extends StatelessWidget {
                     start: ReaderChromeSizes.capsulePadding,
                     end: ReaderChromeSizes.capsulePadding,
                   ),
-                  child: Row(
-                    children: searchActive
-                        ? [
-                            ReaderBarButton(
-                              icon: DirectionalIcons.back,
-                              label: context.l10n.topBarCloseSearch,
-                              onPressed: onSearchClose,
-                            ),
-                            Expanded(
-                              child: _InlineSearchField(
-                                controller: searchController,
-                                focusNode: searchFocusNode,
-                                onChanged: onSearchChanged,
-                                onSubmitted: onSearchSubmitted,
-                              ),
-                            ),
-                            _SearchClearButton(
-                              controller: searchController,
-                              onClear: () {
-                                searchController.clear();
-                                onSearchChanged('');
-                              },
-                            ),
-                          ]
-                        : [
+                  child: searchActive
+                      ? ReaderSearchRow(
+                          hint: context.l10n.topBarSearchMushafOrPage,
+                          controller: searchController,
+                          focusNode: searchFocusNode,
+                          onChanged: onSearchChanged,
+                          onSubmitted: onSearchSubmitted,
+                          onClose: onSearchClose,
+                        )
+                      : Row(
+                          children: [
                             ReaderBarButton(
                               svgAsset: 'assets/icon/humbarg.svg',
                               label: context.l10n.topBarIndexAndMenu,
@@ -363,17 +349,20 @@ class ReaderTopBar extends StatelessWidget {
                             // entry point exactly because it is the widest
                             // thing in the bar.
                             Expanded(
-                              child: _SearchPill(onTap: onSearchActivate),
+                              child: ReaderSearchPill(
+                                label: context.l10n.topBarSearchMushaf,
+                                onTap: onSearchActivate,
+                              ),
                             ),
                             bookmarkAction,
-                            _ThemeToggle(onToggle: onToggleTheme),
+                            ThemeToggle(onToggle: onToggleTheme),
                             _OverflowMenuButton(
                               onGoToPage: onGoToPage,
                               onSettings: onSettings,
                               onHelp: onHelp,
                             ),
                           ],
-                  ),
+                        ),
                 ),
                 Positioned(
                   left: 0,
@@ -437,10 +426,13 @@ class _ProgressRule extends StatelessWidget {
 /// one control in the bar that should visibly claim whatever room the
 /// hamburger and the trailing icons leave behind, the way a search box does
 /// in any bar it sits in.
-class _SearchPill extends StatelessWidget {
+///
+/// Public for the Hadith reader's bar, which searches its book the same way.
+class ReaderSearchPill extends StatelessWidget {
+  final String label;
   final VoidCallback onTap;
 
-  const _SearchPill({required this.onTap});
+  const ReaderSearchPill({super.key, required this.label, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -450,7 +442,7 @@ class _SearchPill extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: context.l10n.topBarSearchMushaf,
+      label: label,
       excludeSemantics: true,
       child: Material(
         type: MaterialType.transparency,
@@ -483,7 +475,7 @@ class _SearchPill extends StatelessWidget {
                 const SizedBox(width: AppSpacing.xs),
                 Flexible(
                   child: Text(
-                    context.l10n.topBarSearchMushaf,
+                    label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: textTheme.bodySmall?.copyWith(
@@ -500,18 +492,70 @@ class _SearchPill extends StatelessWidget {
   }
 }
 
-/// What [_SearchPill] becomes once [ReaderTopBar.searchActive] is true: a
+/// The whole bar while a search is under way: a back glyph, the focused
+/// field, and a clear glyph once there is something to clear.
+class ReaderSearchRow extends StatelessWidget {
+  final String hint;
+  final TextEditingController controller;
+  final FocusNode focusNode;
+
+  /// Every keystroke, and the clear button.
+  final ValueChanged<String> onChanged;
+  final ValueChanged<String> onSubmitted;
+  final VoidCallback onClose;
+
+  const ReaderSearchRow({
+    super.key,
+    required this.hint,
+    required this.controller,
+    required this.focusNode,
+    required this.onChanged,
+    required this.onSubmitted,
+    required this.onClose,
+  });
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      ReaderBarButton(
+        icon: DirectionalIcons.back,
+        label: context.l10n.topBarCloseSearch,
+        onPressed: onClose,
+      ),
+      Expanded(
+        child: _InlineSearchField(
+          hint: hint,
+          controller: controller,
+          focusNode: focusNode,
+          onChanged: onChanged,
+          onSubmitted: onSubmitted,
+        ),
+      ),
+      _SearchClearButton(
+        controller: controller,
+        onClear: () {
+          controller.clear();
+          onChanged('');
+        },
+      ),
+    ],
+  );
+}
+
+/// What [ReaderSearchPill] becomes once [ReaderTopBar.searchActive] is true: a
 /// real, focused field claiming the same width the pill used to merely
 /// suggest. No border and no background of its own — the glass capsule
 /// around it already frames the field, the same way the old full-screen
 /// search's [AppBar] title needed none either.
 class _InlineSearchField extends StatelessWidget {
+  final String hint;
   final TextEditingController controller;
   final FocusNode focusNode;
   final ValueChanged<String> onChanged;
   final ValueChanged<String> onSubmitted;
 
   const _InlineSearchField({
+    required this.hint,
     required this.controller,
     required this.focusNode,
     required this.onChanged,
@@ -531,11 +575,13 @@ class _InlineSearchField extends StatelessWidget {
       style: theme.textTheme.bodyMedium?.copyWith(color: ink),
       cursorColor: ink,
       decoration: InputDecoration(
-        hintText: context.l10n.topBarSearchMushaf,
+        hintText: hint,
         hintStyle: theme.textTheme.bodyMedium?.copyWith(
           color: ink.withValues(alpha: 0.55),
         ),
         border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
         // The capsule already frames the field; the theme's outlined default
         // would draw a box inside a box.
         isCollapsed: true,
@@ -580,10 +626,16 @@ class _SearchClearButton extends StatelessWidget {
 /// a quarter turn in — the way a card or a coin turns over to show its other
 /// face, so the change reads as one glyph becoming the other rather than a
 /// cross-fade of two unrelated icons.
-class _ThemeToggle extends StatelessWidget {
+///
+/// Public for `AppBarThemeToggle`, the same switch on every other section's
+/// app bar.
+class ThemeToggle extends StatelessWidget {
   final VoidCallback onToggle;
 
-  const _ThemeToggle({required this.onToggle});
+  /// See [ReaderBarButton.color].
+  final Color? color;
+
+  const ThemeToggle({super.key, required this.onToggle, this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -597,6 +649,7 @@ class _ThemeToggle extends StatelessWidget {
           ? context.l10n.topBarLightMode
           : context.l10n.topBarDarkMode,
       onPressed: onToggle,
+      color: color,
       animateSwitch: true,
     );
   }

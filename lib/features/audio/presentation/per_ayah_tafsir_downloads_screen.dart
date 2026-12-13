@@ -192,7 +192,8 @@ class _PerAyahTafsirDownloadsScreenState
                     size: AppIconSize.appBar,
                   ),
                   tooltip: l10n.tafsirDownloadAll,
-                  onPressed: !manager.isLoaded || manager.remainingSurahs.isEmpty
+                  onPressed:
+                      !manager.isLoaded || manager.remainingSurahs.isEmpty
                       ? null
                       : _downloadAll,
                 ),

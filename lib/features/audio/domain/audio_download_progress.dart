@@ -25,8 +25,7 @@ class AudioDownloadProgress {
   });
 
   /// 0..1, or 1 if [total] is somehow zero — nothing left to show a bar for.
-  double get fraction =>
-      exactFraction ?? (total == 0 ? 1 : completed / total);
+  double get fraction => exactFraction ?? (total == 0 ? 1 : completed / total);
 
   @override
   bool operator ==(Object other) =>

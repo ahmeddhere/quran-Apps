@@ -58,7 +58,10 @@ class HadithAudioPlayerBar extends StatelessWidget {
   ) {
     if (controller.playbackFailed) return l10n.audioPlaybackFailed;
     return switch (controller.failure) {
-      TafsirDownloadFailure.notOnServer => l10n.hadithAudioNotRecorded,
+      TafsirDownloadFailure.notOnServer =>
+        (controller.track?.explanation ?? false)
+            ? l10n.hadithExplanationNotOnServer
+            : l10n.hadithAudioNotRecorded,
       TafsirDownloadFailure.noInternet => l10n.hadithAudioNoInternet,
       TafsirDownloadFailure.tooSlow => l10n.tafsirTooSlow,
       TafsirDownloadFailure.serverUnavailable =>
@@ -131,7 +134,9 @@ class HadithAudioPlayerBar extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    bookName,
+                    (track?.explanation ?? false)
+                        ? '$bookName (${l10n.hadithExplanationSheikh})'
+                        : bookName,
                     key: const Key('hadith-audio-title'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

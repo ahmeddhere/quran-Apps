@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
+import '../../../core/audio/audio_format_policy.dart';
 import '../../../core/platform/download_keep_alive.dart';
 import 'tafsir_audio_config.dart';
 
@@ -194,7 +195,11 @@ class TafsirAudioStore {
     if (!await directory.exists()) return {};
     final names = <String>{};
     await for (final entity in directory.list()) {
-      if (entity is! File || entity.path.endsWith('.part')) continue;
+      if (entity is! File ||
+          entity.path.endsWith('.part') ||
+          entity.path.endsWith('.part.src')) {
+        continue;
+      }
       if (await entity.length() > 0) names.add(p.basename(entity.path));
     }
     return names;
@@ -240,6 +245,10 @@ class TafsirAudioStore {
           _inFlight.containsKey(name.substring(0, name.length - 5))) {
         continue;
       }
+      if (name.endsWith('.part.src') &&
+          _inFlight.containsKey(name.substring(0, name.length - 9))) {
+        continue;
+      }
       try {
         await entity.delete();
         removed++;
@@ -280,7 +289,7 @@ class TafsirAudioStore {
             _isRetryable(failure.reason);
         if (!retryable) {
           if (!(failure != null && _isRetryable(failure.reason))) {
-            if (await part.exists()) await part.delete();
+            await _discardPart(part);
           }
           if (failure == null) rethrow;
           throw failure;
@@ -291,10 +300,17 @@ class TafsirAudioStore {
         );
         await Future<void>.delayed(retryBackoff * attempt.clamp(1, 10));
         if (isCancelled?.call() ?? false) {
-          if (await part.exists()) await part.delete();
+          await _discardPart(part);
           throw const TafsirDownloadCancelled();
         }
       }
+    }
+  }
+
+  /// Removes a `.part` and the note of which URL it came from.
+  static Future<void> _discardPart(File part) async {
+    for (final f in [part, File('${part.path}.src')]) {
+      if (await f.exists()) await f.delete();
     }
   }
 
@@ -317,14 +333,26 @@ class TafsirAudioStore {
     bool Function()? isCancelled,
   ) async {
     var existing = await part.exists() ? await part.length() : 0;
+    // Which URL (so which format) the `.part` came from: a resume must ask
+    // that same file for the rest, never append Opus bytes to an MP3 start.
+    // A `.part` from before formats were chosen came from the declared name.
+    final source = File('${part.path}.src');
+    Uri? resumeFrom;
+    if (existing > 0) {
+      resumeFrom = await source.exists()
+          ? Uri.tryParse(await source.readAsString())
+          : _urlsFor(fileName).first;
+    }
     final (url, response) = await _request(
       fileName,
       rangeFrom: existing > 0 ? existing : null,
+      resumeFrom: resumeFrom,
     );
-    if (response.statusCode == 416) {
-      // The `.part` is longer than the file or otherwise unusable: start over.
+    if (response.statusCode == 416 ||
+        (resumeFrom != null && response.statusCode == 404)) {
+      // The `.part` is longer than the file, or its file is gone: start over.
       await response.stream.drain<void>();
-      await part.delete();
+      await _discardPart(part);
       throw const TafsirDownloadException(
         TafsirDownloadFailure.interrupted,
         'stale partial download discarded',
@@ -341,7 +369,10 @@ class TafsirAudioStore {
     }
     // A 200 answers the whole file even if a range was asked for: the server
     // does not support resuming, so what was on disk is overwritten.
-    if (!resumed) existing = 0;
+    if (!resumed) {
+      existing = 0;
+      await source.writeAsString(url.toString());
+    }
 
     final expected = response.contentLength == null
         ? null
@@ -371,19 +402,28 @@ class TafsirAudioStore {
       );
     }
     await part.rename(file.path);
-    debugPrint('TafsirAudioStore: downloaded $fileName ($received B)');
+    if (await source.exists()) await source.delete();
+    debugPrint(
+      'TafsirAudioStore: downloaded $fileName as '
+      '.${AudioFormatPolicy.extensionOf(url)} ($received B)',
+    );
     return file.path;
   }
 
-  /// Asks for [fileName] under each of its names in turn (see
-  /// [TafsirAudioConfig.urlsFor]), moving to the next only when the server
-  /// says it has no such file — any other answer, success or failure, is the
-  /// one to act on.
+  /// Asks for [fileName] under each of its names in turn — Opus first, then
+  /// the declared format, then other formats ([AudioFormatPolicy.candidatesFor]
+  /// over [TafsirAudioConfig.urlsFor]) — moving to the next only when the
+  /// server says it has no such file; any other answer, success or failure,
+  /// is the one to act on. A resume ([resumeFrom]) asks only the file the
+  /// `.part` came from.
   Future<(Uri, http.StreamedResponse)> _request(
     String fileName, {
     int? rangeFrom,
+    Uri? resumeFrom,
   }) async {
-    final urls = _urlsFor(fileName);
+    final urls = resumeFrom != null
+        ? [resumeFrom]
+        : AudioFormatPolicy.candidatesFor(_urlsFor(fileName));
     for (var i = 0; ; i++) {
       final url = urls[i];
       final response = await _client
@@ -394,6 +434,7 @@ class TafsirAudioStore {
               }),
           )
           .timeout(idleTimeout);
+      AudioFormatPolicy.record(url, response.statusCode);
       if (response.statusCode == 404 && i < urls.length - 1) {
         // Drain the 404's body so its connection can be reused.
         await response.stream.drain<void>();

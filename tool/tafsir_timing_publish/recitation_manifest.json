@@ -156,6 +156,30 @@
           "blob": "Recitation/Abdur-Rashid_Sufi/ayah_timings.0b24d2d1e487130c.bin"
         }
       ]
+    },
+    {
+      "id": 1001,
+      "name": "Hadith Tafsir - Sahih al-Bukhari",
+      "files": [
+        {
+          "name": "hadith_timings",
+          "version": "04e46cf883f03abdc4dd46c7e25d2ceeda233c5a84c09ba862d43c0975558c61",
+          "records": 7088,
+          "blob": "Hadith_tafsir/1/hadith_timings.04e46cf883f03abd.bin"
+        }
+      ]
+    },
+    {
+      "id": 2008,
+      "name": "Tafsiir - Sh. Dr. Ali Mohamed Salah",
+      "files": [
+        {
+          "name": "tafsir_timings",
+          "version": "3804fa53ed2bb9b8b31343e83265379f39ff07ccef00d26b21072b6a2e528c60",
+          "records": 6236,
+          "blob": "Tafsiir/8/tafsir_timings.3804fa53ed2bb9b8.bin"
+        }
+      ]
     }
   ]
 }

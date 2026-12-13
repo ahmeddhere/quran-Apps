@@ -165,6 +165,22 @@ class AudioMiniPlayerBar extends StatelessWidget {
     final tafsir = _activeTafsir(context);
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
+    // Not on the phone yet: pick the Sheikh first, then download only his.
+    if (tafsir != null) {
+      if (await tafsir.needsDownloadAt(first.surah, first.ayah)) {
+        if (!context.mounted) return;
+        final chosen = await TafsirReciterPickerSheet.pickBeforeDownload(
+          context,
+        );
+        if (chosen == null) return;
+      }
+    } else if (context.read<AudioDownloadController>().needsDownloadAt(
+      first.surah,
+      first.ayah,
+    )) {
+      if (!await ReciterPickerSheet.pickBeforeDownload(context)) return;
+    }
+    if (!context.mounted) return;
     try {
       if (tafsir != null) {
         await tafsir.playAyah(first.surah, first.ayah);
@@ -221,6 +237,13 @@ class AudioMiniPlayerBar extends StatelessWidget {
     if (tafsir != null) {
       await tafsir.togglePlayPause();
       return;
+    }
+    // Not on the phone yet: pick the reciter first, then download only his.
+    if (context.read<AudioDownloadController>().needsDownloadForPage(
+      pageNumber,
+    )) {
+      if (!await ReciterPickerSheet.pickBeforeDownload(context)) return;
+      if (!context.mounted) return;
     }
     try {
       await context.read<AudioDownloadController>().playCurrentPage(pageNumber);

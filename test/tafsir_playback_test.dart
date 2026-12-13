@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:audio_service/audio_service.dart' as media;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:quran_app/core/audio/audio_format_policy.dart';
 import 'package:quran_app/core/database/app_database.dart';
 import 'package:quran_app/features/audio/data/audio_playback_service.dart';
 import 'package:quran_app/features/audio/data/audio_queue.dart';
@@ -20,6 +21,7 @@ import 'package:quran_app/features/audio/domain/ayah_position.dart';
 import 'package:quran_app/features/audio/domain/playback_state.dart';
 import 'package:quran_app/features/audio/domain/reciter.dart';
 import 'package:quran_app/features/audio/domain/tafsir_reciter.dart';
+import 'package:quran_app/features/audio/domain/tafsir_timing.dart';
 import 'package:quran_app/features/quran/domain/surah.dart';
 import 'package:quran_app/features/settings/data/app_settings.dart';
 import 'package:quran_app/features/settings/domain/download_amount.dart';
@@ -128,6 +130,12 @@ Future<void> settle() async {
 }
 
 void main() {
+  // These fakes serve any file name; Opus-first ordering is covered by
+  // audio_format_policy_test.dart, so here the declared format is asked.
+  setUpAll(() => AudioFormatPolicy.debugPlaysOpusOverride = false);
+  tearDownAll(() => AudioFormatPolicy.debugPlaysOpusOverride = null);
+  setUp(AudioFormatAvailability.instance.clear);
+
   setUpAll(() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
@@ -158,8 +166,7 @@ void main() {
     );
     Future<void> insert(String file, int surah, int ayah, int start, int end) =>
         db.insert(TafsirTimingTable.name, {
-          TafsirTimingTable.columnReciterId:
-              TafsirReciterTable.abdiqaniCayniId,
+          TafsirTimingTable.columnReciterId: TafsirReciterTable.abdiqaniCayniId,
           TafsirTimingTable.columnFileName: file,
           TafsirTimingTable.columnSurahNumber: surah,
           TafsirTimingTable.columnAyahNumber: ayah,
@@ -1299,6 +1306,54 @@ void main() {
       ));
     });
   });
+  test('a timed sheikh with a store of his own plays from it', () async {
+    const salah = TafsirReciter(
+      id: TafsirReciterTable.aliMohamedSalahId,
+      name: TafsirReciterTable.aliMohamedSalahName,
+    );
+    await timings.ensureReciter(id: salah.id, name: salah.name);
+    await timings.insertMissing(
+      reciterId: salah.id,
+      timings: const [
+        TafsirTiming(
+          fileName: '1.opus',
+          surahNumber: 1,
+          ayahNumber: 2,
+          startMs: 5000,
+          endMs: 9000,
+        ),
+      ],
+    );
+    final own = TafsirPlaybackController(
+      playback: playback,
+      timings: timings,
+      store: store,
+      timedStores: {
+        salah.id: TafsirAudioStore(
+          directory: Directory('${tempDir.path}/salah'),
+          client: downloader,
+          config: TafsirAudioConfig(
+            baseUrl: Uri.parse('https://example.test/Tafsiir/8'),
+          ),
+          maxAttempts: 1,
+          retryBackoff: Duration.zero,
+        ),
+      },
+    );
+    await own.selectReciter(salah);
+    await own.playAyah(1, 2);
+
+    expect(
+      downloader.requested.last.toString(),
+      'https://example.test/Tafsiir/8/1.opus',
+    );
+    expect(engine.clipCalls.last, (
+      const Duration(seconds: 5),
+      const Duration(seconds: 9),
+    ));
+    await own.stop();
+  });
+
   group('a per-ayah sheikh and the download amount', () {
     const dirir = TafsirReciter(id: 201, name: 'Sheekh Mohamed Dirir');
     late TafsirPlaybackController perAyah;

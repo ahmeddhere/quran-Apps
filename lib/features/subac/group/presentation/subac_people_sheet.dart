@@ -50,7 +50,7 @@ class _SubacPeopleSheetState extends State<SubacPeopleSheet> {
     final t = GroupSubacStrings.of(context);
     final theme = Theme.of(context);
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,

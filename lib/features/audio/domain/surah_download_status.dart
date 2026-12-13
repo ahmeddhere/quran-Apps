@@ -48,8 +48,10 @@ Map<int, SurahDownloadStatus> computeSurahStatuses(
     // A gapless surah is complete with its one file; short of it, its ayahs
     // may be on disk one by one, cut out of it (see `GappedDownloadStrategy`).
     if (gapless &&
-        onDisk.contains(
-          AudioFileNaming.surahFileNameFor(surah.number, 'mp3'),
+        allowedExtensions.any(
+          (ext) => onDisk.contains(
+            AudioFileNaming.surahFileNameFor(surah.number, ext),
+          ),
         )) {
       statuses[surah.number] = SurahDownloadStatus.complete;
       continue;

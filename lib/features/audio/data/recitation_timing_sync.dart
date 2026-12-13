@@ -1,71 +1,56 @@
-import 'dart:convert';
-import 'dart:io' show gzip;
-
+import 'audio_catalog.dart';
 import 'gapless_reciters.dart';
 import 'recitation_timing_database_data_source.dart';
-import 'signed_timing_client.dart';
+import 'timing_files.dart';
 
 /// Brings `recitation_timings` up to date with the gapless reciters' timings
-/// published on the server — `/v1/recitation-timings/...`, the same signed
-/// service as the tafsir timings (see `TafsirTimingSync`), published with
-/// `tool/publish_tafsir_timings.py build --kind recitation`.
+/// published on the server (see [TimingFiles]).
 ///
-/// The manifest has the tafsir manifest's shape, but each reciter lists
-/// exactly one file — [RecitationTimingDatabaseDataSource.fileName], every
-/// ayah of the reciter in one set. Per-surah files would cost a phone 114
-/// requests per reciter on its first sync, past the server's daily per-device
-/// budget; one set is ~50 KB compressed.
+/// Each reciter is one file, `quran/<his catalog id>.json` (Juhany, catalog
+/// 51, is `quran/51.json`), with every ayah of the reciter.
+/// On the phone his timings are kept under his own id (`Reciter.id`, 101 for
+/// Juhany), which is what playback looks them up by.
 ///
-/// Only reciters in [GaplessReciters] are taken: an id the app has no audio
-/// URL for is no use to it. A catalog reciter the manifest no longer lists has
-/// its timings dropped, which hides it again. Nothing is fatal: a failure
-/// leaves the timings as they were.
+/// Only reciters in [GaplessReciters] are taken: a set the app has no audio
+/// URL for is no use to it. A reciter the manifest no longer lists has his
+/// timings dropped, which hides him again. Nothing is fatal: a failure leaves
+/// the timings as they were.
 class RecitationTimingSync {
-  final SignedTimingClient _server;
+  final TimingFiles _server;
   final RecitationTimingDatabaseDataSource _timings;
 
   RecitationTimingSync({
-    required SignedTimingClient server,
+    required TimingFiles server,
     required RecitationTimingDatabaseDataSource timings,
   }) : _server = server,
        _timings = timings;
+
+  /// The set id a gapless reciter's timings are published under (of
+  /// [TimingKind.quran]): his catalog id.
+  static int setIdOf(int reciterId) => AudioCatalog.quranCatalogId(reciterId);
 
   /// Checks the server once and applies every changed reciter. Returns the ids
   /// whose timings changed; throws on any failure, having applied whatever
   /// reciters came before it.
   Future<List<int>> sync() async {
-    final manifest = jsonDecode(
-      utf8.decode((await _server.get('manifest')).body),
-    );
-    if (manifest is! Map || manifest['format'] != 3) {
-      throw const FormatException('unsupported recitation timing manifest');
-    }
-    final known = {for (final r in GaplessReciters.all) r.id};
-    final published = <int, String>{};
-    for (final reciter in manifest['reciters'] as List) {
-      final id = reciter['id'] as int;
-      if (!known.contains(id)) continue;
-      final files = reciter['files'] as List;
-      if (files.length != 1 ||
-          files.single['name'] != RecitationTimingDatabaseDataSource.fileName) {
-        throw FormatException(
-          'recitation reciter $id must list one timing set',
-        );
-      }
-      published[id] = files.single['version'] as String;
+    final known = [for (final r in GaplessReciters.all) r.id];
+    final published = <int, PublishedTimingSet>{};
+    for (final id in known) {
+      final set = await _server.set(TimingKind.quran, setIdOf(id));
+      if (set != null) published[id] = set;
     }
 
     final held = await _timings.versions();
     final updated = <int>[];
     for (final id in known) {
-      final version = published[id];
+      final set = published[id];
       final heldVersion = held[id];
-      if (version == null) {
+      if (set == null) {
         if (heldVersion == null) continue;
         await _timings.replaceReciter(id, const []);
       } else {
-        if (heldVersion == version) continue;
-        await _timings.replaceReciter(id, await _download(id, version));
+        if (heldVersion == set.version) continue;
+        await _timings.replaceReciter(id, await _download(id, set));
       }
       updated.add(id);
     }
@@ -75,22 +60,10 @@ class RecitationTimingSync {
   /// [reciterId]'s timings, checked to be exactly the [version] asked for.
   Future<List<RecitationTiming>> _download(
     int reciterId,
-    String version,
+    PublishedTimingSet set,
   ) async {
-    final response = await _server.get('reciters/$reciterId/files/$version');
-    final payload =
-        jsonDecode(
-              utf8.decode(
-                gzip.decode(
-                  _server.cipher.openResponse(response.body, response.nonce),
-                ),
-              ),
-            )
-            as Map<String, Object?>;
-    if (payload['reciter_id'] != reciterId ||
-        payload['file_name'] != RecitationTimingDatabaseDataSource.fileName) {
-      throw FormatException('timing set is not reciter $reciterId\'s');
-    }
+    final version = set.version;
+    final payload = await _server.file(set);
     final timings = <RecitationTiming>[
       for (final row in payload['timings']! as List)
         (

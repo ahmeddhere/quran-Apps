@@ -42,7 +42,8 @@ class FiqhTextPage extends StatelessWidget {
       child: ListView.builder(
         padding: EdgeInsets.fromLTRB(
           AppSpacing.xl,
-          AppSpacing.lg,
+          // Clear of the top bar the page scrolls behind.
+          AppSpacing.lg + MediaQuery.paddingOf(context).top,
           AppSpacing.xl,
           AppSpacing.xxxl + bottomInset,
         ),

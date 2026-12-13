@@ -47,6 +47,7 @@ class _ReciterSurahsScreenState extends State<ReciterSurahsScreen> {
   /// at, and the failures already reported (null is the "all" job).
   int _seenRevision = -1;
   final Set<int?> _reportedFailures = {};
+  bool _reportedDatabaseFailure = false;
 
   int get _reciterId => widget.reciter.id;
 
@@ -72,6 +73,13 @@ class _ReciterSurahsScreenState extends State<ReciterSurahsScreen> {
     if (_downloads.revision != _seenRevision) {
       _seenRevision = _downloads.revision;
       unawaited(_loadStatuses());
+      final dbFailure = _downloads.databaseFailureOf(_reciterId);
+      if (dbFailure == null) {
+        _reportedDatabaseFailure = false;
+      } else if (!_reportedDatabaseFailure) {
+        _reportedDatabaseFailure = true;
+        _showError(dbFailure);
+      }
       for (final surah in [null, ..._controller.surahs.map((s) => s.number)]) {
         final failure = _downloads.failureOf(_reciterId, surah: surah);
         if (failure == null) {
@@ -179,6 +187,22 @@ class _ReciterSurahsScreenState extends State<ReciterSurahsScreen> {
             : ListView.builder(
                 itemCount: _controller.surahs.length + 1,
                 itemBuilder: (context, index) {
+                  if (index == 0 &&
+                      _controller.hasTimingDatabase(widget.reciter)) {
+                    final downloaded = _controller.isTimingDatabaseDownloaded(
+                      widget.reciter,
+                    );
+                    return _TimingDatabaseRow(
+                      downloaded: downloaded,
+                      downloading: _downloads.isDownloadingDatabase(_reciterId),
+                      queued: _downloads.isDatabaseQueued(_reciterId),
+                      failed: _downloads.databaseFailureOf(_reciterId) != null,
+                      progress: _downloads.databaseProgressOf(_reciterId),
+                      onTap: downloaded
+                          ? null
+                          : () => _downloads.downloadDatabase(widget.reciter),
+                    );
+                  }
                   if (index == 0) {
                     return _AudioDatabaseRow(
                       allComplete: _allComplete,
@@ -196,9 +220,11 @@ class _ReciterSurahsScreenState extends State<ReciterSurahsScreen> {
                   // A Surah an "all" run is fetching is that run's to stop,
                   // and one already on disk is not deleted under it.
                   final lockedByAll = allJob && !_isActive(surah.number);
+                  final bytes = _downloads.bytesOf(_reciterId);
                   return _SurahManagerRow(
                     surah: surah,
                     status: status,
+                    bytes: bytes?.surah == surah.number ? bytes : null,
                     progress: _downloads.progressOf(
                       _reciterId,
                       surah: surah.number,
@@ -320,6 +346,9 @@ class _AudioDatabaseRow extends StatelessWidget {
 class _SurahManagerRow extends StatelessWidget {
   final Surah surah;
   final SurahDownloadStatus status;
+
+  /// The surah file's bytes while it downloads, when the server gives them.
+  final ({int surah, int received, int? total})? bytes;
   final double? progress;
   final bool queued;
   final bool failed;
@@ -328,6 +357,7 @@ class _SurahManagerRow extends StatelessWidget {
   const _SurahManagerRow({
     required this.surah,
     required this.status,
+    this.bytes,
     required this.progress,
     required this.queued,
     required this.failed,
@@ -343,8 +373,18 @@ class _SurahManagerRow extends StatelessWidget {
     );
     final isDownloading = progress != null;
     final isComplete = status == SurahDownloadStatus.complete;
+    final bytes = this.bytes;
 
-    final subtitle = isDownloading
+    final subtitle = bytes != null && bytes.total != null
+        ? localizeDigits(
+            context.l10n.audioDownloadedMbOfSurah(
+              _megabytes(bytes.received),
+              _megabytes(bytes.total!),
+              bytes.surah,
+            ),
+            context.l10n,
+          )
+        : isDownloading
         ? localizeDigits(
             context.l10n.audioDownloadingPercent((progress! * 100).round()),
             context.l10n,
@@ -384,7 +424,9 @@ class _SurahManagerRow extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xs),
-                    Text(subtitle, maxLines: 1, style: muted),
+                    // Two lines: "Downloaded 34.8 MB / 41.0 MB of surah 3"
+                    // does not fit one beside the button on a narrow phone.
+                    Text(subtitle, maxLines: 2, style: muted),
                   ],
                 ),
               ),
@@ -398,6 +440,100 @@ class _SurahManagerRow extends StatelessWidget {
                     ? scheme.onError
                     : scheme.onPrimaryContainer,
                 progress: progress,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// [bytes] in MB with one decimal, e.g. `41.0`.
+String _megabytes(int bytes) => (bytes / (1024 * 1024)).toStringAsFixed(1);
+
+/// A gapless reciter's quran.app timing database: downloaded once, then it
+/// times every ayah for highlighting and seeking (see
+/// `QuranAppTimingDatabase`).
+class _TimingDatabaseRow extends StatelessWidget {
+  final bool downloaded;
+  final bool downloading;
+  final bool queued;
+  final bool failed;
+  final double? progress;
+  final VoidCallback? onTap;
+
+  const _TimingDatabaseRow({
+    required this.downloaded,
+    required this.downloading,
+    required this.queued,
+    required this.failed,
+    required this.progress,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+
+    final subtitle = downloading
+        ? localizeDigits(
+            context.l10n.audioDownloadingPercent(
+              ((progress ?? 0) * 100).round(),
+            ),
+            context.l10n,
+          )
+        : queued
+        ? context.l10n.audioDownloadQueued
+        : downloaded
+        ? context.l10n.audioDatabaseDownloaded
+        : failed
+        ? context.l10n.audioDownloadTapToRetry
+        : context.l10n.audioDownloadDatabase;
+
+    return InkWell(
+      onTap: downloading || queued ? null : onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppSizes.indexRowHeight),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xl,
+            vertical: AppSpacing.md,
+          ),
+          child: Row(
+            children: [
+              CircularStatusIcon(
+                icon: downloaded
+                    ? FlutterRemix.check_line
+                    : FlutterRemix.database_2_line,
+                background: downloaded
+                    ? scheme.primary
+                    : scheme.primaryContainer,
+                foreground: downloaded
+                    ? scheme.onPrimary
+                    : scheme.onPrimaryContainer,
+                progress: downloading ? progress : null,
+              ),
+              const SizedBox(width: AppSpacing.lg),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      context.l10n.audioDatabase,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(subtitle, maxLines: 1, style: muted),
+                  ],
+                ),
               ),
             ],
           ),

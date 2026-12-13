@@ -138,6 +138,15 @@ class BookmarkProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Re-reads the list from storage — after a backup import replaced it.
+  Future<void> reload() async {
+    try {
+      _apply(await _repository.getBookmarks());
+    } catch (error) {
+      debugPrint('BookmarkProvider: could not reload bookmarks: $error');
+    }
+  }
+
   // ---- internals ----------------------------------------------------------
 
   List<Bookmark> _snapshot() => List.of(_bookmarks);

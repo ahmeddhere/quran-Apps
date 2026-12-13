@@ -125,6 +125,53 @@ void main() {
     expect(day.adkarCompleted, {_category.id});
     await tester.pump(const Duration(seconds: 2));
   });
+
+  testWidgets('the top bar hides after 5 s idle and a page tap brings it '
+      'back', (tester) async {
+    await tester.pumpWidget(_app(_category));
+    await tester.pumpAndSettle();
+    final increase = find.byKey(const Key('adkar-font-increase'));
+    expect(increase.hitTestable(), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    expect(increase.hitTestable(), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(increase.hitTestable(), findsNothing);
+
+    await tester.tap(find.text('الذكر الثاني'));
+    await tester.pumpAndSettle();
+    expect(increase.hitTestable(), findsOneWidget);
+
+    // Idle again: gone again.
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    expect(increase.hitTestable(), findsNothing);
+  });
+
+  testWidgets('A+ and A− in the top bar grow and shrink the text', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app(_category));
+    await tester.pumpAndSettle();
+    double size() =>
+        tester.widget<Text>(find.text('الذكر الأول')).style!.fontSize!;
+    final start = size();
+
+    expect(find.text('A+'), findsOneWidget);
+    expect(find.text('A−'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('adkar-font-increase')));
+    await tester.pumpAndSettle();
+    expect(size(), greaterThan(start));
+
+    await tester.tap(find.byKey(const Key('adkar-font-decrease')));
+    await tester.tap(find.byKey(const Key('adkar-font-decrease')));
+    await tester.pumpAndSettle();
+    expect(size(), lessThan(start));
+    await tester.pump(const Duration(seconds: 6));
+  });
 }
 
 class _MemoryActivityRepo implements ActivityRepository {

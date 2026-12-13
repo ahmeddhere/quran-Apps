@@ -40,15 +40,23 @@ class WordNoteDialog extends StatefulWidget {
   /// it and a **Delete** action appears.
   final String? existingText;
 
-  const WordNoteDialog({super.key, this.existingText});
+  /// The Quran word the note is pinned to, shown above the field so the
+  /// reader sees which word they are writing about. Null hides it.
+  final String? word;
+
+  /// Exposed so widget tests can find the shown word.
+  static const wordKey = Key('word-note-word');
+
+  const WordNoteDialog({super.key, this.existingText, this.word});
 
   static Future<WordNoteDialogResult?> show(
     BuildContext context, {
     String? existingText,
+    String? word,
   }) {
     return showDialog<WordNoteDialogResult>(
       context: context,
-      builder: (_) => WordNoteDialog(existingText: existingText),
+      builder: (_) => WordNoteDialog(existingText: existingText, word: word),
     );
   }
 
@@ -57,8 +65,15 @@ class WordNoteDialog extends StatefulWidget {
 }
 
 class _WordNoteDialogState extends State<WordNoteDialog> {
-  late final TextEditingController _field = TextEditingController(
-    text: widget.existingText ?? '',
+  // Pre-filled with the note being edited, cursor at its end, so the reader
+  // can add to it, change it, or clear it (an emptied field deletes it).
+  late final TextEditingController _field = TextEditingController.fromValue(
+    TextEditingValue(
+      text: widget.existingText ?? '',
+      selection: TextSelection.collapsed(
+        offset: (widget.existingText ?? '').length,
+      ),
+    ),
   );
 
   bool get _isEditing => widget.existingText != null;
@@ -117,6 +132,22 @@ class _WordNoteDialogState extends State<WordNoteDialog> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (widget.word case final word?
+                          when word.trim().isNotEmpty) ...[
+                        // Arabic on its own line, never mixed with the
+                        // interface language.
+                        Text(
+                          word,
+                          key: WordNoteDialog.wordKey,
+                          textAlign: TextAlign.center,
+                          textDirection: TextDirection.rtl,
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            color: scheme.primary,
+                            height: 1.6,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                      ],
                       TextField(
                         key: WordNoteDialog.fieldKey,
                         controller: _field,

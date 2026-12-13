@@ -9,13 +9,13 @@ import 'tafsir_audio_store.dart';
 import 'tafsir_timing_database_data_source.dart';
 import 'tafsir_timing_table.dart';
 
-/// One downloadable tafsir file: the tafsir of one hizb.
+/// One downloadable tafsir file: the tafsir of one hizb, or one lesson.
 @immutable
 class TafsirPart {
   final String fileName;
 
-  /// The hizb this file covers, read from its name
-  /// (`Tafsiirka_Xisbiga_12-aad.mp3` is 12).
+  /// The hizb or lesson this file is, read from its name
+  /// (`Tafsiirka_Xisbiga_12-aad.mp3` and `12.opus` are 12).
   final int number;
 
   /// The first and last ayah whose tafsir is in this file.
@@ -44,9 +44,8 @@ class TafsirPart {
 /// downloads: every file is ~56 MB, so two in parallel would only split the
 /// same connection between them.
 class TafsirDownloadManager extends ChangeNotifier {
-  /// The average size of one part — 3.36 GB over the 60 files on the server —
-  /// used to estimate what a download will take before any of it has been
-  /// fetched.
+  /// The average size of one of Sheekh Abdiqani's parts — 3.36 GB over the 60
+  /// files on the server.
   static const int approxPartBytes = 56 * 1000 * 1000;
 
   /// Space left free on top of the download itself, so filling the phone to
@@ -57,11 +56,23 @@ class TafsirDownloadManager extends ChangeNotifier {
   final TafsirTimingDatabaseDataSource _timings;
   final FreeSpaceProvider _freeSpace;
   final int reciterId;
+  final String reciterName;
+
+  /// The average size of one part, used to estimate what a download will take
+  /// before any of it has been fetched.
+  final int partBytes;
+
+  /// Whether a part is one hizb, rather than a lesson of no fixed length.
+  bool get partsAreHizbs => reciterId == TafsirReciterTable.abdiqaniCayniId;
 
   /// Where an unfinished [downloadAll] is remembered, so a run the system
   /// killed resumes on the next launch ([resumePending]).
   final SharedPreferences? _prefs;
   static const String pendingKey = 'tafsir_download_all_pending';
+
+  /// Sheekh Abdiqani's keeps the key it had when he was the only one.
+  String get _pendingKey =>
+      partsAreHizbs ? pendingKey : '${pendingKey}_$reciterId';
 
   TafsirDownloadManager({
     required TafsirAudioStore store,
@@ -69,6 +80,8 @@ class TafsirDownloadManager extends ChangeNotifier {
     required FreeSpaceProvider freeSpace,
     SharedPreferences? prefs,
     this.reciterId = TafsirReciterTable.abdiqaniCayniId,
+    this.reciterName = TafsirReciterTable.abdiqaniCayniName,
+    this.partBytes = approxPartBytes,
   }) : _store = store,
        _timings = timings,
        _freeSpace = freeSpace,
@@ -77,7 +90,7 @@ class TafsirDownloadManager extends ChangeNotifier {
   /// Carries on a [downloadAll] the app was closed or killed during, from
   /// the parts already on the phone. A no-op when none was.
   Future<void> resumePending() async {
-    if (_prefs?.getBool(pendingKey) != true) return;
+    if (_prefs?.getBool(_pendingKey) != true) return;
     try {
       await downloadAll();
     } on Object catch (error) {
@@ -181,7 +194,7 @@ class TafsirDownloadManager extends ChangeNotifier {
   /// remaining part — checked before [downloadAll] starts, so a download that
   /// could never finish is not begun.
   Future<void> ensureSpaceForAll() async {
-    final needed = remainingParts.length * approxPartBytes;
+    final needed = remainingParts.length * partBytes;
     if (needed == 0) return;
     final free = await _freeSpace.freeBytesAt(_store.directory.parent.path);
     if (free < needed + _spaceMarginBytes) {
@@ -209,7 +222,7 @@ class TafsirDownloadManager extends ChangeNotifier {
     _cancelRequested = false;
     _lastFailure = null;
     notifyListeners();
-    await _prefs?.setBool(pendingKey, true);
+    await _prefs?.setBool(_pendingKey, true);
     var finished = false;
     try {
       await _keepAlive('Downloading Tafsiir', () => allProgress, () async {
@@ -240,7 +253,7 @@ class TafsirDownloadManager extends ChangeNotifier {
       rethrow;
     } finally {
       // Kept only for a run that did not end on purpose.
-      if (finished || _cancelRequested) await _prefs?.remove(pendingKey);
+      if (finished || _cancelRequested) await _prefs?.remove(_pendingKey);
       _downloadingAll = false;
       _runTotal = 0;
       _runDone = 0;

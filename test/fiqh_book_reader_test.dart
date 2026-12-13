@@ -157,7 +157,7 @@ intro line
     expect(find.text('فصل: في أحكام الماء'), findsNothing);
 
     // Back returns to the contents.
-    await tester.tap(find.byType(BackButton));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(FiqhBookTocScreen), findsOneWidget);
   });

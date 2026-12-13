@@ -18,6 +18,8 @@ import '../features/adkar/data/adkar_repository_impl.dart';
 import '../features/adkar/data/adkar_table.dart';
 import '../features/adkar/domain/adkar.dart';
 import '../features/adkar/domain/adkar_repository.dart';
+import '../features/audio/data/audio_catalog.dart';
+import '../features/audio/data/audio_catalog_sync.dart';
 import '../features/audio/data/audio_download_controller.dart';
 import '../features/audio/data/audio_download_database_data_source.dart';
 import '../features/audio/data/audio_download_repository_impl.dart';
@@ -26,10 +28,12 @@ import '../features/audio/data/audio_manager_controller.dart';
 import '../features/audio/data/audio_playback_service.dart';
 import '../features/audio/data/audio_queue.dart';
 import '../features/audio/data/device_free_space_provider.dart';
+import '../features/audio/data/gapless_reciters.dart';
 import '../features/audio/data/http_audio_downloader.dart';
 import '../features/audio/data/just_audio_player_engine.dart';
 import '../features/audio/data/per_ayah_tafsir_reciters.dart';
 import '../features/audio/data/playback_state_repository.dart';
+import '../features/audio/data/quran_app_timing_database.dart';
 import '../features/audio/data/recitation_timing_database_data_source.dart';
 import '../features/audio/data/recitation_timing_sync.dart';
 import '../features/audio/data/recitation_timing_table.dart';
@@ -38,24 +42,26 @@ import '../features/audio/data/reciter_audio_directory.dart';
 import '../features/audio/data/reciter_download_manager.dart';
 import '../features/audio/data/reciter_repository_impl.dart';
 import '../features/audio/data/reciter_selection_controller.dart';
-import '../features/audio/data/signed_timing_client.dart';
 import '../features/audio/data/tafsir_audio_store.dart';
 import '../features/audio/data/tafsir_download_manager.dart';
 import '../features/audio/data/tafsir_playback_controller.dart';
-import '../features/audio/data/tafsir_timing_cipher.dart';
+import '../features/audio/data/tafsir_set_sync.dart';
 import '../features/audio/data/tafsir_timing_database_data_source.dart';
-import '../features/audio/data/tafsir_timing_key.dart';
 import '../features/audio/data/tafsir_timing_sync.dart';
 import '../features/audio/data/tafsir_timing_table.dart';
+import '../features/audio/data/timed_tafsir_reciters.dart';
+import '../features/audio/data/timing_files.dart';
 import '../features/audio/domain/audio_download_repository.dart';
 import '../features/audio/domain/audio_downloader.dart';
 import '../features/audio/domain/ayah_position.dart';
 import '../features/audio/domain/free_space_provider.dart';
 import '../features/audio/domain/reciter_repository.dart';
 import '../features/audio/domain/tafsir_reciter.dart';
+import '../features/backup/data/quran_backup_service.dart';
 import '../features/bookmarks/data/bookmark_database_data_source.dart';
 import '../features/bookmarks/data/bookmark_repository_impl.dart';
 import '../features/bookmarks/data/bookmark_table.dart';
+import '../features/bookmarks/data/bookmark_tag_table.dart';
 import '../features/bookmarks/data/legacy_bookmark_store.dart';
 import '../features/bookmarks/domain/bookmark.dart';
 import '../features/bookmarks/domain/bookmark_repository.dart';
@@ -70,6 +76,7 @@ import '../features/hadith/data/hadith_progress_repository_impl.dart';
 import '../features/hadith/data/hadith_repository_impl.dart';
 import '../features/hadith/data/hadith_search_history.dart';
 import '../features/hadith/data/hadith_search_index.dart';
+import '../features/hadith/data/hadith_tafsir_timings.dart';
 import '../features/hadith/data/hadith_user_data_reconciler.dart';
 import '../features/hadith/domain/hadith.dart';
 import '../features/hadith/domain/hadith_baab.dart';
@@ -100,7 +107,9 @@ import '../features/quran/data/quran_image_config.dart';
 import '../features/quran/data/quran_metadata_repository_impl.dart';
 import '../features/quran/domain/quran_metadata_repository.dart';
 import '../features/quran/presentation/widgets/quran_page_metadata.dart';
+import '../features/reading_progress/data/last_page_table.dart';
 import '../features/reading_progress/data/reading_progress_repository_impl.dart';
+import '../features/reading_progress/data/recent_pages_store.dart';
 import '../features/reading_progress/domain/reading_progress_repository.dart';
 import '../features/sessions/data/reading_session_database_data_source.dart';
 import '../features/sessions/data/reading_session_repository_impl.dart';
@@ -144,6 +153,9 @@ import '../features/translation/domain/translation_repository.dart';
 /// the wrong theme.
 class AppDependencies {
   final QuranMetadataRepository quranMetadata;
+
+  /// Advanced Options' export / import. Null in a test that supplied none.
+  final QuranBackupService? backup;
 
   /// Renders Mushaf pages and keeps what it renders — the app ships none.
   final MushafPageStore pages;
@@ -279,9 +291,9 @@ class AppDependencies {
   final TafsirPlaybackController? tafsirPlayback;
 
   /// What the Tafsiir downloads screen reads and calls to fetch or delete the
-  /// tafsir audio in bulk — see [TafsirDownloadManager]. Null alongside
-  /// [tafsirPlayback], for the same reason.
-  final TafsirDownloadManager? tafsirDownloads;
+  /// tafsir audio in bulk, one per timed sheikh — see [TafsirDownloadManager].
+  /// Empty when [tafsirPlayback] is null, for the same reason.
+  final List<TafsirDownloadManager> tafsirDownloads;
 
   /// What the Hadith reader's audio bar plays a hadith's recording through —
   /// see [HadithAudioController]. Null for a widget test that supplied none;
@@ -349,8 +361,9 @@ class AppDependencies {
     required this.audioManager,
     required this.reciterDownloads,
     this.tafsirPlayback,
-    this.tafsirDownloads,
+    this.tafsirDownloads = const [],
     this.hadithAudio,
+    this.backup,
     required this.initialBookmarks,
     required this.initialTags,
     required this.initialReadingSessions,
@@ -387,6 +400,9 @@ class AppDependencies {
         ...BookmarkTable.migrations,
         ...TagTable.migrations,
         ...AyahTagTable.migrations,
+        // After bookmarks and tags: it references both.
+        ...BookmarkTagTable.migrations,
+        ...LastPageTable.migrations,
         ...AudioDownloadTable.migrations,
         ...WordNoteTable.migrations,
         ...TranslationCacheTable.migrations,
@@ -449,11 +465,39 @@ class AppDependencies {
     // the rest follow below, see [RecitationTimings]. Started here so it
     // overlaps with everything up to where its result is needed.
     final supportDir = await supportDirFuture;
+    // Every reciter, Tafsiir Sheikh and hadith book list reads the audio
+    // catalog, so it is set before any of them is read: the copy the server
+    // last published, held on this phone, or the lists this build ships with.
+    // A newer one is fetched after launch (below) and used from the next.
+    // The timings and the audio catalog, as plain files on the server. One
+    // instance, so every sync at a launch shares one manifest request.
+    final timingFiles = TimingFiles();
+    final audioCatalog = AudioCatalogSync(
+      file: File(p.join(supportDir.path, 'audio_catalog.json')),
+      server: timingFiles,
+    );
+    AudioCatalog.current = await audioCatalog.load();
+    if (AudioCatalog.current.skipped.isNotEmpty) {
+      debugPrint('AudioCatalog: left out ${AudioCatalog.current.skipped}');
+    }
     final audioRoot = Directory(p.join(supportDir.path, 'audio'));
     final recitationTimingSource = RecitationTimingDatabaseDataSource(
       userDatabase,
     );
-    final recitationTimings = RecitationTimings(recitationTimingSource);
+    final recitationTimings = RecitationTimings(
+      recitationTimingSource,
+      localDatabases: ({reciterId}) => QuranAppTimingDatabase.readAll(
+        audioRoot,
+        GaplessReciters.all.where(
+          (r) => reciterId == null || r.id == reciterId,
+        ),
+      ),
+      localReciterIds: () => {
+        for (final reciter in GaplessReciters.all)
+          if (QuranAppTimingDatabase.isDownloaded(audioRoot, reciter))
+            reciter.id,
+      },
+    );
     final reciters = ReciterRepositoryImpl(timings: recitationTimings);
     final defaultReciterFuture = () async {
       try {
@@ -503,7 +547,10 @@ class AppDependencies {
 
     final tags = TagRepositoryImpl(TagDatabaseDataSource(userDatabase));
 
-    final readingProgress = ReadingProgressRepositoryImpl(prefs);
+    final readingProgress = ReadingProgressRepositoryImpl(
+      prefs,
+      recentPages: RecentPagesStore(userDatabase),
+    );
     final hadithProgress = HadithProgressRepositoryImpl(prefs);
     // Before anything reads them: keep notes, tags, sessions and the last
     // position on the right hadith even if the bundled database's row ids
@@ -572,6 +619,17 @@ class AppDependencies {
     final tafsirStore = TafsirAudioStore(
       directory: Directory(p.join(supportDir.path, 'tafsir')),
     );
+    // Each in a folder of his own, outside `tafsir/`, which the prune below
+    // clears of every file Sheekh Abdiqani's timings do not name.
+    final timedTafsirStores = {
+      for (final sheikh in TimedTafsirReciters.all)
+        sheikh.reciter.id: TafsirAudioStore(
+          directory: Directory(
+            p.join(supportDir.path, 'tafsir_timed', sheikh.folder),
+          ),
+          config: sheikh.audioConfig,
+        ),
+    };
     // Everything the first screen does not need waits for it to be up: each
     // of these reads or hashes thousands of rows, or asks the server.
     Future<void>.delayed(
@@ -594,9 +652,8 @@ class AppDependencies {
       afterLaunch
           .then(
             (_) => TafsirTimingSync(
-              cipher: TafsirTimingCipher(tafsirTimingAppKey()),
+              server: timingFiles,
               timings: tafsirTimings,
-              prefs: prefs,
             ).sync(),
           )
           .then((updated) {
@@ -622,6 +679,24 @@ class AppDependencies {
             debugPrint('TafsirAudioStore: prune failed ($error)');
           }),
     );
+    // The sheikhs recorded in lessons: on offer once their timings are here.
+    unawaited(
+      afterLaunch
+          .then(
+            (_) => TafsirSetSync(
+              server: timingFiles,
+              timings: tafsirTimings,
+            ).sync(),
+          )
+          .then((updated) {
+            if (updated.isNotEmpty) {
+              debugPrint('TafsirSetSync: updated sheikh(s) $updated');
+            }
+          })
+          .catchError((Object error) {
+            debugPrint('TafsirSetSync: kept current timings ($error)');
+          }),
+    );
     // The gapless reciters' timings, from the same signed service as the
     // tafsir ones. A reciter whose timings land here appears in the pickers
     // the next time they are opened; one already playing keeps the timings
@@ -630,11 +705,7 @@ class AppDependencies {
       afterLaunch
           .then(
             (_) => RecitationTimingSync(
-              server: SignedTimingClient(
-                namespace: 'recitation-timings',
-                cipher: TafsirTimingCipher(tafsirTimingAppKey()),
-                prefs: prefs,
-              ),
+              server: timingFiles,
               timings: recitationTimingSource,
             ).sync(),
           )
@@ -645,6 +716,18 @@ class AppDependencies {
           })
           .catchError((Object error) {
             debugPrint('RecitationTimingSync: kept current timings ($error)');
+          }),
+    );
+    // A reciter, Sheikh or hadith book added on the server: saved now, on
+    // offer from the next launch.
+    unawaited(
+      afterLaunch
+          .then((_) => audioCatalog.sync())
+          .then((updated) {
+            if (updated) debugPrint('AudioCatalog: newer one saved');
+          })
+          .catchError((Object error) {
+            debugPrint('AudioCatalog: kept current catalog ($error)');
           }),
     );
     final playbackQueue = AudioQueue(
@@ -665,8 +748,10 @@ class AppDependencies {
     // (`tafsir_per_ayah/sh_umar_faruq` → `tafsir_per_ayah/3`) when the server
     // went to `/Tafsiir/<id>/`; the files themselves are the same.
     for (final sheikh in PerAyahTafsirReciters.all) {
+      final legacyFolder = sheikh.legacyFolder;
+      if (legacyFolder == null) continue;
       final root = p.join(supportDir.path, 'tafsir_per_ayah');
-      final old = Directory(p.join(root, sheikh.legacyFolder));
+      final old = Directory(p.join(root, legacyFolder));
       final current = Directory(p.join(root, sheikh.folder));
       try {
         if (await old.exists() && !await current.exists()) {
@@ -680,6 +765,7 @@ class AppDependencies {
       playback: playback,
       timings: TafsirTimingDatabaseDataSource(userDatabase),
       store: tafsirStore,
+      timedStores: timedTafsirStores,
       // A per-ayah sheikh fetches the same page/surah/juz around where he
       // starts that recitation does; read live, so a change in Settings
       // applies from the next ayah started.
@@ -744,7 +830,25 @@ class AppDependencies {
     // Its own player beside recitation's (see the class doc), fetching into
     // the cache folder the system may clear when space runs short: every
     // file is one tap away on the server again.
+    // Where each hadith is explained in the recorded lessons: the copy held
+    // now, then any newer one published on the server.
+    final hadithExplanations = HadithTafsirTimings(
+      file: File(p.join(supportDir.path, 'hadith_tafsir_timings.json')),
+      server: timingFiles,
+    );
+    unawaited(
+      hadithExplanations
+          .load()
+          .then((_) => hadithExplanations.sync())
+          .then((updated) {
+            if (updated) debugPrint('HadithTafsirTimings: updated');
+          })
+          .catchError((Object error) {
+            debugPrint('HadithTafsirTimings: kept current timings ($error)');
+          }),
+    );
     final hadithAudio = HadithAudioController(
+      explanations: hadithExplanations,
       engine: JustAudioPlayerEngine(),
       cacheDirectory: Directory(
         p.join((await getTemporaryDirectory()).path, 'hadith_audio'),
@@ -775,6 +879,7 @@ class AppDependencies {
       hadithNotes: hadithNotes,
       hadithTags: hadithTags,
       hadithBookmarks: HadithBookmarkRepositoryImpl(userDatabase),
+      backup: QuranBackupService(userDatabase, quranMetadata, prefs: prefs),
       readingProgress: readingProgress,
       settings: SettingsRepositoryImpl(prefs),
       tasbih: TasbihRepositoryImpl(prefs),
@@ -795,12 +900,24 @@ class AppDependencies {
       audioRoot: audioRoot,
       reciters: reciters,
       tafsirPlayback: tafsirPlayback,
-      tafsirDownloads: TafsirDownloadManager(
-        store: tafsirStore,
-        timings: TafsirTimingDatabaseDataSource(userDatabase),
-        freeSpace: DeviceFreeSpaceProvider(),
-        prefs: prefs,
-      ),
+      tafsirDownloads: [
+        TafsirDownloadManager(
+          store: tafsirStore,
+          timings: tafsirTimings,
+          freeSpace: DeviceFreeSpaceProvider(),
+          prefs: prefs,
+        ),
+        for (final sheikh in TimedTafsirReciters.all)
+          TafsirDownloadManager(
+            store: timedTafsirStores[sheikh.reciter.id]!,
+            timings: tafsirTimings,
+            freeSpace: DeviceFreeSpaceProvider(),
+            prefs: prefs,
+            reciterId: sheikh.reciter.id,
+            reciterName: sheikh.reciter.name,
+            partBytes: sheikh.approxLessonBytes,
+          ),
+      ],
       hadithAudio: hadithAudio,
       translationRepository: translationRepository,
     );
@@ -846,6 +963,7 @@ class AppDependencies {
     HadithNoteRepository? hadithNotes,
     HadithTagRepository? hadithTags,
     HadithBookmarkRepository? hadithBookmarks,
+    QuranBackupService? backup,
     required ReadingProgressRepository readingProgress,
     required SettingsRepository settings,
     required TasbihRepository tasbih,
@@ -869,7 +987,7 @@ class AppDependencies {
     required Directory audioRoot,
     ReciterRepository reciters = const ReciterRepositoryImpl(),
     TafsirPlaybackController? tafsirPlayback,
-    TafsirDownloadManager? tafsirDownloads,
+    List<TafsirDownloadManager> tafsirDownloads = const [],
     HadithAudioController? hadithAudio,
     TranslationRepository? translationRepository,
     ReadingSessionRepository? readingSessions,
@@ -917,6 +1035,8 @@ class AppDependencies {
       freeSpaceProvider: freeSpaceProvider,
       quranMetadata: quranMetadata,
       audioRoot: audioRoot,
+      // The same timings playback reads, so a new database shows at once.
+      timings: playback.queue.timings,
     );
 
     return AppDependencies(
@@ -938,6 +1058,7 @@ class AppDependencies {
       hadithTags: hadithTags ?? const _InMemoryHadithTagRepository(),
       hadithBookmarks: hadithBookmarks ?? _InMemoryHadithBookmarkRepository(),
       hadithSearchHistory: HadithSearchHistory(prefs),
+      backup: backup,
       readingProgress: readingProgress,
       activity: ActivityRepositoryImpl(prefs),
       tasbih: tasbih,

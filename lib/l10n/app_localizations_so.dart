@@ -545,7 +545,7 @@ class AppLocalizationsSo extends AppLocalizations {
   }
 
   @override
-  String get adkarTitle => 'Adkaarta';
+  String get adkarTitle => 'Hisnul Muslim';
 
   @override
   String get adkarAllDhikr => 'Dhammaan Adkaarta';
@@ -566,7 +566,7 @@ class AppLocalizationsSo extends AppLocalizations {
       'Taabo xiddigta ducada kasta si aad halkan ugu kaydiso.';
 
   @override
-  String get adkarSearchHint => 'Raadi Adkaarta';
+  String get adkarSearchHint => 'Raadi Hisnul Muslim';
 
   @override
   String get adkarNoResults => 'Wax ducooyin ah lama helin';
@@ -661,6 +661,17 @@ class AppLocalizationsSo extends AppLocalizations {
   String get audioDatabase => 'Keydka Codka';
 
   @override
+  String audioDownloadedMbOfSurah(String done, String total, int surah) {
+    return 'La soo dejiyay $done MB / $total MB oo suuradda $surah';
+  }
+
+  @override
+  String get audioDatabaseDownloaded => 'Keydka waa la soo dejiyay';
+
+  @override
+  String get audioDatabaseHint => 'Waqtiyada aayadaha ee iftiiminta';
+
+  @override
   String get audioDeleteSurah => 'Tirtir suuradda';
 
   @override
@@ -725,6 +736,13 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get audioSelectReciterTitle => 'Dooro Qaari';
+
+  @override
+  String get audioDownloadAndPlay => 'Soo deji oo dhageyso';
+
+  @override
+  String get audioPickBeforeDownload =>
+      'Weli kuma jiro taleefankaaga. Marka hore dooro Sheekha — codkiisa oo keliya ayaa la soo dejin doonaa.';
 
   @override
   String audioDownloadingProgress(int completed, int total) {
@@ -1083,7 +1101,7 @@ class AppLocalizationsSo extends AppLocalizations {
   String get hadithNavSearch => 'Raadi';
 
   @override
-  String get hadithNavHomeSemantic => 'Sagaalka Kitaab';
+  String get hadithNavHomeSemantic => 'Kutubta Xadiiska';
 
   @override
   String get hadithNavBooksSemantic => 'Cutubyada kitaabkan';
@@ -1232,6 +1250,16 @@ class AppLocalizationsSo extends AppLocalizations {
   String hadithAudioTrackTitle(String book, String number) {
     return '$book, xadiiska $number';
   }
+
+  @override
+  String get hadithTextAudio => 'Nasul Xadiis';
+
+  @override
+  String get hadithExplanationSheikh => 'Sh Cabdillaahi Cali Geelle';
+
+  @override
+  String get hadithExplanationNotOnServer =>
+      'Sharaxa xadiiskan weli server-ka kuma jiro.';
 
   @override
   String get hadithAudioPlayThis => 'Shid xadiiska shaashadda ku jira';
@@ -1991,6 +2019,10 @@ class AppLocalizationsSo extends AppLocalizations {
   String get topBarSearchMushaf => 'Ka raadi Kitaabka';
 
   @override
+  String get topBarSearchMushafOrPage =>
+      'Raadi aayad ama lambarka bogga (1–604)';
+
+  @override
   String get topBarClearSearch => 'Tirtir raadinta';
 
   @override
@@ -2295,6 +2327,11 @@ class AppLocalizationsSo extends AppLocalizations {
   }
 
   @override
+  String tafsirLessonTitle(int number) {
+    return 'Qaybta $number-aad';
+  }
+
+  @override
   String get tafsirConfirmTitle => 'Ma soo dejinaysaa Tafsiirka oo dhan?';
 
   @override
@@ -2575,7 +2612,7 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get helpHadithStep1 =>
-      'Taabo «Xadiis» ee xariijinta hoose oo dooro mid ka mid ah Sagaalka Kitaab.';
+      'Taabo «Xadiis» ee xariijinta hoose oo dooro mid ka mid ah kutubta Xadiiska.';
 
   @override
   String get helpHadithStep2 =>
@@ -2615,7 +2652,7 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get helpLibraryStep3 =>
-      '«Duruus» iyo «Muxaadaraat» dhawaan ayay imaan doonaan. Taabo «Adawaat» si aad u hesho Tasbiixa, Adkaarta, Taariikhda Hijriyada iyo Qiblada.';
+      '«Duruus» iyo «Muxaadaraat» dhawaan ayay imaan doonaan. Taabo «Adawaat» si aad u hesho Tasbiixa, Hisnul Muslim, Taariikhda Hijriyada iyo Qiblada.';
 
   @override
   String get helpToolsTitle => 'Adawaat';
@@ -2626,7 +2663,7 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get helpToolsStep2 =>
-      'Adkaarta: fur qayb oo taabo dikri kasta si aad u tiriso. Taabo xiddigga si aad duco ugu keydiso kuwa la jecel yahay.';
+      'Hisnul Muslim: fur qayb oo taabo dikri kasta si aad u tiriso. Taabo xiddigga si aad duco ugu keydiso kuwa la jecel yahay.';
 
   @override
   String get helpToolsStep3 =>
@@ -2737,7 +2774,7 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get helpHadithAbout =>
-      'Sagaalka Kitaab ee Xadiiska, cutubyadooda, raadinta, iyo qalab lagu dhageysto, lagu turjumo laguna keydiyo xadiisyada.';
+      'Kutubta Xadiiska, cutubyadooda, raadinta, iyo qalab lagu dhageysto, lagu turjumo laguna keydiyo xadiisyada.';
 
   @override
   String get helpFiqhAbout =>
@@ -2749,7 +2786,7 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get helpToolsAbout =>
-      'Qalab maalinle ah oo cibaadada ah: tiriye dikri, Adkaarta, taariikhda Islaamka iyo jihada Qiblada.';
+      'Qalab maalinle ah oo cibaadada ah: tiriye dikri, Hisnul Muslim, taariikhda Islaamka iyo jihada Qiblada.';
 
   @override
   String get helpSettingsAbout =>
@@ -2893,7 +2930,7 @@ class AppLocalizationsSo extends AppLocalizations {
   String get activityTabHadith => 'Xadiis';
 
   @override
-  String get activityTabAdkar => 'Adkaarta';
+  String get activityTabAdkar => 'Hisnul Muslim';
 
   @override
   String get activityTabTasbih => 'Tasbiixa';
@@ -3466,7 +3503,30 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get prayerStopAdhanHint =>
-      'Si aad u joojiso addimada: taabo ogeysiiska, riix “Jooji addimada”, ama riix badhanka codka.';
+      'Si aad u joojiso addimada: taabo ogeysiiska, riix “Jooji addimada”, ama riix badhanka codka. Waxay ku baxdaa codka alaarmiga, xitaa haddii taleefanku gariir ama aamusnaan ku jiro.';
+
+  @override
+  String get prayerExactTitle => 'Addimada waqtigeeda saxda ah';
+
+  @override
+  String get prayerExactBody =>
+      'Android wuxuu addimada dib u dhigi karaa ilaa hal saac. Si aad u maqasho waqtigeeda, bogga xiga uga daar app-kan “Alarms & reminders”.';
+
+  @override
+  String get prayerBlockedTitle => 'Addimada waa ka xiran tahay taleefankan';
+
+  @override
+  String get prayerBlockedBody =>
+      'Taleefanku wuu xiray ogeysiisyada app-kan, sidaas darteed addimadu ma dhici karto.';
+
+  @override
+  String get prayerOffTitle => 'Addimadu waa dansan tahay';
+
+  @override
+  String get prayerOffBody => 'Salaadna lagugu ogeysiin maayo.';
+
+  @override
+  String get prayerAlertsTurnOn => 'Daar';
 
   @override
   String get prayerMethodAll => 'Dhammaan hababka';
@@ -3482,4 +3542,72 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get prayerSegSilent => 'Aamus';
+
+  @override
+  String get settingsSectionAdvanced => 'Horumarsan';
+
+  @override
+  String get advancedOptionsTitle => 'Doorashooyin Horumarsan';
+
+  @override
+  String get advancedOptionsSubtitle => 'Kaydi oo soo celi xogtaada';
+
+  @override
+  String get backupSectionTitle => 'Kayd';
+
+  @override
+  String get backupExportTitle => 'Dhoofi';
+
+  @override
+  String get backupExportSubtitle =>
+      'Ku kaydi calaamadaha, qoraallada, summadaha, fadhiyada, Tasbiixa iyo wax kale fayl kayd ah';
+
+  @override
+  String get backupExportCsvTitle => 'Dhoofi CSV';
+
+  @override
+  String get backupExportCsvSubtitle =>
+      'Calaamadaha u kaydi sida xaashi xog ah (dhoofin keliya)';
+
+  @override
+  String get backupImportTitle => 'Soo deji';
+
+  @override
+  String get backupImportSubtitle => 'Ka soo celi xogtaada fayl kayd ah';
+
+  @override
+  String backupExported(String path) {
+    return 'Xogta waxaa loo dhoofiyay $path';
+  }
+
+  @override
+  String get backupExportError =>
+      'Khalad ayaa dhacay markii xogta la dhoofinayay';
+
+  @override
+  String backupImportConfirm(int bookmarks, int tags) {
+    return 'Haddii aad soo dejiso faylkan, wuxuu dhammaan calaamadahaaga ku beddeli doonaa $bookmarks calaamad iyo $tags summad. Ma soo dejinaysaa?';
+  }
+
+  @override
+  String get backupImportAction => 'Soo deji';
+
+  @override
+  String get backupImportInvalid =>
+      'Fayl kayd ah oo aan sax ahayn (ama faylka kaydka lama akhrin karo).';
+
+  @override
+  String get backupImportPermission =>
+      'Faylka kaydka lama akhrin karo khalad oggolaansho dartiis.';
+
+  @override
+  String get backupImportDone => 'Soo dejintii way dhammaatay';
+
+  @override
+  String get backupImportConfirmExtras =>
+      'Waxa kale oo uu beddeli doonaa qoraalladaada, summadaha aayadaha iyo xadiisyada, calaamadaha xadiiska, fadhiyada akhriska, Tasbiixa, qoraallada kalandarka, Hisnul Muslim iyo taariikhda hawsha, kuwa faylkan ku jira.';
+
+  @override
+  String get backupImportRestart =>
+      'Soo dejintii way dhammaatay. App-ku hadda wuu xirmayaa. Mar kale fur si aad u aragto dhammaan xogtaada la soo celiyay.';
 }

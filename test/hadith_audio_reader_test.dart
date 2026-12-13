@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
+import 'package:quran_app/core/audio/audio_format_policy.dart';
 import 'package:quran_app/features/hadith/data/hadith_audio_config.dart';
 import 'package:quran_app/features/hadith/data/hadith_audio_controller.dart';
 import 'package:quran_app/features/hadith/domain/hadith.dart';
@@ -24,6 +25,12 @@ import 'support/fake_hadith_repository.dart';
 final AppLocalizations english = lookupAppLocalizations(const Locale('en'));
 
 void main() {
+  // These fakes serve any file name; Opus-first ordering is covered by
+  // audio_format_policy_test.dart, so here the declared format is asked.
+  setUpAll(() => AudioFormatPolicy.debugPlaysOpusOverride = false);
+  tearDownAll(() => AudioFormatPolicy.debugPlaysOpusOverride = null);
+  setUp(AudioFormatAvailability.instance.clear);
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const bukhari = HadithBook(
@@ -224,7 +231,8 @@ void main() {
       );
       await tester.pump();
     }
-    expect(requested, hasLength(2));
+    // One ask per Play, in the declared format (then its fallbacks).
+    expect(requested.where((u) => u.path.endsWith('.mp3')), hasLength(2));
 
     await tester.runAsync(audio.close);
   });

@@ -58,7 +58,9 @@ void main() {
     const sizes = [1, 799, 1600, 3333, 160, 4096];
     while (pos < audio.length) {
       final n = math.min(sizes[piece++ % sizes.length], audio.length - pos);
-      frames.addAll(mel.addSamples(Float32List.sublistView(audio, pos, pos + n)));
+      frames.addAll(
+        mel.addSamples(Float32List.sublistView(audio, pos, pos + n)),
+      );
       pos += n;
     }
     frames.addAll(mel.finish());
@@ -67,7 +69,10 @@ void main() {
     var maxDiff = 0.0;
     for (var t = 0; t < frames.length; t++) {
       for (var c = 0; c < LogMelExtractor.nMels; c++) {
-        maxDiff = math.max(maxDiff, (frames[t][c] - expected[t * 80 + c]).abs());
+        maxDiff = math.max(
+          maxDiff,
+          (frames[t][c] - expected[t * 80 + c]).abs(),
+        );
       }
     }
     // Python computes partly in float32; this is float64 throughout.
@@ -76,8 +81,9 @@ void main() {
 
   test('CTC decoding reproduces the reference transcripts', () {
     final vocab = _vocab();
-    for (final c in (_json('$_fx/ctc_cases.json') as List<dynamic>)
-        .cast<Map<String, dynamic>>()) {
+    for (final c
+        in (_json('$_fx/ctc_cases.json') as List<dynamic>)
+            .cast<Map<String, dynamic>>()) {
       final decoder = CtcDecoder(vocab);
       for (final chunk in c['chunks'] as List<dynamic>) {
         decoder.addFrames((chunk as List<dynamic>).cast<int>());
@@ -96,18 +102,22 @@ void main() {
         final c = (data['cases'] as List<dynamic>)
             .cast<Map<String, dynamic>>()
             .firstWhere((c) => c['block'] == key);
-        expect(words.map((w) => w.optional).toList(), c['optional'], reason: key);
+        expect(
+          words.map((w) => w.optional).toList(),
+          c['optional'],
+          reason: key,
+        );
       }
     });
 
-    for (final c in (data['cases'] as List<dynamic>).cast<Map<String, dynamic>>()) {
+    for (final c
+        in (data['cases'] as List<dynamic>).cast<Map<String, dynamic>>()) {
       test('${c['block']}: "${c['asr']}"', () {
         final matcher = RecitationMatcher(_block(blocks, c['block'] as String))
           ..update(c['asr'] as String);
-        expect(
-          matcher.results().map((r) => r.status).toList(),
-          [for (final s in c['statuses'] as List<dynamic>) _statusNames[s]],
-        );
+        expect(matcher.results().map((r) => r.status).toList(), [
+          for (final s in c['statuses'] as List<dynamic>) _statusNames[s],
+        ]);
       });
     }
 
@@ -122,8 +132,11 @@ void main() {
       }
       final statuses = matcher.results().map((r) => r.status).toList();
       expect(statuses.length, words.length);
-      expect(statuses.every((s) => s == HifzWordStatus.correct), isTrue,
-          reason: '$statuses (${letters.length} letters)');
+      expect(
+        statuses.every((s) => s == HifzWordStatus.correct),
+        isTrue,
+        reason: '$statuses (${letters.length} letters)',
+      );
     });
 
     test('a skipped word is flagged after the window has slid past it', () {
@@ -135,8 +148,10 @@ void main() {
       final matcher = RecitationMatcher(words, windowWords: 10)..update(spoken);
       final statuses = matcher.results().map((r) => r.status).toList();
       expect(statuses[30], HifzWordStatus.missed, reason: '$statuses');
-      expect(statuses.where((s) => s == HifzWordStatus.correct).length,
-          words.length - 1);
+      expect(
+        statuses.where((s) => s == HifzWordStatus.correct).length,
+        words.length - 1,
+      );
     });
   });
 }

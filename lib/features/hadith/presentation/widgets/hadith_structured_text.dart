@@ -158,7 +158,7 @@ class HadithStructuredText extends StatelessWidget {
       builder: (context) => Directionality(
         textDirection: TextDirection.rtl,
         child: SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             key: const Key('hadith-gloss'),
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.xl,

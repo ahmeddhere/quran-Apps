@@ -96,7 +96,9 @@ Future<void> main() async {
     // [RecitationTimings]); they finish loading behind the first screen.
     await dependencies.playback.queue.timings?.ready;
     dependencies.reciterDownloads.resumePending();
-    unawaited(dependencies.tafsirDownloads?.resumePending());
+    for (final downloads in dependencies.tafsirDownloads) {
+      unawaited(downloads.resumePending());
+    }
   });
 }
 

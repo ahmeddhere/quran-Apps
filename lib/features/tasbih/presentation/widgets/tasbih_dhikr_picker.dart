@@ -11,6 +11,7 @@ import '../../domain/tasbih_period.dart';
 import '../tasbih_provider.dart';
 import 'tasbih_beads.dart';
 import 'tasbih_labels.dart';
+import 'tasbih_step_picker.dart';
 
 /// The closed picker on the main page: the active dhikr, its progress
 /// toward its target, and a chevron. Tapping it opens every dhikr.
@@ -380,13 +381,16 @@ class _EditSheetState extends State<_EditSheet> {
 
   late final TextEditingController _targetController;
   late TasbihPeriod _period;
+  late int _step;
 
   @override
   void initState() {
     super.initState();
-    final progress = context.read<TasbihProvider>().progressFor(widget.dhikr);
+    final provider = context.read<TasbihProvider>();
+    final progress = provider.progressFor(widget.dhikr);
     _targetController = TextEditingController(text: '${progress.target}');
     _period = progress.period;
+    _step = provider.stepFor(widget.dhikr.id);
   }
 
   @override
@@ -407,6 +411,7 @@ class _EditSheetState extends State<_EditSheet> {
     final provider = context.read<TasbihProvider>();
     final navigator = Navigator.of(context);
     if (_target >= 1) await provider.setTargetFor(widget.dhikr.id, _target);
+    await provider.setStepFor(widget.dhikr.id, _step);
     await provider.setPeriodFor(widget.dhikr.id, _period);
     navigator.pop();
   }
@@ -541,6 +546,20 @@ class _EditSheetState extends State<_EditSheet> {
                   onSelected: (_) => _setTarget(t),
                 ),
             ],
+          ),
+          const SizedBox(height: AppSpacing.xxl),
+          Text(context.l10n.tasbihCountPerTap, style: sectionStyle),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            context.l10n.tasbihCountPerTapHint,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          TasbihStepPicker(
+            value: _step,
+            onChanged: (s) => setState(() => _step = s),
           ),
           const SizedBox(height: AppSpacing.xxl),
           Text(context.l10n.tasbihResetSchedule, style: sectionStyle),

@@ -7,7 +7,8 @@
 ///
 /// Every sheikh's folder on the server is his id: Sheekh Abdiqani (id 1) is
 /// `/var/www/html/Tafsiir/1/<file_name>`, the per-ayah sheikhs `/Tafsiir/2/`
-/// … `/Tafsiir/7/` (see `PerAyahTafsirReciters`), served by Apache
+/// … `/Tafsiir/7/` (see `PerAyahTafsirReciters`), Sheekh Ali Mohamed Salah
+/// `/Tafsiir/8/` (see `TimedTafsirReciters`), served by Apache
 /// from its document root over HTTPS, port 443 (the same Apache vhost proxies
 /// everything else to the `quran-image` page renderer, see [QuranImageConfig],
 /// but passes `/Tafsiir/` through to the document root). Cleartext HTTP is no
@@ -24,8 +25,7 @@ class TafsirAudioConfig {
 
   const TafsirAudioConfig({required this.baseUrl});
 
-  static const String _defaultUrl =
-      'https://212.47.78.160/Tafsiir/1';
+  static const String _defaultUrl = 'https://212.47.78.160/Tafsiir/1';
 
   // No name table: every `file_name` in `assets/Quran_timing.json` is the name
   // its file has on the server (all 60 checked). An earlier timing set used

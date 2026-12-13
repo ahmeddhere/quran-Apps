@@ -48,8 +48,6 @@ class ToolsScreen extends StatelessWidget {
     required this.onSwitchDestination,
   });
 
-  /// The reminder card's tallest; a longer reminder scrolls inside the card.
-  static const double _reminderMaxHeight = 320;
 
   /// Opens the screen and resolves to the page the reader should turn to, or
   /// null if it was closed without choosing one.
@@ -146,16 +144,11 @@ class ToolsScreen extends StatelessWidget {
                         bottom: AppSpacing.md,
                       ),
                     ),
-                    // Takes what height is left, up to its own cap; a
-                    // longer reminder scrolls inside the card.
+                    // Wraps a short reminder; a long one grows down to the
+                    // bottom nav, then scrolls inside the card.
                     Flexible(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          maxHeight: _reminderMaxHeight,
-                        ),
-                        child: DailyReminderCard(
-                          onSwitchDestination: onSwitchDestination,
-                        ),
+                      child: DailyReminderCard(
+                        onSwitchDestination: onSwitchDestination,
                       ),
                     ),
                   ],

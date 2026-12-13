@@ -81,11 +81,15 @@ class TafsirPlaybackController extends ChangeNotifier {
 
   /// Every Tafsiir Sheikh available to choose from. Tafsiir only, never the
   /// Qur'an reciters; with one Sheikh seeded the list simply has one entry.
-  /// Every sheikh on offer: the timed ones, then the per-ayah ones.
-  Future<List<TafsirReciter>> reciters() async => [
-    ...await _timings.reciters(),
-    ..._perAyah.keys,
-  ];
+  /// Every sheikh on offer, timed or per-ayah, in id order — except Sh. Dr.
+  /// Ali Mohamed Salah, who comes second, right after Sheekh Abdiqani.
+  Future<List<TafsirReciter>> reciters() async =>
+      [...await _timings.reciters(), ..._perAyah.keys]
+        ..sort((a, b) => _listRank(a.id).compareTo(_listRank(b.id)));
+
+  /// Sorting key for [reciters]: the id, but Dr. Salah's sorts as 1.5.
+  static double _listRank(int id) =>
+      id == TafsirReciterTable.aliMohamedSalahId ? 1.5 : id.toDouble();
 
   /// Switches to [reciter]. When an ayah's tafsir is playing, that same ayah
   /// restarts in the new Sheikh's voice; if he has no timing for it the
@@ -133,6 +137,9 @@ class TafsirPlaybackController extends ChangeNotifier {
   /// [perAyahReciters] are sheikhs recorded one file per ayah (see
   /// `PerAyahTafsirReciter`), each with the store his files download into.
   ///
+  /// [store] holds the timed sheikhs' files, except those of a sheikh [timedStores]
+  /// gives one of his own, by his id.
+  ///
   /// [downloadAmount] is the reader's Download amount setting, read each time
   /// a per-ayah sheikh starts somewhere new: the page, surah or juz around it
   /// is fetched behind the ayah playing (see [_prefetchAround]). Without it
@@ -141,6 +148,7 @@ class TafsirPlaybackController extends ChangeNotifier {
     required AudioPlaybackService playback,
     required TafsirTimingDatabaseDataSource timings,
     required TafsirAudioStore store,
+    Map<int, TafsirAudioStore> timedStores = const {},
     Map<TafsirReciter, TafsirAudioStore> perAyahReciters = const {},
     DownloadAmount Function()? downloadAmount,
     void Function(TafsirReciter reciter)? onReciterChosen,
@@ -153,6 +161,7 @@ class TafsirPlaybackController extends ChangeNotifier {
        _playback = playback,
        _timings = timings,
        _store = store,
+       _timedStores = timedStores,
        _perAyah = perAyahReciters,
        _downloadAmount = downloadAmount,
        _onReciterChosen = onReciterChosen,
@@ -165,6 +174,7 @@ class TafsirPlaybackController extends ChangeNotifier {
   /// Told of the whole lineup — every sheikh and his repeats — on each switch.
   final void Function(List<TafsirLineupEntry> lineup)? _onLineupChosen;
 
+  final Map<int, TafsirAudioStore> _timedStores;
   final Map<TafsirReciter, TafsirAudioStore> _perAyah;
   final DownloadAmount Function()? _downloadAmount;
 
@@ -250,7 +260,7 @@ class TafsirPlaybackController extends ChangeNotifier {
     }
     for (final file in files) {
       try {
-        await _store.ensureDownloaded(
+        await _storeOf(reciter).ensureDownloaded(
           file,
           isCancelled: () => run != _prefetchRun,
           keepAliveLabel: 'Downloading Tafsiir',
@@ -346,10 +356,10 @@ class TafsirPlaybackController extends ChangeNotifier {
           ? totalPages
           : page + _lookaheadPages;
       final ahead = DownloadRange.pages(page, aheadPage, quran);
-      if (_compare((ahead.endSurah, ahead.endAyah), (
-            base.endSurah,
-            base.endAyah,
-          )) <=
+      if (_compare(
+            (ahead.endSurah, ahead.endAyah),
+            (base.endSurah, base.endAyah),
+          ) <=
           0) {
         return base;
       }
@@ -391,6 +401,10 @@ class TafsirPlaybackController extends ChangeNotifier {
     }
     return null;
   }
+
+  /// Where [reciterId]'s files are kept.
+  TafsirAudioStore _storeOf(int reciterId) =>
+      _perAyahStoreOf(reciterId) ?? _timedStores[reciterId] ?? _store;
 
   /// [surah]:[ayah] for the sheikh at [voice] of the lineup — a timing for a
   /// timed one; for a per-ayah one, the ayah's own file, played whole (only
@@ -538,6 +552,21 @@ class TafsirPlaybackController extends ChangeNotifier {
       );
     }
     await _play(hit.$2, session, voice: hit.$1);
+  }
+
+  /// True when a Tafsiir tap on [surah]:[ayah] would have to download: a
+  /// lineup Sheikh who has that ayah does not have its file on disk yet.
+  /// False when no Sheikh has the ayah — [playAyah] reports that itself.
+  /// Nothing here downloads; the UI asks it so the reader can pick the Sheikh
+  /// before any data is spent.
+  Future<bool> needsDownloadAt(int surah, int ayah) async {
+    for (var voice = 0; voice < _lineup.length; voice++) {
+      final timing = await _timingFor(voice, surah, ayah);
+      if (timing == null || voice >= _lineup.length) continue;
+      final store = _storeOf(_lineup[voice].reciter.id);
+      if (!await store.isDownloaded(timing.fileName)) return true;
+    }
+    return false;
   }
 
   /// Stops playback and cancels any automatic continuation, including one
@@ -709,7 +738,7 @@ class TafsirPlaybackController extends ChangeNotifier {
     _voiceIx = voice;
     _voicePass = voicePass;
     final voiceReciter = _lineup[voice].reciter;
-    final voiceStore = _perAyahStoreOf(voiceReciter.id);
+    final isPerAyah = _perAyahStoreOf(voiceReciter.id) != null;
     _intent = (timing.surahNumber, timing.ayahNumber);
     // Live from here, not only once the audio starts: the reader keeps the
     // controller up through a download, and between ayahs there is no brief
@@ -720,7 +749,7 @@ class TafsirPlaybackController extends ChangeNotifier {
     );
     final String path;
     try {
-      path = await (voiceStore ?? _store).ensureDownloaded(
+      path = await _storeOf(voiceReciter.id).ensureDownloaded(
         timing.fileName,
         onProgress: _reportProgress,
         // Stop, or another ayah started, drops the file mid-download.
@@ -764,7 +793,7 @@ class TafsirPlaybackController extends ChangeNotifier {
       ayah: timing.ayahNumber,
       start: Duration(milliseconds: timing.startMs),
       // A per-ayah sheikh's file is the ayah: played to its own end.
-      end: voiceStore == null ? Duration(milliseconds: timing.endMs) : null,
+      end: isPerAyah ? null : Duration(milliseconds: timing.endMs),
       onEnded: () => unawaited(_afterSegment(timing, session, voice)),
       reciterName: voiceReciter.name,
     );

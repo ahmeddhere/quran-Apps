@@ -41,7 +41,7 @@ class DateDetailsSheet extends StatelessWidget {
         final isToday = date.isSameDay(provider.today);
 
         return SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.xl,
               0,

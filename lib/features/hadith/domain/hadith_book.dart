@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
-/// One of the Nine Books (Kutub al-Tis'ah) — a whole collection, e.g. Sahih
-/// al-Bukhari. Read from `assets/hadith.db`'s `hadith_books` table; see
+/// One hadith collection, e.g. Sahih al-Bukhari: the Nine Books (Kutub
+/// al-Tis'ah), then Ma'alim as-Sunnah (`tool/add_maalim_to_db.py`). Read from `assets/hadith.db`'s `hadith_books` table; see
 /// `tool/build_hadith_db.py`.
 @immutable
 class HadithBook {

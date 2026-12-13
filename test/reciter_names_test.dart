@@ -3,6 +3,7 @@ import 'package:quran_app/features/audio/data/everyayah_reciters.dart';
 import 'package:quran_app/features/audio/data/gapless_reciters.dart';
 import 'package:quran_app/features/audio/data/per_ayah_tafsir_reciters.dart';
 import 'package:quran_app/features/audio/data/tafsir_timing_table.dart';
+import 'package:quran_app/features/audio/data/timed_tafsir_reciters.dart';
 import 'package:quran_app/features/audio/domain/reciter_names.dart';
 import 'package:quran_app/features/audio/presentation/widgets/reciter_list_items.dart';
 import 'package:quran_app/features/quran/presentation/quran_labels.dart';
@@ -20,6 +21,7 @@ void main() {
     for (final r in GaplessReciters.all) r.name,
     for (final r in PerAyahTafsirReciters.all) r.reciter.name,
     TafsirReciterTable.abdiqaniCayniName,
+    for (final r in TimedTafsirReciters.all) r.reciter.name,
   ];
 
   test('every reciter and Sheikh has an Arabic name', () {

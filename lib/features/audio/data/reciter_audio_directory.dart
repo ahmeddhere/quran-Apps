@@ -9,4 +9,4 @@ import '../domain/reciter.dart';
 /// from, so app bootstrap and the reciter picker always agree on where one
 /// reciter's files live without either hardcoding the other's path.
 Directory reciterAudioDirectory(Directory audioRoot, Reciter reciter) =>
-    Directory(p.join(audioRoot.path, reciter.id.toString()));
+    Directory(p.join(audioRoot.path, reciter.folderName));

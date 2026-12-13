@@ -17,6 +17,9 @@ import 'package:quran_app/features/hadith/presentation/hadith_page.dart';
 import 'package:quran_app/features/hadith/presentation/hadith_provider.dart';
 import 'package:quran_app/features/hadith/presentation/hadith_search_screen.dart';
 import 'package:quran_app/features/hadith/presentation/widgets/hadith_bottom_nav.dart';
+import 'package:quran_app/features/hadith/presentation/widgets/hadith_list_tile.dart';
+import 'package:quran_app/features/quran/presentation/widgets/reader_top_bar.dart';
+import 'package:quran_app/features/settings/presentation/widgets/app_bar_theme_toggle.dart';
 import 'package:quran_app/l10n/l10n.dart';
 import 'package:quran_app/l10n/somali_fallback_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -134,6 +137,45 @@ void main() {
     await tester.pumpAndSettle();
     expect(stored.list, isEmpty);
     expect(find.text('No saved hadiths yet'), findsOneWidget);
+  });
+
+  testWidgets('the reader\'s top bar: globe and bookmark left, search between, '
+      'searching in place', (tester) async {
+    await pump(
+      tester,
+      HadithPage(
+        book: book,
+        initialHadithId: hadith.id,
+        onSwitchDestination: (_) {},
+      ),
+    );
+    double x(Finder finder) => tester.getCenter(finder).dx;
+    final pill = find.byType(ReaderSearchPill);
+    final globe = x(find.byIcon(FlutterRemix.global_line));
+    final bookmark = x(find.byTooltip('Add bookmark'));
+    expect(globe, lessThan(bookmark));
+    expect(bookmark, lessThan(x(pill)));
+    expect(x(pill), lessThan(x(find.byType(AppBarThemeToggle))));
+
+    await tester.tap(pill);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '1');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    expect(find.byType(HadithListTile), findsOneWidget);
+
+    await tester.tap(find.byType(HadithListTile));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(pill, findsOneWidget);
+
+    // Back ends the search, not the reader.
+    await tester.tap(pill);
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(HadithPage), findsOneWidget);
+    expect(pill, findsOneWidget);
   });
 
   testWidgets('the reader\'s bottom bar opens the saved hadiths', (

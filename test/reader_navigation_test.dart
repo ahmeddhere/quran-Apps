@@ -688,7 +688,7 @@ void main() {
     expect(field, findsOneWidget);
     expect(
       tester.widget<TextField>(field).decoration?.hintText,
-      'Search the Mushaf',
+      'Search verses or a page (1–604)',
     );
 
     // Focused, so the soft keyboard opens.
@@ -719,6 +719,43 @@ void main() {
     // The route popped and the reader — the same one — is showing again.
     expect(find.byType(QuranReaderScreen), findsOneWidget);
     expect(find.byType(PageView), findsOneWidget);
+  });
+
+  testWidgets('a page number in the search turns to that page', (tester) async {
+    await pumpReader(tester, initialPage: 1);
+    await openSearch(tester);
+
+    await tester.enterText(find.byType(TextField), '50');
+    await tester.pumpAndSettle();
+
+    // One row for the page, no verse search for the digits.
+    expect(find.byKey(const Key('quran-page-jump')), findsOneWidget);
+    expect(find.byType(QuranSearchResults), findsNothing);
+    expect(find.text('Page 50'), findsOneWidget);
+
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TextField), findsNothing, reason: 'search closed');
+    expect(tester.widget<PageView>(find.byType(PageView)).controller?.page, 49);
+  });
+
+  testWidgets('a page outside 1–604 shows the range and does not move', (
+    tester,
+  ) async {
+    await pumpReader(tester, initialPage: 5);
+    await openSearch(tester);
+
+    await tester.enterText(find.byType(TextField), '605');
+    await tester.pumpAndSettle();
+    expect(find.text('Page must be between 1 and 604'), findsOneWidget);
+
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+
+    // Still searching, still on page 5.
+    expect(find.byType(TextField), findsOneWidget);
+    expect(tester.widget<PageView>(find.byType(PageView)).controller?.page, 4);
   });
 
   testWidgets('the results drop down capped, with the Mushaf visible beneath', (

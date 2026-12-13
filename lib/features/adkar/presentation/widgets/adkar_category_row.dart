@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_remix/flutter_remix.dart';
 
 import '../../../../core/theme/app_tokens.dart';
-import '../../../../l10n/l10n.dart';
 import '../../../hadith/presentation/hadith_reader_colors.dart';
 
 /// One row of the Adkar catalog — the same rounded, filled pill the Hadith
@@ -10,26 +8,22 @@ import '../../../hadith/presentation/hadith_reader_colors.dart';
 /// moving between a Dua list and a chapter list feels like one book.
 ///
 /// Lays out in the interface's own direction: in Somali and English the
-/// number sits on the left, the name beside it and the star at the far
-/// right; in Arabic the whole row mirrors. The topic's name is Arabic in
+/// number sits on the left and the name beside it; in Arabic the whole row
+/// mirrors. Favoriting lives in the reader's app bar (bookmark icon), not here. The topic's name is Arabic in
 /// every language, so it is always *shaped* right-to-left, but it is aligned
 /// to the row's start edge so it sits beside the number either way.
 class AdkarCategoryRow extends StatelessWidget {
   final int number;
   final String name;
   final String subtitle;
-  final bool favorite;
   final VoidCallback onTap;
-  final VoidCallback onToggleFavorite;
 
   const AdkarCategoryRow({
     super.key,
     required this.number,
     required this.name,
     required this.subtitle,
-    required this.favorite,
     required this.onTap,
-    required this.onToggleFavorite,
   });
 
   @override
@@ -50,17 +44,20 @@ class AdkarCategoryRow extends StatelessWidget {
           padding: const EdgeInsetsDirectional.fromSTEB(
             AppSpacing.lg,
             AppSpacing.md,
-            AppSpacing.xs,
+            AppSpacing.lg,
             AppSpacing.md,
           ),
           child: Row(
             children: [
-              SizedBox(
-                width: 32,
+              // Min width keeps 1–2 digit numbers aligned; the box grows so
+              // 3-digit numbers (100+) never lose a digit at large font sizes.
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 32),
                 child: Text(
                   '$number',
                   textAlign: TextAlign.center,
                   maxLines: 1,
+                  softWrap: false,
                   style: theme.textTheme.labelLarge?.copyWith(
                     color: colors.accent,
                     fontWeight: FontWeight.w700,
@@ -95,16 +92,6 @@ class AdkarCategoryRow extends StatelessWidget {
                     ),
                   ],
                 ),
-              ),
-              IconButton(
-                icon: Icon(
-                  favorite ? FlutterRemix.star_fill : FlutterRemix.star_line,
-                  color: favorite ? colors.accent : colors.onSurfaceMuted,
-                ),
-                tooltip: favorite
-                    ? context.l10n.adkarUnfavorite
-                    : context.l10n.adkarFavorite,
-                onPressed: onToggleFavorite,
               ),
             ],
           ),
